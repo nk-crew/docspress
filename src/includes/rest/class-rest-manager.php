@@ -461,6 +461,41 @@ class DocsPress_REST_Manager {
     }
 
     /**
+     * Shared article a row shows: the article itself, or the one a placement points to.
+     *
+     * @param int $id Post ID.
+     * @return int 0 when the row is not a shared article.
+     */
+    private function shown_article( $id ) {
+        if ( 'shared' === $this->item_kind( $id ) ) {
+            return (int) get_post_meta( $id, DocsPress_Collection_Items::ARTICLE_META, true );
+        }
+
+        return isset( $this->shared[ $id ] ) && 'docs' === $this->rows[ $id ]->post_type ? $id : 0;
+    }
+
+    /**
+     * Whether a collection already shows a shared article, as its own article or a placement.
+     *
+     * @param int $collection Collection ID.
+     * @param int $article    Shared article ID.
+     * @return bool
+     */
+    private function shows_article( $collection, $article ) {
+        if ( ! $article ) {
+            return false;
+        }
+
+        foreach ( $this->children_of( $collection, false ) as $child ) {
+            if ( $this->shown_article( $child ) === $article ) {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
+    /**
      * Capabilities the current user has on a post.
      *
      * @param int $id Post ID.
@@ -889,14 +924,14 @@ class DocsPress_REST_Manager {
                 return $this->error( 'docspress_not_shared', __( 'This shared article no longer exists.', '@@text_domain' ) );
             }
 
-            if ( $this->rows[ $article ]->post_parent === $collection ) {
-                return $this->error( 'docspress_already_here', __( 'This article is already in this collection.', '@@text_domain' ), 409 );
-            }
-
             foreach ( $this->children_of( $collection, false ) as $child ) {
-                if ( 'shared' === $this->item_kind( $child ) && (int) get_post_meta( $child, DocsPress_Collection_Items::ARTICLE_META, true ) === $article ) {
+                if ( 'shared' === $this->item_kind( $child ) && $this->shown_article( $child ) === $article ) {
                     return rest_ensure_response( $this->created( $child, false ) );
                 }
+            }
+
+            if ( $this->shows_article( $collection, $article ) ) {
+                return $this->error( 'docspress_already_here', __( 'This article is already in this collection.', '@@text_domain' ), 409 );
             }
 
             $title = sanitize_text_field( $request['title'] );
@@ -1015,6 +1050,10 @@ class DocsPress_REST_Manager {
             return $this->forbidden();
         }
 
+        if ( $parent !== $current && $this->shows_article( $parent, $this->shown_article( $id ) ) ) {
+            return $this->error( 'docspress_already_here', __( 'This shared article is already in that collection.', '@@text_domain' ), 409 );
+        }
+
         $old_order = $this->children_of( $current, false );
         $old_index = array_search( $id, $old_order, true );
         $undo      = array(
@@ -1029,7 +1068,7 @@ class DocsPress_REST_Manager {
             $undo['position'] = 'start';
         }
 
-        $order = array_values( $this->children_of( $parent, false ) );
+        $order = array_values( array_diff( $this->children_of( $parent, false ), array( $id ) ) );
         $index = count( $order );
 
         if ( isset( $request['before'] ) && false !== array_search( (int) $request['before'], $order, true ) ) {
@@ -1180,7 +1219,12 @@ class DocsPress_REST_Manager {
             }
         }
 
-        add_filter( 'wp_untrash_post_status', 'wp_untrash_post_set_previous_status', 10, 3 );
+        $can_publish = current_user_can( get_post_type_object( 'docs' )->cap->publish_posts );
+        $status      = function ( $new_status, $post_id, $previous_status ) use ( $can_publish ) {
+            return $can_publish || ! in_array( $previous_status, array( 'publish', 'private', 'future' ), true ) ? $previous_status : 'pending';
+        };
+
+        add_filter( 'wp_untrash_post_status', $status, 10, 3 );
 
         $restored = array();
         foreach ( $ids as $id ) {
@@ -1189,7 +1233,7 @@ class DocsPress_REST_Manager {
             }
         }
 
-        remove_filter( 'wp_untrash_post_status', 'wp_untrash_post_set_previous_status', 10 );
+        remove_filter( 'wp_untrash_post_status', $status, 10 );
 
         return rest_ensure_response( array( 'ids' => $restored ) );
     }
@@ -1216,6 +1260,12 @@ class DocsPress_REST_Manager {
 
         if ( ! current_user_can( 'edit_post', $id ) ) {
             return $this->forbidden();
+        }
+
+        foreach ( $this->descendants( $id ) as $child ) {
+            if ( ! current_user_can( 'read_post', $child ) ) {
+                return $this->forbidden();
+            }
         }
 
         $source = get_post( $id );
@@ -1255,6 +1305,7 @@ class DocsPress_REST_Manager {
                     'post_content'          => $source->post_content,
                     'post_content_filtered' => $source->post_content_filtered,
                     'post_excerpt'          => $source->post_excerpt,
+                    'post_password'         => $source->post_password,
                     'post_author'           => get_current_user_id(),
                     'post_parent'           => $parent_id,
                     'menu_order'            => $source->menu_order,

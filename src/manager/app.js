@@ -40,6 +40,7 @@ function TitleDialog({ row, onClose, onDone }) {
       onRequestClose={onClose}
       size="medium"
       className="docspress-manager-dialog"
+      focusOnMount="firstContentElement"
     >
       <form
         onSubmit={(event) => {
@@ -56,8 +57,6 @@ function TitleDialog({ row, onClose, onDone }) {
           onChange={setValue}
           placeholder={title(row.article_title)}
           help={__('Leave empty to use the article title.', '@@text_domain')}
-          // eslint-disable-next-line jsx-a11y/no-autofocus
-          autoFocus
         />
         <div className="docspress-manager-dialog__footer">
           <Button __next40pxDefaultSize variant="tertiary" onClick={onClose}>
@@ -92,6 +91,7 @@ export default function App() {
   const [dragging, setDragging] = useState(null);
   const viewRef = useRef(view);
   viewRef.current = view;
+  const lastUndo = useRef(null);
 
   const { createSuccessNotice, createErrorNotice, removeNotice } = useDispatch(noticesStore);
   const snackbars = useSelect(
@@ -161,6 +161,27 @@ export default function App() {
     loadView(view).catch((error) => createErrorNotice(errorMessage(error), { type: 'snackbar' }));
   }, [view, loadView, createErrorNotice]);
 
+  // Ctrl+Z or Cmd+Z undoes the last move or trash, as the Undo button in its notice does.
+  useEffect(() => {
+    const onKeyDown = (event) => {
+      const field =
+        event.target.closest &&
+        event.target.closest('input, textarea, select, [contenteditable="true"]');
+      if (
+        (event.metaKey || event.ctrlKey) &&
+        !event.shiftKey &&
+        event.key.toLowerCase() === 'z' &&
+        !field &&
+        lastUndo.current
+      ) {
+        event.preventDefault();
+        lastUndo.current();
+      }
+    };
+    document.addEventListener('keydown', onKeyDown);
+    return () => document.removeEventListener('keydown', onKeyDown);
+  }, []);
+
   // Another person may have changed the docs while this tab was in the background.
   useEffect(() => {
     const onFocus = () => refresh();
@@ -201,31 +222,49 @@ export default function App() {
       : '';
   };
 
-  const undoable = (message, undo, doneMessage) =>
+  const undoable = (message, undo, doneMessage) => {
+    const run = () => {
+      lastUndo.current = null;
+      return undo()
+        .then(() => {
+          createSuccessNotice(doneMessage, { type: 'snackbar' });
+          return refresh();
+        })
+        .catch(fail);
+    };
+    lastUndo.current = run;
     createSuccessNotice(message, {
       type: 'snackbar',
-      actions: [
-        {
-          label: __('Undo', '@@text_domain'),
-          onClick: () =>
-            undo()
-              .then(() => {
-                createSuccessNotice(doneMessage, { type: 'snackbar' });
-                return refresh();
-              })
-              .catch(fail),
-        },
-      ],
+      actions: [{ label: __('Undo', '@@text_domain'), onClick: run }],
     });
+  };
 
-  const moveRows = (rows, target) => {
+  const moveRows = (selected, target) => {
     const undos = [];
     let chain = Promise.resolve();
 
-    rows.forEach((row) => {
+    // A row whose parent article also moves goes with it, so it keeps its place under that parent.
+    const ids = new Set(selected.map((x) => x.id));
+    const byId = new Map(
+      (productData ? productData.collections.flatMap((c) => c.items) : []).map((x) => [x.id, x])
+    );
+    const inside = (row) => {
+      for (let p = byId.get(row.parent); p; p = byId.get(p.parent)) {
+        if (ids.has(p.id)) {
+          return true;
+        }
+      }
+      return false;
+    };
+    const rows = selected.filter((row) => !inside(row));
+
+    rows.forEach((row, index) => {
+      // Each row after the first goes right after the previous one, so the selection keeps its order.
+      const anchor =
+        index && target.anchor.position === 'start' ? { after: rows[index - 1].id } : target.anchor;
       chain = chain.then(() =>
         api
-          .move({ id: row.id, parent: target.parent, from: row.parent, ...target.anchor })
+          .move({ id: row.id, parent: target.parent, from: row.parent, ...anchor })
           .then((result) => undos.unshift(result.undo))
       );
     });
@@ -298,7 +337,7 @@ export default function App() {
         })
         .catch(fail);
 
-    if (!config.trashDays) {
+    if (!Number(config.trashDays)) {
       setDialog({
         kind: 'confirm-trash',
         label: rows.length === 1 ? title(rows[0].title) : String(rows.length),
@@ -405,11 +444,10 @@ export default function App() {
     }
   };
 
-  const onQuickCreate = (collection, value) =>
+  const onQuickCreate = (collection, value, id) =>
     api
-      .createDoc({ kind: 'article', title: value, parent: collection.id })
+      .createDoc({ kind: 'article', title: value, parent: collection.id, request_id: id })
       .then((result) => {
-        setFocus(result.id);
         // translators: %s - article title.
         createSuccessNotice(sprintf(__('Draft “%s” added.', '@@text_domain'), value), {
           type: 'snackbar',

@@ -20,6 +20,7 @@ function Dialog({
       title={heading}
       onRequestClose={onClose}
       className="docspress-manager-dialog"
+      focusOnMount="firstContentElement"
       size="medium"
     >
       <form
@@ -133,8 +134,6 @@ export function CreateDialog({ kind, parent, parentTitle, onClose, onDone }) {
         onChange={setName}
         placeholder={texts.placeholder}
         help={texts.help}
-        // eslint-disable-next-line jsx-a11y/no-autofocus
-        autoFocus
       />
     </Dialog>
   );
@@ -180,8 +179,6 @@ export function LinkDialog({ collection, item, onClose, onDone }) {
           value={label}
           onChange={setLabel}
           placeholder={__('For example: Changelog', '@@text_domain')}
-          // eslint-disable-next-line jsx-a11y/no-autofocus
-          autoFocus
         />
         <TextControl
           __next40pxDefaultSize

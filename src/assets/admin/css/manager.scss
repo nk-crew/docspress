@@ -586,7 +586,7 @@ body.toplevel_page_docspress {
     line-height: 1.5;
   }
 
-  &.is-start svg {
+  &.is-start > svg {
     margin-bottom: 16px;
     fill: $gray-600;
   }

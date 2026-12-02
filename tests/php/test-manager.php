@@ -155,6 +155,58 @@ docspress_test(
 );
 
 docspress_test(
+    'moving a row up or down inside its collection reorders it, and undo puts it back',
+    function () use ( $admin ) {
+        $product = docspress_doc( 'Reorder Product' );
+        $col     = docspress_doc( 'Reorder Col', $product );
+        $a       = docspress_doc( 'Ant', $col, 0 );
+        $b       = docspress_doc( 'Bee', $col, 1 );
+        $c       = docspress_doc( 'Cat', $col, 2 );
+
+        list( , $up ) = docspress_rest( 'POST', '/move', array( 'id' => $c, 'parent' => $col, 'before' => $b, 'from' => $col ), $admin );
+        docspress_same( array( 'Ant', 'Cat', 'Bee' ), docspress_rows( $product, $col, $admin ), 'Cat moved up one' );
+
+        docspress_rest( 'POST', '/move', $up['undo'], $admin );
+        docspress_same( array( 'Ant', 'Bee', 'Cat' ), docspress_rows( $product, $col, $admin ), 'undo puts Cat back last' );
+
+        docspress_rest( 'POST', '/move', array( 'id' => $a, 'parent' => $col, 'after' => $b, 'from' => $col ), $admin );
+        docspress_same( array( 'Bee', 'Ant', 'Cat' ), docspress_rows( $product, $col, $admin ), 'Ant moved down one' );
+    }
+);
+
+docspress_test(
+    'a shared article is never shown twice in one collection',
+    function () use ( $admin ) {
+        $p1      = docspress_doc( 'Twice One' );
+        $c1      = docspress_doc( 'Twice Home', $p1 );
+        $p2      = docspress_doc( 'Twice Two' );
+        $c2      = docspress_doc( 'Twice Other', $p2 );
+        $article = docspress_doc( 'Twice Shared', $c1 );
+        docspress_rest( 'POST', '/share', array( 'id' => $article ), $admin );
+        list( , $placed ) = docspress_rest( 'POST', '/items', array( 'kind' => 'shared', 'collection' => $c2, 'article' => $article ), $admin );
+
+        list( $status ) = docspress_rest( 'POST', '/move', array( 'id' => $article, 'parent' => $c2, 'from' => $c1 ), $admin );
+        docspress_same( 409, $status, 'the article cannot move where it is already placed' );
+        list( $status ) = docspress_rest( 'POST', '/move', array( 'id' => $placed['id'], 'parent' => $c1, 'from' => $c2 ), $admin );
+        docspress_same( 409, $status, 'the placement cannot move into the article\'s own collection' );
+        docspress_same( array( 'Twice Shared' ), docspress_rows( $p2, $c2, $admin ), 'one row in the other collection' );
+    }
+);
+
+docspress_test(
+    'a duplicated article keeps its password',
+    function () use ( $admin ) {
+        $product = docspress_doc( 'Copy Product' );
+        $col     = docspress_doc( 'Copy Col', $product );
+        $secret  = wp_insert_post( array( 'post_type' => 'docs', 'post_status' => 'publish', 'post_title' => 'Locked', 'post_parent' => $col, 'post_password' => 'synthetic-pass' ) );
+
+        list( , $copy ) = docspress_rest( 'POST', '/duplicate', array( 'id' => $secret ), $admin );
+        docspress_same( 'synthetic-pass', get_post_field( 'post_password', $copy['id'] ), 'password copied' );
+        docspress_same( array( 'Locked', 'Locked Copy' ), docspress_rows( $product, $col, $admin ), 'copy sits right after the original' );
+    }
+);
+
+docspress_test(
     'two people moving different articles at once both keep their change',
     function () use ( $admin ) {
         $editor  = docspress_user( 'editor' );

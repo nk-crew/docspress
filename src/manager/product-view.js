@@ -20,7 +20,7 @@ import {
   external,
   file,
   link as linkIcon,
-  moreVertical,
+  moreHorizontal,
   pencil,
   plus,
   seen,
@@ -28,6 +28,7 @@ import {
   trash,
 } from '@wordpress/icons';
 
+import { requestId } from './api';
 import { STATUS_LABELS, editLink, formatDate, host, title } from './utils';
 
 const rowTitle = (row) => title(row.title);
@@ -55,7 +56,7 @@ function RowMenu({ row, product, collection, onAction }) {
 
   return (
     <DropdownMenu
-      icon={moreVertical}
+      icon={moreHorizontal}
       // translators: %s - item title.
       label={sprintf(__('Actions for %s', '@@text_domain'), rowTitle(row))}
       toggleProps={{ size: 'small' }}
@@ -154,7 +155,7 @@ function CollectionMenu({ collection, product, data, onAction }) {
 
   return (
     <DropdownMenu
-      icon={moreVertical}
+      icon={moreHorizontal}
       // translators: %s - collection title.
       label={sprintf(__('Actions for collection %s', '@@text_domain'), title(collection.title))}
       toggleProps={{ size: 'small', className: 'docspress-manager-group__menu' }}
@@ -275,15 +276,17 @@ function AddMenu({ collection, onAction, onQuick }) {
 function QuickAdd({ collection, onCreate, onCancel }) {
   const [value, setValue] = useState('');
   const [busy, setBusy] = useState(false);
+  const request = useRef(requestId());
 
   const save = () => {
     if (!value.trim() || busy) {
       return;
     }
     setBusy(true);
-    onCreate(collection, value).then((ok) => {
+    onCreate(collection, value, request.current).then((ok) => {
       setBusy(false);
       if (ok) {
+        request.current = requestId();
         setValue('');
       }
     });
@@ -336,7 +339,7 @@ function ProductMenu({ product, tree, onAction }) {
 
   return (
     <DropdownMenu
-      icon={moreVertical}
+      icon={moreHorizontal}
       // translators: %s - product title.
       label={sprintf(__('Actions for product %s', '@@text_domain'), title(product.title))}
       popoverProps={{ placement: 'bottom-end' }}
@@ -427,7 +430,9 @@ export default function ProductView({
     }
 
     if (focus) {
-      const row = listRef.current.querySelector(`[data-row="${focus}"]`);
+      const row =
+        listRef.current.querySelector(`[data-row="${focus}"]`) ||
+        listRef.current.querySelector(`[data-article="${focus}"]`);
       if (row) {
         row.scrollIntoView({ block: 'center' });
         row.classList.add('is-flash');
@@ -453,8 +458,23 @@ export default function ProductView({
     (!q || rowTitle(row).toLowerCase().includes(q)) &&
     (status === 'all' || (row.type !== 'link' && row.status === status));
 
-  const allRows = data ? data.collections.flatMap((c) => c.items) : [];
-  const selected = allRows.filter((x) => checked.has(x.id));
+  const visibleRows = data ? data.collections.flatMap((c) => c.items.filter(matches)) : [];
+  const selected = visibleRows.filter((x) => checked.has(x.id));
+
+  // Escape in quick add returns focus to the collection's Add button.
+  const cancelQuick = (collectionId) => {
+    setQuick(null);
+    window.requestAnimationFrame(() => {
+      const add =
+        listRef.current &&
+        listRef.current.querySelector(
+          `#docspress-collection-${collectionId} .docspress-manager-group__add`
+        );
+      if (add) {
+        add.focus();
+      }
+    });
+  };
 
   const toggle = (id) => {
     const next = new Set(checked);
@@ -573,7 +593,8 @@ export default function ProductView({
     return (
       <tr
         key={row.id}
-        data-row={row.type === 'shared' ? row.article : row.id}
+        data-row={row.id}
+        data-article={row.article}
         className="docspress-manager-row"
         aria-selected={checked.has(row.id)}
         {...dragProps(row, collection)}
@@ -762,9 +783,11 @@ export default function ProductView({
                 <input
                   type="checkbox"
                   aria-label={__('Select all', '@@text_domain')}
-                  checked={allRows.length > 0 && selected.length === allRows.length}
+                  checked={visibleRows.length > 0 && selected.length === visibleRows.length}
                   onChange={(event) =>
-                    setChecked(event.target.checked ? new Set(allRows.map((x) => x.id)) : new Set())
+                    setChecked(
+                      event.target.checked ? new Set(visibleRows.map((x) => x.id)) : new Set()
+                    )
                   }
                 />
               </th>
@@ -820,7 +843,7 @@ export default function ProductView({
                   <QuickAdd
                     collection={collection}
                     onCreate={onQuickCreate}
-                    onCancel={() => setQuick(null)}
+                    onCancel={() => cancelQuick(collection.id)}
                   />
                 ) : null}
               </tbody>
