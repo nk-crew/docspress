@@ -384,3 +384,37 @@ docspress_test(
         }
     }
 );
+
+docspress_test(
+    'a write waits for the write before it, and takes over a lock left by a request that died',
+    function () use ( $admin ) {
+        global $wpdb;
+
+        $product    = docspress_doc( 'Wait Product' );
+        $collection = docspress_doc( 'Wait Collection', $product );
+        $a          = docspress_doc( 'Wait A', $collection, 1 );
+        $b          = docspress_doc( 'Wait B', $collection, 2 );
+        $lock       = DocsPress_REST_Manager::LOCK_OPTION;
+
+        // Another write holds the lock and finishes while this one waits.
+        $wpdb->insert( $wpdb->options, array( 'option_name' => $lock, 'option_value' => time() . ' other', 'autoload' => 'off' ) );
+        $finish = function ( $query ) use ( &$finish, $wpdb, $lock ) {
+            if ( false !== strpos( $query, 'SELECT option_value' ) && false !== strpos( $query, $lock ) ) {
+                remove_filter( 'query', $finish );
+                $wpdb->delete( $wpdb->options, array( 'option_name' => $lock ) );
+            }
+            return $query;
+        };
+        add_filter( 'query', $finish );
+        list( $status ) = docspress_rest( 'POST', '/move', array( 'id' => $b, 'parent' => $collection, 'before' => $a ), $admin );
+        remove_filter( 'query', $finish );
+        docspress_same( 200, $status, 'move after the other write finished' );
+        docspress_same( array( 'Wait B', 'Wait A' ), docspress_rows( $product, $collection, $admin ), 'move applied' );
+
+        $wpdb->insert( $wpdb->options, array( 'option_name' => $lock, 'option_value' => ( time() - 60 ) . ' dead', 'autoload' => 'off' ) );
+        list( $status ) = docspress_rest( 'POST', '/move', array( 'id' => $a, 'parent' => $collection, 'before' => $b ), $admin );
+        docspress_same( 200, $status, 'move after a dead request' );
+        docspress_same( array( 'Wait A', 'Wait B' ), docspress_rows( $product, $collection, $admin ), 'move applied' );
+        docspress_same( null, $wpdb->get_var( $wpdb->prepare( "SELECT option_value FROM {$wpdb->options} WHERE option_name = %s", $lock ) ), 'lock released' );
+    }
+);

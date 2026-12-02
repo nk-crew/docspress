@@ -12,6 +12,8 @@
 class DocsPress_REST_Manager {
     const ROUTE_NAMESPACE = 'docspress/v1';
 
+    const LOCK_OPTION = 'docspress_manager_lock';
+
     /**
      * Every docs post and collection item that is not trashed, by ID.
      *
@@ -187,7 +189,7 @@ class DocsPress_REST_Manager {
                 $route,
                 array(
                     'methods'             => $route_data[0],
-                    'callback'            => array( $this, $route_data[1] ),
+                    'callback'            => 'GET' === $route_data[0] ? array( $this, $route_data[1] ) : $this->one_at_a_time( array( $this, $route_data[1] ) ),
                     'permission_callback' => array( $this, 'can_manage' ),
                     'args'                => $route_data[2],
                 )
@@ -202,6 +204,83 @@ class DocsPress_REST_Manager {
      */
     public function can_manage() {
         return current_user_can( get_post_type_object( 'docs' )->cap->edit_posts );
+    }
+
+    /**
+     * Run a write while no other manager write runs, so a change that reads the order and writes
+     * it back never works from an order someone else is rewriting.
+     *
+     * @param callable $callback Route callback.
+     * @return Closure
+     */
+    private function one_at_a_time( $callback ) {
+        return function ( $request ) use ( $callback ) {
+            $lock = $this->lock();
+
+            if ( ! $lock ) {
+                return $this->error( 'docspress_conflict', __( 'Someone else is changing these docs right now. Try again in a moment.', '@@text_domain' ), 409 );
+            }
+
+            try {
+                return call_user_func( $callback, $request );
+            } finally {
+                $this->unlock( $lock );
+            }
+        };
+    }
+
+    /**
+     * Take the manager write lock, waiting up to 3 seconds for another write to finish.
+     *
+     * The lock is an options row, as WP_Upgrader::create_lock() does, because named locks
+     * (GET_LOCK) are MySQL-only and re-enter within one connection.
+     *
+     * @return string|false Lock value to release, or false when another write still holds it.
+     */
+    private function lock() {
+        global $wpdb;
+
+        $deadline = microtime( true ) + 3;
+
+        do {
+            $value = time() . ' ' . wp_generate_password( 12, false );
+
+            // phpcs:ignore WordPress.DB.DirectDatabaseQuery
+            if ( $wpdb->query( $wpdb->prepare( "INSERT IGNORE INTO {$wpdb->options} ( option_name, option_value, autoload ) VALUES ( %s, %s, 'off' )", self::LOCK_OPTION, $value ) ) ) {
+                return $value;
+            }
+
+            // phpcs:ignore WordPress.DB.DirectDatabaseQuery
+            $held = $wpdb->get_var( $wpdb->prepare( "SELECT option_value FROM {$wpdb->options} WHERE option_name = %s", self::LOCK_OPTION ) );
+
+            // A lock older than PHP's default time limit belongs to a request that died holding it.
+            if ( $held && (int) $held < time() - 30 ) {
+                $this->unlock( $held );
+                continue;
+            }
+
+            usleep( 50000 );
+        } while ( microtime( true ) < $deadline );
+
+        return false;
+    }
+
+    /**
+     * Release the manager write lock if it still holds this value.
+     *
+     * @param string $value Lock value returned by lock().
+     */
+    private function unlock( $value ) {
+        global $wpdb;
+
+        // phpcs:ignore WordPress.DB.DirectDatabaseQuery
+        $wpdb->delete(
+            $wpdb->options,
+            array(
+                'option_name'  => self::LOCK_OPTION,
+                'option_value' => $value,
+            )
+        );
     }
 
     /**
