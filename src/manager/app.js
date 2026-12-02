@@ -634,12 +634,10 @@ export default function App() {
               return;
             }
             setDialog(null);
-            refresh();
-            if (dialog.type === 'product') {
-              select(result.id);
-            } else {
-              setScrollTo({ id: result.id });
-            }
+            // Open the new product only once the tree holds it, or the view falls back to the first product.
+            refresh().then(() =>
+              dialog.type === 'product' ? select(result.id) : setScrollTo({ id: result.id })
+            );
           }}
         />
       ) : null}
