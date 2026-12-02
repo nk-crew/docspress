@@ -475,18 +475,18 @@ class DocsPress_REST_Manager {
     }
 
     /**
-     * Whether a collection already shows a shared article, as its own article or a placement.
+     * Whether a collection already shows a shared article anywhere in it, as an article or a placement.
      *
      * @param int $collection Collection ID.
      * @param int $article    Shared article ID.
      * @return bool
      */
     private function shows_article( $collection, $article ) {
-        if ( ! $article ) {
+        if ( ! $collection || ! $article ) {
             return false;
         }
 
-        foreach ( $this->children_of( $collection, false ) as $child ) {
+        foreach ( $this->descendants( $collection ) as $child ) {
             if ( $this->shown_article( $child ) === $article ) {
                 return true;
             }
@@ -1050,8 +1050,13 @@ class DocsPress_REST_Manager {
             return $this->forbidden();
         }
 
-        if ( $parent !== $current && $this->shows_article( $parent, $this->shown_article( $id ) ) ) {
-            return $this->error( 'docspress_already_here', __( 'This shared article is already in that collection.', '@@text_domain' ), 409 );
+        $target = $this->collection_of( $parent );
+        if ( $target && $target !== $this->collection_of( $id ) ) {
+            foreach ( array_merge( array( $id ), $this->descendants( $id ) ) as $moving ) {
+                if ( $this->shows_article( $target, $this->shown_article( $moving ) ) ) {
+                    return $this->error( 'docspress_already_here', __( 'This shared article is already in that collection.', '@@text_domain' ), 409 );
+                }
+            }
         }
 
         $old_order = $this->children_of( $current, false );
@@ -1211,20 +1216,24 @@ class DocsPress_REST_Manager {
     public function restore( $request ) {
         $ids = array_map( 'intval', $request['ids'] );
 
-        foreach ( $ids as $id ) {
-            $post = get_post( $id );
+        $can_publish = current_user_can( get_post_type_object( 'docs' )->cap->publish_posts );
 
-            if ( ! $post || ! in_array( $post->post_type, array( 'docs', DocsPress_Collection_Items::POST_TYPE ), true ) || ! current_user_can( 'delete_post', $id ) ) {
+        foreach ( $ids as $id ) {
+            $post     = get_post( $id );
+            $previous = get_post_meta( $id, '_wp_trash_meta_status', true );
+
+            if (
+                ! $post ||
+                ! in_array( $post->post_type, array( 'docs', DocsPress_Collection_Items::POST_TYPE ), true ) ||
+                ! current_user_can( 'delete_post', $id ) ||
+                // Only someone who could publish it may bring back a published, private or scheduled doc.
+                ( 'docs' === $post->post_type && ! $can_publish && in_array( $previous, array( 'publish', 'private', 'future' ), true ) )
+            ) {
                 return $this->forbidden();
             }
         }
 
-        $can_publish = current_user_can( get_post_type_object( 'docs' )->cap->publish_posts );
-        $status      = function ( $new_status, $post_id, $previous_status ) use ( $can_publish ) {
-            return $can_publish || ! in_array( $previous_status, array( 'publish', 'private', 'future' ), true ) ? $previous_status : 'pending';
-        };
-
-        add_filter( 'wp_untrash_post_status', $status, 10, 3 );
+        add_filter( 'wp_untrash_post_status', 'wp_untrash_post_set_previous_status', 10, 3 );
 
         $restored = array();
         foreach ( $ids as $id ) {
@@ -1233,7 +1242,7 @@ class DocsPress_REST_Manager {
             }
         }
 
-        remove_filter( 'wp_untrash_post_status', $status, 10 );
+        remove_filter( 'wp_untrash_post_status', 'wp_untrash_post_set_previous_status', 10 );
 
         return rest_ensure_response( array( 'ids' => $restored ) );
     }

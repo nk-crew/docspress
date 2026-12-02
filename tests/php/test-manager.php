@@ -190,6 +190,16 @@ docspress_test(
         list( $status ) = docspress_rest( 'POST', '/move', array( 'id' => $placed['id'], 'parent' => $c1, 'from' => $c2 ), $admin );
         docspress_same( 409, $status, 'the placement cannot move into the article\'s own collection' );
         docspress_same( array( 'Twice Shared' ), docspress_rows( $p2, $c2, $admin ), 'one row in the other collection' );
+
+        // Nested 2.x rows count too: a parent article in Twice Other with the shared article placed beside it.
+        $nested_parent  = docspress_doc( 'Twice Parent', $c2 );
+        list( $status ) = docspress_rest( 'POST', '/move', array( 'id' => $article, 'parent' => $nested_parent, 'from' => $c1 ), $admin );
+        docspress_same( 409, $status, 'the article cannot go under an article in a collection that shows it' );
+
+        $holder = docspress_doc( 'Twice Holder', $c1 );
+        docspress_rest( 'POST', '/move', array( 'id' => $article, 'parent' => $holder, 'from' => $c1 ), $admin );
+        list( $status ) = docspress_rest( 'POST', '/move', array( 'id' => $holder, 'parent' => $c2, 'from' => $c1 ), $admin );
+        docspress_same( 409, $status, 'an article holding the shared article cannot move where it is placed' );
     }
 );
 
@@ -266,6 +276,26 @@ docspress_test(
         docspress_same( 'publish', get_post_status( $live ), 'published comes back published' );
         docspress_same( 'publish', get_post_status( $link['id'] ), 'link comes back' );
         docspress_same( $url, get_permalink( $live ), 'URL comes back' );
+    }
+);
+
+docspress_test(
+    'only a user who can publish brings back a published doc',
+    function () use ( $admin ) {
+        $product = docspress_doc( 'Restore Product' );
+        $col     = docspress_doc( 'Restore Col', $product );
+        $live    = docspress_doc( 'Restore Live', $col );
+        list( , $trashed ) = docspress_rest( 'POST', '/trash', array( 'ids' => array( $live ) ), $admin );
+
+        $role = get_role( 'editor' );
+        $role->remove_cap( 'publish_docs' );
+        list( $status ) = docspress_rest( 'POST', '/restore', array( 'ids' => $trashed['ids'] ), docspress_user( 'editor' ) );
+        $role->add_cap( 'publish_docs' );
+        docspress_same( 403, $status, 'a non-publisher cannot restore it' );
+        docspress_same( 'trash', get_post_status( $live ), 'it stays in the trash' );
+
+        docspress_rest( 'POST', '/restore', array( 'ids' => $trashed['ids'] ), docspress_user( 'editor' ) );
+        docspress_same( 'publish', get_post_status( $live ), 'a publisher restores it as published' );
     }
 );
 

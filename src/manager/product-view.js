@@ -300,7 +300,11 @@ function QuickAdd({ collection, onCreate, onCancel }) {
           <input
             className="components-text-control__input docspress-manager-quick__input"
             value={value}
-            onChange={(event) => setValue(event.target.value)}
+            onChange={(event) => {
+              // A new title is a new request; only a repeat of the same title reuses the ID.
+              request.current = requestId();
+              setValue(event.target.value);
+            }}
             onKeyDown={(event) => {
               if (event.key === 'Enter') {
                 event.preventDefault();
@@ -410,6 +414,7 @@ export default function ProductView({
   onQuickCreate,
   onMove,
   onDragChange,
+  onTargetDone,
 }) {
   const [search, setSearch] = useState('');
   const [status, setStatus] = useState('all');
@@ -424,8 +429,9 @@ export default function ProductView({
     setSearch('');
   }, [product.id]);
 
+  // A focus or scroll target applies once, to the first data that holds it; refreshes do not replay it.
   useEffect(() => {
-    if (!data || !listRef.current) {
+    if (!data || !listRef.current || (!focus && !scrollTo)) {
       return;
     }
 
@@ -451,7 +457,8 @@ export default function ProductView({
         }
       }
     }
-  }, [data, focus, scrollTo]);
+    onTargetDone();
+  }, [data, focus, scrollTo, onTargetDone]);
 
   const q = search.trim().toLowerCase();
   const matches = (row) =>

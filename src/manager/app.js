@@ -30,6 +30,9 @@ import {
   writeLocation,
 } from './utils';
 
+// One undo notice at a time: a newer one replaces the older, and Ctrl+Z works while it shows.
+const UNDO_NOTICE = 'docspress-manager-undo';
+
 function TitleDialog({ row, onClose, onDone }) {
   const [value, setValue] = useState(row.title_in_here || '');
   const [busy, setBusy] = useState(false);
@@ -92,6 +95,7 @@ export default function App() {
   const viewRef = useRef(view);
   viewRef.current = view;
   const lastUndo = useRef(null);
+  const undoVisible = useRef(false);
 
   const { createSuccessNotice, createErrorNotice, removeNotice } = useDispatch(noticesStore);
   const snackbars = useSelect(
@@ -101,6 +105,7 @@ export default function App() {
         .filter((n) => n.type === 'snackbar'),
     []
   );
+  undoVisible.current = snackbars.some((n) => n.id === UNDO_NOTICE);
 
   const loadView = useCallback((target) => {
     if (target === 'shared') {
@@ -172,7 +177,8 @@ export default function App() {
         !event.shiftKey &&
         event.key.toLowerCase() === 'z' &&
         !field &&
-        lastUndo.current
+        lastUndo.current &&
+        undoVisible.current
       ) {
         event.preventDefault();
         lastUndo.current();
@@ -188,6 +194,11 @@ export default function App() {
     window.addEventListener('focus', onFocus);
     return () => window.removeEventListener('focus', onFocus);
   }, [refresh]);
+
+  const clearTarget = useCallback(() => {
+    setFocus(null);
+    setScrollTo(null);
+  }, []);
 
   const select = (next) => {
     setFocus(null);
@@ -225,6 +236,7 @@ export default function App() {
   const undoable = (message, undo, doneMessage) => {
     const run = () => {
       lastUndo.current = null;
+      removeNotice(UNDO_NOTICE);
       return undo()
         .then(() => {
           createSuccessNotice(doneMessage, { type: 'snackbar' });
@@ -234,6 +246,7 @@ export default function App() {
     };
     lastUndo.current = run;
     createSuccessNotice(message, {
+      id: UNDO_NOTICE,
       type: 'snackbar',
       actions: [{ label: __('Undo', '@@text_domain'), onClick: run }],
     });
@@ -291,7 +304,20 @@ export default function App() {
       })
       .catch((error) => {
         if (undos.length) {
-          refresh();
+          undoable(
+            // translators: %d - number of moved items.
+            sprintf(
+              _n(
+                'Moved %d item before an error.',
+                'Moved %d items before an error.',
+                undos.length,
+                '@@text_domain'
+              ),
+              undos.length
+            ),
+            () => undos.reduce((p, undo) => p.then(() => api.move(undo)), Promise.resolve()),
+            __('Move undone.', '@@text_domain')
+          );
         }
         return fail(error);
       });
@@ -317,18 +343,19 @@ export default function App() {
           setDialog(null);
           const label =
             rows.length === 1
-              ? title(rows[0].title)
+              ? // translators: %s - item title.
+                sprintf(__('“%s”', '@@text_domain'), title(rows[0].title))
               : // translators: %d - number of items.
                 sprintf(_n('%d item', '%d items', rows.length, '@@text_domain'), rows.length);
           if (result.permanent) {
-            // translators: %s - item title.
-            createSuccessNotice(sprintf(__('Deleted “%s”.', '@@text_domain'), label), {
+            // translators: %s - item title in quotes, or a number of items.
+            createSuccessNotice(sprintf(__('Deleted %s.', '@@text_domain'), label), {
               type: 'snackbar',
             });
           } else {
             undoable(
-              // translators: %s - item title.
-              sprintf(__('“%s” moved to trash.', '@@text_domain'), label),
+              // translators: %s - item title in quotes, or a number of items.
+              sprintf(__('%s moved to trash.', '@@text_domain'), label),
               () => api.restore(result.ids),
               __('Restored.', '@@text_domain')
             );
@@ -565,6 +592,7 @@ export default function App() {
               onQuickCreate={onQuickCreate}
               onMove={onDrop}
               onDragChange={setDragging}
+              onTargetDone={clearTarget}
             />
           ) : null}
         </div>
