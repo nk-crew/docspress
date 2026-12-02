@@ -350,3 +350,37 @@ docspress_test(
         docspress_same( $small, $large, 'queries for 20 and 200 articles' );
     }
 );
+
+docspress_test(
+    'two moves in one collection at the same moment both land, or the second is refused',
+    function () use ( $admin ) {
+        $product    = docspress_doc( 'Race Product' );
+        $collection = docspress_doc( 'Race Collection', $product );
+        $a          = docspress_doc( 'Race A', $collection, 1 );
+        $b          = docspress_doc( 'Race B', $collection, 2 );
+        $c          = docspress_doc( 'Race C', $collection, 3 );
+        $d          = docspress_doc( 'Race D', $collection, 4 );
+
+        // While the first move saves, a second editor moves C after A in the same collection.
+        $second = null;
+        $race   = function () use ( &$second, &$race, $admin, $collection, $a, $c ) {
+            remove_action( 'pre_post_update', $race );
+            $second = docspress_rest( 'POST', '/move', array( 'id' => $c, 'parent' => $collection, 'after' => $a, 'from' => $collection ), $admin );
+            wp_set_current_user( $admin );
+        };
+        add_action( 'pre_post_update', $race );
+
+        list( $status ) = docspress_rest( 'POST', '/move', array( 'id' => $d, 'parent' => $collection, 'before' => $a, 'from' => $collection ), $admin );
+        remove_action( 'pre_post_update', $race );
+
+        docspress_same( 200, $status, 'first move' );
+        docspress_assert( null !== $second, 'the second move ran while the first was saving' );
+
+        if ( 409 === $second[0] ) {
+            docspress_same( 'docspress_conflict', $second[1]['code'], 'refused second move uses the conflict response' );
+            docspress_same( array( 'Race D', 'Race A', 'Race B', 'Race C' ), docspress_rows( $product, $collection, $admin ), 'first move kept' );
+        } else {
+            docspress_same( array( 'Race D', 'Race A', 'Race C', 'Race B' ), docspress_rows( $product, $collection, $admin ), 'both moves kept' );
+        }
+    }
+);
