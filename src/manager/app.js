@@ -284,23 +284,38 @@ export default function App() {
 
     return chain
       .then(() => {
-        setFocus(rows.length === 1 ? rows[0].id : null);
+        if (target.onDone) {
+          target.onDone();
+        }
         const label =
           rows.length === 1
             ? // translators: %s - item title.
               sprintf(__('“%s”', '@@text_domain'), title(rows[0].title))
             : // translators: %d - number of items.
               sprintf(_n('%d item', '%d items', rows.length, '@@text_domain'), rows.length);
+        const message = target.where
+          ? // translators: 1 - moved item, 2 - destination.
+            sprintf(__('Moved %1$s to %2$s.', '@@text_domain'), label, target.where)
+          : // translators: %s - moved item.
+            sprintf(__('Moved %s.', '@@text_domain'), label);
         undoable(
-          target.where
-            ? // translators: 1 - moved item, 2 - destination.
-              sprintf(__('Moved %1$s to %2$s.', '@@text_domain'), label, target.where)
-            : // translators: %s - moved item.
-              sprintf(__('Moved %s.', '@@text_domain'), label),
+          target.skipped
+            ? `${message} ${sprintf(
+                // translators: %d - number of shared articles and links left in place.
+                _n(
+                  '%d shared article or link stays where it is: add it to the other product from its menu or from Shared articles.',
+                  '%d shared articles or links stay where they are: add them to the other product from their menus or from Shared articles.',
+                  target.skipped,
+                  '@@text_domain'
+                ),
+                target.skipped
+              )}`
+            : message,
           () => undos.reduce((p, undo) => p.then(() => api.move(undo)), Promise.resolve()),
           __('Move undone.', '@@text_domain')
         );
-        return refresh();
+        // Focus the moved row once the list shows it in its new place.
+        return refresh().then(() => setFocus(rows.length === 1 ? rows[0].id : null));
       })
       .catch((error) => {
         if (undos.length) {
@@ -412,9 +427,18 @@ export default function App() {
       case 'add-to-product':
         setDialog({ kind: 'add-to-product', article: args.article });
         break;
-      case 'move-dialog':
-        setDialog({ kind: 'move', rows: rows || [row] });
+      case 'move-dialog': {
+        // Shared articles placed here and links are added to other products, not moved there.
+        const all = rows || [row];
+        const movable = all.filter((x) => x.type === 'article');
+        setDialog({
+          kind: 'move',
+          rows: movable,
+          skipped: all.length - movable.length,
+          onDone: args.onDone,
+        });
         break;
+      }
       case 'export':
         setDialog({ kind: 'export', product });
         break;
@@ -668,7 +692,13 @@ export default function App() {
           onClose={closeDialog}
           onMove={(dest, position) => {
             setDialog(null);
-            moveRows(dialog.rows, { parent: dest, anchor: { position }, where: place(dest) });
+            moveRows(dialog.rows, {
+              parent: dest,
+              anchor: { position },
+              where: place(dest),
+              skipped: dialog.skipped,
+              onDone: dialog.onDone,
+            });
           }}
         />
       ) : null}

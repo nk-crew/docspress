@@ -277,6 +277,7 @@ function QuickAdd({ collection, onCreate, onCancel }) {
   const [value, setValue] = useState('');
   const [busy, setBusy] = useState(false);
   const request = useRef(requestId());
+  const input = useRef();
 
   const save = () => {
     if (!value.trim() || busy) {
@@ -288,6 +289,10 @@ function QuickAdd({ collection, onCreate, onCancel }) {
       if (ok) {
         request.current = requestId();
         setValue('');
+        // The new row lands above the field; keep the field in view for the next title.
+        window.requestAnimationFrame(
+          () => input.current && input.current.scrollIntoView({ block: 'nearest' })
+        );
       }
     });
   };
@@ -298,6 +303,7 @@ function QuickAdd({ collection, onCreate, onCancel }) {
       <td colSpan={3}>
         <div className="docspress-manager-quick__row">
           <input
+            ref={input}
             className="components-text-control__input docspress-manager-quick__input"
             value={value}
             onChange={(event) => {
@@ -735,7 +741,7 @@ export default function ProductView({
             disabled={!selected.some((x) => x.type === 'article')}
             accessibleWhenDisabled
             onClick={() =>
-              onAction('move-dialog', { rows: selected.filter((x) => x.type === 'article') })
+              onAction('move-dialog', { rows: selected, onDone: () => setChecked(new Set()) })
             }
           >
             {__('Move to…', '@@text_domain')}
