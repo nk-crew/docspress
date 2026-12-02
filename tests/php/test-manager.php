@@ -418,3 +418,33 @@ docspress_test(
         docspress_same( null, $wpdb->get_var( $wpdb->prepare( "SELECT option_value FROM {$wpdb->options} WHERE option_name = %s", $lock ) ), 'lock released' );
     }
 );
+
+docspress_test(
+    'a long write renews its lock with every post it saves',
+    function () use ( $admin ) {
+        global $wpdb;
+
+        $product    = docspress_doc( 'Renew Product' );
+        $collection = docspress_doc( 'Renew Collection', $product );
+        docspress_doc( 'Renew A', $collection, 1 );
+        docspress_doc( 'Renew B', $collection, 2 );
+        $lock = DocsPress_REST_Manager::LOCK_OPTION;
+
+        // After the first copy, the lock looks a minute old; the next copy must renew it.
+        $seen  = array();
+        $watch = function () use ( &$seen, $wpdb, $lock ) {
+            $value = $wpdb->get_var( $wpdb->prepare( "SELECT option_value FROM {$wpdb->options} WHERE option_name = %s", $lock ) );
+            if ( ! $seen ) {
+                $wpdb->update( $wpdb->options, array( 'option_value' => preg_replace( '/^\d+/', (string) ( time() - 60 ), $value ) ), array( 'option_name' => $lock ) );
+            }
+            $seen[] = (int) $value;
+        };
+        add_action( 'wp_insert_post', $watch );
+        list( $status ) = docspress_rest( 'POST', '/duplicate', array( 'id' => $collection ), $admin );
+        remove_action( 'wp_insert_post', $watch );
+
+        docspress_same( 200, $status, 'duplicate' );
+        docspress_assert( count( $seen ) > 1, 'the copy saved more than one post' );
+        docspress_assert( $seen[1] >= time() - 5, 'the lock was renewed after it looked a minute old' );
+    }
+);

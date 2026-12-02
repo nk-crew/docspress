@@ -215,16 +215,26 @@ class DocsPress_REST_Manager {
      */
     private function one_at_a_time( $callback ) {
         return function ( $request ) use ( $callback ) {
-            $lock = $this->lock();
+            global $wpdb;
 
-            if ( ! $lock ) {
+            $token = $this->lock();
+
+            if ( ! $token ) {
                 return $this->error( 'docspress_conflict', __( 'Someone else is changing these docs right now. Try again in a moment.', '@@text_domain' ), 409 );
             }
+
+            // Every post the write saves renews the lock, so a long duplicate or trash is never taken for dead.
+            $renew = function () use ( $wpdb, $token ) {
+                // phpcs:ignore WordPress.DB.DirectDatabaseQuery
+                $wpdb->query( $wpdb->prepare( "UPDATE {$wpdb->options} SET option_value = %s WHERE option_name = %s AND option_value LIKE %s", time() . ' ' . $token, self::LOCK_OPTION, '% ' . $token ) );
+            };
+            add_action( 'clean_post_cache', $renew );
 
             try {
                 return call_user_func( $callback, $request );
             } finally {
-                $this->unlock( $lock );
+                remove_action( 'clean_post_cache', $renew );
+                $this->unlock( '% ' . $token );
             }
         };
     }
@@ -233,27 +243,27 @@ class DocsPress_REST_Manager {
      * Take the manager write lock, waiting up to 3 seconds for another write to finish.
      *
      * The lock is an options row, as WP_Upgrader::create_lock() does, because named locks
-     * (GET_LOCK) are MySQL-only and re-enter within one connection.
+     * (GET_LOCK) are MySQL-only and re-enter within one connection. Its value is the time it was
+     * last renewed and the holder's token.
      *
-     * @return string|false Lock value to release, or false when another write still holds it.
+     * @return string|false Holder token, or false when another write still holds the lock.
      */
     private function lock() {
         global $wpdb;
 
+        $token    = wp_generate_password( 12, false );
         $deadline = microtime( true ) + 3;
 
         do {
-            $value = time() . ' ' . wp_generate_password( 12, false );
-
             // phpcs:ignore WordPress.DB.DirectDatabaseQuery
-            if ( $wpdb->query( $wpdb->prepare( "INSERT IGNORE INTO {$wpdb->options} ( option_name, option_value, autoload ) VALUES ( %s, %s, 'off' )", self::LOCK_OPTION, $value ) ) ) {
-                return $value;
+            if ( $wpdb->query( $wpdb->prepare( "INSERT IGNORE INTO {$wpdb->options} ( option_name, option_value, autoload ) VALUES ( %s, %s, 'off' )", self::LOCK_OPTION, time() . ' ' . $token ) ) ) {
+                return $token;
             }
 
             // phpcs:ignore WordPress.DB.DirectDatabaseQuery
             $held = $wpdb->get_var( $wpdb->prepare( "SELECT option_value FROM {$wpdb->options} WHERE option_name = %s", self::LOCK_OPTION ) );
 
-            // A lock older than PHP's default time limit belongs to a request that died holding it.
+            // A lock not renewed for longer than PHP's default time limit belongs to a request that died holding it.
             if ( $held && (int) $held < time() - 30 ) {
                 $this->unlock( $held );
                 continue;
@@ -266,21 +276,15 @@ class DocsPress_REST_Manager {
     }
 
     /**
-     * Release the manager write lock if it still holds this value.
+     * Delete the manager write lock if its value matches.
      *
-     * @param string $value Lock value returned by lock().
+     * @param string $value LIKE pattern of the value to delete.
      */
     private function unlock( $value ) {
         global $wpdb;
 
         // phpcs:ignore WordPress.DB.DirectDatabaseQuery
-        $wpdb->delete(
-            $wpdb->options,
-            array(
-                'option_name'  => self::LOCK_OPTION,
-                'option_value' => $value,
-            )
-        );
+        $wpdb->query( $wpdb->prepare( "DELETE FROM {$wpdb->options} WHERE option_name = %s AND option_value LIKE %s", self::LOCK_OPTION, $value ) );
     }
 
     /**
