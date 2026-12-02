@@ -2,7 +2,7 @@
 
 * Contributors: nko
 * Tags: documentation, document, help, knowledge base, export
-* Requires at least: 6.2.0
+* Requires at least: 6.9
 * Tested up to: 7.2
 * Requires PHP: 8.3
 * Stable tag: @@plugin_version

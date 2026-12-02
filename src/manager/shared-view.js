@@ -1,0 +1,172 @@
+import { __ } from '@wordpress/i18n';
+import { useMemo, useState } from '@wordpress/element';
+import { Button } from '@wordpress/components';
+
+import { DataViews, filterSortAndPaginate } from '@wordpress/dataviews';
+import { pencil, plus, trash } from '@wordpress/icons';
+
+import { STATUS_LABELS, editLink, formatDate, title } from './utils';
+
+const DEFAULT_VIEW = {
+  type: 'table',
+  search: '',
+  page: 1,
+  perPage: 50,
+  sort: { field: 'title', direction: 'asc' },
+  titleField: 'title',
+  fields: ['places', 'modified'],
+  layout: {},
+};
+
+export default function SharedView({ list, onAction, onSelectPlace }) {
+  const [view, setView] = useState(DEFAULT_VIEW);
+
+  const fields = useMemo(
+    () => [
+      {
+        id: 'title',
+        label: __('Title', '@@text_domain'),
+        enableGlobalSearch: true,
+        enableHiding: false,
+        getValue: ({ item }) => title(item.title),
+        render: ({ item }) => (
+          <span className="docspress-manager-shared__title">
+            {item.caps.edit ? (
+              <a href={editLink(item.edit_link, 'shared')}>{title(item.title)}</a>
+            ) : (
+              title(item.title)
+            )}
+            {STATUS_LABELS[item.status] ? (
+              <span className="docspress-manager-badge">{STATUS_LABELS[item.status]}</span>
+            ) : null}
+          </span>
+        ),
+      },
+      {
+        id: 'places',
+        label: __('Where shown', '@@text_domain'),
+        enableSorting: false,
+        getValue: ({ item }) =>
+          item.places
+            .map((p) => `${title(p.product.title)} › ${title(p.collection.title)}`)
+            .join(', '),
+        render: ({ item }) =>
+          item.places.length ? (
+            <ul className="docspress-manager-places">
+              {item.places.map((p) => (
+                <li key={`${p.collection.id}-${p.item}`}>
+                  <Button variant="link" onClick={() => onSelectPlace(p.product.id, p.item)}>
+                    {title(p.product.title)}
+                  </Button>
+                  <span className="docspress-manager-muted"> › {title(p.collection.title)}</span>
+                </li>
+              ))}
+            </ul>
+          ) : (
+            <span className="docspress-manager-muted">
+              {__('Not in any product yet', '@@text_domain')}
+            </span>
+          ),
+      },
+      {
+        id: 'modified',
+        label: __('Updated', '@@text_domain'),
+        type: 'datetime',
+        getValue: ({ item }) => item.modified,
+        render: ({ item }) => formatDate(item.modified),
+      },
+    ],
+    [onSelectPlace]
+  );
+
+  const actions = useMemo(
+    () => [
+      {
+        id: 'edit',
+        label: __('Edit', '@@text_domain'),
+        icon: pencil,
+        isEligible: (item) => item.caps.edit,
+        callback: ([item]) => {
+          window.location.href = editLink(item.edit_link, 'shared');
+        },
+      },
+      {
+        id: 'add-to-product',
+        label: __('Add to a product…', '@@text_domain'),
+        icon: plus,
+        callback: ([item]) => onAction('add-to-product', { article: item }),
+      },
+      {
+        id: 'trash',
+        label: __('Move to trash', '@@text_domain'),
+        icon: trash,
+        isDestructive: true,
+        isEligible: (item) => item.caps.delete,
+        callback: ([item]) => onAction('trash', { row: item }),
+      },
+    ],
+    [onAction]
+  );
+
+  const { data, paginationInfo } = useMemo(
+    () => filterSortAndPaginate(list, view, fields),
+    [list, view, fields]
+  );
+
+  return (
+    <div className="docspress-manager-list">
+      <div className="docspress-manager-list__head">
+        <div className="docspress-manager-list__title">
+          <h2>{__('Shared articles', '@@text_domain')}</h2>
+          <p>
+            {__(
+              'Written once, listed in the sidebar of every product that needs them. Edit one and every product shows the change.',
+              '@@text_domain'
+            )}
+          </p>
+        </div>
+        <div className="docspress-manager-list__actions">
+          <Button
+            __next40pxDefaultSize
+            variant="primary"
+            icon={plus}
+            onClick={() => onAction('new-shared')}
+          >
+            {__('New shared article', '@@text_domain')}
+          </Button>
+        </div>
+      </div>
+      {list.length ? (
+        <DataViews
+          data={data}
+          fields={fields}
+          view={view}
+          onChangeView={setView}
+          actions={actions}
+          paginationInfo={paginationInfo}
+          getItemId={(item) => String(item.id)}
+          defaultLayouts={{ table: {} }}
+          searchLabel={__('Search shared articles', '@@text_domain')}
+        />
+      ) : (
+        <div className="docspress-manager-empty">
+          <h3>{__('No shared articles yet', '@@text_domain')}</h3>
+          <p>
+            {__(
+              'Write an answer that several products share, such as Licenses or Refunds, once, then add it to each product.',
+              '@@text_domain'
+            )}
+          </p>
+          <Button
+            __next40pxDefaultSize
+            variant="primary"
+            icon={plus}
+            onClick={() => onAction('new-shared')}
+          >
+            {__('New shared article', '@@text_domain')}
+          </Button>
+        </div>
+      )}
+    </div>
+  );
+}

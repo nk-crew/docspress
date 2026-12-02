@@ -17,6 +17,7 @@
     "js-lint-fix": "eslint --ext .js --fix src/",
     "lint": "npm run php-lint && npm run css-lint && npm run js-lint",
     "lint-fix": "npm run php-lint-fix && npm run css-lint-fix && npm run js-lint-fix",
+    "test:php": "bash tests/php/run.sh",
     "make-pot": "composer wp -- i18n make-pot ./src ./src/languages/docspress.pot --skip-audit --exclude=vendor,vendors,node_modules --headers='{\"Last-Translator\":\"nK\",\"Report-Msgid-Bugs-To\":\"https://github.com/nk-o/docspress/issues\"}'",
     "make-json": "po2json ./src/languages/docspress.pot ./src/languages/docspress.json --format=jed1.x --pretty --domain=@@text_domain",
     "update:packages": "npm i -g npm-check-updates && npm-check-updates -u && npm install",
@@ -30,6 +31,7 @@
     "@babel/preset-env": "^7.29.2",
     "@babel/register": "^7.28.6",
     "@svgr/webpack": "^8.1.0",
+    "@wordpress/dependency-extraction-webpack-plugin": "6.36.0",
     "base64-inline-loader": "^2.0.1",
     "browserslist-config-nk": "^1.1.1",
     "eslint-config-nk": "^1.2.0",
@@ -46,10 +48,10 @@
     "wpeg": "^2.0.0"
   },
   "dependencies": {
+    "@wordpress/dataviews": "10.1.6",
+    "@wordpress/icons": "11.0.1",
     "anchor-js": "^5.0.0",
-    "ivent": "^0.2.0",
-    "sweetalert2": "^11.26.24",
-    "vue": "^3.5.33"
+    "ivent": "^0.2.0"
   },
   "overrides": {
     "nomnom": {

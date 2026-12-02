@@ -34,6 +34,8 @@ class DocsPress_Admin {
      */
     public function init_actions() {
         add_action( 'admin_enqueue_scripts', array( $this, 'admin_scripts' ) );
+        add_action( 'load-post.php', array( $this, 'remember_manager_branch' ) );
+        add_action( 'load-edit.php', array( $this, 'return_to_manager' ) );
 
         add_action( 'admin_menu', array( $this, 'admin_menu' ) );
         add_filter( 'parent_file', array( $this, 'menu_highlight' ) );
@@ -52,7 +54,7 @@ class DocsPress_Admin {
     }
 
     /**
-     * Load admin scripts and styles
+     * Load the manager app.
      *
      * @param string $hook - hook name.
      */
@@ -61,52 +63,107 @@ class DocsPress_Admin {
             return;
         }
 
-        wp_enqueue_script( 'docspress-vue', docspress()->plugin_url . 'assets/vendor/vue/dist/vue.global.prod.js', array(), '3.5.33', true );
-        wp_enqueue_script( 'docspress-sweetalert', docspress()->plugin_url . 'assets/vendor/sweetalert2/dist/sweetalert2.min.js', array( 'jquery' ), '11.26.24', true );
-        wp_enqueue_style( 'docspress-sweetalert', docspress()->plugin_url . 'assets/vendor/sweetalert2/dist/sweetalert2.min.css', array(), '11.26.24' );
+        $asset = include docspress()->plugin_path . 'assets/admin/js/manager.asset.min.php';
 
-        // wp_trash_post() deletes permanently when trash is disabled.
-        $delete_permanently = ! EMPTY_TRASH_DAYS;
-
-        wp_enqueue_script( 'docspress-admin', docspress()->plugin_url . 'assets/admin/js/script.min.js', array( 'jquery', 'jquery-ui-sortable', 'wp-util', 'docspress-vue', 'docspress-sweetalert' ), '@@plugin_version', true );
+        wp_enqueue_script( 'docspress-manager', docspress()->plugin_url . 'assets/admin/js/manager.min.js', $asset['dependencies'], $asset['version'], true );
+        wp_set_script_translations( 'docspress-manager', '@@text_domain', docspress()->plugin_path . 'languages' );
         wp_localize_script(
-            'docspress-admin',
-            'docspress_admin_vars',
+            'docspress-manager',
+            'docspressManager',
             array(
-                'nonce'    => wp_create_nonce( 'docspress-admin-nonce' ),
-                'editurl'  => admin_url( 'post.php?action=edit&post=' ),
-                'viewurl'  => home_url( '/?p=' ),
-                '__'       => array(
-                    'enter_doc_title'           => __( 'Enter doc title', '@@text_domain' ),
-                    'enter_section_title'       => __( 'Enter section title', '@@text_domain' ),
-                    // translators: %s - copy.
-                    'clone_default_title'       => __( '%s Copy', '@@text_domain' ),
-                    'remove_doc_title'          => __( 'Are you sure?', '@@text_domain' ),
-                    'remove_doc_text'           => $delete_permanently ? __( 'Are you sure to permanently delete the entire documentation? Sections and articles inside this doc will be permanently deleted too!', '@@text_domain' ) : __( 'Are you sure to move the entire documentation to trash? Sections and articles inside this doc will be moved to trash too!', '@@text_domain' ),
-                    'remove_doc_button_yes'     => $delete_permanently ? __( 'Yes, delete permanently!', '@@text_domain' ) : __( 'Yes, move to trash!', '@@text_domain' ),
-                    'remove_section_title'      => __( 'Are you sure?', '@@text_domain' ),
-                    'remove_section_text'       => $delete_permanently ? __( 'Are you sure to permanently delete the entire section? Articles inside this section will be permanently deleted too!', '@@text_domain' ) : __( 'Are you sure to move the entire section to trash? Articles inside this section will be moved to trash too!', '@@text_domain' ),
-                    'remove_section_button_yes' => $delete_permanently ? __( 'Yes, delete permanently!', '@@text_domain' ) : __( 'Yes, move to trash!', '@@text_domain' ),
-                    'remove_article_title'      => __( 'Are you sure?', '@@text_domain' ),
-                    'remove_article_text'       => $delete_permanently ? __( 'Are you sure to permanently delete the article?', '@@text_domain' ) : __( 'Are you sure to move the article to trash?', '@@text_domain' ),
-                    'remove_article_button_yes' => $delete_permanently ? __( 'Yes, delete permanently!', '@@text_domain' ) : __( 'Yes, move to trash!', '@@text_domain' ),
-                    'post_deleted_text'         => __( 'This post has been deleted', '@@text_domain' ),
-                    'export_doc_text'           => __( 'This process may take a while depending on your documentation size.', '@@text_domain' ),
-                    // translators: %s - export.
-                    'export_doc_title'          => __( 'Export %s?', '@@text_domain' ),
-                    'export_doc_button_yes'     => __( 'Export!', '@@text_domain' ),
-                    'exporting_doc_title'       => __( 'Exporting...', '@@text_domain' ),
-                    'exporting_doc_text'        => __( 'Starting', '@@text_domain' ),
-                    'exported_doc_title'        => __( 'Successfully Exported', '@@text_domain' ),
-                    'exported_doc_download'     => __( 'Download ZIP', '@@text_domain' ),
-                    'exported_doc_cancel'       => __( 'Close', '@@text_domain' ),
-                ),
+                'exportUrl'   => admin_url( 'admin-ajax.php?action=docspress_export_doc' ),
+                'exportNonce' => wp_create_nonce( 'docspress-admin-nonce' ),
+                'trashDays'   => EMPTY_TRASH_DAYS,
             )
         );
 
-        wp_enqueue_style( 'docspress-admin', docspress()->plugin_url . 'assets/admin/css/style.min.css', array(), '@@plugin_version' );
-        wp_style_add_data( 'docspress-admin', 'rtl', 'replace' );
-        wp_style_add_data( 'docspress-admin', 'suffix', '.min' );
+        wp_enqueue_style( 'docspress-dataviews', docspress()->plugin_url . 'assets/vendor/dataviews/build-style/style.css', array( 'wp-components' ), '10.1.6' );
+        wp_style_add_data( 'docspress-dataviews', 'rtl', 'replace' );
+
+        wp_enqueue_style( 'docspress-manager', docspress()->plugin_url . 'assets/admin/css/manager.min.css', array( 'wp-components', 'docspress-dataviews' ), '@@plugin_version' );
+        wp_style_add_data( 'docspress-manager', 'rtl', 'replace' );
+        wp_style_add_data( 'docspress-manager', 'suffix', '.min' );
+    }
+
+    /**
+     * Remember which manager view an article was opened from.
+     *
+     * The block editor drops extra query args from its address, so the view is kept in a
+     * session cookie for the editor's back button, see return_to_manager().
+     */
+    public function remember_manager_branch() {
+        // phpcs:disable WordPress.Security.NonceVerification.Recommended
+        $post_id = isset( $_GET['post'] ) ? absint( $_GET['post'] ) : 0;
+        $from    = isset( $_GET['docspress_from'] ) ? sanitize_key( wp_unslash( $_GET['docspress_from'] ) ) : '';
+        // phpcs:enable
+
+        if ( ! $post_id || 'docs' !== get_post_type( $post_id ) ) {
+            return;
+        }
+
+        if ( ! $from ) {
+            $referer = $this->referer_query();
+
+            if ( isset( $referer['page'] ) && 'docspress' === $referer['page'] ) {
+                $from = isset( $referer['view'] ) ? sanitize_key( $referer['view'] ) : '';
+            } elseif ( $referer && ! isset( $referer['post'] ) ) {
+                // Opened from somewhere else, such as the classic list: its back button stays as it is.
+                setcookie( 'docspress_return', '', time() - HOUR_IN_SECONDS, ADMIN_COOKIE_PATH, COOKIE_DOMAIN, is_ssl(), true );
+                return;
+            }
+        }
+
+        if ( $from ) {
+            setcookie( 'docspress_return', $post_id . '|' . $from, 0, ADMIN_COOKIE_PATH, COOKIE_DOMAIN, is_ssl(), true );
+        }
+    }
+
+    /**
+     * Send the editor's back button to the manager branch the article was opened from.
+     *
+     * The block editor links back to the classic list, so a request for the bare list that
+     * comes from the editor of an article opened in the manager goes to the manager instead.
+     */
+    public function return_to_manager() {
+        // phpcs:ignore WordPress.Security.NonceVerification.Recommended
+        if ( ! isset( $_GET['post_type'] ) || 'docs' !== $_GET['post_type'] || count( $_GET ) > 1 || empty( $_COOKIE['docspress_return'] ) ) {
+            return;
+        }
+
+        $referer = $this->referer_query();
+        $stored  = explode( '|', sanitize_text_field( wp_unslash( $_COOKIE['docspress_return'] ) ) );
+
+        if ( 2 !== count( $stored ) || empty( $referer['post'] ) || absint( $referer['post'] ) !== absint( $stored[0] ) ) {
+            return;
+        }
+
+        wp_safe_redirect(
+            add_query_arg(
+                array(
+                    'page'  => 'docspress',
+                    'view'  => 'shared' === $stored[1] ? 'shared' : absint( $stored[1] ),
+                    'focus' => absint( $stored[0] ),
+                ),
+                admin_url( 'admin.php' )
+            )
+        );
+        exit;
+    }
+
+    /**
+     * Query args of the admin page the request came from.
+     *
+     * @return array
+     */
+    private function referer_query() {
+        $referer = wp_get_referer();
+        $query   = array();
+
+        if ( $referer && 0 === strpos( $referer, admin_url() ) ) {
+            wp_parse_str( (string) wp_parse_url( $referer, PHP_URL_QUERY ), $query );
+        }
+
+        return $query;
     }
 
     /**
@@ -127,8 +184,8 @@ class DocsPress_Admin {
         $capability = get_post_type_object( 'docs' )->cap->edit_posts;
 
         add_menu_page(
-            __( 'DocsPress', '@@text_domain' ),
-            __( 'DocsPress', '@@text_domain' ),
+            __( 'Docs', '@@text_domain' ),
+            __( 'Docs', '@@text_domain' ),
             $capability,
             '@@text_domain',
             array( $this, 'page_index' ),
@@ -137,8 +194,8 @@ class DocsPress_Admin {
         );
         add_submenu_page(
             '@@text_domain',
-            __( 'Documentations', '@@text_domain' ),
-            __( 'Documentations', '@@text_domain' ),
+            __( 'All docs', '@@text_domain' ),
+            __( 'All docs', '@@text_domain' ),
             $capability,
             '@@text_domain',
             array( $this, 'page_index' )
@@ -195,7 +252,7 @@ class DocsPress_Admin {
      * @return void
      */
     public function page_index() {
-        include __DIR__ . '/template-vue.php';
+        echo '<div id="docspress-manager" class="docspress-manager"></div>';
     }
 
     /**

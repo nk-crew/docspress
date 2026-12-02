@@ -3,6 +3,7 @@
  * Plugin Name:  DocsPress
  * Description:  Online Documentation Engine for WordPress
  * Version:      @@plugin_version
+ * Requires at least: 6.9
  * Author:       nK
  * Author URI:   https://nkdev.info
  * License:      GPLv2 or later
@@ -208,6 +209,8 @@ class DocsPress {
         include_once docspress()->plugin_path . 'includes/class-block-template-controller.php';
         include_once docspress()->plugin_path . 'includes/class-template-loader.php';
         include_once docspress()->plugin_path . 'includes/class-walker-docs.php';
+        include_once docspress()->plugin_path . 'includes/class-collection-items.php';
+        include_once docspress()->plugin_path . 'includes/rest/class-rest-manager.php';
         include_once docspress()->plugin_path . 'includes/class-suggestion.php';
         include_once docspress()->plugin_path . 'includes/class-themes-support.php';
         include_once docspress()->plugin_path . 'gutenberg/index.php';

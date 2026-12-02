@@ -7,6 +7,19 @@ module.exports = {
     react: {
       pragma: 'wp',
     },
+    // WordPress loads these packages; the build turns the imports into script dependencies.
+    'import/core-modules': [
+      '@wordpress/api-fetch',
+      '@wordpress/components',
+      '@wordpress/data',
+      '@wordpress/date',
+      '@wordpress/dom-ready',
+      '@wordpress/element',
+      '@wordpress/html-entities',
+      '@wordpress/i18n',
+      '@wordpress/notices',
+      '@wordpress/url',
+    ],
   },
   rules: {
     'react/prefer-stateless-function': 'off',

@@ -1,0 +1,270 @@
+<?php
+/**
+ * Manager REST routes.
+ *
+ * @package docspress
+ */
+
+// phpcs:disable
+
+$admin = 1;
+
+docspress_test(
+    'a 2.x tree keeps its order and article URLs when the manager lists it',
+    function () use ( $admin ) {
+        $product = docspress_doc( 'Legacy Product', 0, 50 );
+        $c1      = docspress_doc( 'Legacy Start', $product, 2 );
+        $c2      = docspress_doc( 'Legacy Guides', $product, 1 );
+        $a2      = docspress_doc( 'Second', $c1, 2 );
+        $a1      = docspress_doc( 'First', $c1, 1 );
+        $nested  = docspress_doc( 'Deep child', $a1, 1 );
+        $before  = array_map( 'get_permalink', array( $a1, $a2, $nested ) );
+
+        list( $status, $data ) = docspress_rest( 'GET', "/products/$product", array(), $admin );
+        docspress_same( 200, $status, 'product listing status' );
+        docspress_same( array( 'Legacy Guides', 'Legacy Start' ), wp_list_pluck( $data['collections'], 'title' ), 'collections follow menu_order' );
+        docspress_same( array( 'First', 'Deep child', 'Second' ), docspress_rows( $product, $c1, $admin ), 'articles follow menu_order, nested ones under their parent' );
+        docspress_same( 1, $data['collections'][1]['items'][1]['depth'], 'nested 2.x article keeps its depth' );
+        docspress_same( home_url( '/docs/legacy-product/legacy-start/first/deep-child/' ), $before[2], 'nested article URL' );
+        docspress_same( $before, array_map( 'get_permalink', array( $a1, $a2, $nested ) ), 'URLs did not change' );
+    }
+);
+
+docspress_test(
+    'products, collections and articles are created once per request ID',
+    function () use ( $admin ) {
+        list( $status, $product ) = docspress_rest( 'POST', '/docs', array( 'kind' => 'product', 'title' => 'Created Product', 'request_id' => 'req-product-0001' ), $admin );
+        docspress_same( 200, $status, 'create product' );
+        docspress_same( 'publish', get_post_status( $product['id'] ), 'product is published' );
+
+        list( , $collection ) = docspress_rest( 'POST', '/docs', array( 'kind' => 'collection', 'title' => 'Created Collection', 'parent' => $product['id'] ), $admin );
+        list( , $first )      = docspress_rest( 'POST', '/docs', array( 'kind' => 'article', 'title' => 'Created Article', 'parent' => $collection['id'], 'request_id' => 'req-article-0001' ), $admin );
+        list( , $again )      = docspress_rest( 'POST', '/docs', array( 'kind' => 'article', 'title' => 'Created Article', 'parent' => $collection['id'], 'request_id' => 'req-article-0001' ), $admin );
+
+        docspress_same( true, $first['created'], 'first request creates' );
+        docspress_same( false, $again['created'], 'repeated request does not create' );
+        docspress_same( $first['id'], $again['id'], 'repeated request returns the same article' );
+        docspress_same( 'draft', get_post_status( $first['id'] ), 'new article is a draft' );
+        docspress_same( array( 'Created Article' ), docspress_rows( $product['id'], $collection['id'], $admin ), 'one article in the collection' );
+
+        list( $status ) = docspress_rest( 'POST', '/docs', array( 'kind' => 'collection', 'title' => 'Nowhere', 'parent' => $first['id'] ), $admin );
+        docspress_same( 400, $status, 'a collection cannot go under an article' );
+
+        list( $status ) = docspress_rest( 'POST', '/docs', array( 'kind' => 'article', 'title' => '  ', 'parent' => $collection['id'] ), $admin );
+        docspress_same( 400, $status, 'an empty title is refused' );
+    }
+);
+
+docspress_test(
+    'a shared article shows in two products and the library says where',
+    function () use ( $admin ) {
+        $p1      = docspress_doc( 'Share One' );
+        $c1      = docspress_doc( 'Help One', $p1 );
+        $p2      = docspress_doc( 'Share Two' );
+        $c2      = docspress_doc( 'Help Two', $p2 );
+        $article = docspress_doc( 'Licenses', $c1 );
+        $url     = get_permalink( $article );
+
+        list( $status ) = docspress_rest( 'POST', '/share', array( 'id' => $article ), $admin );
+        docspress_same( 200, $status, 'make shared' );
+        docspress_same( $url, get_permalink( $article ), 'making shared keeps the URL' );
+
+        list( $status ) = docspress_rest( 'POST', '/share', array( 'id' => $c1 ), $admin );
+        docspress_same( 400, $status, 'a collection cannot become shared' );
+
+        docspress_doc( 'Before', $c2, 5 );
+        docspress_doc( 'After', $c2, 9 );
+        list( , $placed ) = docspress_rest( 'POST', '/items', array( 'kind' => 'shared', 'collection' => $c2, 'article' => $article, 'title' => 'Licensing' ), $admin );
+        list( , $again )  = docspress_rest( 'POST', '/items', array( 'kind' => 'shared', 'collection' => $c2, 'article' => $article ), $admin );
+        docspress_same( $placed['id'], $again['id'], 'placing it twice in one collection keeps one placement' );
+
+        list( $status ) = docspress_rest( 'POST', '/items', array( 'kind' => 'shared', 'collection' => $c1, 'article' => $article ), $admin );
+        docspress_same( 409, $status, 'its own collection already holds it' );
+
+        docspress_same( array( 'Before', 'After', 'Licensing' ), docspress_rows( $p2, $c2, $admin ), 'second product lists it last, with its own title' );
+
+        list( , $library ) = docspress_rest( 'GET', '/shared', array(), $admin );
+        $entry             = wp_list_filter( $library, array( 'id' => $article ) );
+        $entry             = reset( $entry );
+        docspress_same(
+            array( 'Share One › Help One', 'Share Two › Help Two' ),
+            array_map(
+                function ( $place ) {
+                    return $place['product']['title'] . ' › ' . $place['collection']['title'];
+                },
+                $entry['places']
+            ),
+            'where shown'
+        );
+
+        list( , $new_shared ) = docspress_rest( 'POST', '/docs', array( 'kind' => 'shared', 'title' => 'Refunds' ), $admin );
+        docspress_same( 0, wp_get_post_parent_id( $new_shared['id'] ), 'a new shared article sits in the library' );
+        list( , $tree ) = docspress_rest( 'GET', '/tree', array(), $admin );
+        docspress_assert( ! in_array( 'Refunds', wp_list_pluck( $tree['products'], 'title' ), true ), 'the library article is not a product' );
+        docspress_assert( in_array( $new_shared['id'], DocsPress_Collection_Items::get_shared_root_ids(), true ), 'the docs home can skip it' );
+    }
+);
+
+docspress_test(
+    'links accept full or site addresses and refuse the rest',
+    function () use ( $admin ) {
+        $product    = docspress_doc( 'Link Product' );
+        $collection = docspress_doc( 'Link Collection', $product );
+
+        foreach ( array( 'https://example.com/changelog', 'http://localhost:8080/x', '/changelog/' ) as $url ) {
+            list( $status ) = docspress_rest( 'POST', '/items', array( 'kind' => 'link', 'collection' => $collection, 'title' => 'Changelog', 'url' => $url ), $admin );
+            docspress_same( 200, $status, "accepts $url" );
+        }
+
+        foreach ( array( 'javascript:alert(1)', 'example.com', 'ftp://example.com/file', 'https://', '//evil.test/x', 'https://exa mple.com', '' ) as $url ) {
+            list( $status, $data ) = docspress_rest( 'POST', '/items', array( 'kind' => 'link', 'collection' => $collection, 'title' => 'Bad', 'url' => $url ), $admin );
+            docspress_same( 400, $status, "refuses '$url'" );
+        }
+
+        docspress_same( 'docspress_invalid_url', $data['code'], 'error code for a bad address' );
+        docspress_same( array( 'Changelog', 'Changelog', 'Changelog' ), docspress_rows( $product, $collection, $admin ), 'only valid links were added' );
+    }
+);
+
+docspress_test(
+    'a move to another product can be undone and repeating it changes nothing',
+    function () use ( $admin ) {
+        $p1  = docspress_doc( 'Move One' );
+        $c1  = docspress_doc( 'Move Col One', $p1 );
+        $p2  = docspress_doc( 'Move Two' );
+        $c2  = docspress_doc( 'Move Col Two', $p2 );
+        $a   = docspress_doc( 'Alpha', $c1, 1 );
+        $b   = docspress_doc( 'Bravo', $c1, 2 );
+        $c   = docspress_doc( 'Charlie', $c1, 3 );
+        $x   = docspress_doc( 'Xray', $c2, 1 );
+        $url = get_permalink( $b );
+
+        $move           = array( 'id' => $b, 'parent' => $c2, 'before' => $x, 'from' => $c1 );
+        list( , $done ) = docspress_rest( 'POST', '/move', $move, $admin );
+        docspress_same( array( 'Bravo', 'Xray' ), docspress_rows( $p2, $c2, $admin ), 'moved before Xray' );
+        docspress_same( array( 'Alpha', 'Charlie' ), docspress_rows( $p1, $c1, $admin ), 'left its old collection' );
+
+        list( $status ) = docspress_rest( 'POST', '/move', $move, $admin );
+        docspress_same( 200, $status, 'repeating the move is accepted' );
+        docspress_same( array( 'Bravo', 'Xray' ), docspress_rows( $p2, $c2, $admin ), 'repeating the move changes nothing' );
+
+        docspress_rest( 'POST', '/move', $done['undo'], $admin );
+        docspress_same( array( 'Alpha', 'Bravo', 'Charlie' ), docspress_rows( $p1, $c1, $admin ), 'undo puts it back in its place' );
+        docspress_same( $url, get_permalink( $b ), 'undo restores the URL' );
+    }
+);
+
+docspress_test(
+    'two people moving different articles at once both keep their change',
+    function () use ( $admin ) {
+        $editor  = docspress_user( 'editor' );
+        $product = docspress_doc( 'Race Product' );
+        $col     = docspress_doc( 'Race Col', $product );
+        $other   = docspress_doc( 'Race Other', $product );
+        $a       = docspress_doc( 'One', $col, 1 );
+        $b       = docspress_doc( 'Two', $col, 2 );
+        $c       = docspress_doc( 'Three', $col, 3 );
+
+        // Both saw the same list: One, Two, Three.
+        docspress_rest( 'POST', '/move', array( 'id' => $c, 'parent' => $col, 'before' => $a, 'from' => $col ), $admin );
+        docspress_rest( 'POST', '/move', array( 'id' => $a, 'parent' => $col, 'after' => $c, 'from' => $col ), $editor );
+        docspress_same( array( 'Three', 'One', 'Two' ), docspress_rows( $product, $col, $admin ), 'both moves landed' );
+
+        // The editor still thinks Two is in Race Col, but the admin moved it away.
+        docspress_rest( 'POST', '/move', array( 'id' => $b, 'parent' => $other, 'from' => $col ), $admin );
+        list( $status, $data ) = docspress_rest( 'POST', '/move', array( 'id' => $b, 'parent' => $col, 'position' => 'start', 'from' => $col ), $editor );
+        docspress_same( 409, $status, 'a stale move is refused' );
+        docspress_same( 'docspress_conflict', $data['code'], 'conflict code' );
+        docspress_same( $other, wp_get_post_parent_id( $b ), 'the first change stays' );
+    }
+);
+
+docspress_test(
+    'moves keep each kind at its level',
+    function () use ( $admin ) {
+        $product = docspress_doc( 'Level Product' );
+        $col     = docspress_doc( 'Level Col', $product );
+        $article = docspress_doc( 'Level Article', $col );
+
+        foreach ( array( array( $col, $col ), array( $product, $col ), array( $article, 0 ), array( $col, $article ) ) as $case ) {
+            list( $status ) = docspress_rest( 'POST', '/move', array( 'id' => $case[0], 'parent' => $case[1] ), $admin );
+            docspress_same( 400, $status, "move {$case[0]} under {$case[1]} is refused" );
+        }
+    }
+);
+
+docspress_test(
+    'trash takes everything inside and restore brings back each status',
+    function () use ( $admin ) {
+        $product = docspress_doc( 'Trash Product' );
+        $col     = docspress_doc( 'Trash Col', $product );
+        $draft   = docspress_doc( 'Trash Draft', $col, 1, 'draft' );
+        $live    = docspress_doc( 'Trash Live', $col, 2 );
+        $url     = get_permalink( $live );
+
+        list( , $link ) = docspress_rest( 'POST', '/items', array( 'kind' => 'link', 'collection' => $col, 'title' => 'Site', 'url' => 'https://example.com' ), $admin );
+
+        list( , $trashed ) = docspress_rest( 'POST', '/trash', array( 'ids' => array( $col ) ), $admin );
+        docspress_same( 4, count( $trashed['ids'] ), 'collection, two articles and the link' );
+        docspress_same( 'trash', get_post_status( $live ), 'article trashed' );
+        docspress_same( 'trash', get_post_status( $link['id'] ), 'link trashed' );
+
+        docspress_rest( 'POST', '/restore', array( 'ids' => $trashed['ids'] ), $admin );
+        docspress_same( 'draft', get_post_status( $draft ), 'draft comes back as draft' );
+        docspress_same( 'publish', get_post_status( $live ), 'published comes back published' );
+        docspress_same( 'publish', get_post_status( $link['id'] ), 'link comes back' );
+        docspress_same( $url, get_permalink( $live ), 'URL comes back' );
+    }
+);
+
+docspress_test(
+    'roles keep their rights',
+    function () use ( $admin ) {
+        $product = docspress_doc( 'Role Product' );
+        $col     = docspress_doc( 'Role Col', $product );
+
+        list( $status ) = docspress_rest( 'GET', '/tree' );
+        docspress_same( 401, $status, 'anonymous cannot list' );
+
+        foreach ( array( 'author', 'contributor', 'subscriber' ) as $role ) {
+            $user           = docspress_user( $role );
+            list( $status ) = docspress_rest( 'GET', '/tree', array(), $user );
+            docspress_same( 403, $status, "$role cannot list" );
+            list( $status ) = docspress_rest( 'POST', '/docs', array( 'kind' => 'article', 'title' => 'Nope', 'parent' => $col ), $user );
+            docspress_same( 403, $status, "$role cannot create" );
+            list( $status ) = docspress_rest( 'POST', '/trash', array( 'ids' => array( $col ) ), $user );
+            docspress_same( 403, $status, "$role cannot trash" );
+        }
+
+        $editor                = docspress_user( 'editor' );
+        list( $status, $data ) = docspress_rest( 'POST', '/docs', array( 'kind' => 'article', 'title' => 'Editor article', 'parent' => $col ), $editor );
+        docspress_same( 200, $status, 'editor creates' );
+        list( $status )        = docspress_rest( 'POST', '/trash', array( 'ids' => array( $data['id'] ) ), $editor );
+        docspress_same( 200, $status, 'editor trashes' );
+    }
+);
+
+docspress_test(
+    'listing a product takes the same number of queries for 20 and 200 articles',
+    function () use ( $admin ) {
+        global $wpdb;
+
+        $count = function ( $articles ) use ( $admin, $wpdb ) {
+            $product = docspress_doc( "Perf $articles" );
+            $cols    = array( docspress_doc( 'Perf A', $product ), docspress_doc( 'Perf B', $product ) );
+            for ( $i = 0; $i < $articles; $i++ ) {
+                docspress_doc( "Perf article $i", $cols[ $i % 2 ], $i );
+            }
+            wp_cache_flush();
+            $before = $wpdb->num_queries;
+            list( $status ) = docspress_rest( 'GET', "/products/$product", array(), $admin );
+            docspress_same( 200, $status, 'listing status' );
+            return $wpdb->num_queries - $before;
+        };
+
+        $small = $count( 20 );
+        $large = $count( 200 );
+        docspress_assert( $small > 0, 'queries are counted' );
+        docspress_same( $small, $large, 'queries for 20 and 200 articles' );
+    }
+);

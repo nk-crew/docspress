@@ -242,6 +242,7 @@ class DocsPress_Template_Loader {
                 'post_type'      => 'docs',
                 'posts_per_page' => -1, // phpcs:ignore
                 'post_parent'    => 0,
+                'post__not_in'   => DocsPress_Collection_Items::get_shared_root_ids(), // phpcs:ignore WordPressVIPMinimum.Performance.WPQueryParams.PostNotIn_post__not_in
                 'orderby'        => array(
                     'menu_order' => 'ASC',
                     'date'       => 'DESC',
@@ -283,6 +284,7 @@ class DocsPress_Template_Loader {
                             'post_type'   => 'docs',
                             'parent'      => 0,
                             'sort_column' => 'menu_order',
+                            'exclude'     => DocsPress_Collection_Items::get_shared_root_ids(),
                         )
                     );
                     if ( $parent_docs ) {
