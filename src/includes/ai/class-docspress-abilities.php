@@ -257,18 +257,31 @@ class DocsPress_Abilities {
      * @return array
      */
     private static function results( $args, $is_visible ) {
+        global $wpdb;
+
         $results = array();
+        $search  = ! empty( $args['s'] );
         $args   += array(
             'post_type'      => 'docs',
             'post_status'    => array( 'publish', 'private', 'draft', 'pending', 'future' ),
             'posts_per_page' => 50,
             'no_found_rows'  => true,
             'paged'          => 1,
-            'orderby'        => empty( $args['s'] ) ? 'date ID' : 'relevance date ID',
+            'orderby'        => $search ? 'relevance' : 'date ID',
         );
 
+        $query        = new WP_Query();
+        $stable_order = static function ( $orderby, $filtered_query ) use ( $wpdb, $query, $search ) {
+            return $search && $filtered_query === $query && $orderby ? "$orderby, {$wpdb->posts}.ID DESC" : $orderby;
+        };
+
         do {
-            $query = new WP_Query( $args );
+            add_filter( 'posts_orderby', $stable_order, 10, 2 );
+            try {
+                $query->query( $args );
+            } finally {
+                remove_filter( 'posts_orderby', $stable_order );
+            }
             foreach ( $query->posts as $post ) {
                 if ( $is_visible( $post ) ) {
                     $results[] = self::summary( $post );
@@ -337,6 +350,7 @@ class DocsPress_Abilities {
                         'post_parent'  => $parent ? $parent->ID : 0,
                         'post_author'  => $author,
                         'guid'         => $guid,
+                        'meta_input'   => $parent ? array() : array( DocsPress_Collection_Items::SHARED_META => '1' ),
                     )
                 ),
                 true

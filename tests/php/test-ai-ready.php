@@ -180,6 +180,23 @@ docspress_test( 'Private password-protected articles require both read and edit 
     }
 } );
 
+docspress_test( 'Ability search keeps title matches ahead of newer articles that only mention the term', function () {
+    $title_match = docspress_doc( 'Needlework' );
+    wp_update_post( array( 'ID' => $title_match, 'post_date' => '2025-01-01 00:00:00' ) );
+    for ( $i = 0; $i < 20; ++$i ) {
+        $body_match = docspress_doc( "Example $i" );
+        wp_update_post( array( 'ID' => $body_match, 'post_content' => 'A section on needlework.' ) );
+    }
+
+    wp_set_current_user( docspress_user( 'subscriber' ) );
+    try {
+        $result = wp_get_ability( 'docspress/search-docs' )->execute( array( 'query' => 'needlework' ) );
+        docspress_same( $title_match, $result['articles'][0]['id'] ?? null, 'the title match comes first' );
+    } finally {
+        wp_set_current_user( 0 );
+    }
+} );
+
 docspress_test( 'A stale draft retry cannot replace a lease another request just took', function () {
     wp_set_current_user( docspress_user( 'editor' ) );
     $create = wp_get_ability( 'docspress/create-draft' );
@@ -210,6 +227,7 @@ docspress_test( 'A stale draft retry cannot replace a lease another request just
         $result = $create->execute( $input );
         $drafts = get_posts( array( 'post_type' => 'docs', 'post_status' => 'draft', 'title' => $input['title'] ) );
         docspress_same( array( $result['id'] ), wp_list_pluck( $drafts, 'ID' ), 'a stopped request is recovered once' );
+        docspress_same( 'article', DocsPress_Help_Center::context_for_post( $result['id'] )['view'], 'draft without a parent is a library article' );
         docspress_same( $result, $create->execute( $input ), 'another retry returns the saved draft' );
     } finally {
         remove_filter( 'query', $before_claim );
