@@ -80,7 +80,7 @@ function docspress_feedback_rest( $method, $route, $params = array(), $user_id =
 }
 
 function docspress_feedback_article( $title ) {
-    return docspress_doc( $title, docspress_doc( "$title Collection", docspress_doc( "$title Product" ) ) );
+    return docspress_doc( $title, docspress_doc( "$title Collection", docspress_doc( "$title Documentation" ) ) );
 }
 
 function docspress_feedback_ids( $article ) {
@@ -116,8 +116,8 @@ function docspress_feedback_client( $ip ) {
 docspress_test(
     'a 2.x vote adds to the article counter',
     function () {
-        $product = docspress_doc( 'Vote Product' );
-        $article = docspress_doc( 'Vote Article', docspress_doc( 'Vote Collection', $product ) );
+        $documentation = docspress_doc( 'Vote Documentation' );
+        $article = docspress_doc( 'Vote Article', docspress_doc( 'Vote Collection', $documentation ) );
         update_post_meta( $article, 'positive', '4' );
 
         $reply = docspress_ajax( 'docspress_ajax_feedback', array( 'post_id' => $article, 'type' => 'positive' ) );
@@ -132,7 +132,7 @@ docspress_test(
     'a 2.x suggestion is emailed with the article and the text',
     function () {
         docspress_feedback_client( '198.51.100.7' );
-        $article = docspress_doc( 'Mail Article', docspress_doc( 'Mail Collection', docspress_doc( 'Mail Product' ) ) );
+        $article = docspress_doc( 'Mail Article', docspress_doc( 'Mail Collection', docspress_doc( 'Mail Documentation' ) ) );
 
         $reply = null;
         $mails = docspress_mails(

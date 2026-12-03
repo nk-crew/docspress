@@ -101,14 +101,14 @@ export function CreateDialog({ kind, parent, parentTitle, collections, onClose, 
   const { busy, error, run } = useSave(onDone);
 
   const texts = {
-    product: {
-      heading: __('New product', '@@text_domain'),
+    documentation: {
+      heading: __('New documentation', '@@text_domain'),
       placeholder: __('For example: Ghost Kit', '@@text_domain'),
-      help: __('Each product gets its own docs home, sidebar and search.', '@@text_domain'),
+      help: __('Each set of docs has its own home, sidebar and search.', '@@text_domain'),
       submit: __('Create', '@@text_domain'),
     },
     collection: {
-      // translators: %s - product title.
+      // translators: %s - documentation title.
       heading: sprintf(__('New collection in %s', '@@text_domain'), parentTitle),
       placeholder: __('For example: Get started', '@@text_domain'),
       help: __(
@@ -127,7 +127,7 @@ export function CreateDialog({ kind, parent, parentTitle, collections, onClose, 
       heading: __('New shared article', '@@text_domain'),
       placeholder: __('For example: Refunds', '@@text_domain'),
       help: __(
-        'It opens in the editor as a draft. Add it to products from the Shared articles list.',
+        'It opens in the editor as a draft. Add it to docs from the Shared articles list.',
         '@@text_domain'
       ),
       submit: __('Create and edit', '@@text_domain'),
@@ -242,7 +242,7 @@ function useShared() {
 }
 
 export function AddSharedDialog({
-  product,
+  documentation,
   collection: initial,
   collections,
   onClose,
@@ -263,10 +263,10 @@ export function AddSharedDialog({
 
   return (
     <Dialog
-      // translators: 1 - product title, 2 - collection title.
+      // translators: 1 - documentation title, 2 - collection title.
       heading={sprintf(
         __('Add a shared article to %1$s › %2$s', '@@text_domain'),
-        title(product.title),
+        title(documentation.title),
         title(collection.title)
       )}
       onClose={onClose}
@@ -288,7 +288,7 @@ export function AddSharedDialog({
     >
       <p className="docspress-manager-dialog__intro">
         {__(
-          'Shared articles are written once. Editing one changes it in every product.',
+          'Shared articles are written once. Editing one changes it in every documentation.',
           '@@text_domain'
         )}
       </p>
@@ -309,10 +309,10 @@ export function AddSharedDialog({
           <legend className="screen-reader-text">{__('Shared article', '@@text_domain')}</legend>
           {list.map((x) => {
             const here = inHere.has(x.id);
-            const where = x.places.map((p) => title(p.product.title));
+            const where = x.places.map((p) => title(p.documentation.title));
             let note = here ? __('· already here', '@@text_domain') : '';
             if (!here && where.length) {
-              // translators: %s - list of products.
+              // translators: %s - list of docs.
               note = sprintf(__('· in %s', '@@text_domain'), where.join(', '));
             }
             return (
@@ -342,12 +342,12 @@ export function AddSharedDialog({
       <TextControl
         __next40pxDefaultSize
         __nextHasNoMarginBottom
-        label={__('Title in this product (optional)', '@@text_domain')}
+        label={__('Title in this documentation (optional)', '@@text_domain')}
         value={label}
         onChange={setLabel}
         placeholder={__('Same as the article', '@@text_domain')}
         help={__(
-          'For example, “Contact support” in one product and “Get help from our team” in another.',
+          'For example, “Contact support” in one documentation and “Get help from our team” in another.',
           '@@text_domain'
         )}
       />
@@ -355,11 +355,11 @@ export function AddSharedDialog({
   );
 }
 
-function CollectionChoices({ products, value, onChange, disabled = () => false, name }) {
+function CollectionChoices({ docs, value, onChange, disabled = () => false, name }) {
   return (
     <fieldset className="docspress-manager-choices">
       <legend className="screen-reader-text">{__('Collection', '@@text_domain')}</legend>
-      {products.map((p) => (
+      {docs.map((p) => (
         <div key={p.id} role="group" aria-label={title(p.title)}>
           <div className="docspress-manager-choices__group">{title(p.title)}</div>
           {p.collections.map((c) => {
@@ -393,7 +393,7 @@ function CollectionChoices({ products, value, onChange, disabled = () => false, 
   );
 }
 
-export function AddToProductDialog({ article, products, onClose, onDone }) {
+export function AddToDocumentationDialog({ article, docs, onClose, onDone }) {
   const [dest, setDest] = useState(0);
   const { busy, error, run } = useSave(onDone);
   const shownIn = new Set(article.places.map((p) => p.collection.id));
@@ -401,7 +401,7 @@ export function AddToProductDialog({ article, products, onClose, onDone }) {
   return (
     <Dialog
       // translators: %s - article title.
-      heading={sprintf(__('Add “%s” to a product', '@@text_domain'), title(article.title))}
+      heading={sprintf(__('Add “%s” to a set of docs', '@@text_domain'), title(article.title))}
       onClose={onClose}
       submitLabel={__('Add to sidebar', '@@text_domain')}
       busy={busy}
@@ -414,7 +414,7 @@ export function AddToProductDialog({ article, products, onClose, onDone }) {
       }
     >
       <CollectionChoices
-        products={products}
+        docs={docs}
         value={dest}
         onChange={setDest}
         name="docspress-dest"
@@ -424,7 +424,7 @@ export function AddToProductDialog({ article, products, onClose, onDone }) {
   );
 }
 
-export function MoveDialog({ items, products, onClose, onMove }) {
+export function MoveDialog({ items, docs, onClose, onMove }) {
   const [dest, setDest] = useState(0);
   const [position, setPosition] = useState('end');
   const [busy, setBusy] = useState(false);
@@ -458,15 +458,15 @@ export function MoveDialog({ items, products, onClose, onMove }) {
       <p className="docspress-manager-dialog__intro">
         {collections
           ? __(
-              'Pick the product. The addresses of the collection and its articles change with it.',
+              'Pick the documentation. The addresses of the collection and its articles change with it.',
               '@@text_domain'
             )
           : __('Pick the collection. The article address changes with its place.', '@@text_domain')}
       </p>
       {collections ? (
         <fieldset className="docspress-manager-choices">
-          <legend className="screen-reader-text">{__('Product', '@@text_domain')}</legend>
-          {products.map((p) => {
+          <legend className="screen-reader-text">{__('Documentation', '@@text_domain')}</legend>
+          {docs.map((p) => {
             const here = from.has(p.id);
             return (
               <label
@@ -498,7 +498,7 @@ export function MoveDialog({ items, products, onClose, onMove }) {
         </fieldset>
       ) : (
         <CollectionChoices
-          products={products}
+          docs={docs}
           value={dest}
           onChange={setDest}
           name="docspress-move"
@@ -550,13 +550,15 @@ export function ConfirmTrashDialog({ label, onClose, onConfirm }) {
   );
 }
 
-export function ExportDialog({ product, onClose }) {
+export function ExportDialog({ documentation, onClose }) {
   const [state, setState] = useState({ message: __('Starting…', '@@text_domain'), progress: 0 });
 
   useEffect(() => {
     let steps = 0;
     const source = new window.EventSource(
-      `${config.exportUrl}&doc_id=${product.id}&_wpnonce=${encodeURIComponent(config.exportNonce)}`
+      `${config.exportUrl}&doc_id=${documentation.id}&_wpnonce=${encodeURIComponent(
+        config.exportNonce
+      )}`
     );
 
     source.onmessage = (message) => {
@@ -581,12 +583,12 @@ export function ExportDialog({ product, onClose }) {
     };
 
     return () => source.close();
-  }, [product.id]);
+  }, [documentation.id]);
 
   return (
-    // translators: %s - product title.
+    // translators: %s - documentation title.
     <Dialog
-      heading={sprintf(__('Export %s', '@@text_domain'), title(product.title))}
+      heading={sprintf(__('Export %s', '@@text_domain'), title(documentation.title))}
       onClose={onClose}
       error={state.error}
     >

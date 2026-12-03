@@ -11,8 +11,8 @@ import { useSelect } from '@wordpress/data';
 import { __ } from '@wordpress/i18n';
 import ServerSideRender from '@wordpress/server-side-render';
 
-import productSidebar from '../product-sidebar/block.json';
-import productSwitcher from '../product-switcher/block.json';
+import documentationSidebar from '../documentation-sidebar/block.json';
+import documentationSwitcher from '../documentation-switcher/block.json';
 import breadcrumbs from '../breadcrumbs/block.json';
 import tableOfContents from '../table-of-contents/block.json';
 import copyPage from '../copy-page/block.json';
@@ -20,7 +20,7 @@ import feedback from '../feedback/block.json';
 import prevNext from '../prev-next/block.json';
 import collectionsIndex from '../collections-index/block.json';
 import search from '../search/block.json';
-import products from '../products/block.json';
+import documentationIndex from '../documentation-index/block.json';
 import docsTitle from '../docs-title/block.json';
 import updatedDate from '../updated-date/block.json';
 import childArticles from '../child-articles/block.json';
@@ -39,8 +39,8 @@ function usePreviewView() {
     if (/search-docs$/.test(id)) {
       return 'search';
     }
-    if (/docs-product$/.test(id)) {
-      return 'product';
+    if (/docs-documentation$/.test(id)) {
+      return 'documentation';
     }
     return 'article';
   }, []);
@@ -86,7 +86,7 @@ function HelpCenterEdit({ attributes, setAttributes }) {
           {toggle(
             'sidebar',
             __('Sidebar', '@@text_domain'),
-            __('Product switcher, search and the list of articles.', '@@text_domain')
+            __('Documentation switcher, search and the list of articles.', '@@text_domain')
           )}
           {toggle(
             'toc',
@@ -163,15 +163,15 @@ registerBlockType(tableOfContents.name, {
 });
 
 [
-  productSidebar,
-  productSwitcher,
+  documentationSidebar,
+  documentationSwitcher,
   breadcrumbs,
   copyPage,
   feedback,
   prevNext,
   collectionsIndex,
   search,
-  products,
+  documentationIndex,
   docsTitle,
   updatedDate,
   childArticles,

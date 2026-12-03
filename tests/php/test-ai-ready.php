@@ -1,6 +1,6 @@
 <?php
 /**
- * Markdown, editor-only product references and the native Abilities API.
+ * Markdown, editor-only external references and the native Abilities API.
  *
  * @package docspress
  */
@@ -83,7 +83,7 @@ docspress_test( 'Markdown decodes prose entities and preserves literal Markdown 
 
 docspress_test( 'References save through REST and stay out of public and subscriber responses', function () {
     $id = docspress_doc( 'Reference fixture' );
-    $key = 'docspress_product_references';
+    $key = 'docspress_external_references';
     $route = "/wp/v2/docs/$id";
     $reference = "screen:Docs → Feedback\r\nsetting:Title\r\nsetting:Title";
     $edit = static function ( $value ) use ( $route, $key ) {
@@ -128,10 +128,10 @@ docspress_test( 'Abilities respect doc permissions, exact references and draft r
     wp_update_post( array( 'ID' => $password, 'post_password' => 'fixture-only', 'post_content' => 'Hidden fixture detail' ) );
     $path = 'C:\\GasketHub';
     wp_update_post( array( 'ID' => $public, 'post_content' => wp_slash( $path ) ) );
-    update_post_meta( $public, DocsPress_Product_References::META, "screen:Docs – Gasket\nsetting:GasketTitle" );
-    update_post_meta( $draft, DocsPress_Product_References::META, 'setting:GasketTitle suffix' );
-    update_post_meta( $private, DocsPress_Product_References::META, 'setting:GASKETTITLE' );
-    update_post_meta( $password, DocsPress_Product_References::META, 'screen:setting:GasketTitle' );
+    update_post_meta( $public, DocsPress_External_References::META, "screen:Docs – Gasket\nsetting:GasketTitle" );
+    update_post_meta( $draft, DocsPress_External_References::META, 'setting:GasketTitle suffix' );
+    update_post_meta( $private, DocsPress_External_References::META, 'setting:GASKETTITLE' );
+    update_post_meta( $password, DocsPress_External_References::META, 'screen:setting:GasketTitle' );
 
     $search = wp_get_ability( 'docspress/search-docs' );
     $read = wp_get_ability( 'docspress/read-doc' );

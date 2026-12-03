@@ -139,16 +139,16 @@ class DocsPress_Help_Center_View {
 
         self::enqueue();
 
-        $attributes = self::attributes( $attributes );
-        $product    = $context['product'];
-        $toc        = '';
+        $attributes    = self::attributes( $attributes );
+        $documentation = $context['documentation'];
+        $toc           = '';
 
         switch ( $context['view'] ) {
             case 'home':
                 $main = self::home();
                 break;
-            case 'product':
-                $main = self::product_home( $context, $attributes );
+            case 'documentation':
+                $main = self::documentation_home( $context, $attributes );
                 break;
             case 'search':
                 $main = self::search_results( $context );
@@ -161,9 +161,9 @@ class DocsPress_Help_Center_View {
                 }
         }
 
-        $side    = $product ? self::sidebar( $context ) : '';
+        $side    = $documentation ? self::sidebar( $context ) : '';
         $columns = ( $side && $attributes['sidebar'] ? 'side-' : '' ) . 'main' . ( $toc ? '-toc' : '' );
-        $bar     = $product ? self::bar( $product ) : '';
+        $bar     = $documentation ? self::bar( $documentation ) : '';
 
         $wrapper = array(
             'class'        => 'docspress-help-center',
@@ -186,69 +186,69 @@ class DocsPress_Help_Center_View {
     }
 
     /**
-     * Sidebar: product switcher, search and the product's navigation. On narrow screens it opens as a menu.
+     * Sidebar: documentation switcher, search and the documentation's navigation. On narrow screens it opens as a menu.
      *
      * @param array $context Context.
      * @return string
      */
     public static function sidebar( $context ) {
-        $product = $context['product'];
+        $documentation = $context['documentation'];
 
         return '<div class="docspress-side" id="docspress-side">'
             . '<div class="docspress-side-head">'
-            . self::switcher( $product, 'side' )
+            . self::switcher( $documentation, 'side' )
             . '<button type="button" class="docspress-iconbtn docspress-side-close" aria-label="' . esc_attr__( 'Close navigation', '@@text_domain' ) . '">' . self::icon( 'close', 20 ) . '</button>'
             . '</div>'
-            . self::search_field( $product )
-            . self::nav( $product->ID, $context )
+            . self::search_field( $documentation )
+            . self::nav( $documentation->ID, $context )
             . '</div>';
     }
 
     /**
-     * Product sidebar block: the sidebar, and the row that opens it as a menu on phones.
+     * Documentation sidebar block: the sidebar, and the row that opens it as a menu on phones.
      *
      * @param array $context Context.
      * @return string
      */
     public static function sidebar_block( $context ) {
-        return '<div class="docspress-sidebar">' . self::bar( $context['product'] ) . self::sidebar( $context ) . '</div>';
+        return '<div class="docspress-sidebar">' . self::bar( $context['documentation'] ) . self::sidebar( $context ) . '</div>';
     }
 
     /**
-     * Row with the menu button, the product and search, shown on narrow screens and when the sidebar is off.
+     * Row with the menu button, the documentation and search, shown on narrow screens and when the sidebar is off.
      *
-     * @param WP_Post $product Product.
+     * @param WP_Post $documentation Documentation.
      * @return string
      */
-    private static function bar( $product ) {
+    private static function bar( $documentation ) {
         $search = docspress()->get_option( 'sidebar_show_search', 'docspress_single', true );
 
         return '<div class="docspress-bar">'
             . '<button type="button" class="docspress-menubtn" aria-controls="docspress-side" aria-expanded="false">' . self::icon( 'menu', 18 ) . esc_html__( 'Menu', '@@text_domain' ) . '</button>'
             . '<span class="docspress-bar-sep" aria-hidden="true"></span>'
-            . self::switcher( $product, 'bar' )
-            . ( $search ? '<button type="button" class="docspress-iconbtn docspress-bar-search" aria-controls="docspress-side" aria-label="' . esc_attr__( 'Search the docs', '@@text_domain' ) . '"' . ( 'docsearch' === $search ? '' : ' data-docspress-search="' . esc_attr( $product->ID ) . '" data-query="' . esc_attr( DocsPress_Help_Center::is_docs_search() ? get_search_query( false ) : '' ) . '"' ) . '>' . self::icon( 'search', 18 ) . '</button>' : '' )
+            . self::switcher( $documentation, 'bar' )
+            . ( $search ? '<button type="button" class="docspress-iconbtn docspress-bar-search" aria-controls="docspress-side" aria-label="' . esc_attr__( 'Search the docs', '@@text_domain' ) . '"' . ( 'docsearch' === $search ? '' : ' data-docspress-search="' . esc_attr( $documentation->ID ) . '" data-query="' . esc_attr( DocsPress_Help_Center::is_docs_search() ? get_search_query( false ) : '' ) . '"' ) . '>' . self::icon( 'search', 18 ) . '</button>' : '' )
             . '</div>';
     }
 
     /**
-     * Product name, and a menu of the other products when there are several.
+     * Documentation name, and a menu of the other docs when there are several.
      *
-     * @param WP_Post $product Current product.
+     * @param WP_Post $documentation Current documentation.
      * @param string  $where   Where it shows, for unique ids.
      * @return string
      */
-    public static function switcher( $product, $where = 'side' ) {
-        $products = DocsPress_Help_Center::get_product_ids();
-        $title    = get_the_title( $product );
+    public static function switcher( $documentation, $where = 'side' ) {
+        $docs  = DocsPress_Help_Center::get_documentation_ids();
+        $title = get_the_title( $documentation );
 
-        if ( count( $products ) < 2 ) {
-            return '<div class="docspress-switcher"><a class="docspress-switcher-current" href="' . esc_url( get_permalink( $product ) ) . '">' . esc_html( $title ) . '</a></div>';
+        if ( count( $docs ) < 2 ) {
+            return '<div class="docspress-switcher"><a class="docspress-switcher-current" href="' . esc_url( get_permalink( $documentation ) ) . '">' . esc_html( $title ) . '</a></div>';
         }
 
         $list = '';
-        foreach ( $products as $id ) {
-            $current = (int) $product->ID === $id;
+        foreach ( $docs as $id ) {
+            $current = (int) $documentation->ID === $id;
             $excerpt = has_excerpt( $id ) ? get_the_excerpt( $id ) : '';
             $list   .= '<a href="' . esc_url( get_permalink( $id ) ) . '"' . ( $current ? ' aria-current="true"' : '' ) . '>'
                 . '<b>' . esc_html( get_the_title( $id ) ) . '</b>'
@@ -259,8 +259,8 @@ class DocsPress_Help_Center_View {
 
         return '<details class="docspress-switcher" data-where="' . esc_attr( $where ) . '">'
             . '<summary aria-label="' . esc_attr(
-                /* translators: %s: product name. */
-                sprintf( __( '%s, switch product', '@@text_domain' ), $title )
+                /* translators: %s: documentation name. */
+                sprintf( __( '%s, switch documentation', '@@text_domain' ), $title )
             ) . '">' . esc_html( $title ) . self::icon( 'updown', 14 ) . '</summary>'
             . '<div class="docspress-pop">' . $list . '<hr><a class="is-all" href="' . esc_url( self::docs_home_url() ) . '">' . esc_html__( 'All documentation', '@@text_domain' ) . '</a></div>'
             . '</details>';
@@ -282,11 +282,11 @@ class DocsPress_Help_Center_View {
      * Search field: a button that opens the search dialog, with the 2.x form for browsers without
      * JavaScript, or the DocSearch container.
      *
-     * @param WP_Post|null $product Product to search in, or null for all docs.
+     * @param WP_Post|null $documentation Documentation to search in, or null for all docs.
      * @param string       $size    small or large.
      * @return string
      */
-    public static function search_field( $product, $size = 'small' ) {
+    public static function search_field( $documentation, $size = 'small' ) {
         $mode = docspress()->get_option( 'sidebar_show_search', 'docspress_single', true );
 
         if ( ! $mode ) {
@@ -301,13 +301,13 @@ class DocsPress_Help_Center_View {
             return '<div class="docspress-docsearch" data-docsearch-app-id="' . esc_attr( $app ) . '" data-docsearch-api-key="' . esc_attr( $key ) . '" data-docsearch-index-name="' . esc_attr( $index ) . '"></div>';
         }
 
-        $all         = ! $product;
-        $placeholder = $product && ! $all ? __( 'Search', '@@text_domain' ) : __( 'Search all docs', '@@text_domain' );
+        $all         = ! $documentation;
+        $placeholder = $documentation && ! $all ? __( 'Search', '@@text_domain' ) : __( 'Search all docs', '@@text_domain' );
         $query       = DocsPress_Help_Center::is_docs_search() ? get_search_query( false ) : '';
         $icon        = self::icon( 'search', 'large' === $size ? 18 : 16 );
 
         return '<div class="docspress-search' . ( 'large' === $size ? ' is-large' : '' ) . '">'
-            . '<button type="button" class="docspress-search-open" data-docspress-search="' . esc_attr( $product ? $product->ID : 0 ) . '" data-query="' . esc_attr( $query ) . '" aria-haspopup="dialog" aria-keyshortcuts="Meta+K Control+K">'
+            . '<button type="button" class="docspress-search-open" data-docspress-search="' . esc_attr( $documentation ? $documentation->ID : 0 ) . '" data-query="' . esc_attr( $query ) . '" aria-haspopup="dialog" aria-keyshortcuts="Meta+K Control+K">'
             . $icon . '<span>' . esc_html( '' !== $query ? $query : $placeholder ) . '</span>'
             . '<kbd class="docspress-kbd" aria-hidden="true"><span class="docspress-kbd-ctrl">Ctrl</span><span class="docspress-kbd-cmd">⌘</span>K</kbd>'
             . '</button>'
@@ -317,20 +317,20 @@ class DocsPress_Help_Center_View {
             . '<input type="search" class="docspress-search-field" name="s" value="' . esc_attr( $query ) . '" placeholder="' . esc_attr( $placeholder ) . '" autocomplete="off">'
             . '</label>'
             . '<input type="hidden" name="post_type" value="docs">'
-            . ( $all ? '' : '<input type="hidden" name="child_of" value="' . esc_attr( apply_filters( 'docspress_current_doc_id', $product->ID ) ) . '">' )
+            . ( $all ? '' : '<input type="hidden" name="child_of" value="' . esc_attr( apply_filters( 'docspress_current_doc_id', $documentation->ID ) ) . '">' )
             . '</form>'
             . '</div>';
     }
 
     /**
-     * Product navigation: collection headings and their articles, two levels.
+     * Documentation navigation: collection headings and their articles, two levels.
      *
-     * @param int   $product_id Product ID.
+     * @param int   $documentation_id Documentation ID.
      * @param array $context    Context, to mark the open article.
      * @return string
      */
-    public static function nav( $product_id, $context ) {
-        $groups = DocsPress_Help_Center::get_nav( $product_id );
+    public static function nav( $documentation_id, $context ) {
+        $groups = DocsPress_Help_Center::get_nav( $documentation_id );
 
         if ( ! $groups ) {
             return '';
@@ -347,8 +347,8 @@ class DocsPress_Help_Center_View {
         }
 
         return '<nav class="docspress-nav" aria-label="' . esc_attr(
-            /* translators: %s: product name. */
-            sprintf( __( '%s docs', '@@text_domain' ), get_the_title( $product_id ) )
+            /* translators: %s: documentation name. */
+            sprintf( __( '%s docs', '@@text_domain' ), get_the_title( $documentation_id ) )
         ) . '">' . $html . '</nav>';
     }
 
@@ -404,23 +404,23 @@ class DocsPress_Help_Center_View {
         $home   = array( docspress()->get_docs_page_title(), self::docs_home_url() );
 
         switch ( $context['view'] ) {
-            case 'product':
-                $crumbs = array( $home, array( get_the_title( $context['product'] ), '' ) );
+            case 'documentation':
+                $crumbs = array( $home, array( get_the_title( $context['documentation'] ), '' ) );
                 break;
             case 'search':
                 $crumbs = array( $home );
-                if ( $context['product'] ) {
-                    $crumbs[] = array( get_the_title( $context['product'] ), get_permalink( $context['product'] ) );
+                if ( $context['documentation'] ) {
+                    $crumbs[] = array( get_the_title( $context['documentation'] ), get_permalink( $context['documentation'] ) );
                 }
                 $crumbs[] = array( __( 'Search', '@@text_domain' ), '' );
                 break;
             case 'article':
-                if ( ! $context['product'] ) {
+                if ( ! $context['documentation'] ) {
                     $crumbs = array( $home );
                     break;
                 }
 
-                $crumbs[] = array( get_the_title( $context['product'] ), get_permalink( $context['product'] ) );
+                $crumbs[] = array( get_the_title( $context['documentation'] ), get_permalink( $context['documentation'] ) );
 
                 if ( $context['collection'] && $context['collection']->ID !== $context['post']->ID ) {
                     $crumbs[] = array( get_the_title( $context['collection'] ), get_permalink( $context['collection'] ) );
@@ -580,7 +580,7 @@ class DocsPress_Help_Center_View {
     }
 
     /**
-     * Previous and next articles in the product's reading order.
+     * Previous and next articles in the documentation's reading order.
      *
      * @param array $context Context.
      * @return string
@@ -603,13 +603,13 @@ class DocsPress_Help_Center_View {
     }
 
     /**
-     * The product's collections as cards: title, summary, article count and the articles.
+     * The documentation's collections as cards: title, summary, article count and the articles.
      *
-     * @param WP_Post $product Product.
+     * @param WP_Post $documentation Documentation.
      * @return string
      */
-    public static function collections_index( $product ) {
-        $groups = DocsPress_Help_Center::get_nav( $product->ID );
+    public static function collections_index( $documentation ) {
+        $groups = DocsPress_Help_Center::get_nav( $documentation->ID );
 
         if ( ! $groups ) {
             return '<p class="docspress-empty">' . esc_html__( 'No articles yet.', '@@text_domain' ) . '</p>';
@@ -740,8 +740,8 @@ class DocsPress_Help_Center_View {
     public static function children( $context, $public_only = false ) {
         $post = $context['post'];
 
-        if ( $context['product'] && $context['collection'] && $context['collection']->ID === $post->ID ) {
-            $group = DocsPress_Help_Center::get_group( $context['product']->ID, $post->ID );
+        if ( $context['documentation'] && $context['collection'] && $context['collection']->ID === $post->ID ) {
+            $group = DocsPress_Help_Center::get_group( $context['documentation']->ID, $post->ID );
             $items = $group ? $group['items'] : array();
         } else {
             $tree  = DocsPress_Help_Center::get_tree();
@@ -770,34 +770,34 @@ class DocsPress_Help_Center_View {
     }
 
     /**
-     * Product home: its collections as an index.
+     * Documentation home: its collections as an index.
      *
      * @param array $context    Context.
      * @param array $attributes Layout attributes.
      * @return string
      */
-    public static function product_home( $context, $attributes ) {
-        $product = $context['product'];
-        $lead    = has_excerpt( $product ) ? '<p class="docspress-lead">' . esc_html( get_the_excerpt( $product ) ) . '</p>' : '';
-        $content = DocsPress_Help_Center::get_content( $product );
+    public static function documentation_home( $context, $attributes ) {
+        $documentation = $context['documentation'];
+        $lead          = has_excerpt( $documentation ) ? '<p class="docspress-lead">' . esc_html( get_the_excerpt( $documentation ) ) . '</p>' : '';
+        $content       = DocsPress_Help_Center::get_content( $documentation );
 
-        return '<div class="docspress-product-home">'
+        return '<div class="docspress-documentation-home">'
             . ( $attributes['showBreadcrumbs'] ? self::breadcrumbs( $context ) : '' )
-            . '<h1 class="docspress-title">' . esc_html( get_the_title( $product ) ) . '</h1>'
+            . '<h1 class="docspress-title">' . esc_html( get_the_title( $documentation ) ) . '</h1>'
             . $lead
             . ( '' !== trim( $content ) ? '<div class="docspress-content entry-content">' . $content . '</div>' : '' )
-            . self::collections_index( $product )
-            . self::comments( $product )
+            . self::collections_index( $documentation )
+            . self::comments( $documentation )
             . '</div>';
     }
 
     /**
-     * Docs home: title, description, search and the products.
+     * Docs home: title, description, search and the docs.
      *
      * @return string
      */
     public static function home() {
-        return '<div class="docspress-home">' . self::docs_title() . self::search_field( null, 'large' ) . self::products() . '</div>';
+        return '<div class="docspress-home">' . self::docs_title() . self::search_field( null, 'large' ) . self::documentation_index() . '</div>';
     }
 
     /**
@@ -813,23 +813,22 @@ class DocsPress_Help_Center_View {
     }
 
     /**
-     * The products, grouped by product group. A help center with one product lists
-     * that product's collections and articles instead, since a single product needs no list.
+     * The docs grouped by category, or the collections and articles if there is only one set of docs.
      *
      * @return string
      */
-    public static function products() {
-        $products = DocsPress_Help_Center::get_product_ids();
+    public static function documentation_index() {
+        $docs = DocsPress_Help_Center::get_documentation_ids();
 
-        if ( 1 === count( $products ) ) {
-            return self::collections_index( get_post( $products[0] ) );
+        if ( 1 === count( $docs ) ) {
+            return self::collections_index( get_post( $docs[0] ) );
         }
 
-        // Products without a group come first, then each group in term order, as on the 2.x docs home.
+        // Docs without a group come first, then each group in term order, as on the 2.x docs home.
         $groups = array(
             '' => array(
-                'term'     => null,
-                'products' => array(),
+                'term' => null,
+                'docs' => array(),
             ),
         );
         $terms  = get_terms(
@@ -841,37 +840,37 @@ class DocsPress_Help_Center_View {
 
         foreach ( is_array( $terms ) ? $terms : array() as $term ) {
             $groups[ $term->slug ] = array(
-                'term'     => $term,
-                'products' => array(),
+                'term' => $term,
+                'docs' => array(),
             );
         }
 
-        foreach ( $products as $id ) {
+        foreach ( $docs as $id ) {
             $terms = get_the_terms( $id, 'docs_category' );
             $term  = $terms && ! is_wp_error( $terms ) ? $terms[0] : null;
             $key   = $term ? $term->slug : '';
 
             if ( ! isset( $groups[ $key ] ) ) {
                 $groups[ $key ] = array(
-                    'term'     => $term,
-                    'products' => array(),
+                    'term' => $term,
+                    'docs' => array(),
                 );
             }
 
-            $groups[ $key ]['products'][] = $id;
+            $groups[ $key ]['docs'][] = $id;
         }
 
         $list = '';
         foreach ( $groups as $group ) {
-            if ( ! $group['products'] ) {
+            if ( ! $group['docs'] ) {
                 continue;
             }
 
             $items = '';
-            foreach ( $group['products'] as $id ) {
+            foreach ( $group['docs'] as $id ) {
                 $meta = self::articles_count( DocsPress_Help_Center::count_articles( $id ) );
 
-                $items .= '<li class="docspress-products-item docspress-products-item-' . esc_attr( sanitize_html_class( get_post_field( 'post_name', $id ), (string) $id ) ) . '">'
+                $items .= '<li class="docspress-docs-item docspress-docs-item-' . esc_attr( sanitize_html_class( get_post_field( 'post_name', $id ), (string) $id ) ) . '">'
                     . '<a href="' . esc_url( get_permalink( $id ) ) . '">'
                     . '<b>' . esc_html( get_the_title( $id ) ) . '</b>'
                     . ( has_excerpt( $id ) ? '<p>' . esc_html( get_the_excerpt( $id ) ) . '</p>' : '' )
@@ -881,8 +880,8 @@ class DocsPress_Help_Center_View {
             }
 
             $term  = $group['term'];
-            $list .= ( $term ? '<h2 class="docspress-products-group docspress-products-group-' . esc_attr( sanitize_html_class( $term->slug, (string) $term->term_id ) ) . '">' . esc_html( $term->name ) . '</h2>' : '' )
-                . '<ul class="docspress-products">' . $items . '</ul>';
+            $list .= ( $term ? '<h2 class="docspress-docs-group docspress-docs-group-' . esc_attr( sanitize_html_class( $term->slug, (string) $term->term_id ) ) . '">' . esc_html( $term->name ) . '</h2>' : '' )
+                . '<ul class="docspress-docs">' . $items . '</ul>';
         }
 
         return $list ? $list : '<p class="docspress-empty">' . esc_html__( 'No documentation yet.', '@@text_domain' ) . '</p>';
@@ -927,9 +926,9 @@ class DocsPress_Help_Center_View {
 
         $query = get_search_query( false );
 
-        $product_id = $context['product'] ? $context['product']->ID : 0;
-        $items      = DocsPress_Help_Center::with_product_links(
-            $product_id,
+        $documentation_id = $context['documentation'] ? $context['documentation']->ID : 0;
+        $items            = DocsPress_Help_Center::with_documentation_links(
+            $documentation_id,
             static function () use ( $wp_query ) {
                 $items = '';
 
@@ -970,7 +969,7 @@ class DocsPress_Help_Center_View {
         return '<div class="docspress-search-page">'
             . self::breadcrumbs( $context )
             . '<h1 class="docspress-title">' . esc_html( $title ) . '</h1>'
-            . ( $context['product'] ? '' : self::search_field( null, 'large' ) )
+            . ( $context['documentation'] ? '' : self::search_field( null, 'large' ) )
             . $body
             . '</div>';
     }

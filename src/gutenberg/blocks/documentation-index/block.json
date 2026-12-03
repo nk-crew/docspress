@@ -1,10 +1,10 @@
 {
   "$schema": "https://schemas.wp.org/trunk/block.json",
   "apiVersion": 3,
-  "name": "docspress/products",
+  "name": "docspress/documentation-index",
   "category": "docspress",
-  "title": "Products",
-  "description": "Every product, grouped by product group. With one product, its collections and articles instead.",
+  "title": "Docs index",
+  "description": "Lists your docs by category. If there is only one set of docs, lists its collections and articles.",
   "keywords": [
     "docspress",
     "docs"

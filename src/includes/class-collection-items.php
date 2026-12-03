@@ -2,7 +2,7 @@
 /**
  * Collection items: shared articles placed in a collection and custom links.
  *
- * A product is a root `docs` post, a collection is its first-level child and an article
+ * A documentation is a root `docs` post, a collection is its first-level child and an article
  * sits below a collection. A shared article is a `docs` post flagged with the shared meta;
  * it appears in other collections through a `docspress_item` post of the `shared` kind.
  * A custom link is a `docspress_item` post of the `link` kind. Items keep their place in
@@ -76,7 +76,7 @@ class DocsPress_Collection_Items {
     }
 
     /**
-     * IDs of shared articles that sit at the root of the docs tree, so product lists skip them.
+     * IDs of shared articles that sit at the root of the docs tree, so documentation lists skip them.
      *
      * @return int[]
      */

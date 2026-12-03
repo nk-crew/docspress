@@ -81,10 +81,10 @@ function docspress_user( $role ) {
 }
 
 /**
- * Titles of a collection's rows in a product listing.
+ * Titles of a collection's rows in a documentation listing.
  */
-function docspress_rows( $product_id, $collection_id, $user_id ) {
-    list( , $data ) = docspress_rest( 'GET', "/products/$product_id", array(), $user_id );
+function docspress_rows( $documentation_id, $collection_id, $user_id ) {
+    list( , $data ) = docspress_rest( 'GET', "/documentation/$documentation_id", array(), $user_id );
     foreach ( $data['collections'] as $collection ) {
         if ( $collection['id'] === $collection_id ) {
             return wp_list_pluck( $collection['items'], 'title' );

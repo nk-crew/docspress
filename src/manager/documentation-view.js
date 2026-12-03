@@ -17,7 +17,7 @@ function buildRows(data, collectionId) {
       rows.push({
         ...c,
         kind: 'collection',
-        parent: data.product.id,
+        parent: data.documentation.id,
         level: 0,
       });
     }
@@ -31,9 +31,9 @@ function buildRows(data, collectionId) {
   return rows;
 }
 
-export default function ProductView({
-  product,
-  products,
+export default function DocumentationView({
+  documentation,
+  docs,
   data,
   collectionId,
   focus,
@@ -43,9 +43,9 @@ export default function ProductView({
   onDragChange,
 }) {
   const [selection, setSelection] = useState([]);
-  const from = fromView({ view: product.id, collection: collectionId });
+  const from = fromView({ view: documentation.id, collection: collectionId });
 
-  useEffect(() => setSelection([]), [product.id, collectionId]);
+  useEffect(() => setSelection([]), [documentation.id, collectionId]);
 
   const all = useMemo(() => (data ? buildRows(data, null) : []), [data]);
   const rows = useMemo(
@@ -58,8 +58,8 @@ export default function ProductView({
   const actions = useMemo(
     () =>
       rowActions({
-        product,
-        products,
+        documentation,
+        docs,
         from,
         siblings: (row) =>
           row.kind === 'collection'
@@ -82,7 +82,7 @@ export default function ProductView({
             },
           }),
       }),
-    [product, products, from, all, onAction]
+    [documentation, docs, from, all, onAction]
   );
 
   const canDrag = (row) => !!row.caps.edit;
@@ -105,7 +105,7 @@ export default function ProductView({
       }
       const before = target === block && !after;
       return {
-        parent: product.id,
+        parent: documentation.id,
         [before ? 'before' : 'after']: block.id,
         mark: before ? 'before' : 'after',
         markRow: before ? null : lastOf(block),
@@ -141,8 +141,8 @@ export default function ProductView({
 
   const collections = data ? data.collections : [];
   const addTarget = collection || collections.find((c) => c.caps.edit) || collections[0];
-  const heading = collection ? title(collection.title) : title(product.title);
-  const status = collection ? collection.status : product.status;
+  const heading = collection ? title(collection.title) : title(documentation.title);
+  const status = collection ? collection.status : documentation.status;
 
   return (
     <div className="docspress-manager-page">
@@ -158,7 +158,7 @@ export default function ProductView({
             __next40pxDefaultSize
             variant="tertiary"
             icon={seen}
-            href={collection ? collection.link : product.link}
+            href={collection ? collection.link : documentation.link}
             target="_blank"
             rel="noopener noreferrer"
           >
@@ -177,7 +177,7 @@ export default function ProductView({
                   icon={category}
                   onClick={() => {
                     onClose();
-                    onAction('new-collection', { product });
+                    onAction('new-collection', { documentation });
                   }}
                 >
                   {__('Collection', '@@text_domain')}
@@ -230,7 +230,7 @@ export default function ProductView({
         </div>
       ) : (
         <DocsList
-          key={`${product.id}-${collectionId}`}
+          key={`${documentation.id}-${collectionId}`}
           rows={rows}
           actions={actions}
           hrefFor={hrefFor}
@@ -244,7 +244,7 @@ export default function ProductView({
           onFocusDone={onFocusDone}
           selection={selection}
           onChangeSelection={setSelection}
-          // translators: %s - product or collection title.
+          // translators: %s - documentation or collection title.
           searchLabel={sprintf(__('Search %s', '@@text_domain'), heading)}
           empty={
             collection ? (
@@ -264,7 +264,7 @@ export default function ProductView({
                   __next40pxDefaultSize
                   variant="primary"
                   icon={plus}
-                  onClick={() => onAction('new-collection', { product })}
+                  onClick={() => onAction('new-collection', { documentation })}
                 >
                   {__('Add a collection', '@@text_domain')}
                 </Button>

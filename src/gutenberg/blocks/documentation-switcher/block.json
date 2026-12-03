@@ -1,10 +1,10 @@
 {
   "$schema": "https://schemas.wp.org/trunk/block.json",
   "apiVersion": 3,
-  "name": "docspress/product-switcher",
+  "name": "docspress/documentation-switcher",
   "category": "docspress",
-  "title": "Product switcher",
-  "description": "The current product, with a menu of the other products when there are several.",
+  "title": "Documentation switcher",
+  "description": "The title of the current documentation, with a menu to switch to another set of docs.",
   "keywords": [
     "docspress",
     "docs"

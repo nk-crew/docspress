@@ -6,7 +6,7 @@
  */
 
 /**
- * Manager REST routes: the products tree, a product's collections and items,
+ * Manager REST routes: the docs tree, a documentation's collections and items,
  * the shared article library, and the actions that change them.
  */
 class DocsPress_REST_Manager {
@@ -65,17 +65,17 @@ class DocsPress_REST_Manager {
         );
 
         $routes = array(
-            '/manager/tree'                    => array( 'GET', 'get_tree', array() ),
-            '/manager/products/(?P<id>[\d]+)'  => array( 'GET', 'get_product', array( 'id' => $id_arg ) ),
-            '/manager/shared'                  => array( 'GET', 'get_shared', array() ),
-            '/manager/docs'                    => array(
+            '/manager/tree'                        => array( 'GET', 'get_tree', array() ),
+            '/manager/documentation/(?P<id>[\d]+)' => array( 'GET', 'get_documentation', array( 'id' => $id_arg ) ),
+            '/manager/shared'                      => array( 'GET', 'get_shared', array() ),
+            '/manager/docs'                        => array(
                 'POST',
                 'create_doc',
                 array(
                     'kind'       => array(
                         'type'     => 'string',
                         'required' => true,
-                        'enum'     => array( 'product', 'collection', 'article', 'shared' ),
+                        'enum'     => array( 'documentation', 'collection', 'article', 'shared' ),
                     ),
                     'title'      => array(
                         'type'     => 'string',
@@ -88,7 +88,7 @@ class DocsPress_REST_Manager {
                     'request_id' => $request_arg,
                 ),
             ),
-            '/manager/items'                   => array(
+            '/manager/items'                       => array(
                 'POST',
                 'create_item',
                 array(
@@ -113,7 +113,7 @@ class DocsPress_REST_Manager {
                     'request_id' => $request_arg,
                 ),
             ),
-            '/manager/items/(?P<id>[\d]+)'     => array(
+            '/manager/items/(?P<id>[\d]+)'         => array(
                 'POST',
                 'update_item',
                 array(
@@ -128,7 +128,7 @@ class DocsPress_REST_Manager {
                     ),
                 ),
             ),
-            '/manager/move'                    => array(
+            '/manager/move'                        => array(
                 'POST',
                 'move',
                 array(
@@ -148,8 +148,8 @@ class DocsPress_REST_Manager {
                     ),
                 ),
             ),
-            '/manager/share'                   => array( 'POST', 'make_shared', array( 'id' => $id_arg ) ),
-            '/manager/trash'                   => array(
+            '/manager/share'                       => array( 'POST', 'make_shared', array( 'id' => $id_arg ) ),
+            '/manager/trash'                       => array(
                 'POST',
                 'trash',
                 array(
@@ -161,7 +161,7 @@ class DocsPress_REST_Manager {
                     ),
                 ),
             ),
-            '/manager/restore'                 => array(
+            '/manager/restore'                     => array(
                 'POST',
                 'restore',
                 array(
@@ -173,7 +173,7 @@ class DocsPress_REST_Manager {
                     ),
                 ),
             ),
-            '/manager/duplicate'               => array(
+            '/manager/duplicate'                   => array(
                 'POST',
                 'duplicate',
                 array(
@@ -314,7 +314,7 @@ class DocsPress_REST_Manager {
     }
 
     /**
-     * Kind of a row: product, collection, article, shared (a shared article at the root) or item.
+     * Kind of a row: documentation, collection, article, shared (a shared article at the root) or item.
      *
      * @param int $id Post ID.
      * @return string Empty when the row is unknown.
@@ -331,12 +331,12 @@ class DocsPress_REST_Manager {
         }
 
         if ( ! $row->post_parent ) {
-            return isset( $this->shared[ $id ] ) ? 'shared' : 'product';
+            return isset( $this->shared[ $id ] ) ? 'shared' : 'documentation';
         }
 
         $parent_kind = $this->kind( $row->post_parent );
 
-        if ( 'product' === $parent_kind ) {
+        if ( 'documentation' === $parent_kind ) {
             return 'collection';
         }
 
@@ -375,17 +375,17 @@ class DocsPress_REST_Manager {
     }
 
     /**
-     * Product that holds a post.
+     * Documentation that holds a post.
      *
      * @param int $id Post ID.
      * @return int
      */
-    private function product_of( $id ) {
+    private function documentation_of( $id ) {
         while ( isset( $this->rows[ $id ] ) && $this->rows[ $id ]->post_parent ) {
             $id = $this->rows[ $id ]->post_parent;
         }
 
-        return 'product' === $this->kind( $id ) ? $id : 0;
+        return 'documentation' === $this->kind( $id ) ? $id : 0;
     }
 
     /**
@@ -399,7 +399,7 @@ class DocsPress_REST_Manager {
         $ids = isset( $this->children[ $parent_id ] ) ? $this->children[ $parent_id ] : array();
 
         if ( ! $parent_id ) {
-            $ids = array_values( array_filter( $ids, array( $this, 'is_product_row' ) ) );
+            $ids = array_values( array_filter( $ids, array( $this, 'is_documentation_row' ) ) );
         }
 
         if ( $visible_only ) {
@@ -417,13 +417,13 @@ class DocsPress_REST_Manager {
     }
 
     /**
-     * Whether a root row is a product.
+     * Whether a root row is a documentation.
      *
      * @param int $id Post ID.
      * @return bool
      */
-    public function is_product_row( $id ) {
-        return 'product' === $this->kind( $id );
+    public function is_documentation_row( $id ) {
+        return 'documentation' === $this->kind( $id );
     }
 
     /**
@@ -576,40 +576,40 @@ class DocsPress_REST_Manager {
     }
 
     /**
-     * Products a shared article is shown in, other than one product.
+     * Docs a shared article is shown in, other than one documentation.
      *
      * @param int $article    Article ID.
-     * @param int $product_id Product to leave out.
+     * @param int $documentation_id Documentation to leave out.
      * @return array
      */
-    private function places_of( $article, $product_id = 0 ) {
+    private function places_of( $article, $documentation_id = 0 ) {
         $result = array();
 
         foreach ( isset( $this->places[ $article ] ) ? $this->places[ $article ] : array() as $place ) {
             list( $collection, $item ) = $place;
 
-            $product = $this->product_of( $collection );
+            $documentation = $this->documentation_of( $collection );
 
             if (
-                ! $product ||
-                $product === $product_id ||
+                ! $documentation ||
+                $documentation === $documentation_id ||
                 ! $this->rows[ $collection ]->visible ||
-                ! $this->rows[ $product ]->visible ||
+                ! $this->rows[ $documentation ]->visible ||
                 ( $item && ! $this->rows[ $item ]->visible )
             ) {
                 continue;
             }
 
             $result[] = array(
-                'product'    => array(
-                    'id'    => $product,
-                    'title' => $this->rows[ $product ]->post_title,
+                'documentation' => array(
+                    'id'    => $documentation,
+                    'title' => $this->rows[ $documentation ]->post_title,
                 ),
-                'collection' => array(
+                'collection'    => array(
                     'id'    => $collection,
                     'title' => $this->rows[ $collection ]->post_title,
                 ),
-                'item'       => $item ? $item : $article,
+                'item'          => $item ? $item : $article,
             );
         }
 
@@ -621,10 +621,10 @@ class DocsPress_REST_Manager {
      *
      * @param int $id         Post ID.
      * @param int $depth      Depth below the collection.
-     * @param int $product_id Product being listed.
+     * @param int $documentation_id Documentation being listed.
      * @return array
      */
-    private function item_data( $id, $depth, $product_id ) {
+    private function item_data( $id, $depth, $documentation_id ) {
         $row = $this->rows[ $id ];
 
         if ( 'docs' === $row->post_type ) {
@@ -638,7 +638,7 @@ class DocsPress_REST_Manager {
                     'depth'   => $depth,
                     'parent'  => $row->post_parent,
                     'shared'  => isset( $this->shared[ $id ] ),
-                    'also_in' => isset( $this->shared[ $id ] ) ? $this->places_of( $id, $product_id ) : array(),
+                    'also_in' => isset( $this->shared[ $id ] ) ? $this->places_of( $id, $documentation_id ) : array(),
                 )
             );
         }
@@ -674,33 +674,33 @@ class DocsPress_REST_Manager {
                 'title_in_here' => $row->post_title,
                 'article_title' => $data['title'],
                 'shared'        => true,
-                'also_in'       => $this->places_of( $article, $product_id ),
+                'also_in'       => $this->places_of( $article, $documentation_id ),
                 'article_caps'  => $data['caps'],
             )
         );
     }
 
     /**
-     * GET the products, their groups and collections.
+     * GET the docs, their groups and collections.
      *
      * @return WP_REST_Response
      */
     public function get_tree() {
         $this->load();
 
-        $product_ids = $this->children_of( 0 );
+        $documentation_ids = $this->children_of( 0 );
 
-        _prime_post_caches( $product_ids, false, false );
-        update_object_term_cache( $product_ids, 'docs' );
+        _prime_post_caches( $documentation_ids, false, false );
+        update_object_term_cache( $documentation_ids, 'docs' );
 
-        $products = array();
+        $docs = array();
 
-        foreach ( $product_ids as $product_id ) {
-            $terms       = get_the_terms( $product_id, 'docs_category' );
+        foreach ( $documentation_ids as $documentation_id ) {
+            $terms       = get_the_terms( $documentation_id, 'docs_category' );
             $collections = array();
             $count       = 0;
 
-            foreach ( $this->children_of( $product_id ) as $collection_id ) {
+            foreach ( $this->children_of( $documentation_id ) as $collection_id ) {
                 if ( 'collection' !== $this->kind( $collection_id ) ) {
                     continue;
                 }
@@ -716,8 +716,8 @@ class DocsPress_REST_Manager {
                 );
             }
 
-            $products[] = array_merge(
-                $this->doc_data( $product_id ),
+            $docs[] = array_merge(
+                $this->doc_data( $documentation_id ),
                 array(
                     'group'       => $terms && ! is_wp_error( $terms ) ? $terms[0]->term_id : 0,
                     'count'       => $count,
@@ -752,7 +752,7 @@ class DocsPress_REST_Manager {
 
         return rest_ensure_response(
             array(
-                'products' => $products,
+                'docs'     => $docs,
                 'groups'   => $groups,
                 'shared'   => $shared_count,
                 'caps'     => array(
@@ -763,23 +763,23 @@ class DocsPress_REST_Manager {
     }
 
     /**
-     * GET one product with its collections and their rows.
+     * GET one documentation with its collections and their rows.
      *
      * @param WP_REST_Request $request Request.
      * @return WP_REST_Response|WP_Error
      */
-    public function get_product( $request ) {
+    public function get_documentation( $request ) {
         $this->load();
 
-        $product_id = (int) $request['id'];
+        $documentation_id = (int) $request['id'];
 
-        if ( 'product' !== $this->kind( $product_id ) || ! $this->rows[ $product_id ]->visible ) {
-            return $this->error( 'docspress_not_found', __( 'This product no longer exists.', '@@text_domain' ), 404 );
+        if ( 'documentation' !== $this->kind( $documentation_id ) || ! $this->rows[ $documentation_id ]->visible ) {
+            return $this->error( 'docspress_not_found', __( 'This documentation no longer exists.', '@@text_domain' ), 404 );
         }
 
         $collection_ids = array_values(
             array_filter(
-                $this->children_of( $product_id ),
+                $this->children_of( $documentation_id ),
                 function ( $id ) {
                     return 'collection' === $this->kind( $id );
                 }
@@ -791,7 +791,7 @@ class DocsPress_REST_Manager {
             $rows[ $collection_id ] = $this->flatten( $collection_id );
         }
 
-        $prime = array_merge( array( $product_id ), $collection_ids );
+        $prime = array_merge( array( $documentation_id ), $collection_ids );
         foreach ( $rows as $list ) {
             foreach ( $list as $entry ) {
                 $prime[] = $entry[0];
@@ -806,7 +806,7 @@ class DocsPress_REST_Manager {
         foreach ( $collection_ids as $collection_id ) {
             $items = array();
             foreach ( $rows[ $collection_id ] as $entry ) {
-                $items[] = $this->item_data( $entry[0], $entry[1], $product_id );
+                $items[] = $this->item_data( $entry[0], $entry[1], $documentation_id );
             }
 
             $collections[] = array_merge( $this->doc_data( $collection_id ), array( 'items' => $items ) );
@@ -814,8 +814,8 @@ class DocsPress_REST_Manager {
 
         return rest_ensure_response(
             array(
-                'product'     => $this->doc_data( $product_id ),
-                'collections' => $collections,
+                'documentation' => $this->doc_data( $documentation_id ),
+                'collections'   => $collections,
             )
         );
     }
@@ -853,7 +853,7 @@ class DocsPress_REST_Manager {
     }
 
     /**
-     * POST a new product, collection, article or shared article.
+     * POST a new documentation, collection, article or shared article.
      *
      * @param WP_REST_Request $request Request.
      * @return WP_REST_Response|WP_Error
@@ -875,10 +875,10 @@ class DocsPress_REST_Manager {
         $this->load();
 
         $parent_kinds = array(
-            'product'    => array( '' ),
-            'shared'     => array( '' ),
-            'collection' => array( 'product' ),
-            'article'    => array( 'collection', 'article' ),
+            'documentation' => array( '' ),
+            'shared'        => array( '' ),
+            'collection'    => array( 'documentation' ),
+            'article'       => array( 'collection', 'article' ),
         );
 
         $parent_kind = $parent ? $this->kind( $parent ) : '';
@@ -887,7 +887,7 @@ class DocsPress_REST_Manager {
             return $this->error( 'docspress_invalid_parent', __( 'This place no longer exists. Reload the page and try again.', '@@text_domain' ) );
         }
 
-        $status = in_array( $kind, array( 'product', 'collection' ), true ) ? $this->allowed_status( 'publish' ) : 'draft';
+        $status = in_array( $kind, array( 'documentation', 'collection' ), true ) ? $this->allowed_status( 'publish' ) : 'draft';
 
         $post_id = wp_insert_post(
             array(
@@ -1064,10 +1064,10 @@ class DocsPress_REST_Manager {
         }
 
         $parent_kinds = array(
-            'product'    => array( '' ),
-            'collection' => array( 'product' ),
-            'article'    => array( 'collection', 'article' ),
-            'item'       => array( 'collection' ),
+            'documentation' => array( '' ),
+            'collection'    => array( 'documentation' ),
+            'article'       => array( 'collection', 'article' ),
+            'item'          => array( 'collection' ),
         );
 
         $parent_kind = $parent ? $this->kind( $parent ) : '';
@@ -1283,7 +1283,7 @@ class DocsPress_REST_Manager {
     }
 
     /**
-     * POST: copy a product, collection or article with everything inside it, right after the original.
+     * POST: copy a documentation, collection or article with everything inside it, right after the original.
      *
      * @param WP_REST_Request $request Request.
      * @return WP_REST_Response|WP_Error
@@ -1298,7 +1298,7 @@ class DocsPress_REST_Manager {
 
         $this->load();
 
-        if ( ! in_array( $this->kind( $id ), array( 'product', 'collection', 'article' ), true ) || ! $this->rows[ $id ]->visible ) {
+        if ( ! in_array( $this->kind( $id ), array( 'documentation', 'collection', 'article' ), true ) || ! $this->rows[ $id ]->visible ) {
             return $this->error( 'docspress_not_found', __( 'This item no longer exists.', '@@text_domain' ), 404 );
         }
 

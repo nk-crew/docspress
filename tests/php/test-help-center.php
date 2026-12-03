@@ -10,11 +10,11 @@
 /**
  * Point the main query at a doc (or the docs home) as a front-end request would, then render block markup.
  */
-function docspress_hc_render( $markup, $post_id = 0, $product = '', $user_id = 0 ) {
+function docspress_hc_render( $markup, $post_id = 0, $documentation = '', $user_id = 0 ) {
     wp_set_current_user( $user_id );
-    unset( $_GET['docs_product'] );
-    if ( $product ) {
-        $_GET['docs_product'] = $product;
+    unset( $_GET['docs_documentation'] );
+    if ( $documentation ) {
+        $_GET['docs_documentation'] = $documentation;
     }
 
     $query = $post_id ? new WP_Query( array( 'post_type' => 'docs', 'p' => $post_id, 'post_status' => array( 'publish', 'private' ) ) ) : new WP_Query( array( 'post_type' => 'docs' ) );
@@ -29,7 +29,7 @@ function docspress_hc_render( $markup, $post_id = 0, $product = '', $user_id = 0
 
     $html = do_blocks( $markup );
 
-    unset( $_GET['docs_product'] );
+    unset( $_GET['docs_documentation'] );
     wp_set_current_user( 0 );
 
     return $html;
@@ -104,17 +104,17 @@ docspress_test(
 );
 
 docspress_test(
-    'a shared article placed in another product shows only when it is published, and links back with that product',
+    'a shared article placed in another documentation shows only when it is published, and links back with that documentation',
     function () use ( $hc ) {
         DocsPress_Help_Center::forget();
         $items = DocsPress_Help_Center::get_nav( $hc['p2'] )[0]['items'];
         docspress_same( array( 'HC First block', 'HC Licenses' ), wp_list_pluck( $items, 'title' ), 'draft shared article and an article that is not shared stay out' );
-        docspress_same( add_query_arg( 'docs_product', 'hc-beta', get_permalink( $hc['lic'] ) ), $items[1]['url'], 'placement link carries the product' );
+        docspress_same( add_query_arg( 'docs_documentation', 'hc-beta', get_permalink( $hc['lic'] ) ), $items[1]['url'], 'placement link carries the documentation' );
     }
 );
 
 docspress_test(
-    'a shared article opened from a product shows that product, also on a direct link; a wrong product falls back to its own',
+    'a shared article opened from a documentation shows that documentation, also on a direct link; a wrong documentation falls back to its own',
     function () use ( $hc ) {
         $html = docspress_hc_render( '<!-- wp:docspress/help-center /-->', $hc['lic'], 'hc-beta' );
         $nav  = docspress_hc_slice( $html, '<nav class="docspress-nav"', '</nav>' );
@@ -125,18 +125,18 @@ docspress_test(
         docspress_assert( false !== strpos( $crumbs, '>HC Beta</span></a>' ) && false !== strpos( $crumbs, '>HC Basics</span></a>' ), 'breadcrumbs follow Beta: ' . wp_strip_all_tags( $crumbs ) );
         docspress_assert( false !== strpos( $html, '<input type="hidden" name="child_of" value="' . $hc['p2'] . '">' ), 'search is scoped to Beta' );
 
-        foreach ( array( 'no-such-product', 'hc-alpha', '<script>' ) as $slug ) {
+        foreach ( array( 'no-such-documentation', 'hc-alpha', '<script>' ) as $slug ) {
             $html = docspress_hc_render( '<!-- wp:docspress/help-center /-->', $hc['lic'], $slug );
-            docspress_assert( false !== strpos( docspress_hc_slice( $html, '<nav class="docspress-nav"', '</nav>' ), '<h2>HC Help</h2>' ), "own product sidebar for docs_product=$slug" );
+            docspress_assert( false !== strpos( docspress_hc_slice( $html, '<nav class="docspress-nav"', '</nav>' ), '<h2>HC Help</h2>' ), "own documentation sidebar for docs_documentation=$slug" );
         }
 
         $html = docspress_hc_render( '<!-- wp:docspress/help-center /-->', $hc['a2'], 'hc-beta' );
-        docspress_assert( false !== strpos( $html, '<h2>HC Start</h2>' ), 'an article that is not shared ignores the product argument' );
+        docspress_assert( false !== strpos( $html, '<h2>HC Start</h2>' ), 'an article that is not shared ignores the documentation argument' );
     }
 );
 
 docspress_test(
-    'the article page has heading ids, a table of contents, and previous and next in the product reading order',
+    'the article page has heading ids, a table of contents, and previous and next in the documentation reading order',
     function () use ( $hc ) {
         $html = docspress_hc_render( '<!-- wp:docspress/help-center /-->', $hc['a1'] );
         docspress_assert( false !== strpos( $html, '<h2 id="requirements">Requirements</h2>' ), 'first heading id' );
@@ -192,20 +192,20 @@ docspress_test(
         wp_delete_post( $template, true );
 
         $html = docspress_hc_render( '<!-- wp:docspress/archive /-->' );
-        docspress_assert( false !== strpos( $html, 'class="docspress-products' ) && false !== strpos( $html, '>HC Alpha<' ), 'the 2.x archive block renders the docs home' );
-        docspress_assert( false === strpos( $html, 'HC Unreleased shared' ), 'shared articles stored at the root are not products' );
+        docspress_assert( false !== strpos( $html, 'class="docspress-docs' ) && false !== strpos( $html, '>HC Alpha<' ), 'the 2.x archive block renders the docs home' );
+        docspress_assert( false === strpos( $html, 'HC Unreleased shared' ), 'shared articles stored at the root are not docs' );
     }
 );
 
 docspress_test(
-    'classic themes get the block template help center, and the product home lists collections',
+    'classic themes get the block template help center, and the documentation home lists collections',
     function () use ( $hc ) {
         $html = docspress_hc_render( '', $hc['p1'] );
         $html = DocsPress_Template_Loader::render_classic_help_center();
-        docspress_assert( false !== strpos( $html, 'data-view="product"' ), 'product home view' );
+        docspress_assert( false !== strpos( $html, 'data-view="documentation"' ), 'documentation home view' );
         $cols = docspress_hc_slice( $html, '<div class="docspress-cols">', '</div>' );
         docspress_assert( false !== strpos( $cols, '<h2>HC Start</h2>' ) && false !== strpos( $cols, '>HC Changelog<' ), 'collections index with links' );
-        docspress_assert( 1 === preg_match( '/class="[^"]*docspress-lead[^"]*"><p[^>]*>Alpha tagline\.\s*<\/p>/', $html ), 'product summary: ' . docspress_hc_slice( $html, 'docspress-lead', '</div>' ) );
+        docspress_assert( 1 === preg_match( '/class="[^"]*docspress-lead[^"]*"><p[^>]*>Alpha tagline\.\s*<\/p>/', $html ), 'documentation summary: ' . docspress_hc_slice( $html, 'docspress-lead', '</div>' ) );
     }
 );
 
@@ -223,13 +223,13 @@ docspress_test(
 );
 
 docspress_test(
-    'searching a product finds the shared articles it shows, linked inside that product',
+    'searching a documentation finds the shared articles it shows, linked inside that documentation',
     function () use ( $hc ) {
         DocsPress_Help_Center::forget();
         $request = new WP_REST_Request( 'GET', '/docspress/v1/search' );
         $request->set_query_params( array( 's' => 'HC Licenses', 'child_of' => $hc['p2'] ) );
         $html = rest_do_request( $request )->get_data();
-        docspress_assert( false !== strpos( $html, esc_url( add_query_arg( 'docs_product', 'hc-beta', get_permalink( $hc['lic'] ) ) ) ), 'shared article found in Beta and linked with Beta: ' . $html );
+        docspress_assert( false !== strpos( $html, esc_url( add_query_arg( 'docs_documentation', 'hc-beta', get_permalink( $hc['lic'] ) ) ) ), 'shared article found in Beta and linked with Beta: ' . $html );
     }
 );
 
@@ -238,8 +238,8 @@ docspress_test(
     function () {
         $counts = array();
         foreach ( array( 20, 200 ) as $n ) {
-            $product    = docspress_doc( "HC Size $n", 0, 300 + $n );
-            $collection = docspress_doc( "HC Size $n collection", $product, 1 );
+            $documentation    = docspress_doc( "HC Size $n", 0, 300 + $n );
+            $collection = docspress_doc( "HC Size $n collection", $documentation, 1 );
             $first      = 0;
             for ( $i = 0; $i < $n; $i++ ) {
                 $id    = docspress_doc( "HC Size $n article $i", $collection, $i );
@@ -256,14 +256,14 @@ docspress_test(
 );
 
 docspress_test(
-    'a published article under a draft product shows neither the product nor its sidebar',
+    'a published article under a draft documentation shows neither the documentation nor its sidebar',
     function () {
-        $product    = docspress_doc( 'HC Hidden product', 0, 400, 'draft' );
-        $collection = docspress_doc( 'HC Hidden collection', $product, 1 );
+        $documentation    = docspress_doc( 'HC Hidden documentation', 0, 400, 'draft' );
+        $collection = docspress_doc( 'HC Hidden collection', $documentation, 1 );
         $article    = docspress_doc( 'HC Visible article', $collection, 1 );
         $html       = docspress_hc_render( '<!-- wp:docspress/help-center /-->', $article );
         docspress_assert( false !== strpos( $html, 'HC Visible article' ), 'the article renders' );
-        docspress_assert( false === strpos( $html, 'HC Hidden product' ) && false === strpos( $html, 'HC Hidden collection' ), 'no draft parent in breadcrumbs or sidebar' );
+        docspress_assert( false === strpos( $html, 'HC Hidden documentation' ) && false === strpos( $html, 'HC Hidden collection' ), 'no draft parent in breadcrumbs or sidebar' );
     }
 );
 
@@ -284,7 +284,7 @@ docspress_test(
 );
 
 docspress_test(
-    'an article placed twice in one product is read once',
+    'an article placed twice in one documentation is read once',
     function () use ( $hc ) {
         $extra = docspress_doc( 'HC More', $hc['p2'], 2 );
         docspress_doc( 'HC After more', $extra, 2 );
@@ -298,33 +298,33 @@ docspress_test(
 );
 
 docspress_test(
-    'a private parent below the collection stays out of the breadcrumbs, and a private collection keeps the product',
+    'a private parent below the collection stays out of the breadcrumbs, and a private collection keeps the documentation',
     function () use ( $hc ) {
         $secret = docspress_doc( 'HC Secret parent', $hc['c1'], 9, 'private' );
         $child  = docspress_doc( 'HC Child of secret', $secret, 1 );
         $html   = docspress_hc_render( '<!-- wp:docspress/help-center /-->', $child );
         docspress_assert( false === strpos( $html, 'HC Secret parent' ), 'private parent hidden from an anonymous reader' );
-        docspress_assert( false !== strpos( $html, 'docspress-nav' ), 'product sidebar still shown' );
+        docspress_assert( false !== strpos( $html, 'docspress-nav' ), 'documentation sidebar still shown' );
 
         $hidden = docspress_doc( 'HC Private collection', $hc['p1'], 8, 'private' );
         $inside = docspress_doc( 'HC Inside private', $hidden, 1 );
         $html   = docspress_hc_render( '<!-- wp:docspress/help-center /-->', $inside );
         docspress_assert( false === strpos( $html, 'HC Private collection' ), 'private collection hidden' );
-        docspress_assert( false !== strpos( $html, 'docspress-nav' ), 'the public product keeps its sidebar' );
+        docspress_assert( false !== strpos( $html, 'docspress-nav' ), 'the public documentation keeps its sidebar' );
     }
 );
 
 /**
  * Render a page the way the plugin's templates do, for the doc (or the docs home when 0).
  */
-function docspress_hc_page( $post_id = 0, $product = '' ) {
-    docspress_hc_render( '', $post_id, $product );
-    if ( $product ) {
-        $_GET['docs_product'] = $product;
+function docspress_hc_page( $post_id = 0, $documentation = '' ) {
+    docspress_hc_render( '', $post_id, $documentation );
+    if ( $documentation ) {
+        $_GET['docs_documentation'] = $documentation;
     }
     DocsPress_Help_Center::forget();
     $html = DocsPress_Template_Loader::render_classic_help_center();
-    unset( $_GET['docs_product'] );
+    unset( $_GET['docs_documentation'] );
     return $html;
 }
 
@@ -333,7 +333,7 @@ function docspress_hc_page( $post_id = 0, $product = '' ) {
  */
 function docspress_hc_page_slug( $post_id ) {
     $html = docspress_hc_page( $post_id );
-    return false !== strpos( $html, 'wp-block-docspress-collections-index' ) ? 'docs-product' : 'single-docs';
+    return false !== strpos( $html, 'wp-block-docspress-collections-index' ) ? 'docs-documentation' : 'single-docs';
 }
 
 docspress_test(
@@ -348,7 +348,7 @@ docspress_test(
         docspress_assert( false === strpos( $html, 'wp-block-docspress-help-center' ), 'no single Help center block' );
         $parts = array(
             'wp-block-columns'                     => 'core columns',
-            'wp-block-docspress-product-sidebar'   => 'product sidebar',
+            'wp-block-docspress-documentation-sidebar'   => 'documentation sidebar',
             'aria-current="page">HC Install<'      => 'open article marked in the sidebar',
             'class="docspress-menubtn"'            => 'phone menu button with the sidebar',
             'wp-block-docspress-breadcrumbs'       => 'breadcrumbs',
@@ -373,16 +373,16 @@ docspress_test(
 );
 
 docspress_test(
-    'a product page uses the product template unless the site saved an article template that lays out products itself',
+    'a documentation page uses the documentation template unless the site saved an article template that lays out docs itself',
     function () use ( $hc ) {
         docspress_hc_render( '', $hc['p1'] );
         $templates = apply_filters( 'single_template_hierarchy', array( 'single-docs-hc-alpha.php', 'single-docs.php', 'single.php' ) );
-        docspress_same( array( 'single-docs-hc-alpha.php', 'docs-product.php', 'single-docs.php', 'single.php' ), $templates, 'product template after the one-product template, before the article template' );
+        docspress_same( array( 'single-docs-hc-alpha.php', 'docs-documentation.php', 'single-docs.php', 'single.php' ), $templates, 'documentation template after the one-documentation template, before the article template' );
 
         $html = docspress_hc_page( $hc['p1'] );
-        docspress_assert( false !== strpos( $html, 'data-view="product"' ), 'product view' );
+        docspress_assert( false !== strpos( $html, 'data-view="documentation"' ), 'documentation view' );
         docspress_assert( false !== strpos( docspress_hc_slice( $html, '<div class="docspress-cols">', '</section>' ), '>HC Start<' ), 'collections index' );
-        docspress_assert( false === strpos( $html, 'class="docspress-toc"' ) && false === strpos( $html, 'docspress-pager' ), 'no article parts on the product home' );
+        docspress_assert( false === strpos( $html, 'class="docspress-toc"' ) && false === strpos( $html, 'docspress-pager' ), 'no article parts on the documentation home' );
         docspress_assert( ! in_the_loop(), 'the classic render ends the loop it starts' );
 
         $insert = static function ( $slug, $content ) {
@@ -392,31 +392,31 @@ docspress_test(
         };
         $edited = $insert( 'single-docs', file_get_contents( docspress()->template_path . 'block-templates/single-docs.html' ) );
         docspress_hc_render( '', $hc['p1'] );
-        docspress_same( 'docs-product', DocsPress_Block_Template_Controller::product_template_slug(), 'an edited composed article template does not take over products' );
+        docspress_same( 'docs-documentation', DocsPress_Block_Template_Controller::documentation_template_slug(), 'an edited composed article template does not take over docs' );
         wp_delete_post( $edited, true );
 
         $single = $insert( 'single-docs', '<!-- wp:docspress/help-center /-->' );
         docspress_hc_render( '', $hc['p1'] );
-        docspress_same( 'single-docs', DocsPress_Block_Template_Controller::product_template_slug(), 'an article template saved with the Help center block keeps serving products' );
-        docspress_same( 'docs-product', docspress_hc_page_slug( $hc['p1'] ), 'classic themes render the product template file' );
-        $product = $insert( 'docs-product', '<!-- wp:docspress/collections-index /-->' );
+        docspress_same( 'single-docs', DocsPress_Block_Template_Controller::documentation_template_slug(), 'an article template saved with the Help center block keeps serving docs' );
+        docspress_same( 'docs-documentation', docspress_hc_page_slug( $hc['p1'] ), 'classic themes render the documentation template file' );
+        $documentation = $insert( 'docs-documentation', '<!-- wp:docspress/collections-index /-->' );
         docspress_hc_render( '', $hc['p1'] );
-        docspress_same( 'docs-product', DocsPress_Block_Template_Controller::product_template_slug(), 'a saved product template wins' );
+        docspress_same( 'docs-documentation', DocsPress_Block_Template_Controller::documentation_template_slug(), 'a saved documentation template wins' );
         wp_delete_post( $single, true );
-        wp_delete_post( $product, true );
+        wp_delete_post( $documentation, true );
 
         $dir  = get_stylesheet_directory() . '/templates';
         $file = $dir . '/single-docs.html';
         wp_mkdir_p( $dir );
         file_put_contents( $file, file_get_contents( docspress()->template_path . 'block-templates/single-docs.html' ) );
         docspress_hc_render( '', $hc['p1'] );
-        $composed = DocsPress_Block_Template_Controller::product_template_slug();
+        $composed = DocsPress_Block_Template_Controller::documentation_template_slug();
         file_put_contents( $file, '<!-- wp:docspress/single /-->' );
         docspress_hc_render( '', $hc['p1'] );
-        $legacy = DocsPress_Block_Template_Controller::product_template_slug();
+        $legacy = DocsPress_Block_Template_Controller::documentation_template_slug();
         unlink( $file );
-        docspress_same( 'docs-product', $composed, 'a theme shipping a composed article template keeps products on the product template' );
-        docspress_same( 'single-docs', $legacy, 'a theme shipping an article template with the 2.x block keeps serving products' );
+        docspress_same( 'docs-documentation', $composed, 'a theme shipping a composed article template keeps docs on the documentation template' );
+        docspress_same( 'single-docs', $legacy, 'a theme shipping an article template with the 2.x block keeps serving docs' );
 
         docspress_hc_render( '', $hc['a1'] );
         docspress_same( array( 'single-docs.php' ), apply_filters( 'single_template_hierarchy', array( 'single-docs.php' ) ), 'articles keep the article template' );
@@ -462,10 +462,10 @@ docspress_test(
 );
 
 docspress_test(
-    'with one product the docs home lists its collections and articles instead of a product list',
+    'with one documentation the docs home lists its collections and articles instead of a documentation list',
     function () use ( $hc ) {
         $html = docspress_hc_page();
-        docspress_assert( false !== strpos( $html, 'class="docspress-products"' ) && false !== strpos( $html, '>HC Beta<' ), 'several products: the product list' );
+        docspress_assert( false !== strpos( $html, 'class="docspress-docs"' ) && false !== strpos( $html, '>HC Beta<' ), 'several docs: the documentation list' );
         docspress_assert( false !== strpos( $html, 'class="docspress-search is-large"' ) && false !== strpos( $html, 'class="docspress-title"' ), 'title and search on the docs home' );
 
         $others = get_posts( array( 'post_type' => 'docs', 'post_parent' => 0, 'post_status' => 'publish', 'posts_per_page' => -1, 'fields' => 'ids', 'exclude' => array( $hc['p1'] ) ) );
@@ -479,12 +479,12 @@ docspress_test(
         }
         DocsPress_Help_Center::forget();
 
-        docspress_assert( false === strpos( $html, 'class="docspress-products"' ), 'no product list' );
+        docspress_assert( false === strpos( $html, 'class="docspress-docs"' ), 'no documentation list' );
         $cols = docspress_hc_slice( $html, '<div class="docspress-cols">', '</div>' );
         docspress_assert( false !== strpos( $cols, '>HC Start<' ) && false !== strpos( $cols, '>HC Install<' ), 'collections with their articles: ' . $cols );
         $help = docspress_hc_slice( $html, '>HC Help<', '</section>' );
         docspress_assert( false !== strpos( $help, '<span class="docspress-meta">1 article</span>' ), 'a collection card counts its articles, not its links: ' . $help );
-        docspress_assert( false !== strpos( docspress_hc_slice( $legacy, '<div class="docspress-cols">', '</section>' ), '>HC Start<' ) && false === strpos( $legacy, 'class="docspress-products"' ), 'templates saved with the Help center block show the same list' );
+        docspress_assert( false !== strpos( docspress_hc_slice( $legacy, '<div class="docspress-cols">', '</section>' ), '>HC Start<' ) && false === strpos( $legacy, 'class="docspress-docs"' ), 'templates saved with the Help center block show the same list' );
     }
 );
 

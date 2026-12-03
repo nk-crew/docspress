@@ -74,7 +74,7 @@
     display: none;
   }
 
-  > .wp-block-docspress-product-sidebar,
+  > .wp-block-docspress-documentation-sidebar,
   > .wp-block-docspress-table-of-contents:has(> .docspress-toc) {
     position: sticky;
     top: var(--dp-top);
@@ -184,7 +184,7 @@
 
 // Templates saved before the full-width layout keep the phone row below core's column breakpoint.
 @media (max-width: 781px) {
-  .docspress-help-center .wp-block-column > .wp-block-docspress-product-sidebar {
+  .docspress-help-center .wp-block-column > .wp-block-docspress-documentation-sidebar {
     position: static;
   }
 
@@ -215,7 +215,7 @@
       padding-bottom: 64px;
     }
 
-    .wp-block-docspress-product-sidebar {
+    .wp-block-docspress-documentation-sidebar {
       position: static;
     }
 
@@ -1647,9 +1647,9 @@ textarea.docspress-input {
   }
 }
 
-// Collections, and products on the docs home, as cards.
+// Collections, and docs on the docs home, as cards.
 .docspress-cols,
-.docspress-products {
+.docspress-docs {
   display: grid;
   grid-template-columns: repeat(auto-fill, minmax(min(100%, 17rem), 1fr));
   gap: 16px;
@@ -1659,7 +1659,7 @@ textarea.docspress-input {
 }
 
 .docspress-cols > section,
-.docspress-products a {
+.docspress-docs a {
   display: flex;
   flex-direction: column;
   min-width: 0;
@@ -1729,7 +1729,7 @@ textarea.docspress-input {
   }
 }
 
-.docspress-products {
+.docspress-docs {
   grid-template-columns: repeat(auto-fit, minmax(min(100%, 20rem), 1fr));
 
   li {
@@ -1792,7 +1792,7 @@ textarea.docspress-input {
   }
 }
 
-.docspress-products-group {
+.docspress-docs-group {
   margin: 56px 0 0;
   font-size: var(--dp-fs-s);
   font-weight: 600;
@@ -1800,7 +1800,7 @@ textarea.docspress-input {
   text-transform: none;
   letter-spacing: normal;
 
-  + .docspress-products {
+  + .docspress-docs {
     margin-top: 14px;
   }
 }
@@ -1852,7 +1852,7 @@ textarea.docspress-input {
   margin: 0 auto;
 }
 
-[data-view="home"] .docspress-hero ~ .wp-block-docspress-products > :first-child {
+[data-view="home"] .docspress-hero ~ .wp-block-docspress-documentation-index > :first-child {
   margin-top: 48px;
 }
 

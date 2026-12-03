@@ -95,12 +95,12 @@ function TitleCell({ row, draggable }) {
       </span>
     );
   } else if (row.shared) {
-    const others = [...new Set((row.also_in || []).map((x) => title(x.product.title)))];
+    const others = [...new Set((row.also_in || []).map((x) => title(x.documentation.title)))];
     sub = (
       <span className="docspress-manager-row__sub">
         <Icon icon={share} size={14} />
         {others.length
-          ? // translators: %s - list of products.
+          ? // translators: %s - list of docs.
             sprintf(__('Shared · also in %s', '@@text_domain'), others.join(', '))
           : __('Shared', '@@text_domain')}
       </span>

@@ -12,7 +12,7 @@ import { rowActions } from './actions';
 import { api } from './api';
 import {
   AddSharedDialog,
-  AddToProductDialog,
+  AddToDocumentationDialog,
   ConfirmTrashDialog,
   CreateDialog,
   ExportDialog,
@@ -20,8 +20,8 @@ import {
   MoveDialog,
 } from './dialogs';
 import Layout from './layout';
-import ProductView from './product-view';
-import ProductsView from './products-view';
+import DocumentationView from './documentation-view';
+import DocsView from './docs-view';
 import SharedView from './shared-view';
 import Sidebar from './sidebar';
 import {
@@ -43,7 +43,7 @@ function TitleDialog({ row, onClose, onDone }) {
 
   return (
     <Modal
-      title={__('Title in this product', '@@text_domain')}
+      title={__('Title in this documentation', '@@text_domain')}
       onRequestClose={onClose}
       size="medium"
       className="docspress-manager-dialog"
@@ -91,7 +91,7 @@ export default function App() {
   const [viewError, setViewError] = useState(null);
   const [place, setPlace] = useState(initial);
   const [focus, setFocus] = useState(initial.focus);
-  const [productData, setProductData] = useState(null);
+  const [documentationData, setDocumentationData] = useState(null);
   const [sharedList, setSharedList] = useState(null);
   const [dialog, setDialog] = useState(null);
   const [dragging, setDragging] = useState(null);
@@ -118,13 +118,13 @@ export default function App() {
       return Promise.resolve();
     }
 
-    return (shared ? api.shared() : api.product(target)).then((data) => {
+    return (shared ? api.shared() : api.documentation(target)).then((data) => {
       if (viewRef.current === target) {
         setViewError(null);
         if (shared) {
           setSharedList(data);
         } else {
-          setProductData(data);
+          setDocumentationData(data);
         }
       }
     });
@@ -157,15 +157,15 @@ export default function App() {
   }, [fetchTree]);
   useEffect(loadTree, [loadTree]);
 
-  // Keep the place valid when products and collections come and go.
+  // Keep the place valid when docs and collections come and go.
   useEffect(() => {
     if (!tree || typeof view !== 'number') {
       return;
     }
-    const product = tree.products.find((p) => p.id === view);
-    if (!product) {
+    const documentation = tree.docs.find((p) => p.id === view);
+    if (!documentation) {
       setPlace({ view: null, collection: null, canvas: false });
-    } else if (collection && !product.collections.some((c) => c.id === collection)) {
+    } else if (collection && !documentation.collections.some((c) => c.id === collection)) {
       setPlace({ view, collection: null, canvas });
     }
   }, [tree, view, collection, canvas]);
@@ -231,7 +231,7 @@ export default function App() {
   const select = ({ view: nextView, collection: nextCollection, canvas: openList }) => {
     setFocus(null);
     if (nextView !== view) {
-      setProductData(null);
+      setDocumentationData(null);
       setSharedList(null);
     }
     const nextCanvas = !!(nextCollection || nextView === 'shared' || openList);
@@ -254,7 +254,7 @@ export default function App() {
   };
 
   const placeOf = (collectionId) => {
-    const p = tree.products.find((x) => x.collections.some((c) => c.id === collectionId));
+    const p = tree.docs.find((x) => x.collections.some((c) => c.id === collectionId));
     return p
       ? `${title(p.title)} › ${title(p.collections.find((c) => c.id === collectionId).title)}`
       : '';
@@ -286,7 +286,10 @@ export default function App() {
     // A row whose parent article also moves goes with it, so it keeps its place under that parent.
     const ids = new Set(selected.map((x) => x.id));
     const byId = new Map(
-      (productData ? productData.collections.flatMap((c) => c.items) : []).map((x) => [x.id, x])
+      (documentationData ? documentationData.collections.flatMap((c) => c.items) : []).map((x) => [
+        x.id,
+        x,
+      ])
     );
     const inside = (row) => {
       for (let p = byId.get(row.parent); p; p = byId.get(p.parent)) {
@@ -330,8 +333,8 @@ export default function App() {
             ? `${message} ${sprintf(
                 // translators: %d - number of shared articles and links left in place.
                 _n(
-                  '%d shared article or link stays where it is: add it to the other product from its menu or from Shared articles.',
-                  '%d shared articles or links stay where they are: add them to the other product from their menus or from Shared articles.',
+                  '%d shared article or link stays where it is: add it to the other documentation from its menu or from Shared articles.',
+                  '%d shared articles or links stay where they are: add them to the other documentation from their menus or from Shared articles.',
                   target.skipped,
                   '@@text_domain'
                 ),
@@ -424,12 +427,12 @@ export default function App() {
   };
 
   const onAction = (action, args = {}) => {
-    const { row, rows, product, dir } = args;
-    const collections = productData ? productData.collections : [];
+    const { row, rows, documentation, dir } = args;
+    const collections = documentationData ? documentationData.collections : [];
 
     switch (action) {
       case 'new-collection':
-        setDialog({ kind: 'create', type: 'collection', product });
+        setDialog({ kind: 'create', type: 'collection', documentation });
         break;
       case 'new-shared':
         setDialog({ kind: 'create', type: 'shared' });
@@ -462,15 +465,15 @@ export default function App() {
       case 'rename-shared':
         setDialog({ kind: 'rename', row });
         break;
-      case 'add-to-product':
-        setDialog({ kind: 'add-to-product', article: args.article });
+      case 'add-to-documentation':
+        setDialog({ kind: 'add-to-documentation', article: args.article });
         break;
       case 'move-dialog': {
-        // Collections move to another product. Shared articles placed here and links are added
-        // to other products, not moved there. DataViews hands a bulk action every selected row.
+        // Collections move to another documentation. Shared articles placed here and links are added
+        // to other docs, not moved there. DataViews hands a bulk action every selected row.
         const all = rows || [row];
         const movingCollections = all.filter(
-          (x) => x.kind === 'collection' && x.caps.edit && tree.products.length > 1
+          (x) => x.kind === 'collection' && x.caps.edit && tree.docs.length > 1
         );
         const articles = all.filter((x) => x.kind === 'article' && x.caps.edit);
         if (movingCollections.length && articles.length) {
@@ -494,7 +497,7 @@ export default function App() {
         break;
       }
       case 'export':
-        setDialog({ kind: 'export', product });
+        setDialog({ kind: 'export', documentation });
         break;
       case 'nudge':
         nudge(row, args.neighbour, dir);
@@ -507,7 +510,7 @@ export default function App() {
               // translators: %s - article title.
               sprintf(
                 __(
-                  '“%s” is now a shared article. Add it to other products from Shared articles.',
+                  '“%s” is now a shared article. Add it to other docs from Shared articles.',
                   '@@text_domain'
                 ),
                 title(row.title)
@@ -557,12 +560,12 @@ export default function App() {
     });
   };
 
-  const productActions = tree
+  const documentationActions = tree
     ? rowActions({
-        product: null,
-        products: tree.products,
+        documentation: null,
+        docs: tree.docs,
         from: typeof view === 'number' ? fromView(place) : '',
-        siblings: () => tree.products.map((p) => ({ ...p, kind: 'product', parent: 0 })),
+        siblings: () => tree.docs.map((p) => ({ ...p, kind: 'documentation', parent: 0 })),
         onAction,
       })
     : [];
@@ -585,19 +588,19 @@ export default function App() {
     loading
   );
 
-  const current = typeof view === 'number' ? tree?.products.find((p) => p.id === view) : null;
+  const current = typeof view === 'number' ? tree?.docs.find((p) => p.id === view) : null;
   let content = null;
 
   if (!tree || loadMessage) {
     content = fallback;
-  } else if (!tree.products.length && !tree.shared && view !== 'shared') {
+  } else if (!tree.docs.length && !tree.shared && view !== 'shared') {
     content = (
       <div className="docspress-manager-empty is-start">
         <Icon icon={postList} size={48} />
         <h3>{__('Start your help center', '@@text_domain')}</h3>
         <p>
           {__(
-            'Create a product first, such as the name of your plugin or app. Then add collections like Get started, and write articles in them.',
+            'Create and name your documentation. Then add collections such as Get started, and write articles in them.',
             '@@text_domain'
           )}
         </p>
@@ -605,9 +608,9 @@ export default function App() {
           __next40pxDefaultSize
           variant="primary"
           icon={plus}
-          onClick={() => setDialog({ kind: 'create', type: 'product' })}
+          onClick={() => setDialog({ kind: 'create', type: 'documentation' })}
         >
-          {__('Create your first product', '@@text_domain')}
+          {__('Create your first documentation', '@@text_domain')}
         </Button>
       </div>
     );
@@ -616,8 +619,8 @@ export default function App() {
       <SharedView
         list={sharedList}
         onAction={onAction}
-        onSelectPlace={(productId, itemId) => {
-          select({ view: productId, collection: null, canvas: true });
+        onSelectPlace={(documentationId, itemId) => {
+          select({ view: documentationId, collection: null, canvas: true });
           setFocus(itemId);
         }}
       />
@@ -626,10 +629,14 @@ export default function App() {
     );
   } else if (current) {
     content = (
-      <ProductView
-        product={current}
-        products={tree.products}
-        data={productData && productData.product.id === current.id ? productData : null}
+      <DocumentationView
+        documentation={current}
+        docs={tree.docs}
+        data={
+          documentationData && documentationData.documentation.id === current.id
+            ? documentationData
+            : null
+        }
         collectionId={collection}
         focus={focus}
         onFocusDone={clearFocus}
@@ -640,9 +647,9 @@ export default function App() {
     );
   } else {
     content = (
-      <ProductsView
+      <DocsView
         tree={tree}
-        actions={productActions}
+        actions={documentationActions}
         focus={focus}
         onFocusDone={clearFocus}
         onOpen={(id) => select({ view: id, collection: null })}
@@ -675,8 +682,10 @@ export default function App() {
             hidden={isMobile && canvas}
             onSelect={select}
             onBack={goBack}
-            onAdd={({ kind, product }) => setDialog({ kind: 'create', type: kind, product })}
-            productActions={productActions}
+            onAdd={({ kind, documentation }) =>
+              setDialog({ kind: 'create', type: kind, documentation })
+            }
+            documentationActions={documentationActions}
             dragging={dragging}
             onDropOnCollection={(target) =>
               dragging &&
@@ -695,8 +704,8 @@ export default function App() {
       {dialog && dialog.kind === 'create' ? (
         <CreateDialog
           kind={dialog.type}
-          parent={dialog.product ? dialog.product.id : dialog.parent || 0}
-          parentTitle={dialog.product ? title(dialog.product.title) : ''}
+          parent={dialog.documentation ? dialog.documentation.id : dialog.parent || 0}
+          parentTitle={dialog.documentation ? title(dialog.documentation.title) : ''}
           collections={dialog.collections}
           onClose={closeDialog}
           onDone={(result) => {
@@ -720,9 +729,9 @@ export default function App() {
                 }
               );
             }
-            // Open the new product only once the tree holds it, or the place falls back to the list.
+            // Open the new documentation only once the tree holds it, or the place falls back to the list.
             refresh().then(() =>
-              dialog.type === 'product'
+              dialog.type === 'documentation'
                 ? select({ view: result.id, collection: null })
                 : setFocus(result.id)
             );
@@ -742,7 +751,7 @@ export default function App() {
       ) : null}
       {dialog && dialog.kind === 'add-shared' ? (
         <AddSharedDialog
-          product={current}
+          documentation={current}
           collection={dialog.collection}
           collections={dialog.collections}
           onClose={closeDialog}
@@ -750,10 +759,10 @@ export default function App() {
           onDone={dialogDone(__('Shared article added.', '@@text_domain'))}
         />
       ) : null}
-      {dialog && dialog.kind === 'add-to-product' ? (
-        <AddToProductDialog
+      {dialog && dialog.kind === 'add-to-documentation' ? (
+        <AddToDocumentationDialog
           article={dialog.article}
-          products={tree.products}
+          docs={tree.docs}
           onClose={closeDialog}
           onDone={dialogDone(__('Shared article added.', '@@text_domain'))}
         />
@@ -776,14 +785,14 @@ export default function App() {
       {dialog && dialog.kind === 'move' ? (
         <MoveDialog
           items={dialog.rows}
-          products={tree.products}
+          docs={tree.docs}
           onClose={closeDialog}
           onMove={(dest, position) => {
             setDialog(null);
             moveRows(dialog.rows, {
               parent: dest,
               anchor: { position },
-              where: placeOf(dest) || title((tree.products.find((p) => p.id === dest) || {}).title),
+              where: placeOf(dest) || title((tree.docs.find((p) => p.id === dest) || {}).title),
               skipped: dialog.skipped,
               onDone: dialog.onDone,
             });
@@ -791,7 +800,7 @@ export default function App() {
         />
       ) : null}
       {dialog && dialog.kind === 'export' ? (
-        <ExportDialog product={dialog.product} onClose={closeDialog} />
+        <ExportDialog documentation={dialog.documentation} onClose={closeDialog} />
       ) : null}
       {dialog && dialog.kind === 'confirm-trash' ? (
         <ConfirmTrashDialog label={dialog.label} onClose={closeDialog} onConfirm={dialog.run} />

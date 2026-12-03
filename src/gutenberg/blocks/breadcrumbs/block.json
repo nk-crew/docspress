@@ -4,7 +4,7 @@
   "name": "docspress/breadcrumbs",
   "category": "docspress",
   "title": "Docs breadcrumbs",
-  "description": "The product and collection the article is read in.",
+  "description": "The documentation and collection the article is read in.",
   "keywords": [
     "docspress",
     "docs"

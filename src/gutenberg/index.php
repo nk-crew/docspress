@@ -162,25 +162,25 @@ class DocsPress_Gutenberg {
      * @var array Block folder => render method.
      */
     const HELP_CENTER_BLOCKS = array(
-        'help-center'        => 'render_help_center',
-        'product-sidebar'    => 'render_product_sidebar',
-        'product-switcher'   => 'render_product_switcher',
-        'breadcrumbs'        => 'render_breadcrumbs',
-        'table-of-contents'  => 'render_table_of_contents',
-        'copy-page'          => 'render_copy_page',
-        'feedback'           => 'render_feedback',
-        'prev-next'          => 'render_prev_next',
-        'collections-index'  => 'render_collections_index',
-        'search'             => 'render_search',
-        'products'           => 'render_products',
-        'docs-title'         => 'render_docs_title',
-        'updated-date'       => 'render_updated_date',
-        'child-articles'     => 'render_child_articles',
-        'search-results'     => 'render_search_results',
+        'help-center'            => 'render_help_center',
+        'documentation-sidebar'  => 'render_documentation_sidebar',
+        'documentation-switcher' => 'render_documentation_switcher',
+        'breadcrumbs'            => 'render_breadcrumbs',
+        'table-of-contents'      => 'render_table_of_contents',
+        'copy-page'              => 'render_copy_page',
+        'feedback'               => 'render_feedback',
+        'prev-next'              => 'render_prev_next',
+        'collections-index'      => 'render_collections_index',
+        'search'                 => 'render_search',
+        'documentation-index'    => 'render_documentation_index',
+        'docs-title'             => 'render_docs_title',
+        'updated-date'           => 'render_updated_date',
+        'child-articles'         => 'render_child_articles',
+        'search-results'         => 'render_search_results',
     );
 
     /**
-     * Register the help center blocks, their assets and the product home pattern.
+     * Register the help center blocks, their assets and the documentation home pattern.
      */
     private function register_help_center_blocks() {
         $asset = include docspress()->plugin_path . 'gutenberg/blocks/help-center/script.asset.min.php';
@@ -210,10 +210,10 @@ class DocsPress_Gutenberg {
             array( 'label' => __( 'DocsPress', '@@text_domain' ) )
         );
         register_block_pattern(
-            'docspress/product-home',
+            'docspress/documentation-home',
             array(
-                'title'       => __( 'Product home', '@@text_domain' ),
-                'description' => __( 'Breadcrumbs, the product title, summary and text, and its collections in two columns.', '@@text_domain' ),
+                'title'       => __( 'Documentation home', '@@text_domain' ),
+                'description' => __( 'Breadcrumbs, the documentation title, summary and text, and its collections in two columns.', '@@text_domain' ),
                 'categories'  => array( 'docspress' ),
                 'blockTypes'  => array( 'docspress/collections-index' ),
                 'content'     => '<!-- wp:group {"layout":{"type":"constrained"}} --><div class="wp-block-group">'
@@ -280,7 +280,7 @@ class DocsPress_Gutenberg {
                 return $this->gutenberg_archive_block_render_callback();
             }
 
-            if ( in_array( $context['view'], array( 'product', 'article' ), true ) ) {
+            if ( in_array( $context['view'], array( 'documentation', 'article' ), true ) ) {
                 return $this->gutenberg_single_block_render_callback();
             }
         }
@@ -289,14 +289,14 @@ class DocsPress_Gutenberg {
     }
 
     /**
-     * Render the product sidebar block.
+     * Render the documentation sidebar block.
      *
      * @return string
      */
-    public function render_product_sidebar() {
+    public function render_documentation_sidebar() {
         $context = $this->block_context();
 
-        if ( ! $context['product'] ) {
+        if ( ! $context['documentation'] ) {
             return '';
         }
 
@@ -304,14 +304,14 @@ class DocsPress_Gutenberg {
     }
 
     /**
-     * Render the product switcher block.
+     * Render the documentation switcher block.
      *
      * @return string
      */
-    public function render_product_switcher() {
+    public function render_documentation_switcher() {
         $context = $this->block_context();
 
-        return $context['product'] ? $this->part( DocsPress_Help_Center_View::switcher( $context['product'] ) ) : '';
+        return $context['documentation'] ? $this->part( DocsPress_Help_Center_View::switcher( $context['documentation'] ) ) : '';
     }
 
     /**
@@ -380,7 +380,7 @@ class DocsPress_Gutenberg {
     public function render_collections_index() {
         $context = $this->block_context();
 
-        return $context['product'] ? $this->part( DocsPress_Help_Center_View::collections_index( $context['product'] ) ) : '';
+        return $context['documentation'] ? $this->part( DocsPress_Help_Center_View::collections_index( $context['documentation'] ) ) : '';
     }
 
     /**
@@ -391,16 +391,16 @@ class DocsPress_Gutenberg {
     public function render_search() {
         $context = $this->block_context();
 
-        return 'none' === $context['view'] ? '' : $this->part( DocsPress_Help_Center_View::search_field( $context['product'], 'large' ) );
+        return 'none' === $context['view'] ? '' : $this->part( DocsPress_Help_Center_View::search_field( $context['documentation'], 'large' ) );
     }
 
     /**
-     * Render the products block.
+     * Render the docs block.
      *
      * @return string
      */
-    public function render_products() {
-        return $this->part( DocsPress_Help_Center_View::products() );
+    public function render_documentation_index() {
+        return $this->part( DocsPress_Help_Center_View::documentation_index() );
     }
 
     /**

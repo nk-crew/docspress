@@ -4,7 +4,7 @@
   "name": "docspress/help-center",
   "category": "docspress",
   "title": "Help center",
-  "description": "Shows your docs with the product switcher, search, articles and table of contents. Fonts and colors come from the theme.",
+  "description": "Shows your docs with the documentation switcher, search, articles and table of contents. Fonts and colors come from the theme.",
   "keywords": [
     "docs",
     "documentation",

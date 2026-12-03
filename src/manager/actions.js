@@ -20,13 +20,13 @@ import { editLink, title } from './utils';
 
 const canEdit = (row) => (row.kind === 'shared' ? row.article_caps.edit : row.caps.edit);
 
-export function rowActions({ product, products, from, siblings, onAction }) {
+export function rowActions({ documentation, docs, from, siblings, onAction }) {
   const neighbour = (row, dir) => {
     const list = siblings(row);
     return list[list.findIndex((x) => x.id === row.id) + dir];
   };
   const movable = (row) =>
-    (row.kind === 'article' || (row.kind === 'collection' && products.length > 1)) && row.caps.edit;
+    (row.kind === 'article' || (row.kind === 'collection' && docs.length > 1)) && row.caps.edit;
   const run =
     (action) =>
     ([row]) =>
@@ -41,7 +41,7 @@ export function rowActions({ product, products, from, siblings, onAction }) {
       callback: ([row]) => {
         window.location.href = editLink(
           row.edit_link,
-          row.kind === 'product' && !from ? row.id : from
+          row.kind === 'documentation' && !from ? row.id : from
         );
       },
     },
@@ -54,7 +54,7 @@ export function rowActions({ product, products, from, siblings, onAction }) {
     },
     {
       id: 'rename-shared',
-      label: __('Title in this product…', '@@text_domain'),
+      label: __('Title in this documentation…', '@@text_domain'),
       icon: pencil,
       isEligible: (row) => row.kind === 'shared' && row.caps.edit,
       callback: run('rename-shared'),
@@ -120,22 +120,26 @@ export function rowActions({ product, products, from, siblings, onAction }) {
       id: 'duplicate',
       label: __('Duplicate', '@@text_domain'),
       icon: copy,
-      isEligible: (row) => ['product', 'collection', 'article'].includes(row.kind) && row.caps.edit,
+      isEligible: (row) =>
+        ['documentation', 'collection', 'article'].includes(row.kind) && row.caps.edit,
       callback: run('duplicate'),
     },
     {
       id: 'export',
       label: __('Export as HTML', '@@text_domain'),
       icon: download,
-      isEligible: (row) => row.kind === 'product',
-      callback: ([row]) => onAction('export', { product: row }),
+      isEligible: (row) => row.kind === 'documentation',
+      callback: ([row]) => onAction('export', { documentation: row }),
     },
     {
       id: 'trash',
       label: (rows) =>
         rows.length === 1 && (rows[0].kind === 'shared' || rows[0].kind === 'link')
-          ? // translators: %s - product title.
-            sprintf(__('Remove from %s', '@@text_domain'), title(product && product.title))
+          ? // translators: %s - documentation title.
+            sprintf(
+              __('Remove from %s', '@@text_domain'),
+              title(documentation && documentation.title)
+            )
           : __('Move to trash', '@@text_domain'),
       icon: trash,
       isDestructive: true,
