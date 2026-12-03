@@ -251,7 +251,7 @@ class DocsPress_REST_Manager {
     private function lock() {
         global $wpdb;
 
-        $token    = wp_generate_password( 12, false );
+        $token    = bin2hex( random_bytes( 6 ) );
         $deadline = microtime( true ) + 3;
 
         do {
