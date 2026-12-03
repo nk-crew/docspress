@@ -6,9 +6,6 @@ import { plus } from '@wordpress/icons';
 
 import DocsList from './list';
 
-/**
- * The products as ordinary rows. A click on a row opens the product's panel.
- */
 export default function ProductsView({
   tree,
   actions,

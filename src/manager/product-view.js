@@ -8,7 +8,6 @@ import { rowActions } from './actions';
 import DocsList from './list';
 import { STATUS_LABELS, editLink, fromView, title } from './utils';
 
-// The product's collections as ordinary rows, each followed by its articles, shared articles and links.
 function buildRows(data, collectionId) {
   const rows = [];
 
@@ -88,8 +87,6 @@ export default function ProductView({
 
   const canDrag = (row) => !!row.caps.edit;
 
-  // Collections move among collections. Articles, shared articles and links go before or after
-  // another row, or onto a collection row to become its first item.
   const dropFor = (moving, target, after) => {
     if (moving.kind === 'collection') {
       return target.kind === 'collection'

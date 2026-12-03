@@ -20,10 +20,6 @@ import { editLink, title } from './utils';
 
 const canEdit = (row) => (row.kind === 'shared' ? row.article_caps.edit : row.caps.edit);
 
-/**
- * Row actions for DataViews and the sidebar menus. Rows carry `kind`: product, collection,
- * article, shared or link. `siblings(row)` lists the rows that share its parent, in order.
- */
 export function rowActions({ product, products, from, siblings, onAction }) {
   const neighbour = (row, dir) => {
     const list = siblings(row);
@@ -148,9 +144,6 @@ export function rowActions({ product, products, from, siblings, onAction }) {
   ];
 }
 
-/**
- * The same actions as a menu, for rows that live outside DataViews such as the open product.
- */
 export function ActionsMenu({ item, actions, label, toggleProps }) {
   const eligible = actions.filter((a) => a.isEligible(item));
   const destructive = eligible.filter((a) => a.isDestructive);

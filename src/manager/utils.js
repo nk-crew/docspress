@@ -62,7 +62,6 @@ export function writeLocation({ view, collection }, push) {
   }
 }
 
-// The editor's back button returns to this product and collection, see editLink().
 export function fromView({ view, collection }) {
   if (view === 'shared') {
     return 'shared';

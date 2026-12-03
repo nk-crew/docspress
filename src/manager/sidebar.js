@@ -76,9 +76,6 @@ function Header({ title: heading, onBack, actions }) {
   );
 }
 
-/**
- * The Site Editor's sidebar model: the product list, and a product's own panel with a back button.
- */
 export default function Sidebar({
   tree,
   view,

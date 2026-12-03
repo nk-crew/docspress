@@ -82,7 +82,6 @@ function useSave(onDone) {
   return { busy, error, run };
 }
 
-// The collection a new row goes to, when the dialog was not opened from one.
 function CollectionPicker({ collections, value, onChange }) {
   return (
     <SelectControl

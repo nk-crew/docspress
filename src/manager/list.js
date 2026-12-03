@@ -29,11 +29,7 @@ const MARKS = ['is-drop-before', 'is-drop-after', 'is-drop-inside'];
 const NOT_ROW_CLICK =
   '.dataviews-view-table__checkbox-column, .dataviews-view-table__actions-column, a, button, input, select, textarea, label';
 
-/**
- * A click anywhere on a table row opens it, as in Appearance → Editor. The checkbox, the
- * actions menu and the row's own links and buttons keep their clicks, and Ctrl/Cmd/Shift-click
- * keeps DataViews' selection.
- */
+// Ctrl/Cmd/Shift-click stays DataViews' selection.
 export function onRowClick(event, wrapper, open) {
   const tr = event.target.closest && event.target.closest('tbody tr');
   if (
@@ -209,7 +205,6 @@ export default function DocsList({
     return () => observer.disconnect();
   });
 
-  // A focus target applies once: the row's page opens, the row scrolls into view and takes focus.
   useEffect(() => {
     if (!focus) {
       return;
