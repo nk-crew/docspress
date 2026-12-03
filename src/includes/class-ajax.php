@@ -160,6 +160,16 @@ class DocsPress_Ajax {
 
         wp_send_json_success( __( 'Thank you for suggestions!', '@@text_domain' ) );
     }
+
+    /**
+     * Reserve a feedback submission for a 2.x caller.
+     *
+     * @return bool
+     */
+    public function suggestion_allowed() {
+        _deprecated_function( __METHOD__, '3.0.0', 'DocsPress_Feedback::submit()' );
+        return DocsPress_Feedback::count_submit( 1 );
+    }
 }
 
 new DocsPress_Ajax();

@@ -175,7 +175,9 @@ class DocsPress_Template_Loader {
             $search_files = self::get_template_loader_files( $default_file );
             $template     = locate_template( $search_files );
 
-            if ( ! $template ) {
+            if ( $template ) {
+                _deprecated_file( esc_html( basename( $template ) ), '3.0.0', 'DocsPress blocks' );
+            } else {
                 $template = docspress()->template_path . $default_file;
             }
         }
@@ -317,6 +319,11 @@ class DocsPress_Template_Loader {
             }
         }
 
+        if ( ! $has_template && self::uses_legacy_templates() && DocsPress_Block_Template_Utils::supports_block_templates() ) {
+            $saved_template = get_block_template( get_stylesheet() . '//' . $template_name );
+            $has_template   = $saved_template && 'custom' === $saved_template->source;
+        }
+
         /**
          * Filters the value of the result of the block template check.
          *
@@ -447,13 +454,13 @@ class DocsPress_Template_Loader {
      * @return string[]
      */
     private static function get_template_loader_files( $default_file ) {
-        $search_files = apply_filters( 'docspress_template_loader_files', array(), $default_file );
+        $search_files = apply_filters_deprecated( 'docspress_template_loader_files', array( array(), $default_file ), '3.0.0', '', 'Use DocsPress block templates for documentation layouts.' );
 
         if ( is_page_template() ) {
             $search_files[] = get_page_template_slug();
         }
 
-        $search_files[] = '/docspress/' . $default_file;
+        $search_files[] = docspress()->theme_dir_path . $default_file;
         return array_unique( $search_files );
     }
 }

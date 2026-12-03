@@ -430,13 +430,12 @@ class DocsPress_Block_Template_Controller {
      * Renders the default block template from Docs Blocks if no theme templates exist.
      */
     public function render_block_template() {
-        if ( is_embed() || ! DocsPress_Block_Template_Utils::supports_block_templates() ) {
+        if ( is_embed() || ! DocsPress_Block_Template_Utils::supports_block_templates() || DocsPress_Template_Loader::uses_legacy_templates() ) {
             return;
         }
 
         if (
             DocsPress_Help_Center::is_docs_search() &&
-            ! DocsPress_Template_Loader::uses_legacy_templates() &&
             ! DocsPress_Block_Template_Utils::theme_has_template( 'search-docs' ) &&
             $this->block_template_is_available( 'search-docs' )
         ) {

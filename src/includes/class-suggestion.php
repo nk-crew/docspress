@@ -17,6 +17,16 @@ if ( ! defined( 'ABSPATH' ) ) {
  */
 class DocsPress_Suggestion {
     /**
+     * Keep the 2.x method callable without disclosing a visitor's address.
+     *
+     * @return string
+     */
+    public static function get_ip_address() {
+        _deprecated_function( __METHOD__, '3.0.0' );
+        return '';
+    }
+
+    /**
      * Send suggestion.
      *
      * @param array $data - suggestion data.

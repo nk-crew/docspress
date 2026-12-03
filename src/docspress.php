@@ -17,6 +17,16 @@ if ( ! defined( 'ABSPATH' ) ) {
     exit;
 }
 
+if ( version_compare( get_bloginfo( 'version' ), '6.9', '<' ) ) {
+    add_action(
+        'admin_notices',
+        static function () {
+            echo '<div class="notice notice-error"><p>' . esc_html__( 'DocsPress 3.0 requires WordPress 6.9 or later. Update WordPress to use DocsPress.', '@@text_domain' ) . '</p></div>';
+        }
+    );
+    return;
+}
+
 /**
  * DocsPress class
  *
@@ -100,6 +110,9 @@ class DocsPress {
         $this->theme_dir_path = 'docspress/';
         $this->template_path  = $this->plugin_path . '/templates/';
 
+        require_once $this->plugin_path . 'includes/class-settings-upgrade.php';
+        DocsPress_Settings_Upgrade::migrate();
+
         $this->include_dependencies();
 
         $this->maybe_setup();
@@ -127,8 +140,8 @@ class DocsPress {
      */
     public function activation_hook() {
         // Create Docs page if not created.
-        $settings = get_option( 'docspress_settings', array() );
-        if ( ! $settings || ! $settings['docs_page_id'] ) {
+        $settings = (array) get_option( 'docspress_v3_settings', array() );
+        if ( empty( $settings['docs_page_id'] ) ) {
             $docspress_page = wp_insert_post(
                 array(
                     'post_title'  => 'Documentation',
@@ -142,7 +155,7 @@ class DocsPress {
             if ( ! is_wp_error( $docspress_page ) ) {
                 $settings['docs_page_id'] = $docspress_page;
 
-                update_option( 'docspress_settings', $settings );
+                update_option( 'docspress_v3_settings', $settings );
             }
         }
 
@@ -572,7 +585,7 @@ class DocsPress {
      */
     public function get_option( $option, $section, $default_value = '' ) {
 
-        $options = get_option( $section );
+        $options = get_option( DocsPress_Settings_Upgrade::option_name( $section ) );
 
         if ( isset( $options[ $option ] ) ) {
             return 'off' === $options[ $option ] ? false : ( 'on' === $options[ $option ] ? true : $options[ $option ] );
@@ -599,7 +612,9 @@ class DocsPress {
         );
 
         // fallback to plugin default template.
-        if ( ! $template && $name && file_exists( docspress()->template_path . "{$name}.php" ) ) {
+        if ( $template ) {
+            _deprecated_file( esc_html( "docspress/{$name}.php" ), '3.0.0', 'DocsPress blocks' );
+        } elseif ( $name && file_exists( docspress()->template_path . "{$name}.php" ) ) {
             $template = docspress()->template_path . "{$name}.php";
         }
 

@@ -61,19 +61,19 @@ class DocsPress_Settings {
     public function get_settings_sections() {
         $sections = array(
             array(
-                'id'    => 'docspress_settings',
+                'id'    => 'docspress_v3_settings',
                 'title' => __( 'General', '@@text_domain' ),
             ),
             array(
-                'id'    => 'docspress_single',
+                'id'    => 'docspress_v3_single',
                 'title' => __( 'Single Document', '@@text_domain' ),
             ),
             array(
-                'id'    => 'docspress_archive',
+                'id'    => 'docspress_v3_archive',
                 'title' => __( 'Archive', '@@text_domain' ),
             ),
             array(
-                'id'    => 'docspress_export',
+                'id'    => 'docspress_v3_export',
                 'title' => __( 'Export', '@@text_domain' ),
             ),
         );
@@ -91,7 +91,7 @@ class DocsPress_Settings {
         $export_class = new DocsPress_Export();
 
         $settings_fields = array(
-            'docspress_settings' => array(
+            'docspress_v3_settings' => array(
                 array(
                     'name'    => 'docs_page_id',
                     'label'   => __( 'Documentation Archive Page', '@@text_domain' ),
@@ -100,7 +100,7 @@ class DocsPress_Settings {
                     'options' => $this->get_pages(),
                 ),
             ),
-            'docspress_single' => array(
+            'docspress_v3_single' => array(
                 array(
                     'name'    => 'show_comments',
                     'label'   => __( 'Display Comments', '@@text_domain' ),
@@ -179,13 +179,14 @@ class DocsPress_Settings {
                 array(
                     'name'    => 'sidebar_show_nav_parents',
                     'label'   => __( 'Display Parent Links', '@@text_domain' ),
+                    'desc'    => __( 'Deprecated for navigation. This still controls the basic search scope and parent links in legacy PHP templates.', '@@text_domain' ),
                     'type'    => 'checkbox',
                     'default' => 'off',
                 ),
                 array(
                     'name'    => 'sidebar_show_nav_childs',
                     'label'   => __( 'Display Child Links', '@@text_domain' ),
-                    'desc'    => __( 'Always display child navigation links (by default displayed only for active parent doc)', '@@text_domain' ),
+                    'desc'    => __( 'Deprecated. Always show child links in legacy PHP templates.', '@@text_domain' ),
                     'type'    => 'checkbox',
                     'default' => 'off',
                 ),
@@ -213,23 +214,23 @@ class DocsPress_Settings {
                     'unfiltered_html' => true,
                 ),
             ),
-            'docspress_archive' => array(
+            'docspress_v3_archive' => array(
                 array(
                     'name'    => 'show_articles',
                     'label'   => __( 'Display Articles', '@@text_domain' ),
-                    'desc'    => __( 'Top level articles list', '@@text_domain' ),
+                    'desc'    => __( 'Deprecated. Show top-level articles in legacy PHP templates.', '@@text_domain' ),
                     'type'    => 'checkbox',
                     'default' => 'on',
                 ),
                 array(
                     'name'    => 'articles_number',
                     'label'   => __( 'Number of Articles', '@@text_domain' ),
-                    'desc'    => __( 'Type -1 to display all available articles', '@@text_domain' ),
+                    'desc'    => __( 'Deprecated. Enter -1 to show all articles in legacy PHP templates.', '@@text_domain' ),
                     'type'    => 'number',
                     'default' => 3,
                 ),
             ),
-            'docspress_export' => array(
+            'docspress_v3_export' => array(
                 array(
                     'name'            => 'custom_css',
                     'label'           => __( 'Custom CSS', '@@text_domain' ),
@@ -307,20 +308,20 @@ class DocsPress_Settings {
         ?>
         <script type="text/javascript">
             jQuery(function($) {
-                $('select[name="docspress_single[sidebar_show_search]"]').on( 'change', function() {
+                $('select[name="docspress_v3_single[sidebar_show_search]"]').on( 'change', function() {
 
                     $('tr.docsearch_app_id, tr.docsearch_api_key, tr.docsearch_index_name')[ $(this).val() === 'docsearch' ? 'show' : 'hide' ]();
 
                 }).trigger('change');
 
-                $('input[name="docspress_single[show_feedback_buttons]"]:checkbox').on( 'change', function() {
+                $('input[name="docspress_v3_single[show_feedback_buttons]"]:checkbox').on( 'change', function() {
 
                     $('tr.show_feedback_buttons_likes')[ $(this).is(':checked' ) ? 'show' : 'hide' ]();
 
                 }).trigger('change');
 
-                $('input[name="docspress_single[show_feedback_suggestion]"]:checkbox, input[name="docspress_single[show_feedback_buttons]"]:checkbox').on( 'change', function() {
-                    const isCheckedFeedback = $('input[name="docspress_single[show_feedback_buttons]"]').is(':checked' );
+                $('input[name="docspress_v3_single[show_feedback_suggestion]"]:checkbox, input[name="docspress_v3_single[show_feedback_buttons]"]:checkbox').on( 'change', function() {
+                    const isCheckedFeedback = $('input[name="docspress_v3_single[show_feedback_buttons]"]').is(':checked' );
 
                     $('tr.show_feedback_suggestion')[ isCheckedFeedback ? 'show' : 'hide' ]();
 
@@ -329,13 +330,13 @@ class DocsPress_Settings {
 
                 }).trigger('change');
 
-                $('input[name="docspress_single[ajax]"]:checkbox').on( 'change', function() {
+                $('input[name="docspress_v3_single[ajax]"]:checkbox').on( 'change', function() {
 
                     $('tr.ajax_custom_js')[ $(this).is(':checked' ) ? 'show' : 'hide' ]();
 
                 }).trigger('change');
 
-                $('input[name="docspress_archive[show_articles]"]:checkbox').on( 'change', function() {
+                $('input[name="docspress_v3_archive[show_articles]"]:checkbox').on( 'change', function() {
 
                     $('tr.articles_number')[ $(this).is(':checked' ) ? 'show' : 'hide' ]();
 
