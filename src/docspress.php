@@ -214,6 +214,7 @@ class DocsPress {
         include_once docspress()->plugin_path . 'includes/class-collection-items.php';
         include_once docspress()->plugin_path . 'includes/class-help-center.php';
         include_once docspress()->plugin_path . 'includes/class-help-center-view.php';
+        include_once docspress()->plugin_path . 'includes/class-search.php';
         include_once docspress()->plugin_path . 'includes/rest/class-rest-manager.php';
         include_once docspress()->plugin_path . 'includes/class-suggestion.php';
         include_once docspress()->plugin_path . 'includes/feedback/class-feedback.php';

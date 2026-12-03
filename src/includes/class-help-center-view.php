@@ -834,7 +834,7 @@ class DocsPress_Help_Center_View {
                 foreach ( $wp_query->posts as $post ) {
                     $post = get_post( $post );
 
-                    if ( ! $post || ! DocsPress_Help_Center::is_readable( $post ) ) {
+                    if ( ! $post || ! DocsPress_Search::can_read( $post ) ) {
                         continue;
                     }
 

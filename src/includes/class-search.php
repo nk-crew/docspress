@@ -1,0 +1,406 @@
+<?php
+/**
+ * Docs search: articles the current reader may open, grouped by product.
+ *
+ * @package @@plugin_name
+ */
+
+if ( ! defined( 'ABSPATH' ) ) {
+    exit;
+}
+
+/**
+ * Docs search.
+ */
+class DocsPress_Search {
+    /**
+     * Most results shown for one product.
+     *
+     * @var int
+     */
+    const PER_PRODUCT = 5;
+
+    /**
+     * Most docs read from the database for one search.
+     *
+     * @var int
+     */
+    const LIMIT = 50;
+
+    /**
+     * Whether the current reader may see a doc in search results: published, private only with
+     * the right to read it, password-protected only for those who can edit it.
+     *
+     * @param WP_Post $post Doc.
+     * @return bool
+     */
+    public static function can_read( $post ) {
+        if ( ! DocsPress_Help_Center::is_readable( $post ) ) {
+            return false;
+        }
+
+        return '' === $post->post_password || current_user_can( 'edit_post', $post->ID );
+    }
+
+    /**
+     * Value of the `has_password` query argument for the current reader.
+     *
+     * @return bool|null
+     */
+    public static function has_password_arg() {
+        return current_user_can( 'edit_others_docs' ) ? null : false;
+    }
+
+    /**
+     * Search the docs.
+     *
+     * @param string $search     Search words.
+     * @param int    $current_id Product the reader is in; its results come first.
+     * @return array[] Groups: array( product => array( id, title, url ), current => bool, items => array[] ).
+     *                 Item: array( id, title, url, collection, heading => array( id, text )|null, excerpt ).
+     */
+    public static function find( $search, $current_id = 0 ) {
+        $terms = self::terms( $search );
+
+        if ( ! $terms ) {
+            return array();
+        }
+
+        $query = new WP_Query(
+            array(
+                'post_type'           => 'docs',
+                's'                   => wp_slash( $search ),
+                'posts_per_page'      => self::LIMIT,
+                'has_password'        => self::has_password_arg(),
+                'no_found_rows'       => true,
+                'ignore_sticky_posts' => true,
+            )
+        );
+
+        self::prime_ancestors( $query->posts );
+
+        $groups = array();
+
+        foreach ( $query->posts as $post ) {
+            if ( ! self::can_read( $post ) ) {
+                continue;
+            }
+
+            $place = self::place( $post, (int) $current_id );
+
+            if ( ! $place ) {
+                continue;
+            }
+
+            $product_id = $place['product'];
+
+            if ( ! isset( $groups[ $product_id ] ) ) {
+                $groups[ $product_id ] = array(
+                    'product' => array(
+                        'id'    => $product_id,
+                        'title' => get_the_title( $product_id ),
+                        'url'   => get_permalink( $product_id ),
+                    ),
+                    'current' => (int) $current_id === $product_id,
+                    'items'   => array(),
+                );
+            }
+
+            if ( count( $groups[ $product_id ]['items'] ) >= self::PER_PRODUCT ) {
+                continue;
+            }
+
+            $heading = self::heading( $post, $terms );
+            $url     = DocsPress_Help_Center::article_url( $post->ID, $product_id );
+
+            $groups[ $product_id ]['items'][] = array(
+                'id'         => $post->ID,
+                'title'      => get_the_title( $post ),
+                'url'        => $heading ? $url . '#' . rawurlencode( $heading['id'] ) : $url,
+                'collection' => $place['collection'] ? DocsPress_Help_Center::nav_title( $place['collection'] ) : '',
+                'heading'    => $heading,
+                'excerpt'    => self::excerpt( $post, $terms ),
+            );
+        }
+
+        $groups = array_values( $groups );
+
+        // The reader's product first, the others in order of their best result.
+        usort(
+            $groups,
+            static function ( $a, $b ) {
+                return (int) $b['current'] - (int) $a['current'];
+            }
+        );
+
+        return $groups;
+    }
+
+    /**
+     * Where to send a reader with no results: the collections of their product, or the products.
+     *
+     * @param int $current_id Product the reader is in.
+     * @return array array( title => string, items => array( array( title, url ) ) ).
+     */
+    public static function browse( $current_id ) {
+        $product = $current_id ? get_post( $current_id ) : null;
+
+        if ( $product && DocsPress_Help_Center::is_product( $product ) && DocsPress_Help_Center::is_readable( $product ) ) {
+            $items = array();
+
+            foreach ( DocsPress_Help_Center::get_nav( $product->ID ) as $group ) {
+                $url = '' !== $group['url'] ? $group['url'] : ( $group['items'][0]['url'] ?? '' );
+
+                if ( '' !== $group['title'] && '' !== $url ) {
+                    $items[] = array(
+                        'title' => $group['title'],
+                        'url'   => $url,
+                    );
+                }
+            }
+
+            return array(
+                'title' => get_the_title( $product ),
+                'items' => $items,
+            );
+        }
+
+        $items = array();
+
+        foreach ( DocsPress_Help_Center::get_product_ids() as $id ) {
+            $items[] = array(
+                'title' => get_the_title( $id ),
+                'url'   => get_permalink( $id ),
+            );
+        }
+
+        return array(
+            'title' => '',
+            'items' => $items,
+        );
+    }
+
+    /**
+     * JSON answer of the search route.
+     *
+     * @param WP_REST_Request $request Search request.
+     * @return WP_REST_Response
+     */
+    public static function rest_response( $request ) {
+        $current_id = (int) $request['product'];
+        $groups     = self::find( $request['s'], $current_id );
+
+        return rest_ensure_response(
+            array(
+                'groups' => $groups,
+                'browse' => $groups ? null : self::browse( $current_id ),
+            )
+        );
+    }
+
+    /**
+     * Search words, lowercased, quotes dropped.
+     *
+     * @param string $search Search words.
+     * @return string[]
+     */
+    private static function terms( $search ) {
+        $words = preg_split( '/\s+/u', mb_strtolower( trim( str_replace( '"', ' ', (string) $search ) ) ) );
+
+        return array_values( array_filter( array_unique( $words ), 'strlen' ) );
+    }
+
+    /**
+     * Load the parents of every result in one query per tree level.
+     *
+     * @param WP_Post[] $posts Results.
+     */
+    private static function prime_ancestors( $posts ) {
+        $seen = array();
+        $next = wp_list_pluck( $posts, 'post_parent' );
+
+        while ( $next ) {
+            $ids = array_diff( array_unique( array_filter( array_map( 'intval', $next ) ) ), $seen );
+
+            if ( ! $ids ) {
+                break;
+            }
+
+            _prime_post_caches( $ids, false, false );
+            $seen = array_merge( $seen, $ids );
+            $next = array();
+
+            foreach ( $ids as $id ) {
+                $parent = get_post( $id );
+                $next[] = $parent ? $parent->post_parent : 0;
+            }
+        }
+    }
+
+    /**
+     * Product and collection a doc shows in, readable all the way up.
+     *
+     * @param WP_Post $post Doc, or the collection a shared article is placed in.
+     * @return array|null array( product => int, collection => int ).
+     */
+    private static function own_place( $post ) {
+        $chain = array_merge( array( (int) $post->ID ), array_map( 'intval', get_post_ancestors( $post ) ) );
+
+        foreach ( array_slice( $chain, 1 ) as $id ) {
+            $ancestor = get_post( $id );
+
+            if ( ! $ancestor || ! DocsPress_Help_Center::is_readable( $ancestor ) ) {
+                return null;
+            }
+        }
+
+        $root = get_post( end( $chain ) );
+
+        if ( ! $root || ! DocsPress_Help_Center::is_product( $root ) ) {
+            return null;
+        }
+
+        $depth = count( $chain );
+
+        return array(
+            'product'    => (int) $root->ID,
+            'collection' => $depth > 1 ? $chain[ $depth - 2 ] : 0,
+        );
+    }
+
+    /**
+     * Product and collection to show a result in. A shared article shows in the reader's product
+     * when that product places it, else where it lives, else in the first product that places it.
+     *
+     * @param WP_Post $post       Doc.
+     * @param int     $current_id Product the reader is in.
+     * @return array|null array( product => int, collection => int ).
+     */
+    private static function place( $post, $current_id ) {
+        $own = self::own_place( $post );
+
+        if ( ! DocsPress_Collection_Items::is_shared( $post->ID ) ) {
+            return $own;
+        }
+
+        $places = $own ? array( $own ) : array();
+        $items  = get_posts(
+            array(
+                'post_type'      => DocsPress_Collection_Items::POST_TYPE,
+                'posts_per_page' => -1, // phpcs:ignore WordPress.WP.PostsPerPage.posts_per_page_posts_per_page
+                'orderby'        => 'menu_order',
+                'order'          => 'ASC',
+                'meta_query'     => array( // phpcs:ignore WordPress.DB.SlowDBQuery.slow_db_query_meta_query
+                    array(
+                        'key'   => DocsPress_Collection_Items::ARTICLE_META,
+                        'value' => (string) $post->ID,
+                    ),
+                    array(
+                        'key'   => DocsPress_Collection_Items::KIND_META,
+                        'value' => 'shared',
+                    ),
+                ),
+            )
+        );
+
+        foreach ( $items as $item ) {
+            $collection = get_post( $item->post_parent );
+            $place      = $collection && DocsPress_Help_Center::is_readable( $collection ) ? self::own_place( $collection ) : null;
+
+            if ( $place && $place['product'] !== (int) $collection->ID ) {
+                $places[] = array(
+                    'product'    => $place['product'],
+                    'collection' => (int) $collection->ID,
+                );
+            }
+        }
+
+        foreach ( $places as $place ) {
+            if ( $place['product'] === $current_id ) {
+                return $place;
+            }
+        }
+
+        return $places ? $places[0] : null;
+    }
+
+    /**
+     * The heading inside the article that matches the most search words.
+     *
+     * @param WP_Post  $post  Article.
+     * @param string[] $terms Search words.
+     * @return array|null array( id => string, text => string ).
+     */
+    private static function heading( $post, $terms ) {
+        // Render the article only when its stored headings mention a search word.
+        if ( ! preg_match_all( '/<h[23][^>]*>(.*?)<\/h[23]>/is', $post->post_content, $found ) ) {
+            return null;
+        }
+
+        if ( ! array_filter(
+            $found[1],
+            static function ( $html ) use ( $terms ) {
+                return self::count_terms( wp_strip_all_tags( $html ), $terms ) > 0;
+            }
+        ) ) {
+            return null;
+        }
+
+        $best  = null;
+        $score = 0;
+
+        foreach ( DocsPress_Help_Center::get_headings( $post ) as $heading ) {
+            $count = self::count_terms( $heading['text'], $terms );
+
+            if ( $count > $score ) {
+                $best  = array(
+                    'id'   => $heading['id'],
+                    'text' => $heading['text'],
+                );
+                $score = $count;
+            }
+        }
+
+        return $best;
+    }
+
+    /**
+     * Short plain text for a result: the excerpt when the title matches, else the words around the first match.
+     *
+     * @param WP_Post  $post  Doc.
+     * @param string[] $terms Search words.
+     * @return string
+     */
+    private static function excerpt( $post, $terms ) {
+        $text  = trim( preg_replace( '/\s+/u', ' ', html_entity_decode( wp_strip_all_tags( strip_shortcodes( $post->post_content ) ), ENT_QUOTES, 'UTF-8' ) ) );
+        $intro = '' !== $post->post_excerpt ? wp_strip_all_tags( $post->post_excerpt ) : wp_trim_words( $text, 24 );
+        $at    = mb_stripos( $text, $terms[0] );
+
+        if ( false === $at || false !== mb_stripos( get_the_title( $post ), $terms[0] ) ) {
+            return $intro;
+        }
+
+        $start = max( 0, $at - 50 );
+
+        return ( $start > 0 ? '…' : '' ) . trim( mb_substr( $text, $start, 160 ) ) . ( $start + 160 < mb_strlen( $text ) ? '…' : '' );
+    }
+
+    /**
+     * How many search words a text contains.
+     *
+     * @param string   $text  Text.
+     * @param string[] $terms Search words.
+     * @return int
+     */
+    private static function count_terms( $text, $terms ) {
+        $count = 0;
+
+        foreach ( $terms as $term ) {
+            if ( false !== mb_stripos( $text, $term ) ) {
+                ++$count;
+            }
+        }
+
+        return $count;
+    }
+}
