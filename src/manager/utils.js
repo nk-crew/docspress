@@ -34,37 +34,38 @@ export function errorMessage(error) {
   );
 }
 
-const EXPANDED_KEY = 'docspress-manager-expanded';
-
-export function loadExpanded() {
-  try {
-    return new Set(JSON.parse(window.localStorage.getItem(EXPANDED_KEY)) || []);
-  } catch (e) {
-    return new Set();
-  }
-}
-
-export function saveExpanded(set) {
-  try {
-    window.localStorage.setItem(EXPANDED_KEY, JSON.stringify([...set]));
-  } catch (e) {
-    // Storage can be off in private windows; the tree then starts collapsed.
-  }
-}
-
+// The address holds the open product (or the shared library) and collection, so Back, reload
+// and the editor's back button return to the same panel. See DocsPress_Admin::return_to_manager().
 export function readLocation() {
   const params = new URLSearchParams(window.location.search);
   const view = params.get('view');
+  const product = view === 'shared' ? 'shared' : parseInt(view, 10) || null;
 
   return {
-    view: view === 'shared' ? 'shared' : parseInt(view, 10) || null,
+    view: product,
+    collection: typeof product === 'number' ? parseInt(params.get('collection'), 10) || null : null,
     focus: parseInt(params.get('focus'), 10) || null,
   };
 }
 
-export function writeLocation(view) {
+export function writeLocation({ view, collection }, push) {
   const url = new URL(window.location.href);
-  url.searchParams.set('view', view);
-  url.searchParams.delete('focus');
-  window.history.replaceState(null, '', url.toString());
+  ['view', 'collection', 'focus'].forEach((key) => url.searchParams.delete(key));
+  if (view) {
+    url.searchParams.set('view', view);
+  }
+  if (view && collection) {
+    url.searchParams.set('collection', collection);
+  }
+  if (url.toString() !== window.location.href) {
+    window.history[push ? 'pushState' : 'replaceState'](null, '', url.toString());
+  }
+}
+
+// The editor's back button returns to this product and collection, see editLink().
+export function fromView({ view, collection }) {
+  if (view === 'shared') {
+    return 'shared';
+  }
+  return collection ? `${view}_${collection}` : String(view || '');
 }

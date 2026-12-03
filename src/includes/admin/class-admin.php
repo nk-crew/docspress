@@ -144,6 +144,9 @@ class DocsPress_Admin {
 
             if ( isset( $referer['page'] ) && 'docspress' === $referer['page'] ) {
                 $from = isset( $referer['view'] ) ? sanitize_key( $referer['view'] ) : '';
+                if ( $from && ! empty( $referer['collection'] ) ) {
+                    $from .= '_' . absint( $referer['collection'] );
+                }
             } elseif ( $referer && ! isset( $referer['post'] ) ) {
                 // Opened from somewhere else, such as the classic list: its back button stays as it is.
                 setcookie( 'docspress_return', '', time() - HOUR_IN_SECONDS, ADMIN_COOKIE_PATH, COOKIE_DOMAIN, is_ssl(), true );
@@ -175,16 +178,18 @@ class DocsPress_Admin {
             return;
         }
 
-        wp_safe_redirect(
-            add_query_arg(
-                array(
-                    'page'  => 'docspress',
-                    'view'  => 'shared' === $stored[1] ? 'shared' : absint( $stored[1] ),
-                    'focus' => absint( $stored[0] ),
-                ),
-                admin_url( 'admin.php' )
-            )
+        $view = explode( '_', $stored[1] );
+        $args = array(
+            'page'  => 'docspress',
+            'view'  => 'shared' === $view[0] ? 'shared' : absint( $view[0] ),
+            'focus' => absint( $stored[0] ),
         );
+
+        if ( isset( $view[1] ) && absint( $view[1] ) ) {
+            $args['collection'] = absint( $view[1] );
+        }
+
+        wp_safe_redirect( add_query_arg( $args, admin_url( 'admin.php' ) ) );
         exit;
     }
 
