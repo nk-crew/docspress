@@ -459,8 +459,13 @@ class DocsPress_Abilities {
     private static function find_draft_result( $guid, $shared_guid ) {
         global $wpdb;
 
-        // phpcs:ignore WordPress.DB.DirectDatabaseQuery
-        $existing = $wpdb->get_var( $wpdb->prepare( "SELECT ID FROM {$wpdb->posts} WHERE guid IN (%s, %s) AND post_type = 'docs' LIMIT 1", $guid, $shared_guid ) );
+        $lookup = $wpdb->prepare( "SELECT ID FROM {$wpdb->posts} WHERE guid IN (%s, %s) AND post_type = 'docs' LIMIT 1", $guid, $shared_guid );
+        // A caller's MySQL transaction may have started before another writer committed this draft.
+        if ( ! defined( 'DB_ENGINE' ) || 'sqlite' !== DB_ENGINE ) {
+            $lookup .= ' LOCK IN SHARE MODE';
+        }
+        // phpcs:ignore WordPress.DB.DirectDatabaseQuery, WordPress.DB.PreparedSQL.NotPrepared
+        $existing = $wpdb->get_var( $lookup );
         if ( $wpdb->last_error ) {
             return new WP_Error( 'docspress_draft_lookup_failed', __( 'Could not check whether this draft exists.', '@@text_domain' ), array( 'status' => 500 ) );
         }
