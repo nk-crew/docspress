@@ -340,7 +340,10 @@ class DocsPress {
 
     const data = {
       post_id: formData.id,
-      from: formData.from,
+      name: formData.name || '',
+      email: formData.email || '',
+      // Theme overrides of the form template send one field with a name or an email.
+      from: formData.from || '',
       suggestion: formData.suggestion,
       feedback_type: formData.feedback_type,
       // Theme overrides of the form template may lack the honeypot field.

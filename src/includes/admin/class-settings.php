@@ -134,6 +134,12 @@ class DocsPress_Settings {
                     'default'     => '',
                 ),
                 array(
+                    'name'    => 'feedback_email',
+                    'desc'    => __( 'Email Each New Suggestion. Every suggestion is saved in Docs → Feedback either way.', '@@text_domain' ),
+                    'type'    => 'checkbox',
+                    'default' => 'on',
+                ),
+                array(
                     'name'    => 'show_anchor_links',
                     'label'   => __( 'Display Heading Anchors', '@@text_domain' ),
                     'type'    => 'checkbox',
@@ -319,7 +325,7 @@ class DocsPress_Settings {
 
                     $('tr.show_feedback_suggestion')[ isCheckedFeedback ? 'show' : 'hide' ]();
 
-                    $('tr.show_feedback_suggestion_email')[ isCheckedFeedback && isCheckedSuggestion ? 'show' : 'hide' ]();
+                    $('tr.show_feedback_suggestion_email, tr.feedback_email')[ isCheckedFeedback && isCheckedSuggestion ? 'show' : 'hide' ]();
 
                 }).trigger('change');
 

@@ -10,6 +10,13 @@
  */
 class DocsPress_Admin {
     /**
+     * Hook suffix of the feedback inbox page.
+     *
+     * @var string|false
+     */
+    private $feedback_hook = false;
+
+    /**
      * Construct
      */
     public function __construct() {
@@ -59,6 +66,11 @@ class DocsPress_Admin {
      * @param string $hook - hook name.
      */
     public function admin_scripts( $hook ) {
+        if ( $this->feedback_hook && $this->feedback_hook === $hook ) {
+            $this->feedback_scripts();
+            return;
+        }
+
         if ( 'toplevel_page_docspress' !== $hook ) {
             return;
         }
@@ -83,6 +95,30 @@ class DocsPress_Admin {
         wp_enqueue_style( 'docspress-manager', docspress()->plugin_url . 'assets/admin/css/manager.min.css', array( 'wp-components', 'docspress-dataviews' ), '@@plugin_version' );
         wp_style_add_data( 'docspress-manager', 'rtl', 'replace' );
         wp_style_add_data( 'docspress-manager', 'suffix', '.min' );
+    }
+
+    /**
+     * Load the feedback inbox app.
+     */
+    private function feedback_scripts() {
+        $asset = include docspress()->plugin_path . 'assets/admin/js/feedback.asset.min.php';
+
+        wp_enqueue_script( 'docspress-feedback', docspress()->plugin_url . 'assets/admin/js/feedback.min.js', $asset['dependencies'], $asset['version'], true );
+        wp_set_script_translations( 'docspress-feedback', '@@text_domain', docspress()->plugin_path . 'languages' );
+        wp_localize_script(
+            'docspress-feedback',
+            'docspressFeedback',
+            array(
+                'settingsUrl' => current_user_can( 'manage_options' ) ? admin_url( 'admin.php?page=docspress-settings' ) : '',
+            )
+        );
+
+        wp_enqueue_style( 'docspress-dataviews', docspress()->plugin_url . 'assets/vendor/dataviews/build-style/style.css', array( 'wp-components' ), '10.1.6' );
+        wp_style_add_data( 'docspress-dataviews', 'rtl', 'replace' );
+
+        wp_enqueue_style( 'docspress-feedback', docspress()->plugin_url . 'assets/admin/css/feedback.min.css', array( 'wp-components', 'docspress-dataviews' ), '@@plugin_version' );
+        wp_style_add_data( 'docspress-feedback', 'rtl', 'replace' );
+        wp_style_add_data( 'docspress-feedback', 'suffix', '.min' );
     }
 
     /**
@@ -200,6 +236,17 @@ class DocsPress_Admin {
             '@@text_domain',
             array( $this, 'page_index' )
         );
+
+        $new_feedback = DocsPress_Feedback::can_manage() ? DocsPress_Feedback::count_new() : 0;
+
+        $this->feedback_hook = add_submenu_page(
+            '@@text_domain',
+            __( 'Feedback', '@@text_domain' ),
+            __( 'Feedback', '@@text_domain' ) . ( $new_feedback ? ' <span class="awaiting-mod count-' . absint( $new_feedback ) . '"><span class="pending-count">' . esc_html( number_format_i18n( $new_feedback ) ) . '</span></span>' : '' ),
+            DocsPress_Feedback::capability(),
+            'docspress-feedback',
+            array( $this, 'page_feedback' )
+        );
         add_submenu_page(
             '@@text_domain',
             __( 'Categories', '@@text_domain' ),
@@ -253,6 +300,13 @@ class DocsPress_Admin {
      */
     public function page_index() {
         echo '<div id="docspress-manager" class="docspress-manager"></div>';
+    }
+
+    /**
+     * Feedback inbox page handler.
+     */
+    public function page_feedback() {
+        echo '<div id="docspress-feedback" class="docspress-feedback"></div>';
     }
 
     /**
