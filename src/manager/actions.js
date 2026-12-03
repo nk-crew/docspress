@@ -29,10 +29,12 @@ export function rowActions({ product, products, from, siblings, onAction }) {
     const list = siblings(row);
     return list[list.findIndex((x) => x.id === row.id) + dir];
   };
+  const movable = (row) =>
+    (row.kind === 'article' || (row.kind === 'collection' && products.length > 1)) && row.caps.edit;
   const run =
-    (action, extra = {}) =>
+    (action) =>
     ([row]) =>
-      onAction(action, { row, ...extra });
+      onAction(action, { row });
 
   return [
     {
@@ -91,11 +93,9 @@ export function rowActions({ product, products, from, siblings, onAction }) {
       label: __('Move to…', '@@text_domain'),
       icon: file,
       supportsBulk: true,
-      isEligible: (row) =>
-        (row.kind === 'article' || (row.kind === 'collection' && products.length > 1)) &&
-        row.caps.edit,
-      callback: (rows, { onActionPerformed } = {}) =>
-        onAction('move-dialog', { rows, onDone: onActionPerformed }),
+      isEligible: movable,
+      // DataViews hands a bulk action every selected row, eligible or not.
+      callback: (rows) => onAction('move-dialog', { rows: rows.filter(movable) }),
     },
     {
       id: 'move-up',
@@ -143,12 +143,7 @@ export function rowActions({ product, products, from, siblings, onAction }) {
       isDestructive: true,
       supportsBulk: true,
       isEligible: (row) => row.caps.delete,
-      callback: (rows, { onActionPerformed } = {}) => {
-        onAction('trash', { rows });
-        if (onActionPerformed) {
-          onActionPerformed(rows);
-        }
-      },
+      callback: (rows) => onAction('trash', { rows: rows.filter((row) => row.caps.delete) }),
     },
   ];
 }

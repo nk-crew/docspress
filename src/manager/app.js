@@ -489,6 +489,9 @@ export default function App() {
         break;
       case 'trash':
         trashRows(rows || [row]);
+        if (args.onDone) {
+          args.onDone();
+        }
         break;
       default:
     }
