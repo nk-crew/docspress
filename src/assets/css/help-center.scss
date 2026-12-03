@@ -911,7 +911,7 @@ body.docspress-search-open {
     color: var(--dp-strong);
   }
 
-  form {
+  form:where(:not([hidden])) {
     display: grid;
     gap: 12px;
     margin-top: var(--dp-s30);
