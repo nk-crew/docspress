@@ -371,7 +371,8 @@ function onSuggestion(form) {
 
   post({
     post_id: section.dataset.id,
-    from: name && email ? `${name} <${email}>` : name || email,
+    name,
+    email,
     suggestion: data.get('suggestion'),
     feedback_type: form.dataset.type || 'negative',
     docspress_website: data.get('docspress_website') || '',

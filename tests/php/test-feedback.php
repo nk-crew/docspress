@@ -167,6 +167,20 @@ docspress_test(
 
 
 docspress_test(
+    'the help-center form sends name and email as typed',
+    function () {
+        docspress_feedback_client( '203.0.113.19' );
+        $article = docspress_feedback_article( 'Block Article' );
+        $reply   = docspress_ajax( 'docspress_ajax_feedback_suggestion', array( 'post_id' => $article, 'feedback_type' => 'negative', 'suggestion' => 'From the block.', 'name' => 'Bea Block', 'email' => 'bea@example.test' ) );
+        $ids     = docspress_feedback_ids( $article );
+
+        docspress_same( true, $reply['success'], 'reply' );
+        docspress_same( 'Bea Block', get_post_meta( $ids[0], '_docspress_feedback_name', true ), 'name' );
+        docspress_same( 'bea@example.test', get_post_meta( $ids[0], '_docspress_feedback_email', true ), 'email' );
+    }
+);
+
+docspress_test(
     'feedback with a name and an email is stored once, without the IP, and a repeat adds nothing',
     function () {
         docspress_feedback_client( '203.0.113.9' );
