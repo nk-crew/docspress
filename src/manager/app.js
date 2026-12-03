@@ -437,21 +437,28 @@ export default function App() {
         break;
       case 'move-dialog': {
         // Collections move to another product. Shared articles placed here and links are added
-        // to other products, not moved there.
+        // to other products, not moved there. DataViews hands a bulk action every selected row.
         const all = rows || [row];
-        const kind = all.some((x) => x.kind === 'collection') ? 'collection' : 'article';
-        if (kind === 'collection' && all.some((x) => x.kind !== 'collection')) {
+        const movingCollections = all.filter(
+          (x) => x.kind === 'collection' && x.caps.edit && tree.products.length > 1
+        );
+        const articles = all.filter((x) => x.kind === 'article' && x.caps.edit);
+        if (movingCollections.length && articles.length) {
           createErrorNotice(__('Move collections and articles separately.', '@@text_domain'), {
             type: 'snackbar',
           });
           break;
         }
-        // DataViews hands a bulk action every selected row, eligible or not.
-        const movable = all.filter((x) => x.kind === kind && x.caps.edit);
+        const movable = movingCollections.length ? movingCollections : articles;
+        if (!movable.length) {
+          break;
+        }
         setDialog({
           kind: 'move',
           rows: movable,
-          skipped: all.length - movable.length,
+          skipped: movingCollections.length
+            ? 0
+            : all.filter((x) => x.kind === 'shared' || x.kind === 'link').length,
           onDone: args.onDone,
         });
         break;
@@ -524,7 +531,7 @@ export default function App() {
     ? rowActions({
         product: null,
         products: tree.products,
-        from: '',
+        from: typeof view === 'number' ? fromView(place) : '',
         siblings: () => tree.products.map((p) => ({ ...p, kind: 'product', parent: 0 })),
         onAction,
       })

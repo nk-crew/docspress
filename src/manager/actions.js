@@ -39,7 +39,10 @@ export function rowActions({ product, products, from, siblings, onAction }) {
       icon: pencil,
       isEligible: (row) => row.kind !== 'link' && canEdit(row),
       callback: ([row]) => {
-        window.location.href = editLink(row.edit_link, row.kind === 'product' ? row.id : from);
+        window.location.href = editLink(
+          row.edit_link,
+          row.kind === 'product' && !from ? row.id : from
+        );
       },
     },
     {

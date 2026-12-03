@@ -277,16 +277,14 @@ export default function DocsList({
         clearMarks();
         if (drop) {
           event.preventDefault();
-          // A row dropped after a parent lands after the parent's children; the line goes there.
           const marker =
             drop.markRow && wrapper.current.querySelector(`[data-row-id="${drop.markRow}"]`);
           (marker ? marker.closest('tr') : tr).classList.add(`is-drop-${drop.mark}`);
         }
       }}
       onDragLeave={(event) => {
-        const tr = trOf(event);
-        if (tr && !tr.contains(event.relatedTarget)) {
-          tr.classList.remove(...MARKS);
+        if (!wrapper.current.contains(event.relatedTarget)) {
+          clearMarks();
         }
       }}
       onDrop={(event) => {
@@ -328,7 +326,9 @@ export default function DocsList({
             href={hrefFor(item) || '#'}
             onClick={(event) => {
               const plain = !event.metaKey && !event.ctrlKey && !event.shiftKey && !event.altKey;
-              if (opensItself(item) && plain) {
+              if (event.detail > 1) {
+                event.preventDefault();
+              } else if (opensItself(item) && plain) {
                 event.preventDefault();
                 onOpen(item);
               } else if (!hrefFor(item)) {

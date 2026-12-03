@@ -87,17 +87,28 @@ export default function ProductView({
 
   const canDrag = (row) => !!row.caps.edit;
 
+  // A row dropped after another lands after that row's children, so the line goes under the last one.
+  const lastOf = (target) => {
+    let index = rows.indexOf(target);
+    while (rows[index + 1] && rows[index + 1].level > target.level) {
+      index += 1;
+    }
+    return rows[index].id;
+  };
+
   const dropFor = (moving, target, after) => {
     if (moving.kind === 'collection') {
-      if (target.kind !== 'collection') {
+      // Anywhere in a collection's block but the top half of its row means after it.
+      const block = target.kind === 'collection' ? target : byId.get(target.collection);
+      if (!block || block.id === moving.id) {
         return null;
       }
-      const inside = rows.filter((x) => x.collection === target.id);
+      const before = target === block && !after;
       return {
         parent: product.id,
-        [after ? 'after' : 'before']: target.id,
-        mark: after ? 'after' : 'before',
-        markRow: after && inside.length ? inside[inside.length - 1].id : null,
+        [before ? 'before' : 'after']: block.id,
+        mark: before ? 'before' : 'after',
+        markRow: before ? null : lastOf(block),
       };
     }
     if (target.kind === 'collection') {
@@ -115,6 +126,7 @@ export default function ProductView({
       parent: target.parent,
       [after ? 'after' : 'before']: target.id,
       mark: after ? 'after' : 'before',
+      markRow: after ? lastOf(target) : null,
       collection: target.collection,
     };
   };
