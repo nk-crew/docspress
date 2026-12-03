@@ -1,0 +1,58 @@
+{
+  "$schema": "https://schemas.wp.org/trunk/block.json",
+  "apiVersion": 3,
+  "name": "docspress/help-center",
+  "category": "docspress",
+  "title": "Help center",
+  "description": "Shows your docs with the product switcher, search, articles and table of contents. Fonts and colors come from the theme.",
+  "keywords": [
+    "docs",
+    "documentation",
+    "sidebar"
+  ],
+  "textdomain": "@@text_domain",
+  "attributes": {
+    "sidebar": {
+      "type": "boolean",
+      "default": true
+    },
+    "toc": {
+      "type": "boolean",
+      "default": true
+    },
+    "contentWidth": {
+      "type": "string",
+      "enum": [
+        "narrow",
+        "default",
+        "wide"
+      ],
+      "default": "default"
+    },
+    "showBreadcrumbs": {
+      "type": "boolean",
+      "default": true
+    },
+    "showPrevNext": {
+      "type": "boolean",
+      "default": true
+    },
+    "showFeedback": {
+      "type": "boolean",
+      "default": true
+    },
+    "showCopyPage": {
+      "type": "boolean",
+      "default": true
+    }
+  },
+  "supports": {
+    "align": [
+      "wide",
+      "full"
+    ],
+    "html": false,
+    "multiple": false,
+    "reusable": false
+  }
+}

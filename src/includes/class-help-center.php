@@ -1,0 +1,803 @@
+<?php
+/**
+ * Help center model: what the reader is looking at and the product navigation around it.
+ *
+ * A product is a root `docs` post, a collection is its first-level child and an article sits
+ * below a collection. A shared article can be shown in other products' collections through
+ * `docspress_item` placements; opened from such a product it carries the `docs_product` query
+ * argument, so the product's sidebar and breadcrumbs follow it on a direct link and after reload.
+ *
+ * @package @@plugin_name
+ */
+
+if ( ! defined( 'ABSPATH' ) ) {
+    exit;
+}
+
+/**
+ * Help center model.
+ */
+class DocsPress_Help_Center {
+    const PRODUCT_ARG = 'docs_product';
+
+    /**
+     * Resolved context of the current request.
+     *
+     * @var array|null
+     */
+    private static $context = null;
+
+    /**
+     * Visible docs and items, loaded once per request.
+     *
+     * @var array|null
+     */
+    private static $tree = null;
+
+    /**
+     * Built product navigation, by product ID.
+     *
+     * @var array
+     */
+    private static $nav = array();
+
+    /**
+     * Rendered article content, by post ID.
+     *
+     * @var array
+     */
+    private static $content = array();
+
+    /**
+     * Hook in.
+     */
+    public static function init() {
+        add_filter( 'the_content', array( __CLASS__, 'filter_content' ), 20 );
+        add_action( 'save_post', array( __CLASS__, 'forget' ) );
+        add_action( 'deleted_post', array( __CLASS__, 'forget' ) );
+    }
+
+    /**
+     * Forget everything loaded for this request.
+     */
+    public static function forget() {
+        self::$context = null;
+        self::$tree    = null;
+        self::$nav     = array();
+        self::$content = array();
+    }
+
+    /**
+     * Context of the current request.
+     *
+     * @return array {
+     *     @type string       $view       home, product, article, search or none.
+     *     @type WP_Post|null $post       The doc being read (product, collection or article).
+     *     @type WP_Post|null $product    Product whose sidebar and breadcrumbs frame the page.
+     *     @type WP_Post|null $collection Collection the article is read in.
+     *     @type bool         $placed     Whether the article is shown through a shared placement.
+     * }
+     */
+    public static function get_context() {
+        if ( null === self::$context ) {
+            self::$context = self::resolve_context();
+        }
+
+        return self::$context;
+    }
+
+    /**
+     * Use a given context, for previews outside a docs page.
+     *
+     * @param array|null $context Context, or null to resolve it again.
+     */
+    public static function set_context( $context ) {
+        self::$context = $context;
+    }
+
+    /**
+     * Work out the context from the main query.
+     *
+     * @return array
+     */
+    private static function resolve_context() {
+        $none = self::empty_context( 'none' );
+
+        if ( is_singular( 'docs' ) ) {
+            return self::context_for_post( get_queried_object_id(), self::requested_product_slug() );
+        }
+
+        if ( self::is_docs_search() ) {
+            $context = self::empty_context( 'search' );
+            // phpcs:ignore WordPress.Security.NonceVerification.Recommended
+            $product = isset( $_GET['child_of'] ) && is_scalar( $_GET['child_of'] ) ? get_post( (int) $_GET['child_of'] ) : null;
+
+            if ( $product && self::is_product( $product ) && self::is_readable( $product ) ) {
+                $context['product'] = $product;
+            }
+
+            return $context;
+        }
+
+        if ( self::is_docs_home() ) {
+            return self::empty_context( 'home' );
+        }
+
+        return $none;
+    }
+
+    /**
+     * Empty context of a view.
+     *
+     * @param string $view View name.
+     * @return array
+     */
+    public static function empty_context( $view ) {
+        return array(
+            'view'       => $view,
+            'post'       => null,
+            'product'    => null,
+            'collection' => null,
+            'placed'     => false,
+        );
+    }
+
+    /**
+     * Whether the main query is a docs search.
+     *
+     * @return bool
+     */
+    public static function is_docs_search() {
+        if ( ! is_search() ) {
+            return false;
+        }
+
+        $post_type = get_query_var( 'post_type' );
+
+        return 'docs' === $post_type || array( 'docs' ) === $post_type;
+    }
+
+    /**
+     * Whether the main query is the docs home.
+     *
+     * @return bool
+     */
+    public static function is_docs_home() {
+        $page_id = (int) docspress()->get_option( 'docs_page_id', 'docspress_settings', 0 );
+
+        return is_post_type_archive( 'docs' ) || ( $page_id && is_page( $page_id ) );
+    }
+
+    /**
+     * Product slug the reader asked for.
+     *
+     * @return string
+     */
+    private static function requested_product_slug() {
+        // phpcs:ignore WordPress.Security.NonceVerification.Recommended
+        $slug = isset( $_GET[ self::PRODUCT_ARG ] ) && is_string( $_GET[ self::PRODUCT_ARG ] ) ? sanitize_title( wp_unslash( $_GET[ self::PRODUCT_ARG ] ) ) : '';
+
+        return $slug;
+    }
+
+    /**
+     * Context for reading one doc.
+     *
+     * @param int    $post_id      Doc ID.
+     * @param string $product_slug Product the reader came from, if any.
+     * @return array
+     */
+    public static function context_for_post( $post_id, $product_slug = '' ) {
+        $post    = get_post( $post_id );
+        $context = self::empty_context( 'article' );
+
+        if ( ! $post || 'docs' !== $post->post_type ) {
+            return self::empty_context( 'none' );
+        }
+
+        $context['post'] = $post;
+        $ancestors       = array_reverse( array_map( 'intval', get_post_ancestors( $post ) ) );
+        $shared_root     = ! $ancestors && DocsPress_Collection_Items::is_shared( $post->ID );
+
+        if ( ! $ancestors && ! $shared_root ) {
+            $context['view']    = 'product';
+            $context['product'] = $post;
+
+            return $context;
+        }
+
+        $requested = $product_slug ? self::find_product( $product_slug ) : null;
+
+        if ( $requested && ( ! $ancestors || $ancestors[0] !== $requested->ID ) ) {
+            $collection = self::find_placement( $post->ID, $requested->ID );
+
+            if ( $collection ) {
+                $context['product']    = $requested;
+                $context['collection'] = $collection;
+                $context['placed']     = true;
+
+                return $context;
+            }
+        }
+
+        if ( $ancestors ) {
+            $context['product']    = get_post( $ancestors[0] );
+            $context['collection'] = isset( $ancestors[1] ) ? get_post( $ancestors[1] ) : $post;
+
+            return $context;
+        }
+
+        // A shared article from the library: frame it with the first product that shows it.
+        $collection = self::find_placement( $post->ID, 0 );
+
+        if ( $collection ) {
+            $context['product']    = get_post( $collection->post_parent );
+            $context['collection'] = $collection;
+            $context['placed']     = true;
+        }
+
+        return $context;
+    }
+
+    /**
+     * Readable product by slug.
+     *
+     * @param string $slug Product slug.
+     * @return WP_Post|null
+     */
+    public static function find_product( $slug ) {
+        $tree = self::get_tree();
+
+        foreach ( $tree['children'][0] ?? array() as $id ) {
+            $row = $tree['rows'][ $id ];
+
+            if ( $row->post_name === $slug && self::is_product( $row ) ) {
+                return get_post( $id );
+            }
+        }
+
+        return null;
+    }
+
+    /**
+     * Collection of a product that shows a shared article through a placement.
+     *
+     * @param int $article_id Article ID.
+     * @param int $product_id Product ID, or 0 for the first product that shows it.
+     * @return WP_Post|null
+     */
+    public static function find_placement( $article_id, $product_id ) {
+        if ( ! DocsPress_Collection_Items::is_shared( $article_id ) ) {
+            return null;
+        }
+
+        $products = $product_id ? array( $product_id ) : self::get_product_ids();
+
+        foreach ( $products as $id ) {
+            foreach ( self::get_nav( $id ) as $group ) {
+                if ( ! $group['collection'] ) {
+                    continue;
+                }
+
+                foreach ( $group['items'] as $item ) {
+                    if ( 'shared' === $item['kind'] && $item['id'] === (int) $article_id ) {
+                        return get_post( $group['collection'] );
+                    }
+                }
+            }
+        }
+
+        return null;
+    }
+
+    /**
+     * Statuses the current reader may see, as the docs post type's caps allow.
+     *
+     * @param object $row Post row with ID and post_status.
+     * @return bool
+     */
+    private static function row_is_readable( $row ) {
+        if ( 'publish' === $row->post_status ) {
+            return true;
+        }
+
+        return 'private' === $row->post_status && current_user_can( 'read_post', (int) $row->ID );
+    }
+
+    /**
+     * Whether the current reader may see a doc.
+     *
+     * @param WP_Post $post Doc.
+     * @return bool
+     */
+    public static function is_readable( $post ) {
+        return self::row_is_readable( $post );
+    }
+
+    /**
+     * Whether a root doc is a product (not a shared article stored at the root).
+     *
+     * @param object $post Doc or row.
+     * @return bool
+     */
+    public static function is_product( $post ) {
+        return 0 === (int) $post->post_parent && 'docs' === $post->post_type && ! DocsPress_Collection_Items::is_shared( (int) $post->ID );
+    }
+
+    /**
+     * Every readable docs post and collection item, in sidebar order, loaded in two queries.
+     *
+     * @return array { rows: object[] by ID, children: int[][] by parent ID }
+     */
+    public static function get_tree() {
+        if ( null !== self::$tree ) {
+            return self::$tree;
+        }
+
+        global $wpdb;
+
+        // phpcs:ignore WordPress.DB.DirectDatabaseQuery
+        $rows = $wpdb->get_results(
+            $wpdb->prepare(
+                "SELECT ID, post_parent, post_type, post_status, post_title, post_name, post_password, menu_order, ( post_content <> '' ) AS has_content
+                FROM {$wpdb->posts}
+                WHERE post_type IN ( %s, %s ) AND post_status IN ( 'publish', 'private' )
+                ORDER BY menu_order ASC, post_date DESC, ID ASC",
+                'docs',
+                DocsPress_Collection_Items::POST_TYPE
+            )
+        );
+
+        $tree = array(
+            'rows'     => array(),
+            'children' => array( 0 => array() ),
+        );
+        $ids  = array();
+
+        foreach ( $rows as $row ) {
+            $row->ID          = (int) $row->ID;
+            $row->post_parent = (int) $row->post_parent;
+            $row->menu_order  = (int) $row->menu_order;
+            $row->has_content = (bool) $row->has_content;
+
+            if ( ! self::row_is_readable( $row ) ) {
+                continue;
+            }
+
+            $tree['rows'][ $row->ID ]                = $row;
+            $tree['children'][ $row->post_parent ][] = $row->ID;
+            $ids[]                                   = $row->ID;
+        }
+
+        if ( $ids ) {
+            update_meta_cache( 'post', $ids );
+        }
+
+        self::$tree = $tree;
+
+        return $tree;
+    }
+
+    /**
+     * Readable products in order.
+     *
+     * @return int[]
+     */
+    public static function get_product_ids() {
+        $tree = self::get_tree();
+
+        return array_values(
+            array_filter(
+                $tree['children'][0],
+                static function ( $id ) use ( $tree ) {
+                    return self::is_product( $tree['rows'][ $id ] );
+                }
+            )
+        );
+    }
+
+    /**
+     * Sidebar title of a doc: its short sidebar title when it has one.
+     *
+     * @param int $id Doc ID.
+     * @return string
+     */
+    public static function nav_title( $id ) {
+        $nav_title = (string) get_post_meta( $id, 'nav_title', true );
+
+        return '' !== $nav_title ? $nav_title : get_the_title( $id );
+    }
+
+    /**
+     * A product's navigation: its collections with their articles, shared articles and links,
+     * at most two levels. 2.x articles nested deeper are listed flat under their collection.
+     * A first-level doc with content and no visible children is an article in a group with no heading.
+     *
+     * @param int $product_id Product ID.
+     * @return array[] Groups: array( collection => int|0, title => string, items => array[] ).
+     */
+    public static function get_nav( $product_id ) {
+        $product_id = (int) $product_id;
+
+        if ( isset( self::$nav[ $product_id ] ) ) {
+            return self::$nav[ $product_id ];
+        }
+
+        $tree   = self::get_tree();
+        $groups = array();
+        $loose  = null;
+
+        foreach ( $tree['children'][ $product_id ] ?? array() as $id ) {
+            $row = $tree['rows'][ $id ];
+
+            if ( 'docs' !== $row->post_type ) {
+                continue;
+            }
+
+            $items = self::flatten( $id, $product_id );
+
+            if ( $items ) {
+                if ( null !== $loose ) {
+                    $groups[] = $loose;
+                    $loose    = null;
+                }
+
+                $groups[] = array(
+                    'collection' => $id,
+                    'title'      => get_the_title( $id ),
+                    'items'      => $items,
+                );
+            } elseif ( $row->has_content ) {
+                if ( null === $loose ) {
+                    $loose = array(
+                        'collection' => 0,
+                        'title'      => '',
+                        'items'      => array(),
+                    );
+                }
+
+                $loose['items'][] = self::article_item( $id, $product_id, false );
+            }
+        }
+
+        if ( null !== $loose ) {
+            $groups[] = $loose;
+        }
+
+        self::$nav[ $product_id ] = $groups;
+
+        return $groups;
+    }
+
+    /**
+     * Items of a collection, deeper 2.x articles flat after their parent.
+     *
+     * @param int $parent_id  Collection or article ID.
+     * @param int $product_id Product the navigation belongs to.
+     * @return array[]
+     */
+    private static function flatten( $parent_id, $product_id ) {
+        $tree  = self::get_tree();
+        $items = array();
+
+        foreach ( $tree['children'][ $parent_id ] ?? array() as $id ) {
+            $row = $tree['rows'][ $id ];
+
+            if ( 'docs' === $row->post_type ) {
+                $items[] = self::article_item( $id, $product_id, false );
+                $items   = array_merge( $items, self::flatten( $id, $product_id ) );
+                continue;
+            }
+
+            $kind = get_post_meta( $id, DocsPress_Collection_Items::KIND_META, true );
+
+            if ( 'link' === $kind ) {
+                $url = (string) get_post_meta( $id, DocsPress_Collection_Items::URL_META, true );
+
+                if ( '' === $url ) {
+                    continue;
+                }
+
+                $items[] = array(
+                    'kind'     => 'link',
+                    'id'       => $id,
+                    'title'    => $row->post_title,
+                    'url'      => $url,
+                    'external' => self::is_external( $url ),
+                );
+            } elseif ( 'shared' === $kind ) {
+                $article = (int) get_post_meta( $id, DocsPress_Collection_Items::ARTICLE_META, true );
+
+                if ( ! isset( $tree['rows'][ $article ] ) || 'docs' !== $tree['rows'][ $article ]->post_type || ! DocsPress_Collection_Items::is_shared( $article ) ) {
+                    continue;
+                }
+
+                $item = self::article_item( $article, $product_id, true );
+
+                if ( '' !== $row->post_title ) {
+                    $item['title'] = $row->post_title;
+                }
+
+                $items[] = $item;
+            }
+        }
+
+        return $items;
+    }
+
+    /**
+     * Navigation entry for an article.
+     *
+     * @param int  $id         Article ID.
+     * @param int  $product_id Product the navigation belongs to.
+     * @param bool $placed     Shown through a shared placement.
+     * @return array
+     */
+    private static function article_item( $id, $product_id, $placed ) {
+        return array(
+            'kind'     => $placed ? 'shared' : 'article',
+            'id'       => $id,
+            'title'    => self::nav_title( $id ),
+            'url'      => $placed ? self::article_url( $id, $product_id ) : get_permalink( $id ),
+            'external' => false,
+        );
+    }
+
+    /**
+     * Address of an article read inside a product. A shared article living elsewhere carries the product.
+     *
+     * @param int $article_id Article ID.
+     * @param int $product_id Product ID.
+     * @return string
+     */
+    public static function article_url( $article_id, $product_id ) {
+        $url       = get_permalink( $article_id );
+        $ancestors = get_post_ancestors( $article_id );
+        $root      = $ancestors ? (int) end( $ancestors ) : 0;
+
+        if ( ! $product_id || $root === (int) $product_id ) {
+            return $url;
+        }
+
+        return add_query_arg( self::PRODUCT_ARG, get_post_field( 'post_name', $product_id ), $url );
+    }
+
+    /**
+     * Whether an address leads off this site.
+     *
+     * @param string $url Address.
+     * @return bool
+     */
+    public static function is_external( $url ) {
+        $host = wp_parse_url( $url, PHP_URL_HOST );
+
+        return $host && strtolower( $host ) !== strtolower( (string) wp_parse_url( home_url(), PHP_URL_HOST ) );
+    }
+
+    /**
+     * Articles of a product in reading order, links left out.
+     *
+     * @param int $product_id Product ID.
+     * @return array[]
+     */
+    public static function get_reading_order( $product_id ) {
+        $order = array();
+
+        foreach ( self::get_nav( $product_id ) as $group ) {
+            foreach ( $group['items'] as $item ) {
+                if ( 'link' !== $item['kind'] ) {
+                    $order[] = $item;
+                }
+            }
+        }
+
+        return $order;
+    }
+
+    /**
+     * Previous and next articles around the one in the context.
+     *
+     * @param array $context Context.
+     * @return array( previous item|null, next item|null )
+     */
+    public static function get_adjacent( $context ) {
+        if ( empty( $context['product'] ) || empty( $context['post'] ) ) {
+            return array( null, null );
+        }
+
+        $order = self::get_reading_order( $context['product']->ID );
+
+        foreach ( $order as $i => $item ) {
+            if ( $item['id'] === (int) $context['post']->ID ) {
+                return array( $order[ $i - 1 ] ?? null, $order[ $i + 1 ] ?? null );
+            }
+        }
+
+        return array( null, null );
+    }
+
+    /**
+     * Group of the product navigation for a collection.
+     *
+     * @param int $product_id    Product ID.
+     * @param int $collection_id Collection ID.
+     * @return array|null
+     */
+    public static function get_group( $product_id, $collection_id ) {
+        foreach ( self::get_nav( $product_id ) as $group ) {
+            if ( $group['collection'] === (int) $collection_id ) {
+                return $group;
+            }
+        }
+
+        return null;
+    }
+
+    /**
+     * Number of articles in a product.
+     *
+     * @param int $product_id Product ID.
+     * @return int
+     */
+    public static function count_articles( $product_id ) {
+        return count( self::get_reading_order( $product_id ) );
+    }
+
+    /**
+     * Give h2 and h3 headings of a docs article stable ids, so the table of contents and
+     * heading links can point at them.
+     *
+     * @param string $content Rendered content.
+     * @return string
+     */
+    public static function filter_content( $content ) {
+        if ( 'docs' !== get_post_type() || ! is_string( $content ) || '' === $content ) {
+            return $content;
+        }
+
+        return self::add_heading_ids( $content );
+    }
+
+    /**
+     * Add ids to h2 and h3 headings that lack one.
+     *
+     * @param string $html HTML.
+     * @return string
+     */
+    public static function add_heading_ids( $html ) {
+        $used = array();
+
+        return preg_replace_callback(
+            '/<h([23])(\s[^>]*)?>(.*?)<\/h\1>/is',
+            static function ( $found ) use ( &$used ) {
+                $attrs = isset( $found[2] ) ? $found[2] : '';
+
+                if ( preg_match( '/\sid\s*=\s*(["\'])(.*?)\1/i', $attrs, $id ) ) {
+                    $used[ $id[2] ] = true;
+
+                    return $found[0];
+                }
+
+                $base = sanitize_title( wp_strip_all_tags( $found[3] ) );
+                $base = '' !== $base ? $base : 'section';
+                $slug = $base;
+                $n    = 2;
+
+                while ( isset( $used[ $slug ] ) ) {
+                    $slug = $base . '-' . $n;
+                    ++$n;
+                }
+
+                $used[ $slug ] = true;
+
+                return '<h' . $found[1] . ' id="' . esc_attr( $slug ) . '"' . $attrs . '>' . $found[3] . '</h' . $found[1] . '>';
+            },
+            $html
+        );
+    }
+
+    /**
+     * Rendered content of an article, cached for the request.
+     *
+     * @param WP_Post $post Article.
+     * @return string
+     */
+    public static function get_content( $post ) {
+        if ( isset( self::$content[ $post->ID ] ) ) {
+            return self::$content[ $post->ID ];
+        }
+
+        $previous        = $GLOBALS['post'] ?? null;
+        $GLOBALS['post'] = $post; // phpcs:ignore WordPress.WP.GlobalVariablesOverride.Prohibited
+        setup_postdata( $post );
+
+        try {
+            $content = get_the_content( null, false, $post );
+            $content = apply_filters( 'the_content', $content ); // phpcs:ignore WordPress.NamingConventions.PrefixAllGlobals.NonPrefixedHooknameFound
+            $content = str_replace( ']]>', ']]&gt;', $content );
+        } finally {
+            $GLOBALS['post'] = $previous; // phpcs:ignore WordPress.WP.GlobalVariablesOverride.Prohibited
+
+            if ( $previous instanceof WP_Post ) {
+                setup_postdata( $previous );
+            }
+        }
+
+        self::$content[ $post->ID ] = $content;
+
+        return $content;
+    }
+
+    /**
+     * Headings of an article for the table of contents.
+     *
+     * @param WP_Post $post Article.
+     * @return array[] array( level => 2|3, id => string, text => string ).
+     */
+    public static function get_headings( $post ) {
+        if ( post_password_required( $post ) ) {
+            return array();
+        }
+
+        preg_match_all( '/<h([23])\s[^>]*\bid\s*=\s*(["\'])(.*?)\2[^>]*>(.*?)<\/h\1>/is', self::get_content( $post ), $matches, PREG_SET_ORDER );
+
+        $headings = array();
+
+        foreach ( $matches as $match ) {
+            $text = trim( html_entity_decode( wp_strip_all_tags( $match[4] ), ENT_QUOTES, get_bloginfo( 'charset' ) ) );
+
+            if ( '' !== $text ) {
+                $headings[] = array(
+                    'level' => (int) $match[1],
+                    'id'    => html_entity_decode( $match[3], ENT_QUOTES, get_bloginfo( 'charset' ) ),
+                    'text'  => $text,
+                );
+            }
+        }
+
+        return $headings;
+    }
+
+    /**
+     * Context for a block preview in the editor, from a sample doc.
+     *
+     * @param string $view Preview view: article, product, home or search.
+     * @return array
+     */
+    public static function preview_context( $view ) {
+        if ( 'home' === $view ) {
+            return self::empty_context( 'home' );
+        }
+
+        $products = self::get_product_ids();
+
+        if ( ! $products ) {
+            return self::empty_context( 'home' );
+        }
+
+        if ( 'product' === $view ) {
+            return self::context_for_post( $products[0] );
+        }
+
+        if ( 'search' === $view ) {
+            $context            = self::empty_context( 'search' );
+            $context['product'] = get_post( $products[0] );
+
+            return $context;
+        }
+
+        foreach ( $products as $product_id ) {
+            foreach ( self::get_reading_order( $product_id ) as $item ) {
+                $context = self::context_for_post( $item['id'], get_post_field( 'post_name', $product_id ) );
+
+                if ( 'article' === $context['view'] ) {
+                    return $context;
+                }
+            }
+        }
+
+        return self::context_for_post( $products[0] );
+    }
+}
+
+DocsPress_Help_Center::init();

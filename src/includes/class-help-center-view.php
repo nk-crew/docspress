@@ -1,0 +1,840 @@
+<?php
+/**
+ * Help center markup: the layout block and each of its parts.
+ *
+ * @package @@plugin_name
+ */
+
+if ( ! defined( 'ABSPATH' ) ) {
+    exit;
+}
+
+/**
+ * Help center view.
+ */
+class DocsPress_Help_Center_View {
+    /**
+     * Block attributes the layout reads, with their defaults.
+     *
+     * @var array
+     */
+    const DEFAULTS = array(
+        'sidebar'         => true,
+        'toc'             => true,
+        'contentWidth'    => 'default',
+        'showBreadcrumbs' => true,
+        'showPrevNext'    => true,
+        'showFeedback'    => true,
+        'showCopyPage'    => true,
+    );
+
+    /**
+     * Icon paths, drawn on a 24px grid with a 1.75 stroke.
+     *
+     * @var array
+     */
+    const ICONS = array(
+        'search'     => '<circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/>',
+        'updown'     => '<path d="m7 15 5 5 5-5"/><path d="m7 9 5-5 5 5"/>',
+        'check'      => '<path d="M20 6 9 17l-5-5"/>',
+        'menu'       => '<path d="M4 7h16M4 12h16M4 17h16"/>',
+        'close'      => '<path d="M18 6 6 18M6 6l12 12"/>',
+        'copy'       => '<rect x="9" y="9" width="12" height="12" rx="2"/><path d="M5 15H4a1 1 0 0 1-1-1V4a1 1 0 0 1 1-1h10a1 1 0 0 1 1 1v1"/>',
+        'down'       => '<path d="m6 9 6 6 6-6"/>',
+        'file'       => '<path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><path d="M14 2v6h6"/>',
+        'external'   => '<path d="M7 17 17 7M8 7h9v9"/>',
+        'arrowRight' => '<path d="M5 12h14M12 5l7 7-7 7"/>',
+    );
+
+    /**
+     * Normalize block attributes.
+     *
+     * @param array $attributes Block attributes.
+     * @return array
+     */
+    public static function attributes( $attributes ) {
+        $attributes = wp_parse_args( is_array( $attributes ) ? $attributes : array(), self::DEFAULTS );
+
+        foreach ( self::DEFAULTS as $key => $default ) {
+            if ( is_bool( $default ) ) {
+                $attributes[ $key ] = (bool) $attributes[ $key ];
+            }
+        }
+
+        if ( ! in_array( $attributes['contentWidth'], array( 'narrow', 'default', 'wide' ), true ) ) {
+            $attributes['contentWidth'] = 'default';
+        }
+
+        return $attributes;
+    }
+
+    /**
+     * Inline SVG icon.
+     *
+     * @param string $name Icon name.
+     * @param int    $size Size in pixels.
+     * @return string
+     */
+    public static function icon( $name, $size = 16 ) {
+        return '<svg class="docspress-icon" width="' . (int) $size . '" height="' . (int) $size . '" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false">' . self::ICONS[ $name ] . '</svg>';
+    }
+
+    /**
+     * Load the front-end assets.
+     */
+    public static function enqueue() {
+        static $done = false;
+
+        wp_enqueue_style( 'docspress-help-center' );
+
+        if ( $done ) {
+            return;
+        }
+
+        $done = true;
+
+        wp_enqueue_script( 'docspress-help-center' );
+        wp_localize_script( 'docspress-help-center', 'docspress_vars', docspress()->script_vars() );
+        docspress()->add_ajax_custom_js( 'docspress-help-center' );
+
+        if ( docspress()->get_option( 'show_anchor_links', 'docspress_single', true ) ) {
+            wp_enqueue_script( 'anchor-js' );
+        }
+
+        if ( 'docsearch' === docspress()->get_option( 'sidebar_show_search', 'docspress_single', true ) ) {
+            wp_enqueue_style( 'docsearch' );
+            wp_enqueue_script( 'docsearch' );
+        }
+    }
+
+    /**
+     * The whole help center for the current page.
+     *
+     * @param array $attributes Block attributes.
+     * @param array $wrapper    Extra wrapper attributes.
+     * @return string
+     */
+    public static function render( $attributes = array(), $wrapper = array() ) {
+        $context = DocsPress_Help_Center::get_context();
+
+        if ( 'none' === $context['view'] ) {
+            return '';
+        }
+
+        self::enqueue();
+
+        $attributes = self::attributes( $attributes );
+        $product    = $context['product'];
+        $toc        = '';
+
+        switch ( $context['view'] ) {
+            case 'home':
+                $main = self::home();
+                break;
+            case 'product':
+                $main = self::product_home( $context, $attributes );
+                break;
+            case 'search':
+                $main = self::search_results( $context );
+                break;
+            default:
+                $main = self::article( $context, $attributes );
+
+                if ( $attributes['toc'] ) {
+                    $toc = self::table_of_contents( $context['post'], 'aside' );
+                }
+        }
+
+        $side    = $product ? self::sidebar( $context ) : '';
+        $columns = ( $side && $attributes['sidebar'] ? 'side-' : '' ) . 'main' . ( $toc ? '-toc' : '' );
+        $bar     = $product ? self::bar( $product ) : '';
+        $ajax    = docspress()->get_option( 'ajax', 'docspress_single', true );
+
+        $wrapper = array_merge(
+            array(
+                'class'        => 'docspress-help-center',
+                'data-view'    => $context['view'],
+                'data-sidebar' => $attributes['sidebar'] ? 'on' : 'off',
+                'data-toc'     => $attributes['toc'] ? 'on' : 'off',
+                'data-width'   => $attributes['contentWidth'],
+            ),
+            $ajax ? array( 'data-docspress-ajax' => '' ) : array(),
+            $wrapper
+        );
+
+        $html = '';
+        foreach ( $wrapper as $name => $value ) {
+            $html .= ' ' . esc_attr( $name ) . ( '' === $value ? '' : '="' . esc_attr( $value ) . '"' );
+        }
+
+        return '<div' . $html . '>'
+            . '<div class="docspress-body" data-cols="' . esc_attr( $columns ) . '">'
+            . $side
+            . '<div class="docspress-main">' . $bar . $main . '</div>'
+            . $toc
+            . '</div></div>';
+    }
+
+    /**
+     * Sidebar: product switcher, search and the product's navigation. On narrow screens it opens as a menu.
+     *
+     * @param array $context Context.
+     * @return string
+     */
+    public static function sidebar( $context ) {
+        $product = $context['product'];
+
+        return '<div class="docspress-side" id="docspress-side">'
+            . '<div class="docspress-side-head">'
+            . self::switcher( $product, 'side' )
+            . '<button type="button" class="docspress-iconbtn docspress-side-close" aria-label="' . esc_attr__( 'Close navigation', '@@text_domain' ) . '">' . self::icon( 'close', 20 ) . '</button>'
+            . '</div>'
+            . self::search_field( $product )
+            . self::nav( $product->ID, $context )
+            . '</div>';
+    }
+
+    /**
+     * Row with the menu button, the product and search, shown on narrow screens and when the sidebar is off.
+     *
+     * @param WP_Post $product Product.
+     * @return string
+     */
+    private static function bar( $product ) {
+        $search = docspress()->get_option( 'sidebar_show_search', 'docspress_single', true );
+
+        return '<div class="docspress-bar">'
+            . '<button type="button" class="docspress-menubtn" aria-controls="docspress-side" aria-expanded="false">' . self::icon( 'menu', 18 ) . esc_html__( 'Menu', '@@text_domain' ) . '</button>'
+            . '<span class="docspress-bar-sep" aria-hidden="true"></span>'
+            . self::switcher( $product, 'bar' )
+            . ( $search ? '<button type="button" class="docspress-iconbtn docspress-bar-search" aria-controls="docspress-side" aria-label="' . esc_attr__( 'Search the docs', '@@text_domain' ) . '">' . self::icon( 'search', 18 ) . '</button>' : '' )
+            . '</div>';
+    }
+
+    /**
+     * Product name, and a menu of the other products when there are several.
+     *
+     * @param WP_Post $product Current product.
+     * @param string  $where   Where it shows, for unique ids.
+     * @return string
+     */
+    public static function switcher( $product, $where = 'side' ) {
+        $products = DocsPress_Help_Center::get_product_ids();
+        $title    = get_the_title( $product );
+
+        if ( count( $products ) < 2 ) {
+            return '<div class="docspress-switcher"><a class="docspress-switcher-current" href="' . esc_url( get_permalink( $product ) ) . '">' . esc_html( $title ) . '</a></div>';
+        }
+
+        $list = '';
+        foreach ( $products as $id ) {
+            $current = (int) $product->ID === $id;
+            $excerpt = has_excerpt( $id ) ? get_the_excerpt( $id ) : '';
+            $list   .= '<a href="' . esc_url( get_permalink( $id ) ) . '"' . ( $current ? ' aria-current="true"' : '' ) . '>'
+                . '<b>' . esc_html( get_the_title( $id ) ) . '</b>'
+                . ( $current ? self::icon( 'check' ) : '' )
+                . ( '' !== $excerpt ? '<small>' . esc_html( $excerpt ) . '</small>' : '' )
+                . '</a>';
+        }
+
+        return '<details class="docspress-switcher" data-where="' . esc_attr( $where ) . '">'
+            . '<summary aria-label="' . esc_attr(
+                /* translators: %s: product name. */
+                sprintf( __( '%s, switch product', '@@text_domain' ), $title )
+            ) . '">' . esc_html( $title ) . self::icon( 'updown', 14 ) . '</summary>'
+            . '<div class="docspress-pop">' . $list . '<hr><a class="is-all" href="' . esc_url( self::docs_home_url() ) . '">' . esc_html__( 'All documentation', '@@text_domain' ) . '</a></div>'
+            . '</details>';
+    }
+
+    /**
+     * Docs home address.
+     *
+     * @return string
+     */
+    public static function docs_home_url() {
+        $page_id = (int) docspress()->get_option( 'docs_page_id', 'docspress_settings', 0 );
+        $link    = get_post_type_archive_link( 'docs' );
+
+        return $link ? $link : ( $page_id ? get_permalink( $page_id ) : home_url( '/' ) );
+    }
+
+    /**
+     * Search field: live results in the product (2.x behavior), or the DocSearch container.
+     *
+     * @param WP_Post|null $product Product to search in, or null for all docs.
+     * @param string       $size    small or large.
+     * @return string
+     */
+    public static function search_field( $product, $size = 'small' ) {
+        $mode = docspress()->get_option( 'sidebar_show_search', 'docspress_single', true );
+
+        if ( ! $mode ) {
+            return '';
+        }
+
+        if ( 'docsearch' === $mode ) {
+            $app   = docspress()->get_option( 'docsearch_app_id', 'docspress_single' );
+            $key   = docspress()->get_option( 'docsearch_api_key', 'docspress_single' );
+            $index = docspress()->get_option( 'docsearch_index_name', 'docspress_single' );
+
+            return '<div class="docspress-docsearch" data-docsearch-app-id="' . esc_attr( $app ) . '" data-docsearch-api-key="' . esc_attr( $key ) . '" data-docsearch-index-name="' . esc_attr( $index ) . '"></div>';
+        }
+
+        $all         = ! $product || docspress()->get_option( 'sidebar_show_nav_parents', 'docspress_single', false );
+        $placeholder = $product && ! $all ? __( 'Search', '@@text_domain' ) : __( 'Search all docs', '@@text_domain' );
+
+        return '<div class="docspress-search' . ( 'large' === $size ? ' is-large' : '' ) . '">'
+            . '<form role="search" method="get" class="docspress-search-form" action="' . esc_url( home_url( '/' ) ) . '">'
+            . '<label>' . self::icon( 'search', 'large' === $size ? 18 : 16 )
+            . '<span class="screen-reader-text">' . esc_html__( 'Search the docs', '@@text_domain' ) . '</span>'
+            . '<input type="search" class="docspress-search-field" name="s" value="' . esc_attr( DocsPress_Help_Center::is_docs_search() ? get_search_query( false ) : '' ) . '" placeholder="' . esc_attr( $placeholder ) . '" autocomplete="off">'
+            . '</label>'
+            . '<input type="hidden" name="post_type" value="docs">'
+            . ( $all ? '' : '<input type="hidden" name="child_of" value="' . esc_attr( $product->ID ) . '">' )
+            . '</form>'
+            . '<div class="docspress-search-form-result" aria-live="polite"></div>'
+            . '</div>';
+    }
+
+    /**
+     * Product navigation: collection headings and their articles, two levels.
+     *
+     * @param int   $product_id Product ID.
+     * @param array $context    Context, to mark the open article.
+     * @return string
+     */
+    public static function nav( $product_id, $context ) {
+        $groups = DocsPress_Help_Center::get_nav( $product_id );
+
+        if ( ! $groups ) {
+            return '';
+        }
+
+        $current = $context['post'] ? (int) $context['post']->ID : 0;
+        $html    = '';
+
+        foreach ( $groups as $group ) {
+            $html .= '<div class="docspress-nav-group">'
+                . ( '' !== $group['title'] ? '<h2>' . esc_html( $group['title'] ) . '</h2>' : '' )
+                . '<ul>' . self::item_links( $group['items'], $current ) . '</ul>'
+                . '</div>';
+        }
+
+        return '<nav class="docspress-nav" aria-label="' . esc_attr(
+            /* translators: %s: product name. */
+            sprintf( __( '%s docs', '@@text_domain' ), get_the_title( $product_id ) )
+        ) . '">' . $html . '</nav>';
+    }
+
+    /**
+     * List items for navigation entries.
+     *
+     * @param array[] $items   Entries.
+     * @param int     $current ID of the open article.
+     * @return string
+     */
+    private static function item_links( $items, $current = 0 ) {
+        $html = '';
+
+        foreach ( $items as $item ) {
+            $is_current = $current && 'link' !== $item['kind'] && $item['id'] === $current;
+            $external   = $item['external']
+                ? '<span class="docspress-ext">' . self::icon( 'external', 12 ) . '</span><span class="screen-reader-text"> ' . esc_html__( '(opens in a new tab)', '@@text_domain' ) . '</span>'
+                : '';
+
+            $html .= '<li><a href="' . esc_url( $item['url'] ) . '"'
+                . ( $item['external'] ? ' target="_blank" rel="noopener"' : '' )
+                . ( $is_current ? ' aria-current="page"' : '' )
+                . '>' . esc_html( $item['title'] ) . $external . '</a></li>';
+        }
+
+        return $html;
+    }
+
+    /**
+     * Breadcrumbs for the context.
+     *
+     * @param array $context Context.
+     * @return string
+     */
+    public static function breadcrumbs( $context ) {
+        $crumbs = array();
+        $home   = array( docspress()->get_docs_page_title(), self::docs_home_url() );
+
+        switch ( $context['view'] ) {
+            case 'product':
+                $crumbs = array( $home, array( get_the_title( $context['product'] ), '' ) );
+                break;
+            case 'search':
+                $crumbs = array( $home );
+                if ( $context['product'] ) {
+                    $crumbs[] = array( get_the_title( $context['product'] ), get_permalink( $context['product'] ) );
+                }
+                $crumbs[] = array( __( 'Search', '@@text_domain' ), '' );
+                break;
+            case 'article':
+                if ( ! $context['product'] ) {
+                    $crumbs = array( $home );
+                    break;
+                }
+
+                $crumbs[] = array( get_the_title( $context['product'] ), get_permalink( $context['product'] ) );
+
+                if ( $context['collection'] && $context['collection']->ID !== $context['post']->ID ) {
+                    $crumbs[] = array( get_the_title( $context['collection'] ), get_permalink( $context['collection'] ) );
+
+                    if ( ! $context['placed'] ) {
+                        $between = array_reverse( get_post_ancestors( $context['post'] ) );
+                        foreach ( array_slice( $between, 2 ) as $id ) {
+                            $crumbs[] = array( get_the_title( $id ), get_permalink( $id ) );
+                        }
+                    }
+                }
+                break;
+        }
+
+        if ( ! $crumbs ) {
+            return '';
+        }
+
+        $items = array();
+        foreach ( $crumbs as $i => $crumb ) {
+            $label   = '<span itemprop="name">' . esc_html( $crumb[0] ) . '</span>';
+            $items[] = '<li itemprop="itemListElement" itemscope itemtype="https://schema.org/ListItem">'
+                . ( $crumb[1] ? '<a itemprop="item" href="' . esc_url( $crumb[1] ) . '">' . $label . '</a>' : $label )
+                . '<meta itemprop="position" content="' . ( $i + 1 ) . '"></li>';
+        }
+
+        return '<nav class="docspress-breadcrumbs" aria-label="' . esc_attr__( 'Breadcrumbs', '@@text_domain' ) . '">'
+            . '<ol itemscope itemtype="https://schema.org/BreadcrumbList">'
+            . implode( '<li class="docspress-breadcrumbs-sep" aria-hidden="true">/</li>', $items )
+            . '</ol></nav>';
+    }
+
+    /**
+     * Table of contents of an article.
+     *
+     * @param WP_Post $post Article.
+     * @param string  $form aside, or details for the collapsible version above the text.
+     * @return string
+     */
+    public static function table_of_contents( $post, $form = 'aside' ) {
+        $headings = DocsPress_Help_Center::get_headings( $post );
+
+        if ( count( $headings ) < 2 ) {
+            return '';
+        }
+
+        $list = '';
+        foreach ( $headings as $heading ) {
+            $list .= '<li><a href="#' . esc_attr( $heading['id'] ) . '" class="is-h' . (int) $heading['level'] . '">' . esc_html( $heading['text'] ) . '</a></li>';
+        }
+
+        $title = esc_html__( 'On this page', '@@text_domain' );
+
+        if ( 'details' === $form ) {
+            return '<details class="docspress-otp"><summary>' . $title . self::icon( 'down' ) . '</summary><ul>' . $list . '</ul></details>';
+        }
+
+        return '<nav class="docspress-toc" aria-label="' . esc_attr__( 'On this page', '@@text_domain' ) . '"><h2>' . $title . '</h2><ul>' . $list . '</ul></nav>';
+    }
+
+    /**
+     * Copy page button with its menu.
+     *
+     * @return string
+     */
+    public static function copy_page() {
+        return '<div class="docspress-copy">'
+            . '<button type="button" class="docspress-textbtn" data-docspress-copy="markdown">' . self::icon( 'copy', 14 ) . '<span>' . esc_html__( 'Copy page', '@@text_domain' ) . '</span></button>'
+            . '<details class="docspress-copy-menu"><summary class="docspress-textbtn" aria-label="' . esc_attr__( 'More ways to use this page', '@@text_domain' ) . '">' . self::icon( 'down', 14 ) . '</summary>'
+            . '<div class="docspress-pop">'
+            . '<button type="button" data-docspress-copy="markdown">' . self::icon( 'copy' ) . esc_html__( 'Copy as Markdown', '@@text_domain' ) . '</button>'
+            . '<button type="button" data-docspress-copy="view">' . self::icon( 'file' ) . esc_html__( 'View as Markdown', '@@text_domain' ) . '</button>'
+            . '</div></details>'
+            . '</div>';
+    }
+
+    /**
+     * "Was this page helpful?" with the 2.x vote and, when the setting is on, a note to the team.
+     *
+     * @param WP_Post $post Article.
+     * @return string
+     */
+    public static function feedback( $post ) {
+        if ( ! docspress()->get_option( 'show_feedback_buttons', 'docspress_single', true ) ) {
+            return '';
+        }
+
+        $titles = array(
+            'positive' => '',
+            'negative' => '',
+        );
+
+        if ( docspress()->get_option( 'show_feedback_buttons_likes', 'docspress_single', true ) ) {
+            $positive = (int) get_post_meta( $post->ID, 'positive', true );
+            $negative = (int) get_post_meta( $post->ID, 'negative', true );
+
+            $titles['positive'] = $positive
+                /* translators: %s: number of votes. */
+                ? sprintf( _n( '%s person found this useful', '%s people found this useful', $positive, '@@text_domain' ), number_format_i18n( $positive ) )
+                : __( 'No votes yet', '@@text_domain' );
+            $titles['negative'] = $negative
+                /* translators: %s: number of votes. */
+                ? sprintf( _n( '%s person found this not useful', '%s people found this not useful', $negative, '@@text_domain' ), number_format_i18n( $negative ) )
+                : __( 'No votes yet', '@@text_domain' );
+        }
+
+        $email = docspress()->get_option( 'show_feedback_suggestion_email', 'docspress_single', '' );
+        $form  = '';
+
+        if ( docspress()->get_option( 'show_feedback_suggestion', 'docspress_single', false ) && ( $email || get_option( 'admin_email' ) ) ) {
+            $form = '<form class="docspress-feedback-form" hidden>'
+                . '<label class="docspress-field"><span data-positive="' . esc_attr__( 'Anything we could add? (optional)', '@@text_domain' ) . '" data-negative="' . esc_attr__( 'What was missing or wrong?', '@@text_domain' ) . '">' . esc_html__( 'What was missing or wrong?', '@@text_domain' ) . '</span><textarea class="docspress-input" name="suggestion" rows="4" required maxlength="5000"></textarea></label>'
+                . '<div class="docspress-fields">'
+                . '<label class="docspress-field"><span>' . esc_html__( 'Name', '@@text_domain' ) . ' <span class="docspress-quiet">' . esc_html__( '(optional)', '@@text_domain' ) . '</span></span><input class="docspress-input" name="name" autocomplete="name" maxlength="100"></label>'
+                . '<label class="docspress-field"><span>' . esc_html__( 'Email', '@@text_domain' ) . ' <span class="docspress-quiet">' . esc_html__( '(optional)', '@@text_domain' ) . '</span></span><input class="docspress-input" name="email" type="email" autocomplete="email" maxlength="100"></label>'
+                . '</div>'
+                . '<p class="docspress-help">' . esc_html__( 'Leave an email if you want a reply. We keep only what you type here.', '@@text_domain' ) . '</p>'
+                . '<div aria-hidden="true" class="docspress-hp"><input name="docspress_website" type="text" value="" tabindex="-1" autocomplete="off"></div>'
+                . '<div class="docspress-actions"><button type="submit" class="docspress-btn">' . esc_html__( 'Send', '@@text_domain' ) . '</button><button type="button" class="docspress-btn is-ghost" data-docspress-feedback-cancel>' . esc_html__( 'Cancel', '@@text_domain' ) . '</button></div>'
+                . '</form>';
+        }
+
+        $label_id = 'docspress-feedback-' . (int) $post->ID;
+
+        return '<section class="docspress-feedback" data-id="' . esc_attr( $post->ID ) . '">'
+            . '<div class="docspress-feedback-row">'
+            . '<h2 class="docspress-meta" id="' . esc_attr( $label_id ) . '">' . esc_html__( 'Was this page helpful?', '@@text_domain' ) . '</h2>'
+            . '<div class="docspress-actions" role="group" aria-labelledby="' . esc_attr( $label_id ) . '">'
+            . '<button type="button" class="docspress-textbtn" data-type="positive" aria-pressed="false"' . ( $titles['positive'] ? ' title="' . esc_attr( $titles['positive'] ) . '"' : '' ) . '>' . esc_html__( 'Yes', '@@text_domain' ) . '</button>'
+            . '<button type="button" class="docspress-textbtn" data-type="negative" aria-pressed="false"' . ( $titles['negative'] ? ' title="' . esc_attr( $titles['negative'] ) . '"' : '' ) . '>' . esc_html__( 'No', '@@text_domain' ) . '</button>'
+            . '</div></div>'
+            . '<p class="docspress-feedback-status docspress-meta" role="status"></p>'
+            . $form
+            . '</section>';
+    }
+
+    /**
+     * Previous and next articles in the product's reading order.
+     *
+     * @param array $context Context.
+     * @return string
+     */
+    public static function prev_next( $context ) {
+        list( $prev, $next ) = DocsPress_Help_Center::get_adjacent( $context );
+
+        if ( ! $prev && ! $next ) {
+            return '';
+        }
+
+        $link = static function ( $item, $class_name, $label ) {
+            return '<a class="' . $class_name . '" href="' . esc_url( $item['url'] ) . '"><span class="docspress-meta">' . esc_html( $label ) . '</span><b>' . esc_html( $item['title'] ) . '</b></a>';
+        };
+
+        return '<nav class="docspress-pager" aria-label="' . esc_attr__( 'Previous and next', '@@text_domain' ) . '">'
+            . ( $prev ? $link( $prev, 'is-prev', __( 'Previous', '@@text_domain' ) ) : '' )
+            . ( $next ? $link( $next, 'is-next', __( 'Next', '@@text_domain' ) ) : '' )
+            . '</nav>';
+    }
+
+    /**
+     * The product's collections as a two-column index.
+     *
+     * @param WP_Post $product Product.
+     * @return string
+     */
+    public static function collections_index( $product ) {
+        $groups = DocsPress_Help_Center::get_nav( $product->ID );
+
+        if ( ! $groups ) {
+            return '<p class="docspress-empty">' . esc_html__( 'No articles yet.', '@@text_domain' ) . '</p>';
+        }
+
+        $html = '';
+        foreach ( $groups as $group ) {
+            $html .= '<section>'
+                . ( '' !== $group['title'] ? '<h2>' . esc_html( $group['title'] ) . '</h2>' : '' )
+                . '<ul>' . self::item_links( $group['items'] ) . '</ul>'
+                . '</section>';
+        }
+
+        return '<div class="docspress-cols">' . $html . '</div>';
+    }
+
+    /**
+     * Comments under the article, when the setting allows them.
+     *
+     * @param WP_Post $post Article.
+     * @return string
+     */
+    private static function comments( $post ) {
+        if ( ! docspress()->get_option( 'show_comments', 'docspress_single', true ) || ! ( comments_open( $post ) || get_comments_number( $post ) ) ) {
+            return '';
+        }
+
+        if ( wp_is_block_theme() ) {
+            return '<div class="docspress-comments">' . do_blocks(
+                '<!-- wp:comments --><div class="wp-block-comments">'
+                . '<!-- wp:comments-title /--><!-- wp:comment-template --><!-- wp:columns --><div class="wp-block-columns"><!-- wp:column --><div class="wp-block-column">'
+                . '<!-- wp:comment-author-name /--><!-- wp:comment-date /--><!-- wp:comment-content /--><!-- wp:comment-reply-link /-->'
+                . '</div><!-- /wp:column --></div><!-- /wp:columns --><!-- /wp:comment-template -->'
+                . '<!-- wp:comments-pagination --><!-- wp:comments-pagination-previous /--><!-- wp:comments-pagination-numbers /--><!-- wp:comments-pagination-next /--><!-- /wp:comments-pagination -->'
+                . '<!-- wp:post-comments-form /--></div><!-- /wp:comments -->'
+            ) . '</div>';
+        }
+
+        ob_start();
+        // The theme's comments.php may be the deprecated compat one; this call is the 2.x behavior.
+        add_filter( 'deprecated_file_trigger_error', '__return_false' );
+        comments_template();
+        remove_filter( 'deprecated_file_trigger_error', '__return_false' );
+
+        return '<div class="docspress-comments">' . ob_get_clean() . '</div>';
+    }
+
+    /**
+     * Article, or a collection page.
+     *
+     * @param array $context    Context.
+     * @param array $attributes Layout attributes.
+     * @return string
+     */
+    public static function article( $context, $attributes ) {
+        $post    = $context['post'];
+        $content = DocsPress_Help_Center::get_content( $post );
+        $lead    = has_excerpt( $post ) ? '<p class="docspress-lead">' . esc_html( get_the_excerpt( $post ) ) . '</p>' : '';
+
+        $updated = '<span class="docspress-meta docspress-updated">' . sprintf(
+            /* translators: %s: date the article was last changed. */
+            esc_html__( 'Updated %s', '@@text_domain' ),
+            '<time datetime="' . esc_attr( get_the_modified_date( 'c', $post ) ) . '">' . esc_html( get_the_modified_date( '', $post ) ) . '</time>'
+        ) . '</span>';
+
+        $end = ( $attributes['showFeedback'] ? self::feedback( $post ) : '' )
+            . ( $attributes['showPrevNext'] ? self::prev_next( $context ) : '' );
+
+        return '<article class="docspress-article" id="post-' . (int) $post->ID . '">'
+            . ( $attributes['showBreadcrumbs'] ? self::breadcrumbs( $context ) : '' )
+            . '<h1 class="docspress-title">' . esc_html( get_the_title( $post ) ) . '</h1>'
+            . $lead
+            . '<div class="docspress-info">' . $updated . ( $attributes['showCopyPage'] ? self::copy_page() : '' ) . '</div>'
+            . ( $attributes['toc'] ? self::table_of_contents( $post, 'details' ) : '' )
+            . '<div class="docspress-content entry-content">' . $content . self::page_links( $post ) . self::children( $context ) . '</div>'
+            . ( $end ? '<div class="docspress-end">' . $end . '</div>' : '' )
+            . self::comments( $post )
+            . '</article>';
+    }
+
+    /**
+     * Page links of a paginated article.
+     *
+     * @param WP_Post $post Article.
+     * @return string
+     */
+    private static function page_links( $post ) {
+        $previous        = $GLOBALS['post'] ?? null;
+        $GLOBALS['post'] = $post; // phpcs:ignore WordPress.WP.GlobalVariablesOverride.Prohibited
+        setup_postdata( $post );
+
+        $links = wp_link_pages(
+            array(
+                'before' => '<div class="page-links">' . esc_html__( 'Pages:', '@@text_domain' ),
+                'after'  => '</div>',
+                'echo'   => false,
+            )
+        );
+
+        $GLOBALS['post'] = $previous; // phpcs:ignore WordPress.WP.GlobalVariablesOverride.Prohibited
+        if ( $previous instanceof WP_Post ) {
+            setup_postdata( $previous );
+        }
+
+        return $links;
+    }
+
+    /**
+     * What sits inside the open doc: a collection's items, or a 2.x article's child articles.
+     *
+     * @param array $context Context.
+     * @return string
+     */
+    private static function children( $context ) {
+        $post = $context['post'];
+
+        if ( $context['product'] && $context['collection'] && $context['collection']->ID === $post->ID ) {
+            $group = DocsPress_Help_Center::get_group( $context['product']->ID, $post->ID );
+            $items = $group ? $group['items'] : array();
+        } else {
+            $tree  = DocsPress_Help_Center::get_tree();
+            $items = array();
+            foreach ( $tree['children'][ $post->ID ] ?? array() as $id ) {
+                if ( 'docs' === $tree['rows'][ $id ]->post_type ) {
+                    $items[] = array(
+                        'kind'     => 'article',
+                        'id'       => $id,
+                        'title'    => DocsPress_Help_Center::nav_title( $id ),
+                        'url'      => get_permalink( $id ),
+                        'external' => false,
+                    );
+                }
+            }
+        }
+
+        return $items ? '<ul class="docspress-children">' . self::item_links( $items ) . '</ul>' : '';
+    }
+
+    /**
+     * Product home: its collections as an index.
+     *
+     * @param array $context    Context.
+     * @param array $attributes Layout attributes.
+     * @return string
+     */
+    public static function product_home( $context, $attributes ) {
+        $product = $context['product'];
+        $lead    = has_excerpt( $product ) ? '<p class="docspress-lead">' . esc_html( get_the_excerpt( $product ) ) . '</p>' : '';
+        $content = DocsPress_Help_Center::get_content( $product );
+
+        return '<div class="docspress-product-home">'
+            . ( $attributes['showBreadcrumbs'] ? self::breadcrumbs( $context ) : '' )
+            . '<h1 class="docspress-title">' . esc_html( get_the_title( $product ) ) . '</h1>'
+            . $lead
+            . ( '' !== trim( wp_strip_all_tags( $content ) ) ? '<div class="docspress-content entry-content">' . $content . '</div>' : '' )
+            . self::collections_index( $product )
+            . self::comments( $product )
+            . '</div>';
+    }
+
+    /**
+     * Docs home: title, description, search and the products, grouped by product group.
+     *
+     * @return string
+     */
+    public static function home() {
+        // Products without a group come first, then each group in term order, as on the 2.x docs home.
+        $groups = array(
+            '' => array(
+                'term'     => null,
+                'products' => array(),
+            ),
+        );
+        $terms  = get_terms(
+            array(
+                'taxonomy'   => 'docs_category',
+                'hide_empty' => false,
+            )
+        );
+
+        foreach ( is_array( $terms ) ? $terms : array() as $term ) {
+            $groups[ $term->slug ] = array(
+                'term'     => $term,
+                'products' => array(),
+            );
+        }
+
+        foreach ( DocsPress_Help_Center::get_product_ids() as $id ) {
+            $terms = get_the_terms( $id, 'docs_category' );
+            $term  = $terms && ! is_wp_error( $terms ) ? $terms[0] : null;
+            $key   = $term ? $term->slug : '';
+
+            if ( ! isset( $groups[ $key ] ) ) {
+                $groups[ $key ] = array(
+                    'term'     => $term,
+                    'products' => array(),
+                );
+            }
+
+            $groups[ $key ]['products'][] = $id;
+        }
+
+        $list = '';
+        foreach ( $groups as $group ) {
+            if ( ! $group['products'] ) {
+                continue;
+            }
+
+            $items = '';
+            foreach ( $group['products'] as $id ) {
+                $collections = array_filter( wp_list_pluck( DocsPress_Help_Center::get_nav( $id ), 'title' ) );
+                $count       = DocsPress_Help_Center::count_articles( $id );
+                $meta        = sprintf(
+                    /* translators: %s: number of articles. */
+                    _n( '%s article', '%s articles', $count, '@@text_domain' ),
+                    number_format_i18n( $count )
+                ) . ( $collections ? ' · ' . implode( ', ', $collections ) : '' );
+
+                $items .= '<li class="docspress-products-item docspress-products-item-' . esc_attr( sanitize_html_class( get_post_field( 'post_name', $id ), (string) $id ) ) . '">'
+                    . '<a href="' . esc_url( get_permalink( $id ) ) . '">'
+                    . '<b>' . esc_html( get_the_title( $id ) ) . '</b>'
+                    . ( has_excerpt( $id ) ? '<p>' . esc_html( get_the_excerpt( $id ) ) . '</p>' : '' )
+                    . '<span class="docspress-meta">' . esc_html( $meta ) . '</span>'
+                    . self::icon( 'arrowRight', 20 )
+                    . '</a></li>';
+            }
+
+            $term  = $group['term'];
+            $list .= ( $term ? '<h2 class="docspress-products-group docspress-products-group-' . esc_attr( sanitize_html_class( $term->slug, (string) $term->term_id ) ) . '">' . esc_html( $term->name ) . '</h2>' : '' )
+                . '<ul class="docspress-products">' . $items . '</ul>';
+        }
+
+        $description = docspress()->get_docs_page_content();
+
+        return '<div class="docspress-home">'
+            . '<h1 class="docspress-title">' . esc_html( wp_strip_all_tags( docspress()->get_docs_page_title() ) ) . '</h1>'
+            . ( $description ? '<div class="docspress-home-description">' . $description . '</div>' : '' )
+            . self::search_field( null, 'large' )
+            . ( $list ? $list : '<p class="docspress-empty">' . esc_html__( 'No documentation yet.', '@@text_domain' ) . '</p>' )
+            . '</div>';
+    }
+
+    /**
+     * Search results page.
+     *
+     * @param array $context Context.
+     * @return string
+     */
+    public static function search_results( $context ) {
+        global $wp_query;
+
+        $query = get_search_query( false );
+        $items = '';
+
+        foreach ( $wp_query->posts as $post ) {
+            $post = get_post( $post );
+
+            if ( ! $post || ! DocsPress_Help_Center::is_readable( $post ) ) {
+                continue;
+            }
+
+            $excerpt = post_password_required( $post ) ? '' : wp_trim_words( get_the_excerpt( $post ), 20 );
+            $items  .= '<li><a href="' . esc_url( get_permalink( $post ) ) . '"><b>' . esc_html( get_the_title( $post ) ) . '</b>'
+                . ( '' !== $excerpt ? '<small>' . esc_html( $excerpt ) . '</small>' : '' ) . '</a></li>';
+        }
+
+        $title = sprintf(
+            /* translators: %s: search words. */
+            __( 'Search results for “%s”', '@@text_domain' ),
+            $query
+        );
+
+        if ( '' === $items ) {
+            $body = '<p class="docspress-empty">' . esc_html(
+                sprintf(
+                    /* translators: %s: search words. */
+                    __( 'No articles match “%s”. Try fewer or different words.', '@@text_domain' ),
+                    $query
+                )
+            ) . '</p>';
+        } else {
+            $body = '<ul class="docspress-results">' . $items . '</ul>';
+        }
+
+        return '<div class="docspress-search-page">'
+            . self::breadcrumbs( $context )
+            . '<h1 class="docspress-title">' . esc_html( $title ) . '</h1>'
+            . ( $context['product'] ? '' : self::search_field( null, 'large' ) )
+            . $body
+            . '</div>';
+    }
+}

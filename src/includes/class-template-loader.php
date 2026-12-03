@@ -152,6 +152,10 @@ class DocsPress_Template_Loader {
              *
              * @var array
              */
+            if ( 'help-center.php' === $default_file ) {
+                return docspress()->template_path . $default_file;
+            }
+
             $search_files = self::get_template_loader_files( $default_file );
             $template     = locate_template( $search_files );
 
@@ -161,6 +165,100 @@ class DocsPress_Template_Loader {
         }
 
         return $template;
+    }
+
+    /**
+     * 2.x PHP templates a theme can override, relative to the theme's docspress folder.
+     *
+     * @var string[]
+     */
+    const LEGACY_TEMPLATES = array(
+        'single',
+        'archive',
+        'search',
+        'global/wrap-start',
+        'global/wrap-end',
+        'single/page',
+        'single/sidebar',
+        'single/content-breadcrumbs',
+        'single/content-title',
+        'single/content-articles',
+        'single/footer',
+        'single/adjacent-links',
+        'single/feedback',
+        'single/feedback-suggestion',
+        'single/comments',
+        'archive/title',
+        'archive/page',
+        'archive/description',
+        'archive/loop-title',
+        'archive/loop-articles',
+        'search/list',
+    );
+
+    /**
+     * Whether pages keep the 2.x PHP templates: the theme overrides one of them,
+     * or code chooses template files through the 2.x filter.
+     *
+     * @return bool
+     */
+    public static function uses_legacy_templates() {
+        static $legacy = null;
+
+        if ( null === $legacy ) {
+            $files = array();
+            foreach ( self::LEGACY_TEMPLATES as $name ) {
+                $files[] = docspress()->theme_dir_path . $name . '.php';
+            }
+
+            $legacy = has_filter( 'docspress_template_loader_files' ) || '' !== locate_template( $files );
+        }
+
+        return $legacy;
+    }
+
+    /**
+     * Help center for classic themes: the layout block of the plugin's block template,
+     * rendered between the theme's header and footer.
+     *
+     * @return string
+     */
+    public static function render_classic_help_center() {
+        if ( is_singular( 'docs' ) ) {
+            $slug = 'single-docs';
+        } elseif ( DocsPress_Help_Center::is_docs_search() ) {
+            $slug = 'search-docs';
+        } else {
+            $slug = 'archive-docs';
+        }
+
+        $markup = (string) file_get_contents( docspress()->template_path . 'block-templates/' . $slug . '.html' ); // phpcs:ignore WordPress.WP.AlternativeFunctions.file_get_contents_file_get_contents
+        $block  = self::find_block( parse_blocks( $markup ), 'docspress/help-center' );
+
+        return $block ? render_block( $block ) : '';
+    }
+
+    /**
+     * First block of a name in a parsed block list.
+     *
+     * @param array  $blocks Parsed blocks.
+     * @param string $name   Block name.
+     * @return array|null
+     */
+    private static function find_block( $blocks, $name ) {
+        foreach ( $blocks as $block ) {
+            if ( $name === $block['blockName'] ) {
+                return $block;
+            }
+
+            $inner = self::find_block( $block['innerBlocks'], $name );
+
+            if ( $inner ) {
+                return $inner;
+            }
+        }
+
+        return null;
     }
 
     /**
@@ -223,17 +321,19 @@ class DocsPress_Template_Loader {
     private static function get_template_loader_default_file() {
         $default_file = '';
 
+        $classic_file = self::uses_legacy_templates() ? '' : 'help-center.php';
+
         if ( is_singular( 'docs' ) ) {
             docspress()->is_single = true;
 
             if ( ! self::has_block_template( 'single-docs' ) ) {
-                $default_file = 'single.php';
+                $default_file = $classic_file ? $classic_file : 'single.php';
             }
         } elseif ( is_post_type_archive( 'docs' ) || ( self::$docs_archive_id && is_page( self::$docs_archive_id ) ) ) {
             docspress()->is_archive = true;
 
             if ( ! self::has_block_template( 'archive-docs' ) ) {
-                $default_file = 'archive.php';
+                $default_file = $classic_file ? $classic_file : 'archive.php';
             }
 
             // Add query for page docs.
@@ -251,7 +351,13 @@ class DocsPress_Template_Loader {
 
             // prepare args for search page.
             if ( ! is_admin() && is_search() ) {
-                $default_file = 'search.php';
+                if ( ! $classic_file ) {
+                    $default_file = 'search.php';
+                } elseif ( ! self::has_block_template( 'search-docs' ) ) {
+                    $default_file = $classic_file;
+                } else {
+                    $default_file = '';
+                }
 
                 // phpcs:ignore WordPress.Security.NonceVerification.Recommended
                 $parent = isset( $_GET['child_of'] ) && is_scalar( $_GET['child_of'] ) ? (int) $_GET['child_of'] : 0;
@@ -259,7 +365,7 @@ class DocsPress_Template_Loader {
             }
 
             // make order by term.
-            if ( 'search.php' !== $default_file ) {
+            if ( ! is_search() ) {
                 $categories = get_terms(
                     array(
                         'taxonomy'   => 'docs_category',

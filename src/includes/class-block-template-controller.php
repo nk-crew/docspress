@@ -60,6 +60,21 @@ class DocsPress_Block_Template_Controller {
         add_action( 'template_redirect', array( $this, 'render_block_template' ) );
         add_filter( 'pre_get_block_file_template', array( $this, 'maybe_return_blocks_template' ), 10, 3 );
         add_filter( 'get_block_templates', array( $this, 'add_block_templates' ), 10, 3 );
+        add_filter( 'search_template_hierarchy', array( $this, 'add_docs_search_template' ) );
+    }
+
+    /**
+     * Docs searches look for the `search-docs` template first.
+     *
+     * @param string[] $templates Template candidates.
+     * @return string[]
+     */
+    public function add_docs_search_template( $templates ) {
+        if ( DocsPress_Help_Center::is_docs_search() && ! DocsPress_Template_Loader::uses_legacy_templates() ) {
+            array_unshift( $templates, 'search-docs.php' );
+        }
+
+        return $templates;
     }
 
     /**
@@ -420,6 +435,13 @@ class DocsPress_Block_Template_Controller {
         }
 
         if (
+            DocsPress_Help_Center::is_docs_search() &&
+            ! DocsPress_Template_Loader::uses_legacy_templates() &&
+            ! DocsPress_Block_Template_Utils::theme_has_template( 'search-docs' ) &&
+            $this->block_template_is_available( 'search-docs' )
+        ) {
+            add_filter( 'docspress_has_block_template', '__return_true', 10, 0 );
+        } elseif (
             is_singular( 'docs' ) &&
             ! DocsPress_Block_Template_Utils::theme_has_template( 'single-docs' ) &&
             $this->block_template_is_available( 'single-docs' )

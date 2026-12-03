@@ -278,9 +278,11 @@ class DocsPress_Block_Template_Utils {
     public static function convert_slug_to_title( $template_slug ) {
         switch ( $template_slug ) {
             case 'single-docs':
-                return __( 'Single DocsPress', '@@text_domain' );
+                return __( 'Help center article', '@@text_domain' );
             case 'archive-docs':
-                return __( 'Archive DocsPress', '@@text_domain' );
+                return __( 'Help center home', '@@text_domain' );
+            case 'search-docs':
+                return __( 'Help center search', '@@text_domain' );
             default:
                 // Replace all hyphens and underscores with spaces.
                 return ucwords( preg_replace( '/[\-_]/', ' ', $template_slug ) );
