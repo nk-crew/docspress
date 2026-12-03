@@ -420,7 +420,7 @@ docspress_test(
 );
 
 docspress_test(
-    'a long write renews its lock with every post it saves',
+    'a long write renews its lock with every post it saves, and never touches a lock another write took over',
     function () use ( $admin ) {
         global $wpdb;
 
@@ -446,5 +446,16 @@ docspress_test(
         docspress_same( 200, $status, 'duplicate' );
         docspress_assert( count( $seen ) > 1, 'the copy saved more than one post' );
         docspress_assert( $seen[1] >= time() - 5, 'the lock was renewed after it looked a minute old' );
+
+        // Another write takes the lock over in the middle of this one.
+        $other = time() . ' other';
+        $take  = function () use ( &$take, $wpdb, $lock, $other ) {
+            remove_action( 'wp_insert_post', $take );
+            $wpdb->update( $wpdb->options, array( 'option_value' => $other ), array( 'option_name' => $lock ) );
+        };
+        add_action( 'wp_insert_post', $take );
+        docspress_rest( 'POST', '/duplicate', array( 'id' => $collection ), $admin );
+        docspress_same( $other, $wpdb->get_var( $wpdb->prepare( "SELECT option_value FROM {$wpdb->options} WHERE option_name = %s", $lock ) ), 'the other write keeps its lock' );
+        $wpdb->delete( $wpdb->options, array( 'option_name' => $lock ) );
     }
 );
