@@ -82,8 +82,22 @@ function useSave(onDone) {
   return { busy, error, run };
 }
 
-export function CreateDialog({ kind, parent, parentTitle, onClose, onDone }) {
+function CollectionPicker({ collections, value, onChange }) {
+  return (
+    <SelectControl
+      __next40pxDefaultSize
+      __nextHasNoMarginBottom
+      label={__('Collection', '@@text_domain')}
+      value={value}
+      onChange={(next) => onChange(parseInt(next, 10))}
+      options={collections.map((c) => ({ value: c.id, label: title(c.title) }))}
+    />
+  );
+}
+
+export function CreateDialog({ kind, parent, parentTitle, collections, onClose, onDone }) {
   const [name, setName] = useState('');
+  const [target, setTarget] = useState(parent);
   const { busy, error, run } = useSave(onDone);
 
   const texts = {
@@ -102,6 +116,12 @@ export function CreateDialog({ kind, parent, parentTitle, onClose, onDone }) {
         '@@text_domain'
       ),
       submit: __('Create', '@@text_domain'),
+    },
+    article: {
+      heading: __('New article', '@@text_domain'),
+      placeholder: __('For example: Install the plugin', '@@text_domain'),
+      help: __('It is saved as a draft. Open it from the list to write it.', '@@text_domain'),
+      submit: __('Add draft', '@@text_domain'),
     },
     shared: {
       heading: __('New shared article', '@@text_domain'),
@@ -123,9 +143,16 @@ export function CreateDialog({ kind, parent, parentTitle, onClose, onDone }) {
       error={error}
       canSubmit={!!name.trim()}
       onSubmit={() =>
-        run((id) => api.createDoc({ kind, title: name, parent: parent || 0, request_id: id }))
+        run((id) =>
+          api
+            .createDoc({ kind, title: name, parent: target || 0, request_id: id })
+            .then((result) => ({ ...result, title: name }))
+        )
       }
     >
+      {collections ? (
+        <CollectionPicker collections={collections} value={target} onChange={setTarget} />
+      ) : null}
       <TextControl
         __next40pxDefaultSize
         __nextHasNoMarginBottom
@@ -139,7 +166,9 @@ export function CreateDialog({ kind, parent, parentTitle, onClose, onDone }) {
   );
 }
 
-export function LinkDialog({ collection, item, onClose, onDone }) {
+export function LinkDialog({ collection: initial, collections, item, onClose, onDone }) {
+  const [target, setTarget] = useState(initial.id);
+  const collection = collections ? collections.find((c) => c.id === target) : initial;
   const [label, setLabel] = useState(item ? title(item.title) : '');
   const [url, setUrl] = useState(item ? item.url : '');
   const { busy, error, run } = useSave(onDone);
@@ -172,6 +201,9 @@ export function LinkDialog({ collection, item, onClose, onDone }) {
       }
     >
       <div className="docspress-manager-dialog__fields">
+        {collections ? (
+          <CollectionPicker collections={collections} value={target} onChange={setTarget} />
+        ) : null}
         <TextControl
           __next40pxDefaultSize
           __nextHasNoMarginBottom
@@ -209,7 +241,16 @@ function useShared() {
   return { list, error };
 }
 
-export function AddSharedDialog({ product, collection, onClose, onDone, onCreateShared }) {
+export function AddSharedDialog({
+  product,
+  collection: initial,
+  collections,
+  onClose,
+  onDone,
+  onCreateShared,
+}) {
+  const [target, setTarget] = useState(initial.id);
+  const collection = collections ? collections.find((c) => c.id === target) : initial;
   const { list, error: loadError } = useShared();
   const [article, setArticle] = useState(0);
   const [label, setLabel] = useState('');
@@ -232,7 +273,7 @@ export function AddSharedDialog({ product, collection, onClose, onDone, onCreate
       submitLabel={__('Add to sidebar', '@@text_domain')}
       busy={busy}
       error={error || loadError}
-      canSubmit={!!article}
+      canSubmit={!!article && !inHere.has(article)}
       onSubmit={() =>
         run((id) =>
           api.createItem({
@@ -251,6 +292,9 @@ export function AddSharedDialog({ product, collection, onClose, onDone, onCreate
           '@@text_domain'
         )}
       </p>
+      {collections ? (
+        <CollectionPicker collections={collections} value={target} onChange={setTarget} />
+      ) : null}
       {!list && !loadError ? <Spinner /> : null}
       {list && !list.length ? (
         <p>
@@ -385,16 +429,23 @@ export function MoveDialog({ items, products, onClose, onMove }) {
   const [position, setPosition] = useState('end');
   const [busy, setBusy] = useState(false);
   const from = new Set(items.map((x) => x.parent));
+  const collections = items[0].kind === 'collection';
+  let heading;
+
+  if (items.length > 1) {
+    heading = collections
+      ? // translators: %d - number of collections.
+        sprintf(__('Move %d collections', '@@text_domain'), items.length)
+      : // translators: %d - number of articles.
+        sprintf(__('Move %d articles', '@@text_domain'), items.length);
+  } else {
+    // translators: %s - article or collection title.
+    heading = sprintf(__('Move “%s”', '@@text_domain'), title(items[0].title));
+  }
 
   return (
     <Dialog
-      heading={
-        items.length === 1
-          ? // translators: %s - article title.
-            sprintf(__('Move “%s”', '@@text_domain'), title(items[0].title))
-          : // translators: %d - number of articles.
-            sprintf(__('Move %d articles', '@@text_domain'), items.length)
-      }
+      heading={heading}
       onClose={onClose}
       submitLabel={__('Move', '@@text_domain')}
       busy={busy}
@@ -405,15 +456,55 @@ export function MoveDialog({ items, products, onClose, onMove }) {
       }}
     >
       <p className="docspress-manager-dialog__intro">
-        {__('Pick the collection. The article address changes with its place.', '@@text_domain')}
+        {collections
+          ? __(
+              'Pick the product. The addresses of the collection and its articles change with it.',
+              '@@text_domain'
+            )
+          : __('Pick the collection. The article address changes with its place.', '@@text_domain')}
       </p>
-      <CollectionChoices
-        products={products}
-        value={dest}
-        onChange={setDest}
-        name="docspress-move"
-        disabled={(id) => items.length === 1 && from.has(id) && __('· here now', '@@text_domain')}
-      />
+      {collections ? (
+        <fieldset className="docspress-manager-choices">
+          <legend className="screen-reader-text">{__('Product', '@@text_domain')}</legend>
+          {products.map((p) => {
+            const here = from.has(p.id);
+            return (
+              <label
+                key={p.id}
+                htmlFor={`docspress-move-${p.id}`}
+                className="docspress-manager-choices__option"
+                aria-disabled={here}
+              >
+                <input
+                  id={`docspress-move-${p.id}`}
+                  type="radio"
+                  name="docspress-move"
+                  value={p.id}
+                  disabled={here}
+                  checked={dest === p.id}
+                  onChange={() => setDest(p.id)}
+                />
+                <span>
+                  {title(p.title)}{' '}
+                  {here ? (
+                    <span className="docspress-manager-muted">
+                      {__('· here now', '@@text_domain')}
+                    </span>
+                  ) : null}
+                </span>
+              </label>
+            );
+          })}
+        </fieldset>
+      ) : (
+        <CollectionChoices
+          products={products}
+          value={dest}
+          onChange={setDest}
+          name="docspress-move"
+          disabled={(id) => items.length === 1 && from.has(id) && __('· here now', '@@text_domain')}
+        />
+      )}
       <SelectControl
         __next40pxDefaultSize
         __nextHasNoMarginBottom

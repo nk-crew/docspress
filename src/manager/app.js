@@ -6,6 +6,7 @@ import { Button, Modal, SnackbarList, Spinner, TextControl } from '@wordpress/co
 
 import { Icon, plus, postList } from '@wordpress/icons';
 
+import { rowActions } from './actions';
 import { api } from './api';
 import {
   AddSharedDialog,
@@ -17,15 +18,15 @@ import {
   MoveDialog,
 } from './dialogs';
 import ProductView from './product-view';
+import ProductsView from './products-view';
 import SharedView from './shared-view';
-import Tree from './tree';
+import Sidebar from './sidebar';
 import {
   config,
   editLink,
   errorMessage,
-  loadExpanded,
+  fromView,
   readLocation,
-  saveExpanded,
   title,
   writeLocation,
 } from './utils';
@@ -84,14 +85,13 @@ export default function App() {
   const initial = useRef(readLocation()).current;
   const [tree, setTree] = useState(null);
   const [loadError, setLoadError] = useState('');
-  const [view, setView] = useState(initial.view);
+  const [place, setPlace] = useState({ view: initial.view, collection: initial.collection });
   const [focus, setFocus] = useState(initial.focus);
-  const [scrollTo, setScrollTo] = useState(null);
-  const [expanded, setExpanded] = useState(loadExpanded);
   const [productData, setProductData] = useState(null);
   const [sharedList, setSharedList] = useState(null);
   const [dialog, setDialog] = useState(null);
   const [dragging, setDragging] = useState(null);
+  const { view, collection } = place;
   const viewRef = useRef(view);
   viewRef.current = view;
   const lastUndo = useRef(null);
@@ -121,7 +121,7 @@ export default function App() {
     () =>
       Promise.all([api.tree().then(setTree), loadView(viewRef.current)]).catch((error) => {
         if (error && error.code === 'docspress_not_found') {
-          setView(null);
+          setPlace({ view: null, collection: null });
           return;
         }
         createErrorNotice(errorMessage(error), { type: 'snackbar' });
@@ -137,31 +137,39 @@ export default function App() {
       .catch((error) => setLoadError(errorMessage(error)));
   }, []);
 
-  // Keep the view valid when products come and go.
+  // Keep the place valid when products and collections come and go.
   useEffect(() => {
-    if (!tree) {
+    if (!tree || typeof view !== 'number') {
       return;
     }
-    if (view !== 'shared' && !tree.products.some((p) => p.id === view)) {
-      setView(tree.products.length ? tree.products[0].id : null);
+    const product = tree.products.find((p) => p.id === view);
+    if (!product) {
+      setPlace({ view: null, collection: null });
+    } else if (collection && !product.collections.some((c) => c.id === collection)) {
+      setPlace({ view, collection: null });
     }
-  }, [tree, view]);
+  }, [tree, view, collection]);
 
-  // Load what the view shows and remember it in the address, so Back and the editor return here.
+  // The address follows the place, so Back, reload and the editor's back button return here.
+  useEffect(() => {
+    writeLocation(place, false);
+  }, [place]);
+
+  useEffect(() => {
+    const onPop = () => {
+      const next = readLocation();
+      setDialog(null);
+      setFocus(null);
+      setPlace({ view: next.view, collection: next.collection });
+    };
+    window.addEventListener('popstate', onPop);
+    return () => window.removeEventListener('popstate', onPop);
+  }, []);
+
+  // Load what the view shows.
   useEffect(() => {
     if (view === null) {
       return;
-    }
-    writeLocation(view);
-    if (typeof view === 'number') {
-      setExpanded((current) => {
-        if (current.has(view)) {
-          return current;
-        }
-        const next = new Set(current).add(view);
-        saveExpanded(next);
-        return next;
-      });
     }
     loadView(view).catch((error) => createErrorNotice(errorMessage(error), { type: 'snackbar' }));
   }, [view, loadView, createErrorNotice]);
@@ -195,30 +203,19 @@ export default function App() {
     return () => window.removeEventListener('focus', onFocus);
   }, [refresh]);
 
-  const clearTarget = useCallback(() => {
-    setFocus(null);
-    setScrollTo(null);
-  }, []);
+  const clearFocus = useCallback(() => setFocus(null), []);
 
+  // A new panel is a new history entry, as in Appearance → Editor.
   const select = (next) => {
     setFocus(null);
-    setScrollTo(null);
-    if (next !== view) {
+    if (next.view !== view) {
       setProductData(null);
       setSharedList(null);
-      setView(next);
     }
-  };
-
-  const toggle = (id) => {
-    const next = new Set(expanded);
-    if (next.has(id)) {
-      next.delete(id);
-    } else {
-      next.add(id);
+    if (next.view !== view || next.collection !== collection) {
+      writeLocation(next, true);
+      setPlace(next);
     }
-    saveExpanded(next);
-    setExpanded(next);
   };
 
   const fail = (error) => {
@@ -226,7 +223,7 @@ export default function App() {
     return refresh();
   };
 
-  const place = (collectionId) => {
+  const placeOf = (collectionId) => {
     const p = tree.products.find((x) => x.collections.some((c) => c.id === collectionId));
     return p
       ? `${title(p.title)} › ${title(p.collections.find((c) => c.id === collectionId).title)}`
@@ -338,17 +335,11 @@ export default function App() {
       });
   };
 
-  const nudge = (row, list, dir, parent) => {
-    const index = list.findIndex((x) => x.id === row.id);
-    const neighbour = list[index + dir];
-    if (!neighbour) {
-      return;
-    }
+  const nudge = (row, neighbour, dir) =>
     moveRows([row], {
-      parent,
+      parent: row.parent,
       anchor: dir < 0 ? { before: neighbour.id } : { after: neighbour.id },
     });
-  };
 
   const trashRows = (rows) => {
     const run = () =>
@@ -403,7 +394,8 @@ export default function App() {
   };
 
   const onAction = (action, args = {}) => {
-    const { row, rows, collection, product, dir } = args;
+    const { row, rows, product, dir } = args;
+    const collections = productData ? productData.collections : [];
 
     switch (action) {
       case 'new-collection':
@@ -412,14 +404,30 @@ export default function App() {
       case 'new-shared':
         setDialog({ kind: 'create', type: 'shared' });
         break;
+      case 'new-article':
+        setDialog({
+          kind: 'create',
+          type: 'article',
+          parent: args.collection.id,
+          collections: args.choose ? collections : null,
+        });
+        break;
       case 'add-shared':
-        setDialog({ kind: 'add-shared', collection });
+        setDialog({
+          kind: 'add-shared',
+          collection: args.collection,
+          collections: args.choose ? collections : null,
+        });
         break;
       case 'add-link':
-        setDialog({ kind: 'link', collection });
+        setDialog({
+          kind: 'link',
+          collection: args.collection,
+          collections: args.choose ? collections : null,
+        });
         break;
       case 'edit-link':
-        setDialog({ kind: 'link', collection, item: row });
+        setDialog({ kind: 'link', collection: { id: row.parent }, item: row });
         break;
       case 'rename-shared':
         setDialog({ kind: 'rename', row });
@@ -428,13 +436,29 @@ export default function App() {
         setDialog({ kind: 'add-to-product', article: args.article });
         break;
       case 'move-dialog': {
-        // Shared articles placed here and links are added to other products, not moved there.
+        // Collections move to another product. Shared articles placed here and links are added
+        // to other products, not moved there. DataViews hands a bulk action every selected row.
         const all = rows || [row];
-        const movable = all.filter((x) => x.type === 'article');
+        const movingCollections = all.filter(
+          (x) => x.kind === 'collection' && x.caps.edit && tree.products.length > 1
+        );
+        const articles = all.filter((x) => x.kind === 'article' && x.caps.edit);
+        if (movingCollections.length && articles.length) {
+          createErrorNotice(__('Move collections and articles separately.', '@@text_domain'), {
+            type: 'snackbar',
+          });
+          break;
+        }
+        const movable = movingCollections.length ? movingCollections : articles;
+        if (!movable.length) {
+          break;
+        }
         setDialog({
           kind: 'move',
           rows: movable,
-          skipped: all.length - movable.length,
+          skipped: movingCollections.length
+            ? 0
+            : all.filter((x) => x.kind === 'shared' || x.kind === 'link').length,
           onDone: args.onDone,
         });
         break;
@@ -442,18 +466,8 @@ export default function App() {
       case 'export':
         setDialog({ kind: 'export', product });
         break;
-      case 'nudge': {
-        const list = collection.items.filter(
-          (x) => x.parent === row.parent && x.depth === row.depth
-        );
-        nudge(row, list, dir, row.parent);
-        break;
-      }
-      case 'collection-nudge':
-        nudge(collection, productData.collections, dir, productData.product.id);
-        break;
-      case 'product-nudge':
-        nudge(product, tree.products, dir, 0);
+      case 'nudge':
+        nudge(row, args.neighbour, dir);
         break;
       case 'make-shared':
         api
@@ -489,27 +503,14 @@ export default function App() {
           .catch(fail);
         break;
       case 'trash':
-        trashRows(rows || [row || product]);
+        trashRows(rows || [row]);
+        if (args.onDone) {
+          args.onDone();
+        }
         break;
       default:
     }
   };
-
-  const onQuickCreate = (collection, value, id) =>
-    api
-      .createDoc({ kind: 'article', title: value, parent: collection.id, request_id: id })
-      .then((result) => {
-        // translators: %s - article title.
-        createSuccessNotice(sprintf(__('Draft “%s” added.', '@@text_domain'), value), {
-          type: 'snackbar',
-          actions: [{ label: __('Edit', '@@text_domain'), url: editLink(result.edit_link, view) }],
-        });
-        return refresh().then(() => true);
-      })
-      .catch((error) => {
-        createErrorNotice(errorMessage(error), { type: 'snackbar' });
-        return false;
-      });
 
   const onDrop = (row, target) => {
     const anchor = {};
@@ -522,111 +523,148 @@ export default function App() {
       parent: target.parent,
       anchor,
       where:
-        target.collection && target.collection.id !== row.parent ? place(target.collection.id) : '',
+        target.collection && target.collection !== row.collection ? placeOf(target.collection) : '',
     });
   };
 
+  const productActions = tree
+    ? rowActions({
+        product: null,
+        products: tree.products,
+        from: typeof view === 'number' ? fromView(place) : '',
+        siblings: () => tree.products.map((p) => ({ ...p, kind: 'product', parent: 0 })),
+        onAction,
+      })
+    : [];
+
   if (loadError) {
     return (
-      <div className="docspress-manager-empty">
-        <h3>{__('The docs could not be loaded', '@@text_domain')}</h3>
-        <p>{loadError}</p>
+      <div className="docspress-manager-layout">
+        <div className="docspress-manager-frame">
+          <div className="docspress-manager-empty">
+            <h3>{__('The docs could not be loaded', '@@text_domain')}</h3>
+            <p>{loadError}</p>
+          </div>
+        </div>
       </div>
     );
   }
 
   if (!tree) {
     return (
-      <div className="docspress-manager-loading">
-        <Spinner />
+      <div className="docspress-manager-layout">
+        <div className="docspress-manager-frame">
+          <div className="docspress-manager-loading">
+            <Spinner />
+          </div>
+        </div>
       </div>
     );
   }
 
   const current = typeof view === 'number' ? tree.products.find((p) => p.id === view) : null;
   const empty = !tree.products.length && !tree.shared;
+  let content = null;
+
+  if (empty) {
+    content = (
+      <div className="docspress-manager-empty is-start">
+        <Icon icon={postList} size={48} />
+        <h3>{__('Start your help center', '@@text_domain')}</h3>
+        <p>
+          {__(
+            'Create a product first, such as the name of your plugin or app. Then add collections like Get started, and write articles in them.',
+            '@@text_domain'
+          )}
+        </p>
+        <Button
+          __next40pxDefaultSize
+          variant="primary"
+          icon={plus}
+          onClick={() => setDialog({ kind: 'create', type: 'product' })}
+        >
+          {__('Create your first product', '@@text_domain')}
+        </Button>
+      </div>
+    );
+  } else if (view === 'shared') {
+    content = sharedList ? (
+      <SharedView
+        list={sharedList}
+        onAction={onAction}
+        onSelectPlace={(productId, itemId) => {
+          select({ view: productId, collection: null });
+          setFocus(itemId);
+        }}
+      />
+    ) : (
+      <div className="docspress-manager-loading">
+        <Spinner />
+      </div>
+    );
+  } else if (current) {
+    content = (
+      <ProductView
+        product={current}
+        products={tree.products}
+        data={productData && productData.product.id === current.id ? productData : null}
+        collectionId={collection}
+        focus={focus}
+        onFocusDone={clearFocus}
+        onAction={onAction}
+        onMove={onDrop}
+        onDragChange={setDragging}
+      />
+    );
+  } else {
+    content = (
+      <ProductsView
+        tree={tree}
+        actions={productActions}
+        focus={focus}
+        onFocusDone={clearFocus}
+        onOpen={(id) => select({ view: id, collection: null })}
+        onAdd={({ kind }) => setDialog({ kind: 'create', type: kind })}
+        onMove={(row, target) =>
+          moveRows([row], {
+            parent: 0,
+            anchor: target.before ? { before: target.before } : { after: target.after },
+          })
+        }
+        onDragChange={setDragging}
+      />
+    );
+  }
 
   return (
-    <>
-      {empty ? (
-        <div className="docspress-manager-empty is-start">
-          <Icon icon={postList} size={48} />
-          <h3>{__('Start your help center', '@@text_domain')}</h3>
-          <p>
-            {__(
-              'Create a product first, such as the name of your plugin or app. Then add collections like Get started, and write articles in them.',
-              '@@text_domain'
-            )}
-          </p>
-          <Button
-            __next40pxDefaultSize
-            variant="primary"
-            icon={plus}
-            onClick={() => setDialog({ kind: 'create', type: 'product' })}
-          >
-            {__('Create your first product', '@@text_domain')}
-          </Button>
-        </div>
-      ) : (
-        <div className="docspress-manager-split">
-          <Tree
-            tree={tree}
-            view={view}
-            expanded={expanded}
-            onToggle={toggle}
-            onSelect={select}
-            onSelectCollection={(productId, collectionId) => {
-              select(productId);
-              setScrollTo({ id: collectionId });
-            }}
-            onAdd={({ kind, product }) => setDialog({ kind: 'create', type: kind, product })}
-            dragging={dragging}
-            onDropOnCollection={(collection) =>
-              dragging &&
-              moveRows([dragging], {
-                parent: collection.id,
-                anchor: { position: 'end' },
-                where: place(collection.id),
-              })
-            }
-          />
-          {view === 'shared' && sharedList ? (
-            <SharedView
-              list={sharedList}
-              onAction={onAction}
-              onSelectPlace={(productId, itemId) => {
-                select(productId);
-                setFocus(itemId);
-              }}
-            />
-          ) : null}
-          {view === 'shared' && !sharedList ? (
-            <div className="docspress-manager-loading">
-              <Spinner />
-            </div>
-          ) : null}
-          {current ? (
-            <ProductView
-              product={current}
-              tree={tree}
-              data={productData && productData.product.id === current.id ? productData : null}
-              focus={focus}
-              scrollTo={scrollTo}
-              onAction={onAction}
-              onQuickCreate={onQuickCreate}
-              onMove={onDrop}
-              onDragChange={setDragging}
-              onTargetDone={clearTarget}
-            />
-          ) : null}
-        </div>
-      )}
+    <div className="docspress-manager-layout">
+      <div className="docspress-manager-sidebar">
+        <Sidebar
+          tree={tree}
+          view={view}
+          collection={collection}
+          onSelect={select}
+          onAdd={({ kind, product }) => setDialog({ kind: 'create', type: kind, product })}
+          productActions={productActions}
+          dragging={dragging}
+          onDropOnCollection={(target) =>
+            dragging &&
+            moveRows([dragging], {
+              parent: target.id,
+              anchor: { position: 'end' },
+              where: placeOf(target.id),
+            })
+          }
+        />
+      </div>
+      <div className="docspress-manager-frame">{content}</div>
 
       {dialog && dialog.kind === 'create' ? (
         <CreateDialog
           kind={dialog.type}
-          parent={dialog.product ? dialog.product.id : 0}
+          parent={dialog.product ? dialog.product.id : dialog.parent || 0}
           parentTitle={dialog.product ? title(dialog.product.title) : ''}
+          collections={dialog.collections}
           onClose={closeDialog}
           onDone={(result) => {
             if (dialog.type === 'shared') {
@@ -634,9 +672,26 @@ export default function App() {
               return;
             }
             setDialog(null);
-            // Open the new product only once the tree holds it, or the view falls back to the first product.
+            if (dialog.type === 'article') {
+              createSuccessNotice(
+                // translators: %s - article title.
+                sprintf(__('Draft “%s” added.', '@@text_domain'), title(result.title)),
+                {
+                  type: 'snackbar',
+                  actions: [
+                    {
+                      label: __('Edit', '@@text_domain'),
+                      url: editLink(result.edit_link, fromView(place)),
+                    },
+                  ],
+                }
+              );
+            }
+            // Open the new product only once the tree holds it, or the place falls back to the list.
             refresh().then(() =>
-              dialog.type === 'product' ? select(result.id) : setScrollTo({ id: result.id })
+              dialog.type === 'product'
+                ? select({ view: result.id, collection: null })
+                : setFocus(result.id)
             );
           }}
         />
@@ -644,6 +699,7 @@ export default function App() {
       {dialog && dialog.kind === 'link' ? (
         <LinkDialog
           collection={dialog.collection}
+          collections={dialog.collections}
           item={dialog.item}
           onClose={closeDialog}
           onDone={dialogDone(
@@ -655,6 +711,7 @@ export default function App() {
         <AddSharedDialog
           product={current}
           collection={dialog.collection}
+          collections={dialog.collections}
           onClose={closeDialog}
           onCreateShared={() => setDialog({ kind: 'create', type: 'shared' })}
           onDone={dialogDone(__('Shared article added.', '@@text_domain'))}
@@ -693,7 +750,7 @@ export default function App() {
             moveRows(dialog.rows, {
               parent: dest,
               anchor: { position },
-              where: place(dest),
+              where: placeOf(dest) || title((tree.products.find((p) => p.id === dest) || {}).title),
               skipped: dialog.skipped,
               onDone: dialog.onDone,
             });
@@ -712,6 +769,6 @@ export default function App() {
         notices={snackbars}
         onRemove={removeNotice}
       />
-    </>
+    </div>
   );
 }
