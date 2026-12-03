@@ -211,7 +211,8 @@ class DocsPress_Markdown {
             $quality[ $mime ] = max( $q, $quality[ $mime ] ?? 0 );
         }
 
-        return ! empty( $quality['text/markdown'] ) && $quality['text/markdown'] >= ( $quality['text/html'] ?? 0 );
+        $html_quality = $quality['text/html'] ?? $quality['text/*'] ?? $quality['*/*'] ?? 0;
+        return ! empty( $quality['text/markdown'] ) && $quality['text/markdown'] >= $html_quality;
     }
 
     /**

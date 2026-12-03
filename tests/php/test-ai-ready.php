@@ -23,6 +23,8 @@ docspress_test( 'Markdown preserves blocks and resolves relative links', functio
     docspress_assert( DocsPress_Markdown::accepts_markdown( 'text/markdown, text/html;q=0.5' ), 'explicit Markdown is preferred' );
     docspress_assert( ! DocsPress_Markdown::accepts_markdown( 'text/markdown;q=0, */*;q=1' ), 'q=0 excludes Markdown even with a wildcard' );
     docspress_assert( ! DocsPress_Markdown::accepts_markdown( 'text/markdown;q=0.8, text/html' ), 'higher-priority HTML wins' );
+    docspress_assert( ! DocsPress_Markdown::accepts_markdown( 'text/markdown;q=0.1, */*;q=1' ), 'the wildcard sets the priority for HTML' );
+    docspress_assert( DocsPress_Markdown::accepts_markdown( 'text/markdown;q=0.8, text/html;q=0.1, */*;q=1' ), 'explicit HTML overrides the wildcard' );
 } );
 
 docspress_test( 'References save through REST and stay out of public and subscriber responses', function () {
@@ -122,6 +124,44 @@ docspress_test( 'Abilities respect doc permissions, exact references and draft r
         $drafts = get_posts( array( 'post_type' => 'docs', 'post_status' => 'draft', 'title' => $input['title'] ) );
         docspress_same( array( $first['id'] ), wp_list_pluck( $drafts, 'ID' ), 'only one draft exists after retry' );
     } finally {
+        wp_set_current_user( 0 );
+    }
+} );
+
+docspress_test( 'A stale draft retry cannot replace a lease another request just took', function () {
+    wp_set_current_user( docspress_user( 'editor' ) );
+    $create = wp_get_ability( 'docspress/create-draft' );
+    $input = array( 'request_id' => 'expired-lease-fixture', 'title' => 'Recovered draft', 'content' => 'Draft content' );
+    $key = 'docspress_draft_' . hash( 'sha256', get_current_user_id() . ':' . $input['request_id'] );
+    $old_claim = ( time() - 360 ) . ' stopped-request';
+    $fresh_claim = time() . ' another-request';
+    add_option( $key, $old_claim, '', false );
+
+    $interleaved = false;
+    $before_claim = static function ( $sql ) use ( $key, $fresh_claim, &$interleaved ) {
+        if ( ! $interleaved && str_starts_with( $sql, 'UPDATE' ) && str_contains( $sql, $key ) ) {
+            $interleaved = true;
+            update_option( $key, $fresh_claim, false );
+        }
+        return $sql;
+    };
+    add_filter( 'query', $before_claim );
+
+    try {
+        $rejected = $create->execute( $input );
+        docspress_assert( $interleaved, 'another request took the stale lease before the first tried to write' );
+        docspress_assert( is_wp_error( $rejected ) && 409 === $rejected->get_error_data()['status'], 'a stale contender cannot replace the new holder' );
+        wp_cache_delete( $key, 'options' );
+        docspress_same( $fresh_claim, get_option( $key ), 'a rejected contender leaves the new holder in place' );
+
+        update_option( $key, $old_claim, false );
+        $result = $create->execute( $input );
+        $drafts = get_posts( array( 'post_type' => 'docs', 'post_status' => 'draft', 'title' => $input['title'] ) );
+        docspress_same( array( $result['id'] ), wp_list_pluck( $drafts, 'ID' ), 'a stopped request is recovered once' );
+        docspress_same( $result, $create->execute( $input ), 'another retry returns the saved draft' );
+    } finally {
+        remove_filter( 'query', $before_claim );
+        delete_option( $key );
         wp_set_current_user( 0 );
     }
 } );

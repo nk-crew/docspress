@@ -301,8 +301,8 @@ class DocsPress_Abilities {
         $guid   = 'urn:docspress:draft:' . $key;
         $lock   = 'docspress_draft_' . $key;
 
-        require_once ABSPATH . 'wp-admin/includes/class-wp-upgrader.php';
-        if ( ! WP_Upgrader::create_lock( $lock, 300 ) ) {
+        $claim = self::claim_draft_request( $lock );
+        if ( ! $claim ) {
             return new WP_Error( 'docspress_draft_in_progress', __( 'This draft request is already in progress. Retry with the same request ID.', '@@text_domain' ), array( 'status' => 409 ) );
         }
 
@@ -347,7 +347,34 @@ class DocsPress_Abilities {
             );
             return is_wp_error( $id ) ? $id : self::summary( get_post( $id ) );
         } finally {
-            WP_Upgrader::release_lock( $lock );
+            // phpcs:ignore WordPress.DB.DirectDatabaseQuery
+            $wpdb->query( $wpdb->prepare( "DELETE FROM {$wpdb->options} WHERE option_name = %s AND option_value = %s", $lock, $claim ) );
         }
+    }
+
+    /**
+     * Claim an unused request or replace the exact lease left by a stopped request.
+     *
+     * @param string $name Lock option name.
+     * @return string|false Holder token, or false if another request owns the lease.
+     */
+    private static function claim_draft_request( $name ) {
+        global $wpdb;
+
+        $claim = time() . ' ' . wp_generate_uuid4();
+        // phpcs:ignore WordPress.DB.DirectDatabaseQuery
+        if ( 1 === $wpdb->query( $wpdb->prepare( "INSERT IGNORE INTO {$wpdb->options} ( option_name, option_value, autoload ) VALUES ( %s, %s, 'off' )", $name, $claim ) ) ) {
+            return $claim;
+        }
+
+        // phpcs:ignore WordPress.DB.DirectDatabaseQuery
+        $held = $wpdb->get_var( $wpdb->prepare( "SELECT option_value FROM {$wpdb->options} WHERE option_name = %s", $name ) );
+        if ( ! $held || (int) $held >= time() - 300 ) {
+            return false;
+        }
+
+        // phpcs:ignore WordPress.DB.DirectDatabaseQuery
+        $replaced = $wpdb->query( $wpdb->prepare( "UPDATE {$wpdb->options} SET option_value = %s WHERE option_name = %s AND option_value = %s", $claim, $name, $held ) );
+        return 1 === $replaced ? $claim : false;
     }
 }
