@@ -1,6 +1,8 @@
 import { __, sprintf } from '@wordpress/i18n';
 import { useEffect, useMemo, useRef, useState } from '@wordpress/element';
 
+// eslint-disable-next-line import/no-extraneous-dependencies -- WordPress provides wp-compose.
+import { useMediaQuery } from '@wordpress/compose';
 import { DataViews } from '@wordpress/dataviews';
 import { Icon, dragHandle, external, share } from '@wordpress/icons';
 
@@ -28,6 +30,35 @@ const DEFAULT_VIEW = {
 const MARKS = ['is-drop-before', 'is-drop-after', 'is-drop-inside'];
 const NOT_ROW_CLICK =
   '.dataviews-view-table__checkbox-column, .dataviews-view-table__actions-column, a, button, input, select, textarea, label';
+
+export function useTableColumns(view, fields, setView) {
+  const narrow = useMediaQuery('(max-width: 559px)');
+  if (!narrow) {
+    return { view, fields, onChangeView: setView };
+  }
+
+  const dateIndex = view.fields.indexOf('modified');
+  const dateSort = view.sort?.field === 'modified' ? view.sort : undefined;
+  return {
+    view: {
+      ...view,
+      fields: view.fields.filter((field) => field !== 'modified'),
+      sort: dateSort ? undefined : view.sort,
+    },
+    fields: fields.filter((field) => field.id !== 'modified'),
+    onChangeView: (next) => {
+      const { fields: nextFields } = next;
+      setView({
+        ...next,
+        sort: next.sort || dateSort,
+        fields:
+          dateIndex === -1
+            ? nextFields
+            : [...nextFields.slice(0, dateIndex), 'modified', ...nextFields.slice(dateIndex)],
+      });
+    },
+  };
+}
 
 // Ctrl/Cmd/Shift-click stays DataViews' selection.
 export function onRowClick(event, wrapper, open) {
@@ -172,6 +203,7 @@ export default function DocsList({
     ],
     [canDrag]
   );
+  const columns = useTableColumns({ ...view, page }, fields, setView);
 
   const rowOf = (element) => {
     const marker = element && element.querySelector('[data-row-id]');
@@ -308,9 +340,7 @@ export default function DocsList({
     >
       <DataViews
         data={data}
-        fields={fields}
-        view={{ ...view, page }}
-        onChangeView={setView}
+        {...columns}
         actions={actions}
         paginationInfo={{ totalItems: shown.length, totalPages }}
         defaultLayouts={{ table: {} }}

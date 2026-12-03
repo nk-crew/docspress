@@ -447,10 +447,6 @@ body.js.toplevel_page_docspress {
 .docspress-manager-row__date {
   color: $gray-700;
   white-space: nowrap;
-
-  @media (max-width: 430px) {
-    white-space: normal;
-  }
 }
 
 .docspress-manager-empty {
@@ -503,6 +499,23 @@ body.js.toplevel_page_docspress {
 
   li {
     margin: 0;
+    overflow-wrap: anywhere;
+    white-space: normal;
+  }
+
+  .components-button.is-link {
+    display: inline;
+    white-space: normal;
+  }
+}
+
+.is-mobile .docspress-manager-list {
+  .dataviews-view-table :is(td, th).dataviews-view-table__actions-column {
+    padding-inline-end: 12px;
+  }
+
+  .dataviews-view-table__cell-content-wrapper:has(> .docspress-manager-places) {
+    min-width: 0;
   }
 }
 

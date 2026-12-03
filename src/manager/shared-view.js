@@ -5,7 +5,7 @@ import { Button } from '@wordpress/components';
 import { DataViews, filterSortAndPaginate } from '@wordpress/dataviews';
 import { pencil, plus, trash } from '@wordpress/icons';
 
-import { onRowClick } from './list';
+import { onRowClick, useTableColumns } from './list';
 import { STATUS_LABELS, editLink, formatDate, title } from './utils';
 
 const DEFAULT_VIEW = {
@@ -110,6 +110,7 @@ export default function SharedView({ list, onAction, onSelectPlace }) {
     [onAction]
   );
 
+  const columns = useTableColumns(view, fields, setView);
   const { data, paginationInfo } = useMemo(
     () => filterSortAndPaginate(list, view, fields),
     [list, view, fields]
@@ -154,9 +155,7 @@ export default function SharedView({ list, onAction, onSelectPlace }) {
         >
           <DataViews
             data={data}
-            fields={fields}
-            view={view}
-            onChangeView={setView}
+            {...columns}
             actions={actions}
             paginationInfo={paginationInfo}
             getItemId={(item) => String(item.id)}

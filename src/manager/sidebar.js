@@ -1,5 +1,5 @@
 import { __, sprintf } from '@wordpress/i18n';
-import { useEffect, useRef } from '@wordpress/element';
+import { useEffect, useLayoutEffect, useRef } from '@wordpress/element';
 import {
   Button,
   DropdownMenu,
@@ -33,9 +33,19 @@ function FollowView({ view, hidden, root }) {
   const previous = useRef(view);
   const path = pathOf(view);
 
+  useLayoutEffect(() => {
+    if (location.path !== path) {
+      goTo(path, {
+        isBack: path === '/',
+        skipFocus: hidden,
+        focusTargetSelector:
+          path === '/' ? undefined : `[data-docspress-destination="product-${view}"]`,
+      });
+    }
+  }, [path, view, hidden, location.path, goTo]);
+
   useEffect(() => {
     if (location.path !== path) {
-      goTo(path, { isBack: path === '/', skipFocus: hidden });
       return;
     }
     if (path === '/' && !hidden && typeof previous.current === 'number') {
@@ -44,7 +54,7 @@ function FollowView({ view, hidden, root }) {
         ?.focus();
     }
     previous.current = view;
-  }, [path, view, hidden, location.path, goTo, root]);
+  }, [path, view, hidden, location.path, root]);
 
   return null;
 }
