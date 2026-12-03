@@ -21,6 +21,13 @@ class DocsPress_Help_Center {
     const PRODUCT_ARG = 'docs_product';
 
     /**
+     * Ids themes and WordPress commonly put around the article; anchor-js in 2.x saw them on the page and moved aside.
+     *
+     * @var string[]
+     */
+    const PAGE_IDS = array( 'page', 'content', 'main', 'primary', 'secondary', 'masthead', 'colophon', 'comments', 'respond', 'reply-title', 'site-navigation', 'wpadminbar', 'docspress-side' );
+
+    /**
      * Resolved context of the current request.
      *
      * @var array|null
@@ -225,9 +232,9 @@ class DocsPress_Help_Center {
             $collection = isset( $ancestors[1] ) ? get_post( $ancestors[1] ) : $post;
 
             // A published article under a draft or private parent must not reveal that parent.
-            if ( $product && self::is_readable( $product ) && $collection && self::is_readable( $collection ) ) {
+            if ( $product && self::is_readable( $product ) ) {
                 $context['product']    = $product;
-                $context['collection'] = $collection;
+                $context['collection'] = $collection && self::is_readable( $collection ) ? $collection : null;
             }
 
             return $context;
@@ -347,7 +354,7 @@ class DocsPress_Help_Center {
         $rows = $wpdb->get_results(
             $wpdb->prepare(
                 "SELECT * FROM {$wpdb->posts}
-                WHERE post_type IN ( %s, %s ) AND post_status NOT IN ( 'trash', 'auto-draft', 'inherit' )
+                WHERE post_type IN ( %s, %s ) AND post_status IN ( 'publish', 'private' )
                 ORDER BY menu_order ASC, post_date DESC, ID ASC",
                 'docs',
                 DocsPress_Collection_Items::POST_TYPE
@@ -580,15 +587,40 @@ class DocsPress_Help_Center {
      * @return int[]
      */
     public static function placed_ids( $product_id ) {
-        $ids = array();
+        $collections = get_posts(
+            array(
+                'post_type'      => 'docs',
+                'post_parent'    => (int) $product_id,
+                'fields'         => 'ids',
+                'posts_per_page' => -1, // phpcs:ignore WordPress.WP.PostsPerPage.posts_per_page_posts_per_page
+            )
+        );
 
-        foreach ( self::get_reading_order( $product_id ) as $item ) {
-            if ( 'shared' === $item['kind'] ) {
-                $ids[] = $item['id'];
+        if ( ! $collections ) {
+            return array();
+        }
+
+        $items = get_posts(
+            array(
+                'post_type'       => DocsPress_Collection_Items::POST_TYPE,
+                'post_parent__in' => $collections,
+                'fields'          => 'ids',
+                'posts_per_page'  => -1, // phpcs:ignore WordPress.WP.PostsPerPage.posts_per_page_posts_per_page
+                'meta_key'        => DocsPress_Collection_Items::KIND_META, // phpcs:ignore WordPress.DB.SlowDBQuery.slow_db_query_meta_key
+                'meta_value'      => 'shared', // phpcs:ignore WordPress.DB.SlowDBQuery.slow_db_query_meta_value
+            )
+        );
+
+        $ids = array();
+        foreach ( $items as $item ) {
+            $article = (int) get_post_meta( $item, DocsPress_Collection_Items::ARTICLE_META, true );
+
+            if ( $article && DocsPress_Collection_Items::is_shared( $article ) ) {
+                $ids[] = $article;
             }
         }
 
-        return $ids;
+        return array_values( array_unique( $ids ) );
     }
 
     /**
@@ -724,7 +756,7 @@ class DocsPress_Help_Center {
      */
     public static function add_heading_ids( $html ) {
         preg_match_all( '/(?<![\w-])id\s*=\s*(["\'])(.*?)\1/i', $html, $existing );
-        $used = array_fill_keys( $existing[2], true );
+        $used = array_fill_keys( array_merge( self::PAGE_IDS, $existing[2] ), true );
 
         return preg_replace_callback(
             '/<h([234])((?:\s[^>]*)?)>(.*?)<\/h\1>/is',

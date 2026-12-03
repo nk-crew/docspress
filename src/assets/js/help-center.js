@@ -17,6 +17,13 @@ const NAV_LINKS = [
 ].join(',');
 
 const stripHash = (href) => href.replace(/#.*/, '');
+const decodeHash = (hash) => {
+  try {
+    return decodeURIComponent(hash.slice(1));
+  } catch (e) {
+    return hash.slice(1);
+  }
+};
 const post = (data) =>
   fetch(vars.ajaxurl, { method: 'POST', body: new URLSearchParams(data) })
     .then((response) => response.json())
@@ -235,11 +242,15 @@ function blockMarkdown(node, depth = 0) {
 
 function pageMarkdown(button) {
   const article = button.closest(ROOT)?.querySelector('.docspress-article') || document;
+  // Outside the help center, skip post blocks inside query loops such as related posts.
+  const own = (selector) => `${selector}:not(.wp-block-query ${selector})`;
   const title =
-    article.querySelector('.docspress-title, .wp-block-post-title')?.textContent.trim() ||
+    article.querySelector(`.docspress-title, ${own('.wp-block-post-title')}`)?.textContent.trim() ||
     document.title;
-  const lead = article.querySelector('.docspress-lead, .wp-block-post-excerpt')?.textContent.trim();
-  const content = article.querySelector('.docspress-content, .wp-block-post-content');
+  const lead = article
+    .querySelector(`.docspress-lead, ${own('.wp-block-post-excerpt')}`)
+    ?.textContent.trim();
+  const content = article.querySelector(`.docspress-content, ${own('.wp-block-post-content')}`);
   return `# ${title}\n\n${lead ? `${lead}\n\n` : ''}${content ? blockMarkdown(content) : ''}\n`;
 }
 
@@ -386,7 +397,7 @@ function initToc() {
     return;
   }
   const headings = links
-    .map((link) => document.getElementById(decodeURIComponent(link.hash.slice(1))))
+    .map((link) => document.getElementById(decodeHash(link.hash)))
     .filter(Boolean);
   const visible = new Set();
 
@@ -403,7 +414,7 @@ function initToc() {
         headings.find((h) => visible.has(h)) ||
         headings.filter((h) => h.getBoundingClientRect().top < 0).pop();
       links.forEach((link) => {
-        if (active && decodeURIComponent(link.hash.slice(1)) === active.id) {
+        if (active && decodeHash(link.hash) === active.id) {
           link.setAttribute('aria-current', 'true');
         } else {
           link.removeAttribute('aria-current');
@@ -557,9 +568,7 @@ async function render(href, entry, push) {
   }
   currentPath = window.location.pathname + window.location.search;
 
-  const target =
-    window.location.hash &&
-    document.getElementById(decodeURIComponent(window.location.hash.slice(1)));
+  const target = window.location.hash && document.getElementById(decodeHash(window.location.hash));
   if (target) {
     target.scrollIntoView();
   } else if (next.getBoundingClientRect().top < 0) {

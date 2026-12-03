@@ -395,6 +395,10 @@ class DocsPress_Help_Center_View {
                     if ( ! $context['placed'] ) {
                         $between = array_reverse( get_post_ancestors( $context['post'] ) );
                         foreach ( array_slice( $between, 2 ) as $id ) {
+                            if ( ! DocsPress_Help_Center::is_readable( get_post( $id ) ) ) {
+                                break;
+                            }
+
                             $crumbs[] = array( get_the_title( $id ), get_permalink( $id ) );
                         }
                     }

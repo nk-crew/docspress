@@ -212,7 +212,8 @@ docspress_test(
 docspress_test(
     'heading ids match the ids 2.x anchor links used, and never repeat',
     function () {
-        $html = DocsPress_Help_Center::add_heading_ids( '<h2>Установка плагина</h2><h2>Intro</h2><h2 id="intro">Own</h2><h3 data-anchor-id="zzz">Alpha &amp; Beta</h3><h4>Don\'t forget: it.</h4>' );
+        $html = DocsPress_Help_Center::add_heading_ids( '<h2>Установка плагина</h2><h2>Intro</h2><h2 id="intro">Own</h2><h3 data-anchor-id="zzz">Alpha &amp; Beta</h3><h4>Don\'t forget: it.</h4><h2>Content</h2>' );
+        docspress_assert( false !== strpos( $html, '<h2 id="content-1">Content</h2>' ), 'an id themes use for their wrapper moves aside, as in 2.x' );
         docspress_assert( false !== strpos( $html, '<h2 id="установка-плагина">' ), 'Cyrillic heading keeps its letters: ' . $html );
         docspress_assert( false !== strpos( $html, '<h2 id="intro-1">Intro</h2>' ) && false !== strpos( $html, '<h2 id="intro">Own</h2>' ), 'an id set in the editor wins and the generated one moves aside' );
         docspress_assert( false !== strpos( $html, '<h3 id="alpha-beta" data-anchor-id="zzz">' ), 'data attributes are not ids' );
@@ -292,5 +293,22 @@ docspress_test(
         docspress_same( array( 'HC First block', 'HC Licenses', 'HC After more' ), $order, 'reading order' );
         wp_delete_post( $item, true );
         DocsPress_Help_Center::forget();
+    }
+);
+
+docspress_test(
+    'a private parent below the collection stays out of the breadcrumbs, and a private collection keeps the product',
+    function () use ( $hc ) {
+        $secret = docspress_doc( 'HC Secret parent', $hc['c1'], 9, 'private' );
+        $child  = docspress_doc( 'HC Child of secret', $secret, 1 );
+        $html   = docspress_hc_render( '<!-- wp:docspress/help-center /-->', $child );
+        docspress_assert( false === strpos( $html, 'HC Secret parent' ), 'private parent hidden from an anonymous reader' );
+        docspress_assert( false !== strpos( $html, 'docspress-nav' ), 'product sidebar still shown' );
+
+        $hidden = docspress_doc( 'HC Private collection', $hc['p1'], 8, 'private' );
+        $inside = docspress_doc( 'HC Inside private', $hidden, 1 );
+        $html   = docspress_hc_render( '<!-- wp:docspress/help-center /-->', $inside );
+        docspress_assert( false === strpos( $html, 'HC Private collection' ), 'private collection hidden' );
+        docspress_assert( false !== strpos( $html, 'docspress-nav' ), 'the public product keeps its sidebar' );
     }
 );
