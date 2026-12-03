@@ -1,0 +1,353 @@
+<?php
+/**
+ * DocsPress integrations with the WordPress Abilities API.
+ *
+ * @package docspress
+ */
+
+defined( 'ABSPATH' ) || exit;
+
+/**
+ * Register the tools consumed by the optional MCP Adapter.
+ */
+class DocsPress_Abilities {
+    /**
+     * Connect only when the WordPress Abilities API is available.
+     */
+    public static function init() {
+        if ( function_exists( 'wp_register_ability' ) ) {
+            add_action( 'wp_abilities_api_categories_init', array( self::class, 'register_category' ) );
+            add_action( 'wp_abilities_api_init', array( self::class, 'register' ) );
+        }
+    }
+
+    /**
+     * Register the category before registering any tools.
+     */
+    public static function register_category() {
+        wp_register_ability_category(
+            'docspress',
+            array(
+                'label'       => __( 'DocsPress', '@@text_domain' ),
+                'description' => __( 'Find, read and draft documentation.', '@@text_domain' ),
+            )
+        );
+    }
+
+    /**
+     * Register all DocsPress abilities.
+     */
+    public static function register() {
+        $id = array(
+            'type'    => 'integer',
+            'minimum' => 1,
+        );
+        self::ability(
+            'search-docs',
+            __( 'Search documentation', '@@text_domain' ),
+            __( 'Find up to 20 articles by title, excerpt or content.', '@@text_domain' ),
+            array(
+                'query' => array(
+                    'type'      => 'string',
+                    'minLength' => 1,
+                    'maxLength' => 200,
+                ),
+            ),
+            array( 'query' ),
+            'search'
+        );
+        self::ability(
+            'read-doc',
+            __( 'Read a documentation article', '@@text_domain' ),
+            __( 'Read an article as Markdown by its ID.', '@@text_domain' ),
+            array( 'id' => $id ),
+            array( 'id' ),
+            'read'
+        );
+        self::ability(
+            'find-by-reference',
+            __( 'Find articles by product reference', '@@text_domain' ),
+            __( 'Find up to 20 editable articles for an exact kind:identifier or a prefix ending with *. Matching is case-sensitive.', '@@text_domain' ),
+            array(
+                'reference' => array(
+                    'type'      => 'string',
+                    'minLength' => 3,
+                    'maxLength' => 257,
+                ),
+            ),
+            array( 'reference' ),
+            'find'
+        );
+        self::ability(
+            'create-draft',
+            __( 'Create a documentation draft', '@@text_domain' ),
+            __( 'Create an unpublished article from HTML or WordPress blocks. Reuse the same request ID when retrying.', '@@text_domain' ),
+            array(
+                'request_id' => array(
+                    'type'    => 'string',
+                    'pattern' => '^[A-Za-z0-9_-]{1,128}$',
+                ),
+                'title'      => array(
+                    'type'      => 'string',
+                    'minLength' => 1,
+                    'maxLength' => 300,
+                ),
+                'content'    => array( 'type' => 'string' ),
+                'parent_id'  => $id,
+            ),
+            array( 'request_id', 'title', 'content' ),
+            'create'
+        );
+    }
+
+    /**
+     * Share schemas and metadata across the four WordPress tools.
+     *
+     * @param string   $name Ability slug.
+     * @param string   $label Display name.
+     * @param string   $description How to use the ability.
+     * @param array    $properties Input properties.
+     * @param string[] $required Required inputs.
+     * @param string   $method Callback method.
+     */
+    private static function ability( $name, $label, $description, $properties, $required, $method ) {
+        $write = 'create' === $method;
+        wp_register_ability(
+            'docspress/' . $name,
+            array(
+                'label'               => $label,
+                'description'         => $description,
+                'category'            => 'docspress',
+                'input_schema'        => array(
+                    'type'                 => 'object',
+                    'properties'           => $properties,
+                    'required'             => $required,
+                    'additionalProperties' => false,
+                ),
+                'execute_callback'    => array( self::class, $method ),
+                'permission_callback' => $write || 'find' === $method
+                    ? array( self::class, 'can_edit_docs' )
+                    : 'is_user_logged_in',
+                'meta'                => array(
+                    'public'       => true,
+                    'show_in_rest' => true,
+                    'mcp'          => array( 'public' => true ),
+                    'annotations'  => array(
+                        'readonly'    => ! $write,
+                        'destructive' => false,
+                        'idempotent'  => true,
+                    ),
+                ),
+            )
+        );
+    }
+
+    /**
+     * Require the docs post type's own edit capability.
+     *
+     * @return bool
+     */
+    public static function can_edit_docs() {
+        $post_type = get_post_type_object( 'docs' );
+        return $post_type && current_user_can( $post_type->cap->edit_posts );
+    }
+
+    /**
+     * Resolve whether an article is readable in this request.
+     *
+     * @param WP_Post $post Article.
+     * @return bool
+     */
+    private static function can_read( $post ) {
+        if ( DocsPress_Markdown::is_public( $post ) ) {
+            return true;
+        }
+
+        if ( 'docs' !== $post->post_type || ! in_array( $post->post_status, array( 'publish', 'private', 'draft', 'pending', 'future' ), true ) ) {
+            return false;
+        }
+
+        if ( 'private' === $post->post_status && '' === $post->post_password ) {
+            return current_user_can( 'read_post', $post->ID );
+        }
+
+        return current_user_can( 'edit_post', $post->ID );
+    }
+
+    /**
+     * Build the data returned for each matched article.
+     *
+     * @param WP_Post $post Article.
+     * @return array
+     */
+    private static function summary( $post ) {
+        return array(
+            'id'     => $post->ID,
+            'title'  => $post->post_title,
+            'url'    => get_permalink( $post ),
+            'status' => $post->post_status,
+        );
+    }
+
+    /**
+     * Find readable articles using WordPress search.
+     *
+     * @param array $input Search query.
+     * @return array|WP_Error
+     */
+    public static function search( $input ) {
+        $query = trim( $input['query'] );
+        if ( '' === $query ) {
+            return new WP_Error( 'docspress_empty_query', __( 'Enter a search query.', '@@text_domain' ), array( 'status' => 400 ) );
+        }
+
+        return self::results( array( 's' => $query ), array( self::class, 'can_read' ) );
+    }
+
+    /**
+     * Read an article after verifying its individual permissions.
+     *
+     * @param array $input Article ID.
+     * @return array|WP_Error
+     */
+    public static function read( $input ) {
+        $post = get_post( $input['id'] );
+        if ( ! $post || ! self::can_read( $post ) ) {
+            return new WP_Error( 'docspress_article_not_found', __( 'Article not found.', '@@text_domain' ), array( 'status' => 404 ) );
+        }
+        if ( ! class_exists( DOMDocument::class ) ) {
+            return new WP_Error( 'docspress_markdown_unavailable', __( 'Markdown requires the PHP DOM extension.', '@@text_domain' ), array( 'status' => 503 ) );
+        }
+
+        return self::summary( $post ) + array( 'markdown' => DocsPress_Markdown::render( $post ) );
+    }
+
+    /**
+     * Find editable docs that match one private reference.
+     *
+     * @param array $input Exact reference or star-terminated prefix.
+     * @return array|WP_Error
+     */
+    public static function find( $input ) {
+        $reference = $input['reference'];
+        $prefix    = str_ends_with( $reference, '*' );
+        $reference = $prefix ? substr( $reference, 0, -1 ) : $reference;
+
+        if ( ! DocsPress_Product_References::valid( $reference, $prefix ) ) {
+            return new WP_Error( 'docspress_invalid_reference', __( 'Use kind:identifier for an exact match or end the prefix with an asterisk.', '@@text_domain' ), array( 'status' => 400 ) );
+        }
+
+        return self::results(
+            array(
+                'meta_query' => array( // phpcs:ignore WordPress.DB.SlowDBQuery.slow_db_query_meta_query
+                    array(
+                        'key'     => DocsPress_Product_References::META,
+                        'value'   => $reference,
+                        'compare' => 'LIKE',
+                    ),
+                ),
+            ),
+            static function ( $post ) use ( $reference, $prefix ) {
+                return current_user_can( 'edit_post', $post->ID ) && DocsPress_Product_References::matches( $post->ID, $reference, $prefix );
+            }
+        );
+    }
+
+    /**
+     * Fill the result limit after permission checks, even with restricted matches on the first page.
+     *
+     * @param array    $args Specific search criteria.
+     * @param callable $is_visible Test for whether the caller can see the match.
+     * @return array
+     */
+    private static function results( $args, $is_visible ) {
+        $results = array();
+        $args   += array(
+            'post_type'      => 'docs',
+            'post_status'    => array( 'publish', 'private', 'draft', 'pending', 'future' ),
+            'posts_per_page' => 50,
+            'no_found_rows'  => true,
+            'paged'          => 1,
+            'orderby'        => empty( $args['s'] ) ? 'date ID' : 'relevance date ID',
+        );
+
+        do {
+            $query = new WP_Query( $args );
+            foreach ( $query->posts as $post ) {
+                if ( $is_visible( $post ) ) {
+                    $results[] = self::summary( $post );
+                    if ( count( $results ) >= 20 ) {
+                        return array( 'articles' => $results );
+                    }
+                }
+            }
+            ++$args['paged'];
+        } while ( $query->post_count === $args['posts_per_page'] );
+
+        return array( 'articles' => $results );
+    }
+
+    /**
+     * Create at most one draft per request ID and user.
+     *
+     * @param array $input Draft content and request ID.
+     * @return array|WP_Error
+     */
+    public static function create( $input ) {
+        global $wpdb;
+
+        $author = get_current_user_id();
+        $key    = hash( 'sha256', $author . ':' . $input['request_id'] );
+        $guid   = 'urn:docspress:draft:' . $key;
+        $lock   = 'docspress_draft_' . $key;
+
+        require_once ABSPATH . 'wp-admin/includes/class-wp-upgrader.php';
+        if ( ! WP_Upgrader::create_lock( $lock, 300 ) ) {
+            return new WP_Error( 'docspress_draft_in_progress', __( 'This draft request is already in progress. Retry with the same request ID.', '@@text_domain' ), array( 'status' => 409 ) );
+        }
+
+        try {
+            // The GUID is inserted with the post itself, so a retry can find it even if the request stopped before saving metadata.
+            // phpcs:ignore WordPress.DB.DirectDatabaseQuery
+            $existing = $wpdb->get_var( $wpdb->prepare( "SELECT ID FROM {$wpdb->posts} WHERE guid = %s AND post_type = 'docs' LIMIT 1", $guid ) );
+            if ( $existing ) {
+                $post = get_post( (int) $existing );
+                if ( $post && self::can_read( $post ) ) {
+                    return self::summary( $post );
+                }
+                return new WP_Error( 'docspress_draft_exists', __( 'A draft was already created for this request.', '@@text_domain' ), array( 'status' => 409 ) );
+            }
+            if ( $wpdb->last_error ) {
+                return new WP_Error( 'docspress_draft_lookup_failed', __( 'Could not check whether this draft exists.', '@@text_domain' ), array( 'status' => 500 ) );
+            }
+
+            $parent = isset( $input['parent_id'] ) ? get_post( $input['parent_id'] ) : null;
+            if ( isset( $input['parent_id'] ) && ( ! $parent || 'docs' !== $parent->post_type || ! current_user_can( 'edit_post', $parent->ID ) ) ) {
+                return new WP_Error( 'docspress_parent_not_found', __( 'Choose a parent article that you can edit.', '@@text_domain' ), array( 'status' => 404 ) );
+            }
+
+            $title = sanitize_text_field( $input['title'] );
+            if ( '' === $title ) {
+                return new WP_Error( 'docspress_empty_title', __( 'Enter a draft title.', '@@text_domain' ), array( 'status' => 400 ) );
+            }
+
+            $id = wp_insert_post(
+                wp_slash(
+                    array(
+                        'post_type'    => 'docs',
+                        'post_status'  => 'draft',
+                        'post_title'   => $title,
+                        'post_content' => $input['content'],
+                        'post_parent'  => $parent ? $parent->ID : 0,
+                        'post_author'  => $author,
+                        'guid'         => $guid,
+                    )
+                ),
+                true
+            );
+            return is_wp_error( $id ) ? $id : self::summary( get_post( $id ) );
+        } finally {
+            WP_Upgrader::release_lock( $lock );
+        }
+    }
+}

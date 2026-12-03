@@ -125,134 +125,6 @@ function closeDetails(except) {
     });
 }
 
-function inlineMarkdown(node) {
-  let out = '';
-  node.childNodes.forEach((child) => {
-    if (child.nodeType === Node.TEXT_NODE) {
-      out += child.textContent.replace(/\s+/g, ' ');
-      return;
-    }
-    if (child.nodeType !== Node.ELEMENT_NODE || child.classList.contains('anchorjs-link')) {
-      return;
-    }
-    const text = inlineMarkdown(child);
-    switch (child.tagName) {
-      case 'STRONG':
-      case 'B':
-        out += text.trim() ? `**${text.trim()}**` : '';
-        break;
-      case 'EM':
-      case 'I':
-        out += text.trim() ? `*${text.trim()}*` : '';
-        break;
-      case 'CODE':
-        out += `\`${child.textContent}\``;
-        break;
-      case 'A':
-        out += child.href ? `[${text.trim()}](${child.href})` : text;
-        break;
-      case 'IMG':
-        out += `![${child.alt || ''}](${child.src})`;
-        break;
-      case 'BR':
-        out += '  \n';
-        break;
-      default:
-        out += text;
-    }
-  });
-  return out;
-}
-
-function blockMarkdown(node, depth = 0) {
-  const blocks = [];
-  node.childNodes.forEach((child) => {
-    if (child.nodeType === Node.TEXT_NODE) {
-      if (child.textContent.trim()) {
-        blocks.push(child.textContent.trim());
-      }
-      return;
-    }
-    if (child.nodeType !== Node.ELEMENT_NODE) {
-      return;
-    }
-    const tag = child.tagName;
-    if (/^H[1-6]$/.test(tag)) {
-      blocks.push(`${'#'.repeat(Number(tag[1]))} ${inlineMarkdown(child).trim()}`);
-    } else if (tag === 'P') {
-      const text = inlineMarkdown(child).trim();
-      if (text) {
-        blocks.push(text);
-      }
-    } else if (tag === 'PRE') {
-      const code = child.querySelector('code') || child;
-      const lang = (code.className.match(/language-(\S+)/) || [])[1] || '';
-      blocks.push(`\`\`\`${lang}\n${code.textContent.replace(/\n$/, '')}\n\`\`\``);
-    } else if (tag === 'UL' || tag === 'OL') {
-      const pad = '  '.repeat(depth);
-      const items = Array.from(child.children).map((li, i) => {
-        const marker = tag === 'OL' ? `${i + 1}.` : '-';
-        const own = Array.from(li.childNodes)
-          .filter((n) => !(n.nodeType === Node.ELEMENT_NODE && /^(UL|OL)$/.test(n.tagName)))
-          .map((n) =>
-            n.nodeType === Node.TEXT_NODE ? n.textContent : inlineMarkdown({ childNodes: [n] })
-          )
-          .join('')
-          .replace(/\s+/g, ' ')
-          .trim();
-        const nested = Array.from(li.children)
-          .filter((n) => /^(UL|OL)$/.test(n.tagName))
-          .map((list) => blockMarkdown({ childNodes: [list] }, depth + 1))
-          .join('\n');
-        return `${pad}${marker} ${own}${nested ? `\n${nested}` : ''}`;
-      });
-      blocks.push(items.join('\n'));
-    } else if (tag === 'BLOCKQUOTE') {
-      blocks.push(
-        blockMarkdown(child)
-          .split('\n')
-          .map((line) => `> ${line}`)
-          .join('\n')
-      );
-    } else if (tag === 'TABLE') {
-      const rows = Array.from(child.querySelectorAll('tr')).map(
-        (tr) =>
-          `| ${Array.from(tr.children)
-            .map((cell) => inlineMarkdown(cell).trim().replace(/\|/g, '\\|'))
-            .join(' | ')} |`
-      );
-      if (rows.length) {
-        const cols = child.querySelector('tr').children.length;
-        rows.splice(1, 0, `|${' --- |'.repeat(cols)}`);
-        blocks.push(rows.join('\n'));
-      }
-    } else if (tag === 'HR') {
-      blocks.push('---');
-    } else if (tag === 'IMG') {
-      blocks.push(inlineMarkdown({ childNodes: [child] }));
-    } else if (!/^(SCRIPT|STYLE|NOSCRIPT|BUTTON|FORM|svg)$/i.test(tag)) {
-      const inner = blockMarkdown(child, depth);
-      if (inner) {
-        blocks.push(inner);
-      }
-    }
-  });
-  return blocks.join('\n\n');
-}
-
-function pageMarkdown(button) {
-  const article = button.closest(ROOT)?.querySelector('.docspress-article') || document;
-  // Outside the help center, skip post blocks inside query loops such as related posts.
-  const find = (ours, block) =>
-    article.querySelector(ours) ||
-    Array.from(article.querySelectorAll(block)).find((el) => !el.closest('.wp-block-query'));
-  const title =
-    find('.docspress-title', '.wp-block-post-title')?.textContent.trim() || document.title;
-  const lead = find('.docspress-lead', '.wp-block-post-excerpt')?.textContent.trim();
-  const content = find('.docspress-content', '.wp-block-post-content');
-  return `# ${title}\n\n${lead ? `${lead}\n\n` : ''}${content ? blockMarkdown(content) : ''}\n`;
-}
-
 function showMarkdown(text, returnFocus) {
   const dialog = document.createElement('dialog');
   dialog.className = 'docspress-md';
@@ -286,22 +158,53 @@ function flashLabel(button, label) {
   }, 2000);
 }
 
-function onCopy(button) {
-  const text = pageMarkdown(button);
-  const mainButton = button
-    .closest('.docspress-copy')
-    ?.querySelector(':scope > .docspress-textbtn');
+async function onCopy(button) {
+  const control = button.closest('.docspress-copy');
+  const mainButton = control.querySelector(':scope > .docspress-textbtn');
   closeDetails();
 
-  if (button.dataset.docspressCopy === 'view' || !navigator.clipboard) {
-    showMarkdown(text, mainButton);
+  if (control.getAttribute('aria-busy') === 'true') {
     return;
   }
+  control.setAttribute('aria-busy', 'true');
 
-  navigator.clipboard.writeText(text).then(
-    () => mainButton && flashLabel(mainButton, vars.copied || 'Copied'),
-    () => showMarkdown(text, mainButton)
-  );
+  const markdown = fetch(control.dataset.markdownUrl).then((response) => {
+    if (!response.ok || !response.headers.get('Content-Type')?.startsWith('text/markdown')) {
+      throw new Error('Markdown unavailable');
+    }
+    return response.text();
+  });
+
+  try {
+    if (button.dataset.docspressCopy !== 'view' && navigator.clipboard) {
+      try {
+        if (window.ClipboardItem && navigator.clipboard.write) {
+          const content = markdown.then((text) => new Blob([text], { type: 'text/plain' }));
+          await navigator.clipboard.write([new window.ClipboardItem({ 'text/plain': content })]);
+        } else {
+          await navigator.clipboard.writeText(await markdown);
+        }
+        flashLabel(mainButton, vars.copied || 'Copied');
+        return;
+      } catch {
+        // Clipboard access may be blocked by the browser. Show the fetched text instead.
+      }
+    }
+
+    const text = await markdown;
+    if (control.isConnected) {
+      showMarkdown(text, mainButton);
+    }
+  } catch {
+    if (control.isConnected) {
+      showMarkdown(
+        vars.markdownError || 'Could not load the Markdown version. Try again.',
+        mainButton
+      );
+    }
+  } finally {
+    control.removeAttribute('aria-busy');
+  }
 }
 
 let pendingFeedback = false;

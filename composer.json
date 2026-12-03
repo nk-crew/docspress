@@ -3,7 +3,8 @@
   "description": "Online documentation engine for WordPress.",
   "license": "GPL-2.0-or-later",
   "require": {
-    "php": ">=8.3"
+    "php": ">=8.3",
+    "league/html-to-markdown": "^5.1"
   },
   "require-dev": {
     "wp-coding-standards/wpcs": "^3.3",
@@ -15,7 +16,8 @@
   "scripts": {
     "phpcs": "@php ./vendor/squizlabs/php_codesniffer/bin/phpcs",
     "phpcbf": "@php ./vendor/squizlabs/php_codesniffer/bin/phpcbf",
-    "wp": "\"vendor/wp-cli/wp-cli/bin/wp\""
+    "wp": "\"vendor/wp-cli/wp-cli/bin/wp\"",
+    "post-autoload-dump": "@php scripts/prefix-markdown.php"
   },
   "config": {
     "platform": {

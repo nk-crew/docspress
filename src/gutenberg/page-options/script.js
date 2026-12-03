@@ -14,7 +14,7 @@ const { useSelect } = wp.data;
 
 const { useEntityProp } = wp.coreData;
 
-const { PanelRow, BaseControl, TextControl } = wp.components;
+const { PanelRow, BaseControl, TextControl, TextareaControl } = wp.components;
 
 function PageOptions() {
   const [meta, setMeta] = useEntityProp('postType', 'docs', 'meta');
@@ -72,8 +72,42 @@ function PageOptions() {
   );
 }
 
+function ProductReferences() {
+  const [references, setReferences] = useEntityProp(
+    'postType',
+    'docs',
+    'docspress_product_references'
+  );
+
+  if (typeof references !== 'string') {
+    return null;
+  }
+
+  return (
+    <PluginDocumentSettingPanel
+      name="docspress-product-references"
+      title={__('Product references', '@@text_domain')}
+    >
+      <TextareaControl
+        label={__('References', '@@text_domain')}
+        help={__(
+          'Private to editors. Enter up to 100 references, one per line, in the form kind:identifier.',
+          '@@text_domain'
+        )}
+        placeholder="screen:Docs → Feedback"
+        rows={5}
+        value={references}
+        onChange={setReferences}
+      />
+    </PluginDocumentSettingPanel>
+  );
+}
+
 if (PluginDocumentSettingPanel) {
   registerPlugin('docspress-page-options', {
     render: PageOptions,
+  });
+  registerPlugin('docspress-product-references', {
+    render: ProductReferences,
   });
 }

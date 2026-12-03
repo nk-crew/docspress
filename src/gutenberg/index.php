@@ -346,7 +346,7 @@ class DocsPress_Gutenberg {
     public function render_copy_page() {
         $context = $this->block_context();
 
-        return 'article' === $context['view'] ? $this->part( DocsPress_Help_Center_View::copy_page() ) : '';
+        return 'article' === $context['view'] ? $this->part( DocsPress_Help_Center_View::copy_page( $context['post'] ) ) : '';
     }
 
     /**
@@ -393,7 +393,7 @@ class DocsPress_Gutenberg {
         wp_enqueue_script(
             'docspress-page-options',
             docspress()->plugin_url . 'gutenberg/page-options/script.min.js',
-            array( 'wp-i18n', 'wp-plugins', 'wp-components', 'wp-editor', 'wp-edit-post', 'wp-core-data' ),
+            array( 'wp-i18n', 'wp-plugins', 'wp-components', 'wp-editor', 'wp-edit-post', 'wp-core-data', 'wp-data' ),
             '@@plugin_version',
             false
         );

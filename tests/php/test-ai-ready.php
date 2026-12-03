@@ -1,0 +1,127 @@
+<?php
+/**
+ * Markdown, editor-only product references and the native Abilities API.
+ *
+ * @package docspress
+ */
+
+// phpcs:disable
+
+docspress_test( 'Markdown preserves blocks and resolves relative links', function () {
+    $id = docspress_doc( 'Install the widget' );
+    wp_update_post( array(
+        'ID'           => $id,
+        'post_content' => '<!-- wp:heading --><h2>Requirements</h2><!-- /wp:heading -->'
+            . '<ul><li>Install PHP</li></ul><pre><code>printf(&quot;A &amp; B&quot;);</code></pre>'
+            . '<p><a href="/support/">Support</a></p><p><a href="#requirements">Requirements</a></p>',
+    ) );
+
+    $markdown = DocsPress_Markdown::render( get_post( $id ) );
+    foreach ( array( '# Install the widget', '## Requirements', '- Install PHP', 'printf("A & B");', '[Support](' . home_url( '/support/' ) . ')', '[Requirements](' . get_permalink( $id ) . '#requirements)' ) as $expected ) {
+        docspress_assert( str_contains( $markdown, $expected ), "Markdown should contain $expected. Got $markdown" );
+    }
+    docspress_assert( DocsPress_Markdown::accepts_markdown( 'text/markdown, text/html;q=0.5' ), 'explicit Markdown is preferred' );
+    docspress_assert( ! DocsPress_Markdown::accepts_markdown( 'text/markdown;q=0, */*;q=1' ), 'q=0 excludes Markdown even with a wildcard' );
+    docspress_assert( ! DocsPress_Markdown::accepts_markdown( 'text/markdown;q=0.8, text/html' ), 'higher-priority HTML wins' );
+} );
+
+docspress_test( 'References save through REST and stay out of public and subscriber responses', function () {
+    $id = docspress_doc( 'Reference fixture' );
+    $key = 'docspress_product_references';
+    $route = "/wp/v2/docs/$id";
+    $reference = "screen:Docs → Feedback\r\nsetting:Title\r\nsetting:Title";
+    $edit = static function ( $value ) use ( $route, $key ) {
+        $request = new WP_REST_Request( 'POST', $route );
+        $request->set_body_params( array( $key => $value ) );
+        return rest_do_request( $request );
+    };
+    $get = static function ( $context ) use ( $route ) {
+        $request = new WP_REST_Request( 'GET', $route );
+        $request->set_query_params( array( 'context' => $context ) );
+        return rest_do_request( $request );
+    };
+
+    wp_set_current_user( docspress_user( 'editor' ) );
+    try {
+        $response = $edit( $reference );
+        docspress_same( 200, $response->get_status(), 'valid references save' );
+        docspress_same( "screen:Docs → Feedback\nsetting:Title", $get( 'edit' )->get_data()[ $key ] ?? null, 'edit context includes the stored value' );
+        $invalid = new WP_REST_Request( 'POST', $route );
+        $invalid->set_body_params( array( $key => 'setting:*', 'title' => 'Changed too early' ) );
+        docspress_same( 400, rest_do_request( $invalid )->get_status(), 'wildcards cannot be saved' );
+        docspress_same( 'Reference fixture', get_post( $id )->post_title, 'invalid references do not partially save the article' );
+        docspress_same( 400, $edit( implode( "\n", array_fill( 0, 101, 'setting:Another' ) ) )->get_status(), 'the field rejects 101 lines' );
+        docspress_assert( ! array_key_exists( $key, $get( 'view' )->get_data() ), 'view context should omit the references even for editors' );
+
+        wp_set_current_user( docspress_user( 'subscriber' ) );
+        docspress_same( 403, $edit( 'setting:No' )->get_status(), 'subscriber cannot write references' );
+        docspress_same( 403, $get( 'edit' )->get_status(), 'subscriber cannot read edit context' );
+
+        wp_set_current_user( 0 );
+        docspress_assert( ! array_key_exists( $key, $get( 'view' )->get_data() ), 'public REST response should omit references' );
+    } finally {
+        wp_set_current_user( 0 );
+    }
+} );
+
+docspress_test( 'Abilities respect doc permissions, exact references and draft retries', function () {
+    $public = docspress_doc( 'Gasket public' );
+    $draft = docspress_doc( 'Gasket draft', 0, 0, 'draft' );
+    $private = docspress_doc( 'Gasket private', 0, 0, 'private' );
+    $password = docspress_doc( 'Gasket password' );
+    wp_update_post( array( 'ID' => $password, 'post_password' => 'fixture-only', 'post_content' => 'Hidden fixture detail' ) );
+    update_post_meta( $public, DocsPress_Product_References::META, "screen:Docs – Gasket\nsetting:GasketTitle" );
+    update_post_meta( $draft, DocsPress_Product_References::META, 'setting:GasketTitle suffix' );
+    update_post_meta( $private, DocsPress_Product_References::META, 'setting:GASKETTITLE' );
+    update_post_meta( $password, DocsPress_Product_References::META, 'screen:setting:GasketTitle' );
+
+    $search = wp_get_ability( 'docspress/search-docs' );
+    $read = wp_get_ability( 'docspress/read-doc' );
+    $create = wp_get_ability( 'docspress/create-draft' );
+    $find = wp_get_ability( 'docspress/find-by-reference' );
+    $input = array( 'request_id' => 'draft-fixture', 'title' => 'A new article', 'content' => '<p>Draft content.</p>', 'parent_id' => $public );
+
+    docspress_assert( is_wp_error( $search->execute( array( 'query' => 'Gasket' ) ) ), 'anonymous search is denied' );
+
+    try {
+        wp_set_current_user( docspress_user( 'subscriber' ) );
+        docspress_same( array( $public ), array_column( $search->execute( array( 'query' => 'Gasket' ) )['articles'], 'id' ), 'subscriber sees only public matches' );
+        foreach ( array( $draft, $private, $password ) as $id ) {
+            docspress_assert( is_wp_error( $read->execute( array( 'id' => $id ) ) ), 'subscriber cannot read a restricted article' );
+        }
+        docspress_assert( is_wp_error( $find->execute( array( 'reference' => 'setting:GasketTitle' ) ) ), 'subscriber cannot infer a private reference' );
+        docspress_assert( is_wp_error( $create->execute( $input ) ), 'subscriber cannot create a draft' );
+
+        wp_set_current_user( docspress_user( 'editor' ) );
+        $exact = $find->execute( array( 'reference' => 'setting:GasketTitle' ) );
+        docspress_same( array( $public ), array_column( $exact['articles'], 'id' ), 'exact search does not match partial or differently cased references' );
+        $prefix = array_column( $find->execute( array( 'reference' => 'setting:GasketTit*' ) )['articles'], 'id' );
+        sort( $prefix );
+        docspress_same( array( $public, $draft ), $prefix, 'prefix search includes draft the editor may edit' );
+        docspress_assert( str_contains( $read->execute( array( 'id' => $password ) )['markdown'], 'Hidden fixture detail' ), 'editor can read protected content' );
+
+        $overlap = null;
+        $during_insert = static function ( $data ) use ( $create, $input, &$overlap ) {
+            if ( null === $overlap && 'docs' === $data['post_type'] && 'draft' === $data['post_status'] ) {
+                $overlap = false;
+                $overlap = $create->execute( $input );
+            }
+            return $data;
+        };
+        add_filter( 'wp_insert_post_data', $during_insert );
+        try {
+            $first = $create->execute( $input );
+        } finally {
+            remove_filter( 'wp_insert_post_data', $during_insert );
+        }
+        docspress_assert( is_wp_error( $overlap ) && 409 === $overlap->get_error_data()['status'], 'overlapping retry is told to wait' );
+        docspress_assert( is_array( $first ), is_wp_error( $first ) ? $first->get_error_message() : 'first draft returns its ID' );
+        docspress_same( 'draft', get_post_status( $first['id'] ), 'ability never publishes an article' );
+        docspress_same( $public, wp_get_post_parent_id( $first['id'] ), 'requested parent was saved' );
+        docspress_same( $first, $create->execute( $input ), 'retry returns the same draft' );
+        $drafts = get_posts( array( 'post_type' => 'docs', 'post_status' => 'draft', 'title' => $input['title'] ) );
+        docspress_same( array( $first['id'] ), wp_list_pluck( $drafts, 'ID' ), 'only one draft exists after retry' );
+    } finally {
+        wp_set_current_user( 0 );
+    }
+} );

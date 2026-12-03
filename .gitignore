@@ -12,3 +12,5 @@ npm-debug.log
 phpcs.xml
 .specs/
 /.oner/
+
+/src/includes/ai/vendor/

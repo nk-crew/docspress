@@ -468,10 +468,15 @@ class DocsPress_Help_Center_View {
     /**
      * Copy page button with its menu.
      *
+     * @param WP_Post $post Article.
      * @return string
      */
-    public static function copy_page() {
-        return '<div class="docspress-copy">'
+    public static function copy_page( $post ) {
+        if ( ! DocsPress_Markdown::is_public( $post ) ) {
+            return '';
+        }
+
+        return '<div class="docspress-copy" data-markdown-url="' . esc_url( DocsPress_Markdown::url( $post ) ) . '">'
             . '<button type="button" class="docspress-textbtn" data-docspress-copy="markdown">' . self::icon( 'copy', 14 ) . '<span>' . esc_html__( 'Copy page', '@@text_domain' ) . '</span></button>'
             . '<details class="docspress-copy-menu"><summary class="docspress-textbtn" aria-label="' . esc_attr__( 'More ways to use this page', '@@text_domain' ) . '">' . self::icon( 'down', 14 ) . '</summary>'
             . '<div class="docspress-pop">'
@@ -644,7 +649,7 @@ class DocsPress_Help_Center_View {
             . ( $attributes['showBreadcrumbs'] ? self::breadcrumbs( $context ) : '' )
             . '<h1 class="docspress-title">' . esc_html( get_the_title( $post ) ) . '</h1>'
             . $lead
-            . '<div class="docspress-info">' . $updated . ( $attributes['showCopyPage'] ? self::copy_page() : '' ) . '</div>'
+            . '<div class="docspress-info">' . $updated . ( $attributes['showCopyPage'] ? self::copy_page( $post ) : '' ) . '</div>'
             . ( $attributes['toc'] ? self::table_of_contents( $post, 'details' ) : '' )
             . '<div class="docspress-content entry-content">' . $content . self::page_links( $post ) . self::children( $context ) . '</div>'
             . ( $end ? '<div class="docspress-end">' . $end . '</div>' : '' )
