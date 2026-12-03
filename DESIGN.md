@@ -1,0 +1,98 @@
+# DocsPress design
+
+Rules for the reader side of the help center: the docs home, a product home, an article and the
+search page. The styles live in `src/assets/css/help-center.scss`, the markup in
+`src/includes/class-help-center-view.php` and the block templates in
+`src/templates/block-templates/`. The admin manager follows WordPress's Appearance → Editor and is
+not covered here.
+
+## Direction
+
+- The reference is a modern product documentation site, such as the Polar docs
+  (polar.sh/docs): navigation pinned to the left edge of the screen, the table of contents pinned
+  to the right edge, one centered column of text between them, quiet one-pixel lines, and
+  restraint everywhere else. Study its layout, spacing and type scale, never its brand.
+- The help center must fit any theme. The font family, the link color and the accent come from
+  the active theme. Layout, spacing, the type scale, radii and the components below are the help
+  center's own, with fixed values, so a theme's presets cannot break the rhythm.
+- Cards are the pattern for lists of products and collections. Lists of articles stay plain
+  rows of links.
+- At most two navigation levels: a collection heading and its articles.
+
+## Color
+
+Every color derives from the theme's text color, so light, dark and tinted themes all work.
+
+| Token | Value | Use |
+| --- | --- | --- |
+| `--dp-strong` | theme `contrast` preset, else the text color | headings, the current item, titles |
+| `--dp-body` | text color at 88% | article text |
+| `--dp-muted` | text color at 72% | secondary text, inactive navigation, meta |
+| `--dp-line` | text color at 11% | every divider and card border |
+| `--dp-line-strong` | text color at 22% | control borders, hover borders |
+| `--dp-surface` | text color at 4% | quiet fills: code blocks, callouts, the home band, the pager tray |
+| `--dp-surface-strong` | text color at 7% | inline code, pressed and hovered controls |
+| `--dp-base` | theme `base` preset, else `canvas` | only for things that float: menus, the dialog, the phone menu, the next-page card |
+| `--dp-accent` | theme `primary` preset, else `--dp-strong` | only the marker of the current item in the navigation and the contents |
+
+Never use the accent for text: themes ship accents (yellow, lime) that fail contrast as text.
+Muted text never goes below 72%, because some themes already use a translucent text color.
+
+## Type
+
+- Article title: 30 to 36px, weight 600, line height 1.15, letter spacing -0.025em.
+- Lead (the written summary): 18px, line height 1.6, muted.
+- Article text: 16px, line height 1.75. Paragraph gap 20px.
+- H2 24px, 40px above; H3 20px, 32px above; 12px between a heading and what follows. Headings
+  600 with -0.02em letter spacing.
+- Navigation, contents, breadcrumbs, buttons and meta: 14px; small meta 13px.
+- Inline code 0.875em on `--dp-surface-strong`, radius 6px. Code blocks 14px, line height 1.7,
+  no wrapping (they scroll sideways inside their box).
+
+## Layout
+
+- Docs templates are full width. Columns: navigation `--dp-side` (19rem) on the left edge with a
+  line on its right, the text column centered with a maximum of `--dp-text` (44rem) and
+  `--dp-gutter` (20 to 64px) on each side, contents `--dp-toc` (19rem) on the right edge. A line
+  above and below the columns separates them from the theme's header and footer.
+- Both side columns are sticky, start at the top of the screen (below the admin bar) and scroll
+  on their own.
+- The contents column hides at 1200px and below; the collapsible "On this page" box above the
+  text replaces it. At 1023px and below, the navigation becomes a row with Menu, the product and
+  search, and opens as a menu from the left; Escape closes it and returns focus to Menu.
+- The docs home is a full-width band (`--dp-surface`, lines above and below) with the centered
+  title and a large search, then the cards at the theme's wide width.
+- In classic themes the same block templates render between the theme's header and footer. The
+  theme's rules on `.entry-content`, inner containers and column children are overridden where
+  they would cap the width or add spacing; check every change on Twenty Twenty-One.
+- Themes that override the 2.x PHP templates keep the 2.x look; the 2.x Help center block keeps
+  its narrower grid (`--dp-side` 15rem, `--dp-toc` 13rem).
+
+## Components
+
+- Navigation: collection heading 14px/600 strong; articles 14px muted in a list with a one-pixel
+  rail on the left, 16px indent, 32px rows; the current article strong, 500, with the rail
+  segment in the accent.
+- Contents: "On this page" with a lines icon; the same rail; H3 entries indented 28px; the
+  section in view is marked like the current article.
+- Cards: 1px `--dp-line` border, radius 14px (`--dp-radius-l`), padding 20 by 22px, no fill.
+  Linked cards gain `--dp-line-strong` and `--dp-shadow` on hover; the arrow moves 2px. Product
+  cards show the title, the summary and the article count. Collection cards show the title, the
+  summary, the count and the article links under a line.
+- Controls: radius 10px (`--dp-radius`), 1px `--dp-line-strong` border, no fill; 32px tall, 36px
+  for the feedback votes, 38px for the sidebar search, 52px for the home search.
+- Callouts: a quote block in an article reads as a callout: `--dp-surface` fill, 1px line,
+  radius 14px, 16 by 20px padding. A details block is a bordered box with the same radius.
+- Tables: 14px, no outer border, a line under the header row and under every row.
+- Previous and next: a `--dp-surface` tray, radius 18px, with two halves; the next half is a
+  `--dp-base` card. Both show the label with a chevron and the article title. They stack on
+  phones.
+- Feedback: "Was this page helpful?" in muted 14px beside Yes and No buttons with thumb icons.
+- Focus: a 2px solid outline in `--dp-strong`, 2px offset.
+
+## Avoid
+
+- Theme preset sizes or spacing inside the help center: they change the rhythm per theme.
+- Fills on list items in the navigation or contents; the rail and the text weight mark state.
+- A second accent color, gradients, or shadows on anything that does not float or respond to
+  hover.

@@ -56,6 +56,11 @@ class DocsPress_Help_Center_View {
         'file'       => '<path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><path d="M14 2v6h6"/>',
         'external'   => '<path d="M7 17 17 7M8 7h9v9"/>',
         'arrowRight' => '<path d="M5 12h14M12 5l7 7-7 7"/>',
+        'next'       => '<path d="m9 18 6-6-6-6"/>',
+        'prev'       => '<path d="m15 18-6-6 6-6"/>',
+        'lines'      => '<path d="M4 6h16M4 12h10M4 18h14"/>',
+        'thumbsUp'   => '<path d="M7 10v12"/><path d="M15 5.88 14 10h5.83a2 2 0 0 1 1.92 2.56l-2.33 8A2 2 0 0 1 17.5 22H4a2 2 0 0 1-2-2v-8a2 2 0 0 1 2-2h2.76a2 2 0 0 0 1.79-1.11L12 2a3.13 3.13 0 0 1 3 3.88Z"/>',
+        'thumbsDown' => '<path d="M17 14V2"/><path d="M9 18.12 10 14H4.17a2 2 0 0 1-1.92-2.56l2.33-8A2 2 0 0 1 6.5 2H20a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2h-2.76a2 2 0 0 0-1.79 1.11L12 22a3.13 3.13 0 0 1-3-3.88Z"/>',
     );
 
     /**
@@ -461,7 +466,7 @@ class DocsPress_Help_Center_View {
 
         return '<nav class="docspress-breadcrumbs" aria-label="' . esc_attr__( 'Breadcrumbs', '@@text_domain' ) . '">'
             . '<ol itemscope itemtype="https://schema.org/BreadcrumbList">'
-            . implode( '<li class="docspress-breadcrumbs-sep" aria-hidden="true">/</li>', $items )
+            . implode( '<li class="docspress-breadcrumbs-sep" aria-hidden="true">' . self::icon( 'next', 12 ) . '</li>', $items )
             . '</ol></nav>';
     }
 
@@ -490,7 +495,7 @@ class DocsPress_Help_Center_View {
             return '<details class="docspress-otp"><summary>' . $title . self::icon( 'down' ) . '</summary><ul>' . $list . '</ul></details>';
         }
 
-        return '<nav class="docspress-toc" aria-label="' . esc_attr__( 'On this page', '@@text_domain' ) . '"><h2>' . $title . '</h2><ul>' . $list . '</ul></nav>';
+        return '<nav class="docspress-toc" aria-label="' . esc_attr__( 'On this page', '@@text_domain' ) . '"><h2>' . self::icon( 'lines', 14 ) . $title . '</h2><ul>' . $list . '</ul></nav>';
     }
 
     /**
@@ -566,8 +571,8 @@ class DocsPress_Help_Center_View {
             . '<div class="docspress-feedback-row">'
             . '<h2 class="docspress-meta" id="' . esc_attr( $label_id ) . '">' . esc_html__( 'Was this page helpful?', '@@text_domain' ) . '</h2>'
             . '<div class="docspress-actions" role="group" aria-labelledby="' . esc_attr( $label_id ) . '">'
-            . '<button type="button" class="docspress-textbtn" data-type="positive" aria-pressed="false"' . ( $titles['positive'] ? ' title="' . esc_attr( $titles['positive'] ) . '"' : '' ) . '>' . esc_html__( 'Yes', '@@text_domain' ) . '</button>'
-            . '<button type="button" class="docspress-textbtn" data-type="negative" aria-pressed="false"' . ( $titles['negative'] ? ' title="' . esc_attr( $titles['negative'] ) . '"' : '' ) . '>' . esc_html__( 'No', '@@text_domain' ) . '</button>'
+            . '<button type="button" class="docspress-textbtn" data-type="positive" aria-pressed="false"' . ( $titles['positive'] ? ' title="' . esc_attr( $titles['positive'] ) . '"' : '' ) . '>' . self::icon( 'thumbsUp' ) . '<span>' . esc_html__( 'Yes', '@@text_domain' ) . '</span></button>'
+            . '<button type="button" class="docspress-textbtn" data-type="negative" aria-pressed="false"' . ( $titles['negative'] ? ' title="' . esc_attr( $titles['negative'] ) . '"' : '' ) . '>' . self::icon( 'thumbsDown' ) . '<span>' . esc_html__( 'No', '@@text_domain' ) . '</span></button>'
             . '</div></div>'
             . '<p class="docspress-feedback-status docspress-meta" role="status"></p>'
             . $form
@@ -588,17 +593,17 @@ class DocsPress_Help_Center_View {
         }
 
         $link = static function ( $item, $class_name, $label ) {
-            return '<a class="' . $class_name . '" href="' . esc_url( $item['url'] ) . '"><span class="docspress-meta">' . esc_html( $label ) . '</span><b>' . esc_html( $item['title'] ) . '</b></a>';
+            return '<a class="' . $class_name . '" href="' . esc_url( $item['url'] ) . '"><span class="docspress-meta">' . $label . '</span><b>' . esc_html( $item['title'] ) . '</b></a>';
         };
 
         return '<nav class="docspress-pager" aria-label="' . esc_attr__( 'Previous and next', '@@text_domain' ) . '">'
-            . ( $prev ? $link( $prev, 'is-prev', __( 'Previous', '@@text_domain' ) ) : '' )
-            . ( $next ? $link( $next, 'is-next', __( 'Next', '@@text_domain' ) ) : '' )
+            . ( $prev ? $link( $prev, 'is-prev', self::icon( 'prev', 14 ) . esc_html__( 'Previous', '@@text_domain' ) ) : '' )
+            . ( $next ? $link( $next, 'is-next', esc_html__( 'Next', '@@text_domain' ) . self::icon( 'next', 14 ) ) : '' )
             . '</nav>';
     }
 
     /**
-     * The product's collections as a two-column index.
+     * The product's collections as cards: title, summary, article count and the articles.
      *
      * @param WP_Post $product Product.
      * @return string
@@ -612,8 +617,13 @@ class DocsPress_Help_Center_View {
 
         $html = '';
         foreach ( $groups as $group ) {
+            $count = count( wp_list_filter( $group['items'], array( 'kind' => 'link' ), 'NOT' ) );
+            $about = $group['collection'] && has_excerpt( $group['collection'] ) ? '<p>' . esc_html( get_the_excerpt( $group['collection'] ) ) . '</p>' : '';
+
             $html .= '<section>'
                 . self::group_heading( $group )
+                . $about
+                . ( $count ? '<span class="docspress-meta">' . esc_html( self::articles_count( $count ) ) . '</span>' : '' )
                 . '<ul>' . self::item_links( $group['items'] ) . '</ul>'
                 . '</section>';
         }
@@ -859,13 +869,7 @@ class DocsPress_Help_Center_View {
 
             $items = '';
             foreach ( $group['products'] as $id ) {
-                $collections = array_filter( wp_list_pluck( DocsPress_Help_Center::get_nav( $id ), 'title' ) );
-                $count       = DocsPress_Help_Center::count_articles( $id );
-                $meta        = sprintf(
-                    /* translators: %s: number of articles. */
-                    _n( '%s article', '%s articles', $count, '@@text_domain' ),
-                    number_format_i18n( $count )
-                ) . ( $collections ? ' · ' . implode( ', ', $collections ) : '' );
+                $meta = self::articles_count( DocsPress_Help_Center::count_articles( $id ) );
 
                 $items .= '<li class="docspress-products-item docspress-products-item-' . esc_attr( sanitize_html_class( get_post_field( 'post_name', $id ), (string) $id ) ) . '">'
                     . '<a href="' . esc_url( get_permalink( $id ) ) . '">'
@@ -882,6 +886,20 @@ class DocsPress_Help_Center_View {
         }
 
         return $list ? $list : '<p class="docspress-empty">' . esc_html__( 'No documentation yet.', '@@text_domain' ) . '</p>';
+    }
+
+    /**
+     * "5 articles".
+     *
+     * @param int $count Number of articles.
+     * @return string
+     */
+    private static function articles_count( $count ) {
+        return sprintf(
+            /* translators: %s: number of articles. */
+            _n( '%s article', '%s articles', $count, '@@text_domain' ),
+            number_format_i18n( $count )
+        );
     }
 
     /**
