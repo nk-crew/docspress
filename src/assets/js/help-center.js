@@ -649,6 +649,7 @@ const search = {
   sel: -1,
   timer: 0,
   request: null,
+  enter: false,
 };
 
 const format = (text, value) => text.replace('%s', value);
@@ -721,6 +722,44 @@ function selectOption(index) {
   current.scrollIntoView({ block: 'nearest' });
 }
 
+function isSearchOpen() {
+  return !!search.el && !search.el.hidden;
+}
+
+function closeSearch(restoreFocus = true) {
+  if (!isSearchOpen()) {
+    return;
+  }
+  clearTimeout(search.timer);
+  search.timer = 0;
+  search.enter = false;
+  search.request?.abort();
+  search.request = null;
+  search.el.hidden = true;
+  document.body.classList.remove('docspress-search-open');
+  if (restoreFocus && search.opener && search.opener.isConnected) {
+    search.opener.focus();
+  }
+  search.opener = null;
+}
+
+function goTo(link) {
+  const { href } = link;
+  closeSearch(false);
+  if (stripHash(href) === stripHash(window.location.href)) {
+    window.location.hash = new URL(href).hash;
+    return;
+  }
+  if (
+    document.querySelector(`${ROOT}[data-docspress-ajax]`) &&
+    link.origin === window.location.origin
+  ) {
+    load(href);
+    return;
+  }
+  window.location.href = href;
+}
+
 function drawResults(data, query) {
   const terms = query.toLowerCase().split(/\s+/).filter(Boolean);
   const groups = (data && data.groups) || [];
@@ -789,9 +828,18 @@ function drawResults(data, query) {
   }
   search.el.classList.toggle('is-empty', !search.options.length && !search.status.firstChild);
   selectOption(0);
+  // Enter pressed before these results arrived opens the first of them, not a stale one.
+  if (search.enter) {
+    search.enter = false;
+    if (search.options[0]) {
+      goTo(search.options[0]);
+    }
+  }
 }
 
 function runSearch() {
+  clearTimeout(search.timer);
+  search.timer = 0;
   const query = search.input.value.trim();
   search.request?.abort();
   search.request = null;
@@ -825,25 +873,6 @@ function runSearch() {
     });
 }
 
-function isSearchOpen() {
-  return !!search.el && !search.el.hidden;
-}
-
-function closeSearch(restoreFocus = true) {
-  if (!isSearchOpen()) {
-    return;
-  }
-  clearTimeout(search.timer);
-  search.request?.abort();
-  search.request = null;
-  search.el.hidden = true;
-  document.body.classList.remove('docspress-search-open');
-  if (restoreFocus && search.opener && search.opener.isConnected) {
-    search.opener.focus();
-  }
-  search.opener = null;
-}
-
 function openSearch(opener) {
   if (!search.el) {
     buildSearch();
@@ -867,23 +896,6 @@ function openSearch(opener) {
   runSearch();
 }
 
-function goTo(link) {
-  const { href } = link;
-  closeSearch(false);
-  if (stripHash(href) === stripHash(window.location.href)) {
-    window.location.hash = new URL(href).hash;
-    return;
-  }
-  if (
-    document.querySelector(`${ROOT}[data-docspress-ajax]`) &&
-    link.origin === window.location.origin
-  ) {
-    load(href);
-    return;
-  }
-  window.location.href = href;
-}
-
 function onSearchKey(e) {
   if (e.target === search.input) {
     if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
@@ -893,7 +905,12 @@ function onSearchKey(e) {
     }
     if (e.key === 'Enter' && !e.isComposing) {
       e.preventDefault();
-      if (search.options[search.sel]) {
+      if (search.timer || search.request) {
+        search.enter = true;
+        if (search.timer) {
+          runSearch();
+        }
+      } else if (search.options[search.sel]) {
         goTo(search.options[search.sel]);
       }
       return;
