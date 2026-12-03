@@ -56,6 +56,7 @@ export default function Detail({ id, entry, team, onClose, onUpdate, onNote, onC
       if (
         event.key === 'Escape' &&
         !event.defaultPrevented &&
+        !(event.target.tagName === 'TEXTAREA' && event.target.value.trim()) &&
         !document.querySelector('.components-modal__screen-overlay')
       ) {
         event.preventDefault();

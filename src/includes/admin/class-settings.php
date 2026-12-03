@@ -321,14 +321,11 @@ class DocsPress_Settings {
 
                 $('input[name="docspress_single[show_feedback_suggestion]"]:checkbox, input[name="docspress_single[show_feedback_buttons]"]:checkbox').on( 'change', function() {
                     const isCheckedFeedback = $('input[name="docspress_single[show_feedback_buttons]"]').is(':checked' );
-                    const isCheckedSuggestion = $('input[name="docspress_single[show_feedback_suggestion]"]').is(':checked' );
 
                     $('tr.show_feedback_suggestion')[ isCheckedFeedback ? 'show' : 'hide' ]();
 
-                    $('tr.show_feedback_suggestion_email')[ isCheckedFeedback && isCheckedSuggestion ? 'show' : 'hide' ]();
-
-                    // Feedback can arrive without the 2.x form, so its email setting stays reachable.
-                    $('tr.feedback_email')[ isCheckedFeedback ? 'show' : 'hide' ]();
+                    // Feedback can arrive without the 2.x form, so its email settings stay reachable.
+                    $('tr.show_feedback_suggestion_email, tr.feedback_email')[ isCheckedFeedback ? 'show' : 'hide' ]();
 
                 }).trigger('change');
 

@@ -71,6 +71,25 @@ function syncMenuCount(count) {
   badge.firstChild.textContent = count.toLocaleString();
 }
 
+function emptyHint() {
+  if (!config.buttonsOn) {
+    return __(
+      'Readers do not see “Was this page helpful?” right now. Turn on “Display Feedback Buttons” in Docs → Settings → Single Document.',
+      '@@text_domain'
+    );
+  }
+  if (!config.suggestionsOn) {
+    return __(
+      'Readers can only vote right now. Turn on “Display Suggestion Form After Like” in Docs → Settings → Single Document so they can write what to improve.',
+      '@@text_domain'
+    );
+  }
+  return __(
+    'Readers answer “Was this page helpful?” at the end of every article. What they write shows up here.',
+    '@@text_domain'
+  );
+}
+
 const filterValue = (view, field) => {
   const filter = (view.filters || []).find((f) => f.field === field);
   return filter && filter.value !== undefined && filter.value !== '' ? filter.value : null;
@@ -122,7 +141,9 @@ export default function App() {
         if (request === listRequest.current) {
           // A change can empty the last page; step back to a page that still has entries.
           if (!data.items.length && query.page > 1) {
-            setView((current) => ({ ...current, page: current.page - 1 }));
+            setView((current) =>
+              current.page === query.page ? { ...current, page: current.page - 1 } : current
+            );
           }
           setList(data);
           setLoadError('');
@@ -150,6 +171,9 @@ export default function App() {
   useEffect(() => {
     loadList();
   }, [loadList]);
+
+  const loadListRef = useRef(loadList);
+  loadListRef.current = loadList;
 
   useEffect(() => {
     writeLocation(status, openId);
@@ -205,7 +229,7 @@ export default function App() {
             : __('Assignee changed.', '@@text_domain'),
           { type: 'snackbar' }
         );
-        return loadList();
+        return loadListRef.current();
       })
       .catch((error) => {
         createErrorNotice(errorMessage(error), { type: 'snackbar' });
@@ -434,17 +458,7 @@ export default function App() {
             <div className="docspress-feedback-empty is-start">
               <Icon icon={inbox} size={48} />
               <h3>{__('No feedback yet', '@@text_domain')}</h3>
-              <p>
-                {config.suggestionsOn
-                  ? __(
-                      'Readers answer “Was this page helpful?” at the end of every article. What they write shows up here.',
-                      '@@text_domain'
-                    )
-                  : __(
-                      'Readers can only vote right now. Turn on “Display Suggestion Form After Like” in Docs → Settings → Single Document so they can write what to improve.',
-                      '@@text_domain'
-                    )}
-              </p>
+              <p>{emptyHint()}</p>
             </div>
           )}
         </div>

@@ -48,10 +48,10 @@ class DocsPress_Suggestion {
 
         if ( $email ) {
             $from     = $name ? $name . ' <' . $email . '>' : $email;
-            $reply_to = $name ? '"' . esc_attr( $name ) . '" <' . $email . '>' : $email;
+            $reply_to = $name ? '"' . addcslashes( $name, '"\\' ) . '" <' . $email . '>' : $email;
         } else {
             $from     = $name ? $name : __( 'Anonymous', '@@text_domain' );
-            $reply_to = '"' . esc_attr( $from ) . '" <' . $wp_email . '>';
+            $reply_to = '"' . addcslashes( $from, '"\\' ) . '" <' . $wp_email . '>';
         }
 
         $initial_from = $name ? $name : ( $email ? $email : $from );

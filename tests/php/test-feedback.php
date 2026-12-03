@@ -362,7 +362,10 @@ docspress_test(
         list( , $entry ) = docspress_feedback_rest( 'POST', "/{$f1['id']}/notes", array( 'text' => 'Asked the reader for a screenshot.', 'request_id' => 'note-request-0001' ), $editor );
         docspress_feedback_rest( 'POST', "/{$f1['id']}/notes", array( 'text' => 'Asked the reader for a screenshot.', 'request_id' => 'note-request-0001' ), $editor );
         list( , $entry ) = docspress_feedback_rest( 'GET', "/{$f1['id']}", array(), $editor );
+        list( , $entry ) = docspress_feedback_rest( 'GET', "/{$f1['id']}", array(), $editor );
         $notes = wp_list_filter( $entry['history'], array( 'type' => 'note' ) );
+        $unassigned = wp_list_filter( $entry['history'], array( 'type' => 'assignee' ) );
+        docspress_same( '', end( $unassigned )['value'], 'removing the assignee reads as a removal' );
         docspress_same( 1, count( $notes ), 'a repeated note request adds one note' );
         docspress_same( 'Asked the reader for a screenshot.', array_values( $notes )[0]['value'], 'note text' );
 
@@ -384,6 +387,12 @@ docspress_test(
         list( , $entry ) = docspress_feedback_rest( 'POST', "/{$result['id']}/notes", array( 'text' => 'check if x < y and <b>' ), docspress_user( 'editor' ) );
         docspress_same( 'check if x < y and <b>', $entry['history'][0]['value'], 'note as typed' );
         docspress_same( $text, $entry['comment'], 'inbox returns the text as typed' );
+
+        $exporters = apply_filters( 'wp_privacy_personal_data_exporters', array() );
+        DocsPress_Feedback::submit( array( 'article' => $article, 'comment' => "Use <Button>\x07 here.", 'email' => 'literal@example.test' ) );
+        $export = call_user_func( $exporters['docspress-feedback']['callback'], 'literal@example.test', 1 );
+        $values = wp_list_pluck( $export['data'][0]['data'], 'value', 'name' );
+        docspress_same( 'Use &lt;Button&gt; here.', $values['Comment'], 'the export report shows the text, without control characters' );
     }
 );
 
@@ -416,11 +425,12 @@ docspress_test(
 );
 
 docspress_test(
-    'the eraser reports entries it could not delete and does not loop on them',
+    'the eraser reports entries it could not delete and does not loop on a full page of them',
     function () {
-        docspress_feedback_client( '203.0.113.18' );
         $article = docspress_feedback_article( 'Kept Article' );
-        DocsPress_Feedback::submit( array( 'article' => $article, 'comment' => 'Kept.', 'email' => 'kept@example.test' ) );
+        for ( $i = 0; $i < DocsPress_Feedback_Privacy::PER_PAGE; $i++ ) {
+            wp_insert_post( array( 'post_type' => 'docspress_feedback', 'post_status' => 'private', 'post_parent' => $article, 'post_content' => "Kept $i.", 'meta_input' => array( '_docspress_feedback_email' => 'kept@example.test' ) ) );
+        }
         $block = function () {
             return false;
         };
@@ -431,6 +441,6 @@ docspress_test(
 
         docspress_same( false, $erased['items_removed'], 'nothing removed' );
         docspress_same( true, $erased['items_retained'], 'retained reported' );
-        docspress_same( true, $erased['done'], 'done, so the tool stops asking' );
+        docspress_same( true, $erased['done'], 'a full page that deletes nothing is done, so the tool stops asking' );
     }
 );

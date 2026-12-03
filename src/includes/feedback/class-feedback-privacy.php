@@ -32,7 +32,7 @@ class DocsPress_Feedback_Privacy {
             __( 'DocsPress', '@@text_domain' ),
             wp_kses_post(
                 wpautop(
-                    __( 'When you answer “Was this page helpful?” on a documentation article and write a suggestion, we store the suggestion with the article it is about. We store your name and email address only when you type them into the form. We do not store your IP address. Our team reads suggestions to improve the documentation. Suggestions are kept until we delete them or you ask us to; you can request an export or erasure of the suggestions sent with your email address.', '@@text_domain' )
+                    __( 'When you answer “Was this page helpful?” on a documentation article and write a suggestion, we store the suggestion with the article it is about. We store your name and email address only when you type them into the form, and we do not store your IP address with the suggestion. When email notifications are on, the suggestion, with the name and email you typed, is also emailed to our team. Our team reads suggestions to improve the documentation. Suggestions are kept until we delete them or you ask us to; you can request an export or erasure of the suggestions sent with your email address.', '@@text_domain' )
                 )
             )
         );
@@ -136,7 +136,8 @@ class DocsPress_Feedback_Privacy {
                 ),
                 array(
                     'name'  => __( 'Comment', '@@text_domain' ),
-                    'value' => $entry->post_content,
+                    // WordPress renders export values as HTML, so the text is escaped to show as typed.
+                    'value' => esc_html( $entry->post_content ),
                 ),
                 array(
                     'name'  => __( 'Name', '@@text_domain' ),

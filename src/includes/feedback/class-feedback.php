@@ -161,8 +161,12 @@ class DocsPress_Feedback {
 
         // Visitors lack unfiltered_html, so kses would strip what the reader typed; the text is stored as typed and escaped on output.
         $keep_text = function ( $data ) use ( $comment ) {
+            global $wpdb;
+
             if ( self::POST_TYPE === $data['post_type'] ) {
-                $data['post_content'] = wp_slash( $comment );
+                // A utf8mb3 column refuses 4-byte characters, so they go in as entities, as WordPress does for posts.
+                $charset              = $wpdb->get_col_charset( $wpdb->posts, 'post_content' );
+                $data['post_content'] = wp_slash( 'utf8' === $charset || 'utf8mb3' === $charset ? wp_encode_emoji( $comment ) : $comment );
             }
             return $data;
         };
@@ -230,7 +234,8 @@ class DocsPress_Feedback {
     }
 
     /**
-     * Text as the person typed it: valid UTF-8, Unix line ends, trimmed, at most 5000 characters.
+     * Text as the person typed it: valid UTF-8 without control characters, Unix line ends, trimmed,
+     * at most 5000 characters.
      * Every place that shows it escapes it.
      *
      * @param mixed $text Text.
@@ -239,6 +244,7 @@ class DocsPress_Feedback {
     public static function plain_text( $text ) {
         $text = wp_check_invalid_utf8( (string) $text, true );
         $text = str_replace( array( "\r\n", "\r" ), "\n", $text );
+        $text = preg_replace( '/[\x00-\x08\x0B\x0C\x0E-\x1F\x7F]/', '', $text );
 
         return trim( mb_substr( trim( $text ), 0, 5000 ) );
     }

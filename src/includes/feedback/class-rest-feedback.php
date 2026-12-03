@@ -456,9 +456,9 @@ class DocsPress_REST_Feedback {
                 $who   = ! empty( $event['user'] ) ? get_userdata( (int) $event['user'] ) : false;
                 $value = isset( $event['value'] ) ? $event['value'] : '';
 
-                if ( 'assignee' === $event['type'] && $value ) {
-                    $person = get_userdata( (int) $value );
-                    $value  = $person ? $person->display_name : __( 'a deleted user', '@@text_domain' );
+                if ( 'assignee' === $event['type'] ) {
+                    $person = $value ? get_userdata( (int) $value ) : false;
+                    $value  = $person ? $person->display_name : ( $value ? __( 'a deleted user', '@@text_domain' ) : '' );
                 }
 
                 $data['history'][] = array(
