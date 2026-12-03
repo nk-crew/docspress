@@ -1,0 +1,9 @@
+#!/usr/bin/env bash
+# Runs the PHP tests inside a throwaway WordPress 6.9 in WordPress Playground, with the plugin sources mounted.
+set -euo pipefail
+ROOT="$(cd "$(dirname "$0")/../.." && pwd)"
+exec npx -y @wp-playground/cli@3.1.65 php --wp=6.9 --php=8.3 --verbosity=quiet \
+  --mount="$ROOT/src:/wordpress/wp-content/plugins/docspress" \
+  --mount="$ROOT/tests/php:/docspress-tests" \
+  --blueprint="$ROOT/tests/php/blueprint.json" \
+  -- /docspress-tests/run.php

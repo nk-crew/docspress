@@ -1,4 +1,5 @@
 const md5 = require('md5');
+const DependencyExtractionWebpackPlugin = require('@wordpress/dependency-extraction-webpack-plugin');
 
 module.exports = {
   module: {
@@ -67,8 +68,5 @@ module.exports = {
   resolve: {
     extensions: ['.js', '.json'],
   },
-  externals: {
-    react: 'React',
-    'react-dom': 'ReactDOM',
-  },
+  plugins: [new DependencyExtractionWebpackPlugin()],
 };
