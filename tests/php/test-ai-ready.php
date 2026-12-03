@@ -259,6 +259,16 @@ docspress_test( 'An expired draft writer returns the draft already saved by its 
         return $sql;
     };
     add_filter( 'query', $before_insert );
+    $observe_query = static function ( $sql ) use ( $wpdb ) {
+        if ( 'SELECT 1' === $sql ) {
+            docspress_doc( 'Post from a query listener' );
+        }
+        if ( str_starts_with( $sql, "INSERT INTO `{$wpdb->posts}`" ) ) {
+            return $sql . ' /* fixture query listener */';
+        }
+        return $sql;
+    };
+    add_filter( 'query', $observe_query, 20 );
 
     try {
         $first = $create->execute( $input );
@@ -270,6 +280,7 @@ docspress_test( 'An expired draft writer returns the draft already saved by its 
         docspress_same( $input['content'], $drafts[0]->post_content ?? null, 'the draft content is saved verbatim' );
     } finally {
         remove_filter( 'query', $before_insert );
+        remove_filter( 'query', $observe_query, 20 );
         delete_option( $lock );
         wp_set_current_user( 0 );
     }
