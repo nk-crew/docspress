@@ -456,7 +456,7 @@ class DocsPress_Template_Loader {
 
         $search_files = apply_filters_deprecated( 'docspress_template_loader_files', array( array(), $default_file ), '3.0.0', '', 'Use DocsPress block templates for documentation layouts.' );
 
-        if ( is_page_template() ) {
+        if ( 'single.php' === $default_file && is_page_template() ) {
             $search_files[] = get_page_template_slug();
         }
 
