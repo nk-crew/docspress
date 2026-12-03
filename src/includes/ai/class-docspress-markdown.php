@@ -200,19 +200,36 @@ class DocsPress_Markdown {
     public static function accepts_markdown( $accept ) {
         $quality = array();
         foreach ( explode( ',', strtolower( $accept ) ) as $range ) {
-            $parts = array_map( 'trim', explode( ';', $range ) );
-            $mime  = array_shift( $parts );
-            $q     = 1.0;
+            $parts   = array_map( 'trim', explode( ';', $range ) );
+            $mime    = array_shift( $parts );
+            $charset = '';
+            $q       = 1.0;
             foreach ( $parts as $parameter ) {
                 if ( preg_match( '/^q\s*=\s*(.*)$/', $parameter, $match ) ) {
                     $q = preg_match( '/^(?:0(?:\.\d{0,3})?|1(?:\.0{0,3})?)$/D', $match[1] ) ? (float) $match[1] : 0.0;
+                    break;
+                }
+                if ( preg_match( '/^charset\s*=\s*"?([a-z0-9._-]+)"?$/D', $parameter, $match ) ) {
+                    $charset = $match[1];
+                } elseif ( '' !== $parameter ) {
+                    continue 2;
                 }
             }
-            $quality[ $mime ] = max( $q, $quality[ $mime ] ?? 0 );
+            $quality[ $mime ][ $charset ] = max( $q, $quality[ $mime ][ $charset ] ?? 0 );
         }
 
-        $html_quality = $quality['text/html'] ?? $quality['text/*'] ?? $quality['*/*'] ?? 0;
-        return ! empty( $quality['text/markdown'] ) && $quality['text/markdown'] >= $html_quality;
+        $markdown_quality = $quality['text/markdown']['utf-8'] ?? $quality['text/markdown'][''] ?? 0;
+        $html_charset     = strtolower( get_bloginfo( 'charset' ) );
+        $html_quality     = 0;
+        foreach ( array( 'text/html', 'text/*', '*/*' ) as $mime ) {
+            $matched = $quality[ $mime ][ $html_charset ] ?? $quality[ $mime ][''] ?? null;
+            if ( null !== $matched ) {
+                $html_quality = $matched;
+                break;
+            }
+        }
+
+        return $markdown_quality > 0 && $markdown_quality >= $html_quality;
     }
 
     /**

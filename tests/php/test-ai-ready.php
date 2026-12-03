@@ -25,6 +25,8 @@ docspress_test( 'Markdown preserves blocks and resolves relative links', functio
     docspress_assert( ! DocsPress_Markdown::accepts_markdown( 'text/markdown;q=0.8, text/html' ), 'higher-priority HTML wins' );
     docspress_assert( ! DocsPress_Markdown::accepts_markdown( 'text/markdown;q=0.1, */*;q=1' ), 'the wildcard sets the priority for HTML' );
     docspress_assert( DocsPress_Markdown::accepts_markdown( 'text/markdown;q=0.8, text/html;q=0.1, */*;q=1' ), 'explicit HTML overrides the wildcard' );
+    docspress_assert( DocsPress_Markdown::accepts_markdown( 'text/markdown;q=0.8, text/*;charset=iso-8859-1, */*;q=0.1' ), 'a range with a different charset does not match HTML' );
+    docspress_assert( ! DocsPress_Markdown::accepts_markdown( 'text/markdown, text/markdown;charset="utf-8";q=0' ), 'an exact charset match overrides the generic Markdown range' );
 } );
 
 docspress_test( 'References save through REST and stay out of public and subscriber responses', function () {
