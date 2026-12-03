@@ -1,5 +1,5 @@
 import { __, sprintf } from '@wordpress/i18n';
-import { useEffect } from '@wordpress/element';
+import { useEffect, useRef } from '@wordpress/element';
 import {
   Button,
   DropdownMenu,
@@ -86,7 +86,13 @@ export default function Sidebar({
   dragging,
   onDropOnCollection,
 }) {
-  const product = typeof view === 'number' ? tree.products.find((p) => p.id === view) : null;
+  const open = typeof view === 'number' ? tree.products.find((p) => p.id === view) : null;
+  // The product panel keeps its content while it slides out after Back.
+  const last = useRef(open);
+  if (open) {
+    last.current = open;
+  }
+  const product = open || last.current;
   const groups = [{ id: 0, name: '' }, ...tree.groups];
 
   const dropProps = (target) =>
