@@ -159,19 +159,15 @@ class DocsPress_Abilities {
      * @return bool
      */
     private static function can_read( $post ) {
-        if ( DocsPress_Markdown::is_public( $post ) ) {
-            return true;
-        }
-
-        if ( 'docs' !== $post->post_type || ! in_array( $post->post_status, array( 'publish', 'private', 'draft', 'pending', 'future' ), true ) ) {
+        if ( 'docs' !== $post->post_type ) {
             return false;
         }
 
-        if ( 'private' === $post->post_status && '' === $post->post_password ) {
-            return current_user_can( 'read_post', $post->ID );
+        if ( in_array( $post->post_status, array( 'publish', 'private' ), true ) ) {
+            return DocsPress_Search::can_read( $post );
         }
 
-        return current_user_can( 'edit_post', $post->ID );
+        return in_array( $post->post_status, array( 'draft', 'pending', 'future' ), true ) && current_user_can( 'edit_post', $post->ID );
     }
 
     /**

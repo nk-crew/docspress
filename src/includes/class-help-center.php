@@ -612,6 +612,8 @@ class DocsPress_Help_Center {
             )
         );
 
+        update_meta_cache( 'post', $items );
+
         $ids = array();
         foreach ( $items as $item ) {
             $article = (int) get_post_meta( $item, DocsPress_Collection_Items::ARTICLE_META, true );

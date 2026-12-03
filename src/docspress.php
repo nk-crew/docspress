@@ -210,9 +210,11 @@ class DocsPress {
         include_once docspress()->plugin_path . 'includes/class-block-template-controller.php';
         include_once docspress()->plugin_path . 'includes/class-template-loader.php';
         include_once docspress()->plugin_path . 'includes/class-walker-docs.php';
+        include_once docspress()->plugin_path . 'includes/class-lock.php';
         include_once docspress()->plugin_path . 'includes/class-collection-items.php';
         include_once docspress()->plugin_path . 'includes/class-help-center.php';
         include_once docspress()->plugin_path . 'includes/class-help-center-view.php';
+        include_once docspress()->plugin_path . 'includes/class-search.php';
         include_once docspress()->plugin_path . 'includes/ai/class-docspress-markdown.php';
         include_once docspress()->plugin_path . 'includes/ai/class-docspress-product-references.php';
         include_once docspress()->plugin_path . 'includes/ai/class-docspress-abilities.php';
@@ -221,6 +223,9 @@ class DocsPress {
         DocsPress_Abilities::init();
         include_once docspress()->plugin_path . 'includes/rest/class-rest-manager.php';
         include_once docspress()->plugin_path . 'includes/class-suggestion.php';
+        include_once docspress()->plugin_path . 'includes/feedback/class-feedback.php';
+        include_once docspress()->plugin_path . 'includes/feedback/class-feedback-privacy.php';
+        include_once docspress()->plugin_path . 'includes/feedback/class-rest-feedback.php';
         include_once docspress()->plugin_path . 'includes/class-themes-support.php';
         include_once docspress()->plugin_path . 'gutenberg/index.php';
 
@@ -254,6 +259,8 @@ class DocsPress {
      * @return array
      */
     public function script_vars() {
+        $search = docspress()->get_option( 'sidebar_show_search', 'docspress_single', true );
+
         return array(
             'ajaxurl'       => admin_url( 'admin-ajax.php' ),
             'search_url'    => rest_url( 'docspress/v1/search' ),
@@ -264,6 +271,27 @@ class DocsPress {
             'markdown'      => __( 'Page as Markdown', '@@text_domain' ),
             'markdownError' => __( 'Could not load the Markdown version. Try again.', '@@text_domain' ),
             'close'         => __( 'Close', '@@text_domain' ),
+            'search'        => array(
+                'mode'     => 'docsearch' === $search ? 'docsearch' : ( $search ? 'dialog' : '' ),
+                'icon'     => DocsPress_Help_Center_View::icon( 'search', 18 ),
+                'close'    => DocsPress_Help_Center_View::icon( 'close', 18 ),
+                'label'    => __( 'Search the docs', '@@text_domain' ),
+                'dismiss'  => __( 'Close search', '@@text_domain' ),
+                'results'  => __( 'Results', '@@text_domain' ),
+                /* translators: %s: product name. */
+                'in'       => __( 'In %s', '@@text_domain' ),
+                /* translators: %s: search words. */
+                'none'     => __( 'No articles match “%s”.', '@@text_domain' ),
+                /* translators: %s: product name. */
+                'browse'   => __( 'Try fewer or different words, or browse %s:', '@@text_domain' ),
+                'anywhere' => __( 'Try fewer or different words, or browse the docs:', '@@text_domain' ),
+                /* translators: %s: search words. */
+                'fallback' => __( 'Show all results for “%s”', '@@text_domain' ),
+                'page'     => home_url( '/' ),
+                'move'     => __( 'to move', '@@text_domain' ),
+                'open'     => __( 'to open', '@@text_domain' ),
+                'esc'      => __( 'to close', '@@text_domain' ),
+            ),
         );
     }
 

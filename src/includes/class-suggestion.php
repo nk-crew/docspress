@@ -42,47 +42,23 @@ class DocsPress_Suggestion {
      */
     public static function process_mail( $data ) {
         // phpcs:ignore
-        $wp_email           = 'wordpress@' . preg_replace( '#^www\.#', '', strtolower( $_SERVER['SERVER_NAME'] ) );
-        $add_reply_to_email = true;
-        $initial_from       = $wp_email;
+        $wp_email = 'wordpress@' . preg_replace( '#^www\.#', '', strtolower( $_SERVER['SERVER_NAME'] ) );
+        $name     = isset( $data['name'] ) ? (string) $data['name'] : '';
+        $email    = isset( $data['email'] ) ? (string) $data['email'] : '';
 
-        if ( isset( $data['from'] ) && ! empty( $data['from'] ) ) {
-            $from         = $data['from'];
-            $initial_from = $from;
-
-            if ( filter_var( $from, FILTER_VALIDATE_EMAIL ) ) {
-                $from               = filter_var( $from, FILTER_VALIDATE_EMAIL );
-                $add_reply_to_email = false;
-            }
-        } elseif ( is_user_logged_in() ) {
-            $from = '';
-
-            $user = wp_get_current_user();
-
-            if ( $user->display_name ) {
-                $from = $user->display_name;
-            }
-
-            if ( $user->user_email ) {
-                if ( $from ) {
-                    $from = '"' . esc_attr( $from ) . '" <' . $user->user_email . '>';
-                } else {
-                    $from = $user->user_email;
-                }
-
-                $add_reply_to_email = false;
-            }
+        if ( $email ) {
+            $from     = $name ? $name . ' <' . $email . '>' : $email;
+            $reply_to = $name ? '"' . addcslashes( $name, '"\\' ) . '" <' . $email . '>' : $email;
         } else {
-            $from = esc_html__( 'Anonymous', '@@text_domain' );
+            $from     = $name ? $name : __( 'Anonymous', '@@text_domain' );
+            $reply_to = '"' . addcslashes( $from, '"\\' ) . '" <' . $wp_email . '>';
         }
 
-        $reply_to = $from;
-        if ( $add_reply_to_email ) {
-            $reply_to = '"' . esc_attr( $reply_to ) . '" <' . $wp_email . '>';
-        }
+        $initial_from = $name ? $name : ( $email ? $email : $from );
 
-        $data['from']       = $from;
-        $data['ip_address'] = self::get_ip_address();
+        $data['from'] = $from;
+        // Theme copies of the 2.x email template still print this key.
+        $data['ip_address'] = '';
         $data['blogname']   = wp_specialchars_decode( get_option( 'blogname' ), ENT_QUOTES );
 
         $admin_email = docspress()->get_option( 'show_feedback_suggestion_email', 'docspress_single', '' ) ? docspress()->get_option( 'show_feedback_suggestion_email', 'docspress_single', '' ) : get_option( 'admin_email' );
@@ -124,35 +100,6 @@ class DocsPress_Suggestion {
         );
 
         return ob_get_clean();
-    }
-
-    /**
-     * Get a clients IP address
-     *
-     * @return string
-     */
-    public static function get_ip_address() {
-        $ipaddress = '';
-
-        // phpcs:disable
-        if ( isset( $_SERVER['HTTP_CLIENT_IP'] ) ) {
-            $ipaddress = $_SERVER['HTTP_CLIENT_IP'];
-        } elseif ( isset( $_SERVER['HTTP_X_FORWARDED_FOR'] ) ) {
-            $ipaddress = $_SERVER['HTTP_X_FORWARDED_FOR'];
-        } elseif ( isset( $_SERVER['HTTP_X_FORWARDED'] ) ) {
-            $ipaddress = $_SERVER['HTTP_X_FORWARDED'];
-        } elseif ( isset( $_SERVER['HTTP_FORWARDED_FOR'] ) ) {
-            $ipaddress = $_SERVER['HTTP_FORWARDED_FOR'];
-        } elseif ( isset( $_SERVER['HTTP_FORWARDED'] ) ) {
-            $ipaddress = $_SERVER['HTTP_FORWARDED'];
-        } elseif ( isset( $_SERVER['REMOTE_ADDR'] ) ) {
-            $ipaddress = $_SERVER['REMOTE_ADDR'];
-        } else {
-            $ipaddress = 'UNKNOWN';
-        }
-        // phpcs:enable
-
-        return $ipaddress;
     }
 
     /**

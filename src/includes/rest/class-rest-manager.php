@@ -217,7 +217,7 @@ class DocsPress_REST_Manager {
         return function ( $request ) use ( $callback ) {
             global $wpdb;
 
-            $token = $this->lock();
+            $token = DocsPress_Lock::acquire( self::LOCK_OPTION );
 
             if ( ! $token ) {
                 return $this->error( 'docspress_conflict', __( 'Someone else is changing these docs right now. Try again in a moment.', '@@text_domain' ), 409 );
@@ -234,57 +234,9 @@ class DocsPress_REST_Manager {
                 return call_user_func( $callback, $request );
             } finally {
                 remove_action( 'clean_post_cache', $renew );
-                $this->unlock( '% ' . $token );
+                DocsPress_Lock::release( self::LOCK_OPTION, '% ' . $token );
             }
         };
-    }
-
-    /**
-     * Take the manager write lock, waiting up to 3 seconds for another write to finish.
-     *
-     * The lock is an options row, as WP_Upgrader::create_lock() does, because named locks
-     * (GET_LOCK) are MySQL-only and re-enter within one connection. Its value is the time it was
-     * last renewed and the holder's token.
-     *
-     * @return string|false Holder token, or false when another write still holds the lock.
-     */
-    private function lock() {
-        global $wpdb;
-
-        $token    = bin2hex( random_bytes( 6 ) );
-        $deadline = microtime( true ) + 3;
-
-        do {
-            // phpcs:ignore WordPress.DB.DirectDatabaseQuery
-            if ( $wpdb->query( $wpdb->prepare( "INSERT IGNORE INTO {$wpdb->options} ( option_name, option_value, autoload ) VALUES ( %s, %s, 'off' )", self::LOCK_OPTION, time() . ' ' . $token ) ) ) {
-                return $token;
-            }
-
-            // phpcs:ignore WordPress.DB.DirectDatabaseQuery
-            $held = $wpdb->get_var( $wpdb->prepare( "SELECT option_value FROM {$wpdb->options} WHERE option_name = %s", self::LOCK_OPTION ) );
-
-            // A lock not renewed for longer than PHP's default time limit belongs to a request that died holding it.
-            if ( $held && (int) $held < time() - 30 ) {
-                $this->unlock( $held );
-                continue;
-            }
-
-            usleep( 50000 );
-        } while ( microtime( true ) < $deadline );
-
-        return false;
-    }
-
-    /**
-     * Delete the manager write lock if its value matches.
-     *
-     * @param string $value LIKE pattern of the value to delete.
-     */
-    private function unlock( $value ) {
-        global $wpdb;
-
-        // phpcs:ignore WordPress.DB.DirectDatabaseQuery
-        $wpdb->query( $wpdb->prepare( "DELETE FROM {$wpdb->options} WHERE option_name = %s AND option_value LIKE %s", self::LOCK_OPTION, $value ) );
     }
 
     /**

@@ -58,19 +58,35 @@ class DocsPress_Template_Loader {
                         'minimum' => 0,
                         'default' => 0,
                     ),
+                    'product'  => array(
+                        'type'    => 'integer',
+                        'minimum' => 0,
+                        'default' => 0,
+                    ),
+                    'format'   => array(
+                        'type'    => 'string',
+                        'enum'    => array( 'html', 'json' ),
+                        'default' => 'html',
+                    ),
                 ),
             )
         );
     }
 
     /**
-     * Render the results list for live search.
+     * Live search: results grouped by product as JSON, or the 2.x results list as HTML.
      *
      * @param WP_REST_Request $request Search request.
-     * @return string Search results HTML.
+     * @return string|WP_REST_Response Search results.
      */
     public static function render_live_search( $request ) {
-        $query = new WP_Query( self::get_search_args( $request['s'], $request['child_of'] ) );
+        if ( 'json' === $request['format'] ) {
+            return DocsPress_Search::rest_response( $request );
+        }
+
+        $query             = new WP_Query( self::get_search_args( $request['s'], $request['child_of'] ) );
+        $query->posts      = array_values( array_filter( $query->posts, array( 'DocsPress_Search', 'can_read' ) ) );
+        $query->post_count = count( $query->posts );
 
         return DocsPress_Help_Center::with_product_links(
             $request['child_of'],
@@ -92,25 +108,20 @@ class DocsPress_Template_Loader {
      * @return array Search query arguments.
      */
     private static function get_search_args( $search, $root_id ) {
-        $args = array(
-            'post_type' => 'docs',
-            's'         => wp_slash( $search ),
-            'orderby'   => array(
-                'menu_order' => 'ASC',
-                'date'       => 'DESC',
+        $args = array_merge(
+            array(
+                'post_type' => 'docs',
+                's'         => wp_slash( $search ),
+                'orderby'   => array(
+                    'menu_order' => 'ASC',
+                    'date'       => 'DESC',
+                ),
             ),
+            DocsPress_Search::password_args()
         );
 
         if ( $root_id ) {
-            $children = get_pages(
-                array(
-                    'child_of'  => $root_id,
-                    'post_type' => 'docs',
-                    'depth'     => -1,
-                )
-            );
-
-            $args['post__in'] = array_merge( array( $root_id ), wp_list_pluck( (array) $children, 'ID' ), DocsPress_Help_Center::placed_ids( $root_id ) );
+            $args['post__in'] = DocsPress_Search::product_ids( $root_id );
         }
 
         return $args;

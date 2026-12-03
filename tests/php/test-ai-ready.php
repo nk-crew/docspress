@@ -144,6 +144,26 @@ docspress_test( 'Abilities respect doc permissions, exact references and draft r
     }
 } );
 
+docspress_test( 'Private password-protected articles require both read and edit access', function () {
+    $post = docspress_doc( 'Restricted spindle', 0, 0, 'private' );
+    wp_update_post( array( 'ID' => $post, 'post_password' => 'fixture-only' ) );
+    $editor = docspress_user( 'editor' );
+    $user = new WP_User( $editor );
+    $user->add_cap( 'read_private_docs', false );
+    wp_set_current_user( $editor );
+
+    try {
+        docspress_assert( current_user_can( 'edit_post', $post ), 'fixture user can edit the protected article' );
+        docspress_assert( ! current_user_can( 'read_post', $post ), 'fixture user cannot read private articles' );
+        $result = wp_get_ability( 'docspress/search-docs' )->execute( array( 'query' => 'spindle' ) );
+        docspress_same( array(), $result['articles'], 'search ability hides the private article' );
+        docspress_assert( is_wp_error( wp_get_ability( 'docspress/read-doc' )->execute( array( 'id' => $post ) ) ), 'read ability hides the private article' );
+    } finally {
+        $user->remove_cap( 'read_private_docs' );
+        wp_set_current_user( 0 );
+    }
+} );
+
 docspress_test( 'A stale draft retry cannot replace a lease another request just took', function () {
     wp_set_current_user( docspress_user( 'editor' ) );
     $create = wp_get_ability( 'docspress/create-draft' );
