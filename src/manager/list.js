@@ -109,6 +109,7 @@ export default function DocsList({
   rows,
   actions,
   hrefFor,
+  opensItself = () => false,
   onOpen,
   canDrag,
   dropFor,
@@ -182,9 +183,10 @@ export default function DocsList({
     wrapper.current
       .querySelectorAll(MARKS.map((m) => `.${m}`).join(','))
       .forEach((el) => el.classList.remove(...MARKS));
-  // onOpen returns true when it opened the row itself; otherwise the row's address opens.
   const open = (row) => {
-    if (!(onOpen && onOpen(row)) && hrefFor(row)) {
+    if (opensItself(row)) {
+      onOpen(row);
+    } else if (hrefFor(row)) {
       window.location.href = hrefFor(row);
     }
   };
@@ -309,7 +311,7 @@ export default function DocsList({
         getItemId={(row) => String(row.id)}
         selection={selection}
         onChangeSelection={onChangeSelection}
-        isItemClickable={(row) => !!hrefFor(row) || !!onOpen}
+        isItemClickable={(row) => opensItself(row) || !!hrefFor(row)}
         renderItemLink={({ item, ...props }) => (
           // DataViews passes the title as children.
           // eslint-disable-next-line jsx-a11y/anchor-has-content
@@ -318,7 +320,10 @@ export default function DocsList({
             href={hrefFor(item) || '#'}
             onClick={(event) => {
               const plain = !event.metaKey && !event.ctrlKey && !event.shiftKey && !event.altKey;
-              if ((plain && onOpen && onOpen(item)) || !hrefFor(item)) {
+              if (opensItself(item) && plain) {
+                event.preventDefault();
+                onOpen(item);
+              } else if (!hrefFor(item)) {
                 event.preventDefault();
               }
             }}

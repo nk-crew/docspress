@@ -218,13 +218,8 @@ export default function ProductView({
           rows={rows}
           actions={actions}
           hrefFor={hrefFor}
-          onOpen={(row) => {
-            if (row.kind === 'link' && row.caps.edit) {
-              onAction('edit-link', { row });
-              return true;
-            }
-            return false;
-          }}
+          opensItself={(row) => row.kind === 'link' && row.caps.edit}
+          onOpen={(row) => onAction('edit-link', { row })}
           canDrag={canDrag}
           dropFor={dropFor}
           onMove={onMove}

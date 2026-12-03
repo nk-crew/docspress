@@ -49,10 +49,8 @@ export default function ProductsView({
         rows={rows}
         actions={actions}
         hrefFor={() => ''}
-        onOpen={(row) => {
-          onOpen(row.id);
-          return true;
-        }}
+        opensItself={() => true}
+        onOpen={(row) => onOpen(row.id)}
         canDrag={(row) => !!row.caps.edit}
         dropFor={(moving, target, after) =>
           moving.kind === 'product'
