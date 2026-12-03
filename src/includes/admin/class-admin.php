@@ -83,16 +83,23 @@ class DocsPress_Admin {
             'docspress-manager',
             'docspressManager',
             array(
-                'exportUrl'   => admin_url( 'admin-ajax.php?action=docspress_export_doc' ),
-                'exportNonce' => wp_create_nonce( 'docspress-admin-nonce' ),
-                'trashDays'   => EMPTY_TRASH_DAYS,
+                'dashboardUrl'  => admin_url(),
+                'siteName'      => get_bloginfo( 'name' ),
+                'siteIconUrl'   => get_site_icon_url( 64 ),
+                'feedbackUrl'   => DocsPress_Feedback::can_manage() ? admin_url( 'admin.php?page=docspress-feedback' ) : '',
+                'settingsUrl'   => current_user_can( 'manage_options' ) ? admin_url( 'admin.php?page=docspress-settings' ) : '',
+                'categoriesUrl' => current_user_can( get_taxonomy( 'docs_category' )->cap->manage_terms ) ? admin_url( 'edit-tags.php?taxonomy=docs_category&post_type=docs' ) : '',
+                'classicUrl'    => admin_url( 'edit.php?post_type=docs' ),
+                'exportUrl'     => admin_url( 'admin-ajax.php?action=docspress_export_doc' ),
+                'exportNonce'   => wp_create_nonce( 'docspress-admin-nonce' ),
+                'trashDays'     => EMPTY_TRASH_DAYS,
             )
         );
 
         wp_enqueue_style( 'docspress-dataviews', docspress()->plugin_url . 'assets/vendor/dataviews/build-style/style.css', array( 'wp-components' ), '10.1.6' );
         wp_style_add_data( 'docspress-dataviews', 'rtl', 'replace' );
 
-        wp_enqueue_style( 'docspress-manager', docspress()->plugin_url . 'assets/admin/css/manager.min.css', array( 'wp-components', 'docspress-dataviews' ), '@@plugin_version' );
+        wp_enqueue_style( 'docspress-manager', docspress()->plugin_url . 'assets/admin/css/manager.min.css', array( 'wp-editor', 'docspress-dataviews' ), '@@plugin_version' );
         wp_style_add_data( 'docspress-manager', 'rtl', 'replace' );
         wp_style_add_data( 'docspress-manager', 'suffix', '.min' );
     }
@@ -226,7 +233,7 @@ class DocsPress_Admin {
     public function admin_menu() {
         $capability = get_post_type_object( 'docs' )->cap->edit_posts;
 
-        add_menu_page(
+        $manager_hook = add_menu_page(
             __( 'Docs', '@@text_domain' ),
             __( 'Docs', '@@text_domain' ),
             $capability,
@@ -235,6 +242,7 @@ class DocsPress_Admin {
             'dashicons-media-document',
             $this->get_menu_position()
         );
+        add_action( 'load-' . $manager_hook, array( $this, 'enable_manager_fullscreen' ) );
         add_submenu_page(
             '@@text_domain',
             __( 'All docs', '@@text_domain' ),
@@ -261,6 +269,22 @@ class DocsPress_Admin {
             get_taxonomy( 'docs_category' )->cap->manage_terms,
             'edit-tags.php?taxonomy=docs_category&post_type=docs'
         );
+    }
+
+    /**
+     * Set up the manager before WordPress renders the admin header.
+     */
+    public function enable_manager_fullscreen() {
+        get_current_screen()->is_block_editor( true );
+        add_filter(
+            'admin_body_class',
+            static function ( $classes ) {
+                return $classes . ' is-fullscreen-mode';
+            }
+        );
+
+        // WordPress 7.1 keeps the toolbar in fullscreen mode, and is_admin_bar_showing() forces it on in wp-admin.
+        remove_action( 'in_admin_header', 'wp_admin_bar_render', 0 );
     }
 
     /**
@@ -307,6 +331,11 @@ class DocsPress_Admin {
      */
     public function page_index() {
         echo '<div id="docspress-manager" class="docspress-manager"></div>';
+        printf(
+            '<p class="hide-if-js"><a href="%s">%s</a></p>',
+            esc_url( admin_url( 'edit.php?post_type=docs' ) ),
+            esc_html__( 'Open the classic docs list', '@@text_domain' )
+        );
     }
 
     /**

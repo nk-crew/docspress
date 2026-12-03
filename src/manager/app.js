@@ -4,6 +4,8 @@ import { useDispatch, useSelect } from '@wordpress/data';
 import { store as noticesStore } from '@wordpress/notices';
 import { Button, Modal, SnackbarList, Spinner, TextControl } from '@wordpress/components';
 
+// eslint-disable-next-line import/no-extraneous-dependencies -- WordPress provides wp-compose.
+import { useViewportMatch } from '@wordpress/compose';
 import { Icon, plus, postList } from '@wordpress/icons';
 
 import { rowActions } from './actions';
@@ -17,6 +19,7 @@ import {
   LinkDialog,
   MoveDialog,
 } from './dialogs';
+import Layout from './layout';
 import ProductView from './product-view';
 import ProductsView from './products-view';
 import SharedView from './shared-view';
@@ -85,13 +88,15 @@ export default function App() {
   const initial = useRef(readLocation()).current;
   const [tree, setTree] = useState(null);
   const [loadError, setLoadError] = useState('');
-  const [place, setPlace] = useState({ view: initial.view, collection: initial.collection });
+  const [viewError, setViewError] = useState(null);
+  const [place, setPlace] = useState(initial);
   const [focus, setFocus] = useState(initial.focus);
   const [productData, setProductData] = useState(null);
   const [sharedList, setSharedList] = useState(null);
   const [dialog, setDialog] = useState(null);
   const [dragging, setDragging] = useState(null);
-  const { view, collection } = place;
+  const { view, collection, canvas } = place;
+  const isMobile = useViewportMatch('medium', '<');
   const viewRef = useRef(view);
   viewRef.current = view;
   const lastUndo = useRef(null);
@@ -121,7 +126,7 @@ export default function App() {
     () =>
       Promise.all([api.tree().then(setTree), loadView(viewRef.current)]).catch((error) => {
         if (error && error.code === 'docspress_not_found') {
-          setPlace({ view: null, collection: null });
+          setPlace({ view: null, collection: null, canvas: false });
           return;
         }
         createErrorNotice(errorMessage(error), { type: 'snackbar' });
@@ -129,13 +134,14 @@ export default function App() {
     [loadView, createErrorNotice]
   );
 
-  // First load.
-  useEffect(() => {
+  const loadTree = useCallback(() => {
+    setLoadError('');
     api
       .tree()
       .then(setTree)
       .catch((error) => setLoadError(errorMessage(error)));
   }, []);
+  useEffect(loadTree, [loadTree]);
 
   // Keep the place valid when products and collections come and go.
   useEffect(() => {
@@ -144,11 +150,11 @@ export default function App() {
     }
     const product = tree.products.find((p) => p.id === view);
     if (!product) {
-      setPlace({ view: null, collection: null });
+      setPlace({ view: null, collection: null, canvas: false });
     } else if (collection && !product.collections.some((c) => c.id === collection)) {
-      setPlace({ view, collection: null });
+      setPlace({ view, collection: null, canvas });
     }
-  }, [tree, view, collection]);
+  }, [tree, view, collection, canvas]);
 
   // The address follows the place, so Back, reload and the editor's back button return here.
   useEffect(() => {
@@ -160,19 +166,21 @@ export default function App() {
       const next = readLocation();
       setDialog(null);
       setFocus(null);
-      setPlace({ view: next.view, collection: next.collection });
+      setPlace(next);
     };
     window.addEventListener('popstate', onPop);
     return () => window.removeEventListener('popstate', onPop);
   }, []);
 
-  // Load what the view shows.
-  useEffect(() => {
-    if (view === null) {
-      return;
-    }
-    loadView(view).catch((error) => createErrorNotice(errorMessage(error), { type: 'snackbar' }));
-  }, [view, loadView, createErrorNotice]);
+  const loadCurrentView = useCallback(() => {
+    setViewError(null);
+    loadView(view).catch((error) => {
+      if (viewRef.current === view) {
+        setViewError({ view, message: errorMessage(error) });
+      }
+    });
+  }, [view, loadView]);
+  useEffect(loadCurrentView, [loadCurrentView]);
 
   // Ctrl+Z or Cmd+Z undoes the last move or trash, as the Undo button in its notice does.
   useEffect(() => {
@@ -206,17 +214,25 @@ export default function App() {
   const clearFocus = useCallback(() => setFocus(null), []);
 
   // A new panel is a new history entry, as in Appearance → Editor.
-  const select = (next) => {
+  const select = ({ view: nextView, collection: nextCollection, canvas: openList }) => {
     setFocus(null);
-    if (next.view !== view) {
+    if (nextView !== view) {
       setProductData(null);
       setSharedList(null);
     }
-    if (next.view !== view || next.collection !== collection) {
+    const nextCanvas = !!(nextCollection || nextView === 'shared' || (isMobile && openList));
+    if (nextView !== view || nextCollection !== collection || nextCanvas !== canvas) {
+      const next = { view: nextView, collection: nextCollection, canvas: nextCanvas };
       writeLocation(next, true);
       setPlace(next);
     }
   };
+
+  const goBack = () =>
+    select({
+      view: isMobile && canvas && view !== 'shared' ? view : null,
+      collection: null,
+    });
 
   const fail = (error) => {
     createErrorNotice(errorMessage(error), { type: 'snackbar' });
@@ -537,36 +553,30 @@ export default function App() {
       })
     : [];
 
-  if (loadError) {
-    return (
-      <div className="docspress-manager-layout">
-        <div className="docspress-manager-frame">
-          <div className="docspress-manager-empty">
-            <h3>{__('The docs could not be loaded', '@@text_domain')}</h3>
-            <p>{loadError}</p>
-          </div>
-        </div>
-      </div>
-    );
-  }
+  const loading = (
+    <div className="docspress-manager-loading">
+      <Spinner />
+    </div>
+  );
+  const loadMessage = loadError || (viewError?.view === view ? viewError.message : '');
+  const fallback = loadMessage ? (
+    <div className="docspress-manager-empty" role="status">
+      <h3>{__('The docs could not be loaded', '@@text_domain')}</h3>
+      <p>{loadMessage}</p>
+      <Button variant="secondary" onClick={loadError ? loadTree : loadCurrentView}>
+        {__('Try again', '@@text_domain')}
+      </Button>
+    </div>
+  ) : (
+    loading
+  );
 
-  if (!tree) {
-    return (
-      <div className="docspress-manager-layout">
-        <div className="docspress-manager-frame">
-          <div className="docspress-manager-loading">
-            <Spinner />
-          </div>
-        </div>
-      </div>
-    );
-  }
-
-  const current = typeof view === 'number' ? tree.products.find((p) => p.id === view) : null;
-  const empty = !tree.products.length && !tree.shared;
+  const current = typeof view === 'number' ? tree?.products.find((p) => p.id === view) : null;
   let content = null;
 
-  if (empty) {
+  if (!tree || loadMessage) {
+    content = fallback;
+  } else if (!tree.products.length && !tree.shared && view !== 'shared') {
     content = (
       <div className="docspress-manager-empty is-start">
         <Icon icon={postList} size={48} />
@@ -593,14 +603,12 @@ export default function App() {
         list={sharedList}
         onAction={onAction}
         onSelectPlace={(productId, itemId) => {
-          select({ view: productId, collection: null });
+          select({ view: productId, collection: null, canvas: true });
           setFocus(itemId);
         }}
       />
     ) : (
-      <div className="docspress-manager-loading">
-        <Spinner />
-      </div>
+      loading
     );
   } else if (current) {
     content = (
@@ -637,27 +645,38 @@ export default function App() {
   }
 
   return (
-    <div className="docspress-manager-layout">
-      <div className="docspress-manager-sidebar">
-        <Sidebar
-          tree={tree}
-          view={view}
-          collection={collection}
-          onSelect={select}
-          onAdd={({ kind, product }) => setDialog({ kind: 'create', type: kind, product })}
-          productActions={productActions}
-          dragging={dragging}
-          onDropOnCollection={(target) =>
-            dragging &&
-            moveRows([dragging], {
-              parent: target.id,
-              anchor: { position: 'end' },
-              where: placeOf(target.id),
-            })
-          }
-        />
-      </div>
-      <div className="docspress-manager-frame">{content}</div>
+    <>
+      <Layout
+        place={place}
+        isMobile={isMobile}
+        dialog={dialog}
+        onBack={goBack}
+        fallback={!tree && fallback}
+        sidebar={
+          <Sidebar
+            tree={tree}
+            view={loadError ? null : view}
+            collection={collection}
+            isMobile={isMobile}
+            hidden={isMobile && canvas}
+            onSelect={select}
+            onBack={goBack}
+            onAdd={({ kind, product }) => setDialog({ kind: 'create', type: kind, product })}
+            productActions={productActions}
+            dragging={dragging}
+            onDropOnCollection={(target) =>
+              dragging &&
+              moveRows([dragging], {
+                parent: target.id,
+                anchor: { position: 'end' },
+                where: placeOf(target.id),
+              })
+            }
+          />
+        }
+      >
+        {content}
+      </Layout>
 
       {dialog && dialog.kind === 'create' ? (
         <CreateDialog
@@ -769,6 +788,6 @@ export default function App() {
         notices={snackbars}
         onRemove={removeNotice}
       />
-    </div>
+    </>
   );
 }
