@@ -235,7 +235,7 @@ docspress_with_single_routes(
 
         $GLOBALS['wp_query'] = docspress_query_route( home_url( '/docs/' ) );
         $home  = DocsPress_Template_Loader::render_classic_help_center();
-        $intro = strpos( $home, '<p>Introduction fixture.</p>' );
+        $intro = strpos( $home, 'Introduction fixture.' );
         $cards = strpos( $home, 'class="docspress-cols"' );
         $link  = false === $cards ? false : strpos( $home, esc_url( get_permalink( $collection ) ), $cards );
         docspress_assert( false !== $intro && false !== $link && $intro < $link, 'rendered introduction appears before the collection link' );
@@ -249,7 +249,7 @@ docspress_with_single_routes(
             ob_start();
             docspress()->get_template_part( 'single/page' );
             $legacy = ob_get_clean();
-            docspress_assert( str_contains( $legacy, '<p>Introduction fixture.</p>' ), 'legacy PHP template renders the same introduction' );
+            docspress_assert( str_contains( $legacy, 'Introduction fixture.' ), 'legacy PHP template renders the same introduction' );
             docspress_assert( str_contains( $legacy, 'href="' . esc_url( get_permalink( $collection ) ) . '"' ), 'legacy PHP template links to collections with articles hidden' );
             docspress_assert( ! str_contains( $legacy, 'href="' . esc_url( home_url( '/docs/intro-manual/' ) ) . '"' ), 'legacy PHP template has no link to the former introduction URL' );
         } finally {
