@@ -234,7 +234,7 @@ export default function App() {
       setProductData(null);
       setSharedList(null);
     }
-    const nextCanvas = !!(nextCollection || nextView === 'shared' || (isMobile && openList));
+    const nextCanvas = !!(nextCollection || nextView === 'shared' || openList);
     if (nextView !== view || nextCollection !== collection || nextCanvas !== canvas) {
       const next = { view: nextView, collection: nextCollection, canvas: nextCanvas };
       writeLocation(next, true);

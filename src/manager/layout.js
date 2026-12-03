@@ -98,7 +98,7 @@ export default function Layout({ place, isMobile, dialog, sidebar, fallback, onB
             ref={dashboard}
             className="docspress-manager-site-hub__dashboard"
             href={config.dashboardUrl}
-            label={__('Go to the Dashboard')}
+            label={__('Go to the Dashboard', '@@text_domain')}
             showTooltip
           >
             {config.siteIconUrl && !iconFailed ? (
