@@ -206,14 +206,18 @@ export default function App() {
     setOpenId(item.id);
   };
 
-  const closeDetail = () => {
-    setOpenId(null);
+  const closeDetail = () => setOpenId(null);
+
+  // On narrow screens the list is hidden while details are open, so focus returns once it shows again.
+  useEffect(() => {
     const back = opener.current;
-    opener.current = null;
-    if (back && back.isConnected) {
-      back.focus();
+    if (!openId && back) {
+      opener.current = null;
+      if (back.isConnected) {
+        back.focus();
+      }
     }
-  };
+  }, [openId]);
 
   const onUpdate = (change) => {
     const id = openId;
