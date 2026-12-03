@@ -1,0 +1,315 @@
+<?php
+/**
+ * Help center: navigation model, shared article context and block rendering.
+ *
+ * @package docspress
+ */
+
+// phpcs:disable
+
+/**
+ * Point the main query at a doc (or the docs home) as a front-end request would, then render block markup.
+ */
+function docspress_hc_render( $markup, $post_id = 0, $product = '', $user_id = 0 ) {
+    wp_set_current_user( $user_id );
+    unset( $_GET['docs_product'] );
+    if ( $product ) {
+        $_GET['docs_product'] = $product;
+    }
+
+    $query = $post_id ? new WP_Query( array( 'post_type' => 'docs', 'p' => $post_id, 'post_status' => array( 'publish', 'private' ) ) ) : new WP_Query( array( 'post_type' => 'docs' ) );
+    if ( ! $post_id ) {
+        $query->is_post_type_archive = true;
+        $query->is_archive           = true;
+    }
+    $GLOBALS['wp_query']     = $query;
+    $GLOBALS['wp_the_query'] = $query;
+    $GLOBALS['post']         = $post_id ? get_post( $post_id ) : null;
+    DocsPress_Help_Center::forget();
+
+    $html = do_blocks( $markup );
+
+    unset( $_GET['docs_product'] );
+    wp_set_current_user( 0 );
+
+    return $html;
+}
+
+function docspress_hc_item( $kind, $collection, $order, $meta ) {
+    $id = wp_insert_post( array( 'post_type' => 'docspress_item', 'post_status' => 'publish', 'post_title' => '', 'post_parent' => $collection, 'menu_order' => $order ) );
+    update_post_meta( $id, 'docspress_item_kind', $kind );
+    foreach ( $meta as $key => $value ) {
+        update_post_meta( $id, $key, $value );
+    }
+    return $id;
+}
+
+/**
+ * Text between the first match of a start marker and the next end marker.
+ */
+function docspress_hc_slice( $html, $start, $end ) {
+    $from = strpos( $html, $start );
+    if ( false === $from ) {
+        return '';
+    }
+    $to = strpos( $html, $end, $from );
+    return substr( $html, $from, false === $to ? null : $to - $from );
+}
+
+$hc = array();
+$hc['p1']      = docspress_doc( 'HC Alpha', 0, 100 );
+$hc['c1']      = docspress_doc( 'HC Start', $hc['p1'], 1 );
+$hc['a1']      = docspress_doc( 'HC Install', $hc['c1'], 1 );
+$hc['a2']      = docspress_doc( 'HC Configure', $hc['c1'], 2 );
+$hc['deep']    = docspress_doc( 'HC Deep child', $hc['a2'], 1 );
+$hc['draft']   = docspress_doc( 'HC Draft', $hc['c1'], 3, 'draft' );
+$hc['private'] = docspress_doc( 'HC Private', $hc['c1'], 4, 'private' );
+$hc['c2']      = docspress_doc( 'HC Help', $hc['p1'], 2 );
+$hc['lic']     = docspress_doc( 'HC Licenses', $hc['c2'], 1 );
+$hc['empty']   = docspress_doc( 'HC Empty collection', $hc['p1'], 3 );
+$hc['p2']      = docspress_doc( 'HC Beta', 0, 101 );
+$hc['c3']      = docspress_doc( 'HC Basics', $hc['p2'], 1 );
+$hc['b1']      = docspress_doc( 'HC First block', $hc['c3'], 1 );
+$hc['hidden']  = docspress_doc( 'HC Unreleased shared', 0, 102, 'draft' );
+update_post_meta( $hc['lic'], 'docspress_shared', '1' );
+update_post_meta( $hc['hidden'], 'docspress_shared', '1' );
+wp_update_post( array( 'ID' => $hc['a1'], 'post_content' => '<h2>Requirements</h2><p>Text.</p><h3>Server</h3><p>More.</p><h2>Requirements</h2><h2 id="kept">Own id</h2>' ) );
+wp_update_post( array( 'ID' => $hc['p1'], 'post_excerpt' => 'Alpha tagline.' ) );
+docspress_hc_item( 'link', $hc['c2'], 2, array( 'docspress_url' => 'https://example.com/changelog' ) );
+wp_update_post( array( 'ID' => docspress_hc_item( 'link', $hc['c2'], 3, array( 'docspress_url' => '/docs/' ) ), 'post_title' => 'HC Site link' ) );
+$changelog = get_posts( array( 'post_type' => 'docspress_item', 'post_parent' => $hc['c2'], 'meta_key' => 'docspress_url', 'meta_value' => 'https://example.com/changelog', 'fields' => 'ids' ) );
+wp_update_post( array( 'ID' => $changelog[0], 'post_title' => 'HC Changelog' ) );
+docspress_hc_item( 'shared', $hc['c3'], 2, array( 'docspress_article' => $hc['lic'] ) );
+docspress_hc_item( 'shared', $hc['c3'], 3, array( 'docspress_article' => $hc['hidden'] ) );
+docspress_hc_item( 'shared', $hc['c3'], 4, array( 'docspress_article' => $hc['a2'] ) );
+
+docspress_test(
+    'the sidebar lists two levels, nested 2.x articles flat, links, and never drafts or private articles for readers',
+    function () use ( $hc ) {
+        DocsPress_Help_Center::forget();
+        $nav = DocsPress_Help_Center::get_nav( $hc['p1'] );
+        docspress_same( array( 'HC Start', 'HC Help' ), wp_list_pluck( $nav, 'title' ), 'collections in order, the empty one left out' );
+        docspress_same( array( 'HC Install', 'HC Configure', 'HC Deep child' ), wp_list_pluck( $nav[0]['items'], 'title' ), 'articles in tree order, nested one flat' );
+        docspress_same( array( 'HC Licenses', 'HC Changelog', 'HC Site link' ), wp_list_pluck( $nav[1]['items'], 'title' ), 'links keep their place' );
+        docspress_same( array( false, true, false ), wp_list_pluck( $nav[1]['items'], 'external' ), 'only the off-site link is external' );
+
+        wp_set_current_user( 1 );
+        DocsPress_Help_Center::forget();
+        $nav = DocsPress_Help_Center::get_nav( $hc['p1'] );
+        docspress_assert( in_array( 'Private: HC Private', wp_list_pluck( $nav[0]['items'], 'title' ), true ), 'an administrator sees the private article' );
+        docspress_assert( ! in_array( 'HC Draft', wp_list_pluck( $nav[0]['items'], 'title' ), true ), 'drafts never show in the sidebar' );
+        wp_set_current_user( 0 );
+        DocsPress_Help_Center::forget();
+    }
+);
+
+docspress_test(
+    'a shared article placed in another product shows only when it is published, and links back with that product',
+    function () use ( $hc ) {
+        DocsPress_Help_Center::forget();
+        $items = DocsPress_Help_Center::get_nav( $hc['p2'] )[0]['items'];
+        docspress_same( array( 'HC First block', 'HC Licenses' ), wp_list_pluck( $items, 'title' ), 'draft shared article and an article that is not shared stay out' );
+        docspress_same( add_query_arg( 'docs_product', 'hc-beta', get_permalink( $hc['lic'] ) ), $items[1]['url'], 'placement link carries the product' );
+    }
+);
+
+docspress_test(
+    'a shared article opened from a product shows that product, also on a direct link; a wrong product falls back to its own',
+    function () use ( $hc ) {
+        $html = docspress_hc_render( '<!-- wp:docspress/help-center /-->', $hc['lic'], 'hc-beta' );
+        $nav  = docspress_hc_slice( $html, '<nav class="docspress-nav"', '</nav>' );
+        docspress_assert( false !== strpos( $nav, '<h2>HC Basics</h2>' ), 'Beta sidebar shown' );
+        docspress_assert( false === strpos( $nav, 'HC Start' ), 'Alpha sidebar not shown' );
+        docspress_assert( false !== strpos( $nav, 'aria-current="page">HC Licenses<' ), 'shared article marked in the Beta sidebar' );
+        $crumbs = docspress_hc_slice( $html, '<nav class="docspress-breadcrumbs"', '</nav>' );
+        docspress_assert( false !== strpos( $crumbs, '>HC Beta</span></a>' ) && false !== strpos( $crumbs, '>HC Basics</span></a>' ), 'breadcrumbs follow Beta: ' . wp_strip_all_tags( $crumbs ) );
+        docspress_assert( false !== strpos( $html, '<input type="hidden" name="child_of" value="' . $hc['p2'] . '">' ), 'search is scoped to Beta' );
+
+        foreach ( array( 'no-such-product', 'hc-alpha', '<script>' ) as $slug ) {
+            $html = docspress_hc_render( '<!-- wp:docspress/help-center /-->', $hc['lic'], $slug );
+            docspress_assert( false !== strpos( docspress_hc_slice( $html, '<nav class="docspress-nav"', '</nav>' ), '<h2>HC Help</h2>' ), "own product sidebar for docs_product=$slug" );
+        }
+
+        $html = docspress_hc_render( '<!-- wp:docspress/help-center /-->', $hc['a2'], 'hc-beta' );
+        docspress_assert( false !== strpos( $html, '<h2>HC Start</h2>' ), 'an article that is not shared ignores the product argument' );
+    }
+);
+
+docspress_test(
+    'the article page has heading ids, a table of contents, and previous and next in the product reading order',
+    function () use ( $hc ) {
+        $html = docspress_hc_render( '<!-- wp:docspress/help-center /-->', $hc['a1'] );
+        docspress_assert( false !== strpos( $html, '<h2 id="requirements">Requirements</h2>' ), 'first heading id' );
+        docspress_assert( false !== strpos( $html, '<h2 id="requirements-1">Requirements</h2>' ), 'duplicate heading gets the 2.x anchor-js id' );
+        docspress_assert( false !== strpos( $html, '<h2 id="kept">Own id</h2>' ), 'an id set in the editor stays' );
+        $toc = docspress_hc_slice( $html, '<nav class="docspress-toc"', '</nav>' );
+        docspress_same( 4, substr_count( $toc, '<li>' ), 'four table of contents entries' );
+        docspress_assert( false !== strpos( $toc, 'href="#server" class="is-h3"' ), 'h3 entry' );
+        $pager = docspress_hc_slice( $html, '<nav class="docspress-pager"', '</nav>' );
+        docspress_assert( false === strpos( $pager, 'is-prev' ), 'first article has no previous link' );
+        docspress_assert( false !== strpos( $pager, get_permalink( $hc['a2'] ) ), 'next is the next article' );
+
+        $html  = docspress_hc_render( '<!-- wp:docspress/help-center /-->', $hc['deep'] );
+        $pager = docspress_hc_slice( $html, '<nav class="docspress-pager"', '</nav>' );
+        docspress_assert( false !== strpos( $pager, get_permalink( $hc['lic'] ) ), 'next crosses into the next collection' );
+        docspress_assert( false === strpos( $pager, 'example.com' ), 'links are not part of the reading order' );
+    }
+);
+
+docspress_test(
+    'layout settings switch the sidebar, table of contents, width and elements off without CSS',
+    function () use ( $hc ) {
+        $html = docspress_hc_render( '<!-- wp:docspress/help-center {"sidebar":false,"toc":false,"contentWidth":"wide","showBreadcrumbs":false,"showPrevNext":false,"showFeedback":false,"showCopyPage":false} /-->', $hc['a1'] );
+        docspress_assert( false !== strpos( $html, 'data-sidebar="off"' ) && false !== strpos( $html, 'data-cols="main"' ), 'sidebar off and one column' );
+        docspress_assert( false !== strpos( $html, 'data-width="wide"' ), 'wide text' );
+        foreach ( array( 'docspress-toc', 'docspress-otp', 'docspress-breadcrumbs', 'docspress-pager', 'docspress-feedback', 'docspress-copy' ) as $part ) {
+            docspress_assert( false === strpos( $html, 'class="' . $part ), "$part is off" );
+        }
+        docspress_assert( false !== strpos( $html, 'class="docspress-menubtn"' ), 'the menu button still reaches the navigation' );
+    }
+);
+
+docspress_test(
+    'a template saved with the 2.x single block survives and shows the new help center',
+    function () use ( $hc ) {
+        $template = wp_insert_post(
+            array(
+                'post_type'    => 'wp_template',
+                'post_status'  => 'publish',
+                'post_name'    => 'single-docs',
+                'post_title'   => 'Single DocsPress',
+                'post_content' => '<!-- wp:group {"layout":{"inherit":true,"type":"constrained"}} --><div class="wp-block-group"><!-- wp:docspress/single {"align":"wide"} /--></div><!-- /wp:group -->',
+                'tax_input'    => array( 'wp_theme' => array( get_stylesheet() ) ),
+            )
+        );
+        wp_set_post_terms( $template, array( get_stylesheet() ), 'wp_theme' );
+        $saved = get_block_template( get_stylesheet() . '//single-docs' );
+        docspress_assert( $saved && false !== strpos( $saved->content, 'wp:docspress/single' ), 'saved template still holds its block' );
+
+        $html = docspress_hc_render( $saved->content, $hc['a1'] );
+        docspress_assert( false !== strpos( $html, 'docspress-help-center' ) && false !== strpos( $html, '<h2>HC Start</h2>' ), 'the 2.x block renders the help center' );
+        docspress_assert( false === strpos( $html, 'docspress-single-sidebar' ), 'not the 2.x layout' );
+        wp_delete_post( $template, true );
+
+        $html = docspress_hc_render( '<!-- wp:docspress/archive /-->' );
+        docspress_assert( false !== strpos( $html, 'class="docspress-products' ) && false !== strpos( $html, '>HC Alpha<' ), 'the 2.x archive block renders the docs home' );
+        docspress_assert( false === strpos( $html, 'HC Unreleased shared' ), 'shared articles stored at the root are not products' );
+    }
+);
+
+docspress_test(
+    'classic themes get the block template help center, and the product home lists collections',
+    function () use ( $hc ) {
+        $html = docspress_hc_render( '', $hc['p1'] );
+        $html = DocsPress_Template_Loader::render_classic_help_center();
+        docspress_assert( false !== strpos( $html, 'data-view="product"' ), 'product home view' );
+        $cols = docspress_hc_slice( $html, '<div class="docspress-cols">', '</div>' );
+        docspress_assert( false !== strpos( $cols, '<h2>HC Start</h2>' ) && false !== strpos( $cols, '>HC Changelog<' ), 'collections index with links' );
+        docspress_assert( false !== strpos( $html, '<p class="docspress-lead">Alpha tagline.</p>' ), 'product summary' );
+    }
+);
+
+docspress_test(
+    'heading ids match the ids 2.x anchor links used, and never repeat',
+    function () {
+        $html = DocsPress_Help_Center::add_heading_ids( '<h2>Установка плагина</h2><h2>Intro</h2><h2 id="intro">Own</h2><h3 data-anchor-id="zzz">Alpha &amp; Beta</h3><h4>Don\'t forget: it.</h4><h2>Content</h2>' );
+        $wrapper = wp_is_block_theme() ? 'content' : 'content-1';
+        docspress_assert( false !== strpos( $html, '<h2 id="' . $wrapper . '">Content</h2>' ), 'an id a classic theme uses for its wrapper moves aside, as anchor-js did in 2.x: ' . $html );
+        docspress_assert( false !== strpos( $html, '<h2 id="установка-плагина">' ), 'Cyrillic heading keeps its letters: ' . $html );
+        docspress_assert( false !== strpos( $html, '<h2 id="intro-1">Intro</h2>' ) && false !== strpos( $html, '<h2 id="intro">Own</h2>' ), 'an id set in the editor wins and the generated one moves aside' );
+        docspress_assert( false !== strpos( $html, '<h3 id="alpha-beta" data-anchor-id="zzz">' ), 'data attributes are not ids' );
+        docspress_assert( false !== strpos( $html, '<h4 id="dont-forget-it">' ), 'h4 headings get ids as in 2.x' );
+    }
+);
+
+docspress_test(
+    'searching a product finds the shared articles it shows, linked inside that product',
+    function () use ( $hc ) {
+        DocsPress_Help_Center::forget();
+        $request = new WP_REST_Request( 'GET', '/docspress/v1/search' );
+        $request->set_query_params( array( 's' => 'HC Licenses', 'child_of' => $hc['p2'] ) );
+        $html = rest_do_request( $request )->get_data();
+        docspress_assert( false !== strpos( $html, esc_url( add_query_arg( 'docs_product', 'hc-beta', get_permalink( $hc['lic'] ) ) ) ), 'shared article found in Beta and linked with Beta: ' . $html );
+    }
+);
+
+docspress_test(
+    'an article page costs the same number of queries for 20 and 200 articles',
+    function () {
+        $counts = array();
+        foreach ( array( 20, 200 ) as $n ) {
+            $product    = docspress_doc( "HC Size $n", 0, 300 + $n );
+            $collection = docspress_doc( "HC Size $n collection", $product, 1 );
+            $first      = 0;
+            for ( $i = 0; $i < $n; $i++ ) {
+                $id    = docspress_doc( "HC Size $n article $i", $collection, $i );
+                $first = $first ? $first : $id;
+            }
+            wp_cache_flush();
+            global $wpdb;
+            $before = $wpdb->num_queries;
+            docspress_hc_render( '<!-- wp:docspress/help-center /-->', $first );
+            $counts[ $n ] = $wpdb->num_queries - $before;
+        }
+        docspress_assert( $counts[200] - $counts[20] <= 2, 'queries for 20 and 200 articles: ' . $counts[20] . ' and ' . $counts[200] );
+    }
+);
+
+docspress_test(
+    'a published article under a draft product shows neither the product nor its sidebar',
+    function () {
+        $product    = docspress_doc( 'HC Hidden product', 0, 400, 'draft' );
+        $collection = docspress_doc( 'HC Hidden collection', $product, 1 );
+        $article    = docspress_doc( 'HC Visible article', $collection, 1 );
+        $html       = docspress_hc_render( '<!-- wp:docspress/help-center /-->', $article );
+        docspress_assert( false !== strpos( $html, 'HC Visible article' ), 'the article renders' );
+        docspress_assert( false === strpos( $html, 'HC Hidden product' ) && false === strpos( $html, 'HC Hidden collection' ), 'no draft parent in breadcrumbs or sidebar' );
+    }
+);
+
+docspress_test(
+    'collection headings use the short sidebar title and link to collections with their own text',
+    function () use ( $hc ) {
+        update_post_meta( $hc['c1'], 'nav_title', 'HC Short start' );
+        wp_update_post( array( 'ID' => $hc['c1'], 'post_content' => 'Start here.' ) );
+        wp_update_post( array( 'ID' => $hc['c2'], 'post_content' => '' ) );
+        DocsPress_Help_Center::forget();
+        $nav = DocsPress_Help_Center::get_nav( $hc['p1'] );
+        docspress_same( 'HC Short start', $nav[0]['title'], 'short title' );
+        docspress_same( get_permalink( $hc['c1'] ), $nav[0]['url'], 'collection with text is linked' );
+        docspress_same( '', $nav[1]['url'], 'collection without text is a plain heading' );
+        delete_post_meta( $hc['c1'], 'nav_title' );
+        DocsPress_Help_Center::forget();
+    }
+);
+
+docspress_test(
+    'an article placed twice in one product is read once',
+    function () use ( $hc ) {
+        $extra = docspress_doc( 'HC More', $hc['p2'], 2 );
+        docspress_doc( 'HC After more', $extra, 2 );
+        $item = docspress_hc_item( 'shared', $extra, 1, array( 'docspress_article' => $hc['lic'] ) );
+        DocsPress_Help_Center::forget();
+        $order = wp_list_pluck( DocsPress_Help_Center::get_reading_order( $hc['p2'] ), 'title' );
+        docspress_same( array( 'HC First block', 'HC Licenses', 'HC After more' ), $order, 'reading order' );
+        wp_delete_post( $item, true );
+        DocsPress_Help_Center::forget();
+    }
+);
+
+docspress_test(
+    'a private parent below the collection stays out of the breadcrumbs, and a private collection keeps the product',
+    function () use ( $hc ) {
+        $secret = docspress_doc( 'HC Secret parent', $hc['c1'], 9, 'private' );
+        $child  = docspress_doc( 'HC Child of secret', $secret, 1 );
+        $html   = docspress_hc_render( '<!-- wp:docspress/help-center /-->', $child );
+        docspress_assert( false === strpos( $html, 'HC Secret parent' ), 'private parent hidden from an anonymous reader' );
+        docspress_assert( false !== strpos( $html, 'docspress-nav' ), 'product sidebar still shown' );
+
+        $hidden = docspress_doc( 'HC Private collection', $hc['p1'], 8, 'private' );
+        $inside = docspress_doc( 'HC Inside private', $hidden, 1 );
+        $html   = docspress_hc_render( '<!-- wp:docspress/help-center /-->', $inside );
+        docspress_assert( false === strpos( $html, 'HC Private collection' ), 'private collection hidden' );
+        docspress_assert( false !== strpos( $html, 'docspress-nav' ), 'the public product keeps its sidebar' );
+    }
+);
