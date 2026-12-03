@@ -239,6 +239,42 @@ docspress_test( 'A stale draft retry cannot replace a lease another request just
     }
 } );
 
+docspress_test( 'An expired draft writer returns the draft already saved by its retry', function () {
+    global $wpdb;
+
+    $author = docspress_user( 'editor' );
+    wp_set_current_user( $author );
+    $create = wp_get_ability( 'docspress/create-draft' );
+    $input = array( 'request_id' => 'resumed-writer-fixture', 'title' => 'Resumed draft writer', 'content' => "Draft content: 100% 'quoted', with (parentheses)." );
+    $hash = hash( 'sha256', $author . ':' . $input['request_id'] );
+    $lock = 'docspress_draft_' . $hash;
+    $guid = 'urn:docspress:draft:' . $hash . ':shared';
+    $retry = null;
+    $before_insert = static function ( $sql ) use ( $wpdb, $create, $input, $lock, $guid, &$retry ) {
+        if ( null === $retry && str_starts_with( $sql, "INSERT INTO `{$wpdb->posts}`" ) && str_contains( $sql, $guid ) ) {
+            $retry = false;
+            $wpdb->update( $wpdb->options, array( 'option_value' => ( time() - 360 ) . ' paused-writer' ), array( 'option_name' => $lock ) );
+            $retry = $create->execute( $input );
+        }
+        return $sql;
+    };
+    add_filter( 'query', $before_insert );
+
+    try {
+        $first = $create->execute( $input );
+        $drafts = get_posts( array( 'post_type' => 'docs', 'post_status' => 'draft', 'title' => $input['title'], 'author' => $author ) );
+        docspress_assert( is_array( $retry ), 'the retry saved a draft while the original writer was paused' );
+        docspress_same( 1, count( $drafts ), 'exactly one draft was saved' );
+        docspress_same( $retry['id'] ?? null, $first['id'] ?? null, 'the resumed writer returns the retry draft ID' );
+        docspress_same( array( $retry['id'] ?? null ), wp_list_pluck( $drafts, 'ID' ), 'the returned draft is the one stored' );
+        docspress_same( $input['content'], $drafts[0]->post_content ?? null, 'the draft content is saved verbatim' );
+    } finally {
+        remove_filter( 'query', $before_insert );
+        delete_option( $lock );
+        wp_set_current_user( 0 );
+    }
+} );
+
 docspress_test( 'A library draft retry repairs missing metadata without creating another article', function () {
     wp_set_current_user( docspress_user( 'editor' ) );
     $create = wp_get_ability( 'docspress/create-draft' );
