@@ -25,17 +25,19 @@ if ( ! $show || $articles_number < 1 ) {
     return;
 }
 
-$top_articles = new WP_Query(
-    array(
-        'post_type'      => 'docs',
-        'posts_per_page' => -1, // phpcs:ignore
-        'post_parent'    => get_the_ID(),
-        'orderby'        => array(
-            'menu_order' => 'ASC',
-            'date'       => 'DESC',
-        ),
-    )
+$docspress_articles_args = array(
+    'post_type'      => 'docs',
+    'posts_per_page' => -1,
+    'post_parent'    => get_the_ID(),
+    'orderby'        => array(
+        'menu_order' => 'ASC',
+        'date'       => 'DESC',
+    ),
 );
+if ( DocsPress_Single_Documentation::id() ) {
+    $docspress_articles_args = array_merge( $docspress_articles_args, DocsPress_Search::password_args() );
+}
+$top_articles = new WP_Query( $docspress_articles_args );
 $parent_link  = get_permalink();
 
 $count = 0;

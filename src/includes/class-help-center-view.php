@@ -828,6 +828,16 @@ class DocsPress_Help_Center_View {
     }
 
     /**
+     * The selected documentation's published introduction.
+     *
+     * @return string
+     */
+    public static function documentation_introduction() {
+        $single = DocsPress_Single_Documentation::id();
+        return $single && ! doing_filter( 'the_content' ) ? DocsPress_Help_Center::get_content( get_post( $single ) ) : '';
+    }
+
+    /**
      * The docs grouped by category, or the collections and articles if there is only one set of docs.
      *
      * @return string
@@ -835,7 +845,8 @@ class DocsPress_Help_Center_View {
     public static function documentation_index() {
         $single = DocsPress_Single_Documentation::id();
         if ( $single ) {
-            return self::collections_index( get_post( $single ) );
+            $intro = self::documentation_introduction();
+            return ( $intro ? '<div class="docspress-home-description">' . $intro . '</div>' : '' ) . self::collections_index( get_post( $single ) );
         }
 
         $docs = DocsPress_Help_Center::get_documentation_ids();
