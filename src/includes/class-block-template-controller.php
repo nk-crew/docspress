@@ -454,13 +454,12 @@ class DocsPress_Block_Template_Controller {
             ( DocsPress_Block_Template_Utils::theme_has_template( 'archive-docs' ) || $this->should_use_block_template( 'archive-docs', 'archive.php' ) )
         ) {
             if ( $is_docs_page ) {
-                add_filter(
-                    'page_template_hierarchy',
-                    static function ( $templates ) {
-                        array_unshift( $templates, 'archive-docs.php' );
-                        return $templates;
-                    }
-                );
+                $prepend_archive = static function ( $templates ) {
+                    array_unshift( $templates, 'archive-docs.php' );
+                    return $templates;
+                };
+                add_filter( 'page_template_hierarchy', $prepend_archive );
+                add_filter( 'frontpage_template_hierarchy', $prepend_archive );
             }
             add_filter( 'docspress_has_block_template', '__return_true', 10, 0 );
         }
