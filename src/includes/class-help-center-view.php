@@ -688,9 +688,10 @@ class DocsPress_Help_Center_View {
      * What sits inside the open doc: a collection's items, or a 2.x article's child articles.
      *
      * @param array $context Context.
+     * @param bool  $public_only Whether to limit article links to public Markdown.
      * @return string
      */
-    private static function children( $context ) {
+    public static function children( $context, $public_only = false ) {
         $post = $context['post'];
 
         if ( $context['product'] && $context['collection'] && $context['collection']->ID === $post->ID ) {
@@ -710,6 +711,13 @@ class DocsPress_Help_Center_View {
                     );
                 }
             }
+        }
+
+        if ( $public_only ) {
+            $items = array_filter(
+                $items,
+                static fn ( $item ) => 'link' === $item['kind'] || DocsPress_Markdown::is_public( get_post( $item['id'] ) )
+            );
         }
 
         return $items ? '<ul class="docspress-children">' . self::item_links( $items ) . '</ul>' : '';

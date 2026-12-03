@@ -11,14 +11,28 @@ docspress_test( 'Markdown preserves blocks and resolves relative links', functio
     $id = docspress_doc( 'Install the widget' );
     wp_update_post( array(
         'ID'           => $id,
+        'post_excerpt' => 'A published lead.',
         'post_content' => '<!-- wp:heading --><h2>Requirements</h2><!-- /wp:heading -->'
             . '<ul><li>Install PHP</li></ul><pre><code>printf(&quot;A &amp; B&quot;);</code></pre>'
             . '<p><a href="/support/">Support</a></p><p><a href="#requirements">Requirements</a></p>',
     ) );
 
-    $markdown = DocsPress_Markdown::render( get_post( $id ) );
-    foreach ( array( '# Install the widget', '## Requirements', '- Install PHP', 'printf("A & B");', '[Support](' . home_url( '/support/' ) . ')', '[Requirements](' . get_permalink( $id ) . '#requirements)' ) as $expected ) {
+    $child = docspress_doc( 'Public child chapter', $id );
+    docspress_doc( 'Unpublished child chapter', $id, 0, 'draft' );
+    docspress_doc( 'Private child chapter', $id, 0, 'private' );
+    $protected = docspress_doc( 'Password child chapter', $id );
+    wp_update_post( array( 'ID' => $protected, 'post_password' => 'fixture-only' ) );
+    wp_set_current_user( docspress_user( 'editor' ) );
+    try {
+        $markdown = DocsPress_Markdown::render( get_post( $id ) );
+    } finally {
+        wp_set_current_user( 0 );
+    }
+    foreach ( array( '# Install the widget', 'A published lead.', '[Public child chapter](' . get_permalink( $child ) . ')', '## Requirements', '- Install PHP', 'printf("A & B");', '[Support](' . home_url( '/support/' ) . ')', '[Requirements](' . get_permalink( $id ) . '#requirements)' ) as $expected ) {
         docspress_assert( str_contains( $markdown, $expected ), "Markdown should contain $expected. Got $markdown" );
+    }
+    foreach ( array( 'Unpublished child chapter', 'Private child chapter', 'Password child chapter' ) as $hidden ) {
+        docspress_assert( ! str_contains( $markdown, $hidden ), 'Markdown excludes restricted child links even for an editor' );
     }
     docspress_assert( DocsPress_Markdown::accepts_markdown( 'text/markdown, text/html;q=0.5' ), 'explicit Markdown is preferred' );
     docspress_assert( ! DocsPress_Markdown::accepts_markdown( 'text/markdown;q=0, */*;q=1' ), 'q=0 excludes Markdown even with a wildcard' );

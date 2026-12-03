@@ -104,8 +104,11 @@ class DocsPress_Markdown {
             }
         }
 
-        $html = new WP_HTML_Tag_Processor( $content );
-        $base = get_permalink( $post );
+        $lead     = has_excerpt( $post ) ? '<p>' . esc_html( $post->post_excerpt ) . '</p>' : '';
+        $context  = DocsPress_Help_Center::context_for_post( $post->ID );
+        $children = DocsPress_Help_Center_View::children( $context, true );
+        $html     = new WP_HTML_Tag_Processor( $lead . $content . $children );
+        $base     = get_permalink( $post );
         while ( $html->next_tag() ) {
             $attribute = array(
                 'A'   => 'href',
@@ -170,6 +173,8 @@ class DocsPress_Markdown {
                 if ( 'docs' === $row->post_type ) {
                     if ( self::is_public( $row ) ) {
                         $ids[] = $id;
+                    }
+                    if ( 'publish' === $row->post_status ) {
                         array_push( $queue, ...array_reverse( $tree['children'][ $id ] ?? array() ) );
                     }
                 } elseif ( 'shared' === get_post_meta( $id, DocsPress_Collection_Items::KIND_META, true ) ) {
