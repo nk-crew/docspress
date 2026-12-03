@@ -292,7 +292,7 @@ class DocsPress_Feedback {
      * @param int $step 1 to reserve a submit, -1 to give it back.
      * @return bool False when a reservation is refused by a limit.
      */
-    private static function count_submit( $step ) {
+    public static function count_submit( $step ) {
         $limits = apply_filters(
             'docspress_suggestion_limits',
             array(

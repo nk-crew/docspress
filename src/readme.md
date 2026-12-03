@@ -66,6 +66,15 @@ If you need to initialize some JS after ajax loaded, you may use **DocsPress > S
 
 ## Changelog
 
+= 3.0.0 =
+
+* Requires WordPress 6.9 or later.
+* Copies DocsPress 2.x settings on first load. The original options remain available if you roll back to 2.x.
+* Deprecated PHP template overrides in `your-theme/docspress/` and the `docspress_template_loader_files` filter. They still work in 3.0 and will be removed in the next major version. Use DocsPress blocks and block templates for new layouts.
+* Deprecated the top articles, parent product links, and always-expand-child-links settings for the block help center. The parent links setting still controls the basic search scope.
+* Article breadcrumbs passed to `docspress_breadcrumbs_array` in the block help center now start at the product. They no longer include Home or Docs.
+* Deprecated `DocsPress_Suggestion::get_ip_address()` and `DocsPress_Ajax::suggestion_allowed()`. Both will be removed in the next major version. The IP method now returns an empty string.
+
 = 2.6.0 - Oct 24, 2026 =
 
 * added WordPress 7.2 compatibility
@@ -241,3 +250,9 @@ If you need to initialize some JS after ajax loaded, you may use **DocsPress > S
 = 1.0.0 =
 
 * Initial Release
+
+## Upgrade Notice
+
+= 3.0.0 =
+
+Update WordPress to 6.9 or later before installing DocsPress 3.0. Legacy PHP template overrides and the template loader filter still work in 3.0 and will be removed in the next major version. Move custom layouts to DocsPress blocks and block templates.

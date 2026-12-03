@@ -122,19 +122,19 @@ docspress_test(
 docspress_test(
     'search opens the dialog from the sidebar, and a DocSearch site keeps its own search',
     function () use ( $sr ) {
-        $saved = get_option( 'docspress_single' );
+        $saved = get_option( 'docspress_v3_single' );
 
         $html = docspress_hc_render( '<!-- wp:docspress/help-center /-->', $sr['install'] );
         docspress_assert( false !== strpos( $html, 'data-docspress-search="' . $sr['alpha'] . '"' ), 'sidebar opener carries the product' );
         docspress_same( 'dialog', docspress()->script_vars()['search']['mode'], 'dialog mode by default' );
 
-        update_option( 'docspress_single', array_merge( (array) $saved, array( 'sidebar_show_search' => 'docsearch', 'docsearch_app_id' => 'APP', 'docsearch_api_key' => 'KEY', 'docsearch_index_name' => 'INDEX' ) ) );
+        update_option( 'docspress_v3_single', array_merge( (array) $saved, array( 'sidebar_show_search' => 'docsearch', 'docsearch_app_id' => 'APP', 'docsearch_api_key' => 'KEY', 'docsearch_index_name' => 'INDEX' ) ) );
         $html = docspress_hc_render( '<!-- wp:docspress/help-center /-->', $sr['install'] );
         docspress_assert( false !== strpos( $html, '<div class="docspress-docsearch" data-docsearch-app-id="APP" data-docsearch-api-key="KEY" data-docsearch-index-name="INDEX"></div>' ), 'DocSearch container rendered' );
         docspress_assert( false === strpos( $html, 'data-docspress-search' ), 'no dialog opener with DocSearch' );
         docspress_same( 'docsearch', docspress()->script_vars()['search']['mode'], 'the dialog stays off with DocSearch' );
 
-        update_option( 'docspress_single', $saved );
+        update_option( 'docspress_v3_single', $saved );
     }
 );
 

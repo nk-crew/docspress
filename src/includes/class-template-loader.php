@@ -172,10 +172,11 @@ class DocsPress_Template_Loader {
                 return docspress()->template_path . $default_file;
             }
 
-            $search_files = self::get_template_loader_files( $default_file );
-            $template     = locate_template( $search_files );
+            $template = self::locate_legacy_template( $default_file );
 
-            if ( ! $template ) {
+            if ( $template ) {
+                _deprecated_file( esc_html( basename( $template ) ), '3.0.0', 'DocsPress blocks' );
+            } else {
                 $template = docspress()->template_path . $default_file;
             }
         }
@@ -441,20 +442,28 @@ class DocsPress_Template_Loader {
     }
 
     /**
-     * Get an array of filenames to search for a given template.
+     * Resolve a theme's legacy PHP template for this request.
      *
      * @param  string $default_file The default file name.
-     * @return string[]
+     * @return string
      */
-    private static function get_template_loader_files( $default_file ) {
-        $search_files = apply_filters( 'docspress_template_loader_files', array(), $default_file );
+    public static function locate_legacy_template( $default_file ) {
+        static $templates = array();
 
-        if ( is_page_template() ) {
+        if ( isset( $templates[ $default_file ] ) ) {
+            return $templates[ $default_file ];
+        }
+
+        $search_files = apply_filters_deprecated( 'docspress_template_loader_files', array( array(), $default_file ), '3.0.0', '', 'Use DocsPress block templates for documentation layouts.' );
+
+        if ( 'single.php' === $default_file && is_page_template() ) {
             $search_files[] = get_page_template_slug();
         }
 
-        $search_files[] = '/docspress/' . $default_file;
-        return array_unique( $search_files );
+        $search_files[] = docspress()->theme_dir_path . $default_file;
+
+        $templates[ $default_file ] = locate_template( array_unique( $search_files ) );
+        return $templates[ $default_file ];
     }
 }
 

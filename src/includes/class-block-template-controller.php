@@ -434,6 +434,9 @@ class DocsPress_Block_Template_Controller {
             return;
         }
 
+        $archive_page = (int) docspress()->get_option( 'docs_page_id', 'docspress_settings', 0 );
+        $is_docs_page = $archive_page && is_page( $archive_page );
+
         if (
             DocsPress_Help_Center::is_docs_search() &&
             ! DocsPress_Template_Loader::uses_legacy_templates() &&
@@ -443,17 +446,53 @@ class DocsPress_Block_Template_Controller {
             add_filter( 'docspress_has_block_template', '__return_true', 10, 0 );
         } elseif (
             is_singular( 'docs' ) &&
-            ! DocsPress_Block_Template_Utils::theme_has_template( 'single-docs' ) &&
-            $this->block_template_is_available( 'single-docs' )
+            $this->should_use_block_template( 'single-docs', 'single.php' )
         ) {
             add_filter( 'docspress_has_block_template', '__return_true', 10, 0 );
         } elseif (
-            ( is_post_type_archive( 'docs' ) || is_page( docspress()->get_option( 'docs_page_id', 'docspress_settings', false ) ) ) &&
-            ! DocsPress_Block_Template_Utils::theme_has_template( 'archive-docs' ) &&
-            $this->block_template_is_available( 'archive-docs' )
+            ( is_post_type_archive( 'docs' ) || $is_docs_page ) &&
+            ( DocsPress_Block_Template_Utils::theme_has_template( 'archive-docs' ) || $this->should_use_block_template( 'archive-docs', 'archive.php' ) )
         ) {
+            if ( $is_docs_page ) {
+                $assigned        = get_page_template_slug( $archive_page );
+                $prepend_archive = static function ( $templates ) use ( $assigned ) {
+                    array_unshift( $templates, 'archive-docs.php' );
+                    if ( $assigned && 0 === validate_file( $assigned ) ) {
+                        $slug = preg_replace( '/\.(php|html)$/', '', $assigned );
+                        if ( get_block_template( get_stylesheet() . '//' . $slug ) ) {
+                            array_unshift( $templates, $assigned );
+                        }
+                    }
+                    return array_values( array_unique( $templates ) );
+                };
+                add_filter( 'page_template_hierarchy', $prepend_archive );
+                add_filter( 'frontpage_template_hierarchy', $prepend_archive );
+            }
             add_filter( 'docspress_has_block_template', '__return_true', 10, 0 );
         }
+    }
+
+    /**
+     * Keep block layouts unless a theme overrides the entire PHP template.
+     *
+     * @param string $slug Block template slug.
+     * @param string $legacy_file Legacy PHP template name.
+     * @return bool
+     */
+    private function should_use_block_template( $slug, $legacy_file ) {
+        if ( DocsPress_Block_Template_Utils::theme_has_template( $slug ) || ! $this->block_template_is_available( $slug ) ) {
+            return false;
+        }
+
+        if ( ! DocsPress_Template_Loader::uses_legacy_templates() ) {
+            return true;
+        }
+
+        $theme_dir = docspress()->theme_dir_path;
+        $wrapper   = locate_template( array( $theme_dir . 'global/wrap-start.php', $theme_dir . 'global/wrap-end.php' ) );
+
+        return ( ! $wrapper && ! DocsPress_Template_Loader::locate_legacy_template( $legacy_file ) ) ||
+            ! empty( $this->get_block_templates_from_db( array( $slug ) ) );
     }
 }
 new DocsPress_Block_Template_Controller();

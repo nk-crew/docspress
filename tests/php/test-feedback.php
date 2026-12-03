@@ -242,15 +242,15 @@ docspress_test(
             );
         };
 
-        delete_option( 'docspress_single' );
+        delete_option( 'docspress_v3_single' );
         docspress_same( 1, count( $send( 'With the 2.x settings.' ) ), 'a site with no saved setting emails, as 2.x did' );
 
-        update_option( 'docspress_single', array( 'feedback_email' => 'off' ) );
+        update_option( 'docspress_v3_single', array( 'feedback_email' => 'off' ) );
         docspress_same( 0, count( $send( 'With emails off.' ) ), 'no email when the setting is off' );
 
-        update_option( 'docspress_single', array( 'feedback_email' => 'on' ) );
+        update_option( 'docspress_v3_single', array( 'feedback_email' => 'on' ) );
         docspress_same( 1, count( $send( 'With emails on.' ) ), 'an email when the setting is on' );
-        delete_option( 'docspress_single' );
+        delete_option( 'docspress_v3_single' );
 
         docspress_same( 3, count( docspress_feedback_ids( $article ) ), 'every comment is saved either way' );
     }
