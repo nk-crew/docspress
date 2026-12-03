@@ -39,7 +39,7 @@
   outline-offset: 3px;
 }
 
-.wp-block-docspress-help-center {
+.docspress-help-center[data-view] {
   container: docspress / inline-size;
   position: relative;
 
@@ -61,7 +61,8 @@
     display: none;
   }
 
-  > :is(.wp-block-docspress-product-sidebar, .wp-block-docspress-table-of-contents) {
+  > .wp-block-docspress-product-sidebar,
+  > .wp-block-docspress-table-of-contents:has(> .docspress-toc) {
     position: sticky;
     top: var(--dp-top);
   }
