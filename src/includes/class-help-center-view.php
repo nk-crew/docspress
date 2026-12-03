@@ -200,7 +200,7 @@ class DocsPress_Help_Center_View {
             . '<button type="button" class="docspress-menubtn" aria-controls="docspress-side" aria-expanded="false">' . self::icon( 'menu', 18 ) . esc_html__( 'Menu', '@@text_domain' ) . '</button>'
             . '<span class="docspress-bar-sep" aria-hidden="true"></span>'
             . self::switcher( $product, 'bar' )
-            . ( $search ? '<button type="button" class="docspress-iconbtn docspress-bar-search" aria-controls="docspress-side" aria-label="' . esc_attr__( 'Search the docs', '@@text_domain' ) . '"' . ( 'docsearch' === $search ? '' : ' data-docspress-search="' . esc_attr( $product->ID ) . '"' ) . '>' . self::icon( 'search', 18 ) . '</button>' : '' )
+            . ( $search ? '<button type="button" class="docspress-iconbtn docspress-bar-search" aria-controls="docspress-side" aria-label="' . esc_attr__( 'Search the docs', '@@text_domain' ) . '"' . ( 'docsearch' === $search ? '' : ' data-docspress-search="' . esc_attr( $product->ID ) . '" data-query="' . esc_attr( DocsPress_Help_Center::is_docs_search() ? get_search_query( false ) : '' ) . '"' ) . '>' . self::icon( 'search', 18 ) . '</button>' : '' )
             . '</div>';
     }
 

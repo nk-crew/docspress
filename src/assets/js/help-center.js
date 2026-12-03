@@ -650,6 +650,7 @@ const search = {
   timer: 0,
   request: null,
   enter: false,
+  fallback: '',
 };
 
 const format = (text, value) => text.replace('%s', value);
@@ -686,7 +687,7 @@ function buildSearch() {
     <div class="docspress-search-box" role="dialog" aria-modal="true">
       <div class="docspress-search-input">${
         searchVars.icon || ''
-      }<input type="search" role="combobox" aria-expanded="false" aria-autocomplete="list" aria-controls="docspress-search-list" autocomplete="off" spellcheck="false"><button type="button" class="docspress-search-close" data-docspress-search-close>${
+      }<input type="search" role="combobox" aria-expanded="false" aria-autocomplete="list" aria-controls="docspress-search-list" autocomplete="off" spellcheck="false" maxlength="200"><button type="button" class="docspress-search-close" data-docspress-search-close>${
     searchVars.close || ''
   }</button></div>
       <div class="docspress-search-body"><div id="docspress-search-list" role="listbox"></div><div class="docspress-search-status" role="status"></div></div>
@@ -735,6 +736,7 @@ function closeSearch(restoreFocus = true) {
   search.enter = false;
   search.request?.abort();
   search.request = null;
+  search.el.removeAttribute('aria-busy');
   search.el.hidden = true;
   document.body.classList.remove('docspress-search-open');
   if (restoreFocus && search.opener && search.opener.isConnected) {
@@ -808,8 +810,17 @@ function drawResults(data, query) {
 
   search.input.setAttribute('aria-expanded', String(search.options.length > 0));
 
+  search.fallback = '';
   if (!data) {
+    // Without the search route the results page still answers.
+    const page = new URL(searchVars.page);
+    page.searchParams.set('s', query);
+    page.searchParams.set('post_type', 'docs');
+    search.fallback = page.href;
+    const link = make('a', '', format(searchVars.fallback, query));
+    link.href = search.fallback;
     search.status.appendChild(make('p', 'docspress-search-error', vars.error_message));
+    search.status.appendChild(make('p')).appendChild(link);
   } else if (!groups.length && query) {
     search.status.appendChild(make('p', 'docspress-search-none', format(searchVars.none, query)));
     const browse = data.browse || { title: '', items: [] };
@@ -833,6 +844,8 @@ function drawResults(data, query) {
     search.enter = false;
     if (search.options[0]) {
       goTo(search.options[0]);
+    } else if (search.fallback) {
+      window.location.href = search.fallback;
     }
   }
 }
@@ -843,6 +856,7 @@ function runSearch() {
   const query = search.input.value.trim();
   search.request?.abort();
   search.request = null;
+  search.el.removeAttribute('aria-busy');
   if (!query) {
     drawResults({ groups: [] }, '');
     return;
@@ -864,7 +878,11 @@ function runSearch() {
     .then((response) => (response.ok ? response.json() : null))
     .catch((error) => (error.name === 'AbortError' ? undefined : null))
     .then((data) => {
-      if (search.request !== controller || data === undefined) {
+      if (
+        search.request !== controller ||
+        data === undefined ||
+        search.input.value.trim() !== query
+      ) {
         return;
       }
       search.request = null;
@@ -912,6 +930,8 @@ function onSearchKey(e) {
         }
       } else if (search.options[search.sel]) {
         goTo(search.options[search.sel]);
+      } else if (search.fallback) {
+        window.location.href = search.fallback;
       }
       return;
     }
@@ -970,8 +990,14 @@ if (searchVars.mode === 'dialog') {
     }
   });
 
+  // Back and Forward can bring another page in under the open dialog.
+  window.addEventListener('popstate', () => closeSearch(false));
+
   document.addEventListener('input', (e) => {
     if (search.input && e.target === search.input) {
+      search.request?.abort();
+      search.request = null;
+      search.enter = false;
       clearTimeout(search.timer);
       search.timer = setTimeout(runSearch, 150);
     }

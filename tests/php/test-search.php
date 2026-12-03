@@ -137,3 +137,62 @@ docspress_test(
         update_option( 'docspress_single', $saved );
     }
 );
+
+docspress_test(
+    'search results carry plain titles, no collection for a collection itself, and a product links to itself',
+    function () use ( $sr ) {
+        $quote = docspress_doc( "S Don't zebra & co", $sr['setup'], 9 );
+        $data  = docspress_search( array( 's' => 'zebra', 'format' => 'json', 'product' => $sr['alpha'] ) );
+        $found = wp_list_filter( $data['groups'][0]['items'], array( 'id' => $quote ) );
+        docspress_same( 'S Don’t zebra & co', reset( $found )['title'], 'title decoded' );
+
+        $data  = docspress_search( array( 's' => 'S Setup', 'format' => 'json' ) );
+        $found = wp_list_filter( $data['groups'][0]['items'], array( 'id' => $sr['setup'] ) );
+        docspress_same( '', reset( $found )['collection'], 'a collection is not its own collection' );
+
+        $data  = docspress_search( array( 's' => 'S Alpha', 'format' => 'json', 'product' => $sr['alpha'] ) );
+        $found = wp_list_filter( $data['groups'][0]['items'], array( 'id' => $sr['alpha'] ) );
+        docspress_same( get_permalink( $sr['alpha'] ), reset( $found )['url'], 'product links to itself' );
+        wp_delete_post( $quote, true );
+    }
+);
+
+docspress_test(
+    'an author finds their own protected article, and readers never get articles under a private collection',
+    function () use ( $sr ) {
+        add_role( 'docs_writer', 'Docs writer', array( 'read' => true, 'edit_docs' => true, 'edit_published_docs' => true, 'publish_docs' => true ) );
+        $author = wp_insert_user( array( 'user_login' => 'test-docs-writer', 'user_pass' => wp_generate_password(), 'user_email' => 'docs-writer@example.test', 'role' => 'docs_writer' ) );
+        $own    = wp_insert_post( array( 'post_type' => 'docs', 'post_status' => 'publish', 'post_title' => 'S Zebra own locked', 'post_parent' => $sr['setup'], 'post_password' => 'x', 'post_author' => $author ) );
+        docspress_assert( in_array( $own, docspress_search_ids( docspress_search( array( 's' => 'zebra', 'format' => 'json' ), $author ) ), true ), 'author gets their own protected article' );
+        docspress_assert( ! in_array( $own, docspress_search_ids( docspress_search( array( 's' => 'zebra', 'format' => 'json' ) ) ), true ), 'reader does not' );
+
+        $closed = docspress_doc( 'S Closed collection', $sr['alpha'], 7, 'private' );
+        $inside = docspress_doc( 'S Zebra inside closed', $closed, 1 );
+        $html   = docspress_search( array( 's' => 'zebra', 'child_of' => $sr['alpha'] ) );
+        docspress_assert( false === strpos( $html, 's-zebra-inside-closed' ), 'HTML answer leaves it out for readers' );
+        docspress_assert( ! in_array( $inside, docspress_search_ids( docspress_search( array( 's' => 'zebra', 'format' => 'json' ) ) ), true ), 'JSON answer leaves it out for readers' );
+        wp_delete_post( $own, true );
+        wp_delete_user( $author );
+        remove_role( 'docs_writer' );
+        wp_delete_post( $inside, true );
+        wp_delete_post( $closed, true );
+    }
+);
+
+docspress_test(
+    'matches in other products cannot crowd the reader\'s product out of the results',
+    function () use ( $sr ) {
+        $many = array();
+        for ( $i = 0; $i < 55; $i++ ) {
+            $many[] = docspress_doc( "S Quokka block $i", $sr['basics'], 10 + $i );
+        }
+        $mine = docspress_doc( 'S Habitat', $sr['setup'], 20 );
+        wp_update_post( array( 'ID' => $mine, 'post_content' => 'A quokka lives here.' ) );
+        $data = docspress_search( array( 's' => 'quokka', 'format' => 'json', 'product' => $sr['alpha'] ) );
+        docspress_same( 'S Alpha', $data['groups'][0]['product']['title'] ?? null, 'Alpha group first' );
+        docspress_same( array( $mine ), wp_list_pluck( $data['groups'][0]['items'], 'id' ), 'Alpha match kept' );
+        foreach ( array_merge( $many, array( $mine ) ) as $id ) {
+            wp_delete_post( $id, true );
+        }
+    }
+);

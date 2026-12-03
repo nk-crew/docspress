@@ -278,6 +278,9 @@ class DocsPress {
                 /* translators: %s: product name. */
                 'browse'   => __( 'Try fewer or different words, or browse %s:', '@@text_domain' ),
                 'anywhere' => __( 'Try fewer or different words, or browse the docs:', '@@text_domain' ),
+                /* translators: %s: search words. */
+                'fallback' => __( 'Show all results for “%s”', '@@text_domain' ),
+                'page'     => home_url( '/' ),
                 'move'     => __( 'to move', '@@text_domain' ),
                 'open'     => __( 'to open', '@@text_domain' ),
                 'esc'      => __( 'to close', '@@text_domain' ),

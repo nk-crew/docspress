@@ -123,7 +123,7 @@ class DocsPress_Template_Loader {
                 array(
                     'child_of'    => $root_id,
                     'post_type'   => 'docs',
-                    'post_status' => array( 'publish', 'private' ),
+                    'post_status' => current_user_can( get_post_type_object( 'docs' )->cap->read_private_posts ) ? array( 'publish', 'private' ) : 'publish',
                     'depth'       => -1,
                 )
             );
