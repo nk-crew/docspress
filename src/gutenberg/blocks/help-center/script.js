@@ -22,7 +22,6 @@ import collectionsIndex from '../collections-index/block.json';
 
 import helpCenter from './block.json';
 
-// Which page the preview shows, from the template being edited.
 function usePreviewView() {
   return useSelect((select) => {
     const editor = select('core/editor');

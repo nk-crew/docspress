@@ -108,13 +108,12 @@ class DocsPress_Help_Center_View {
     }
 
     /**
-     * The whole help center for the current page.
+     * The whole help center for the current page, inside the block being rendered.
      *
      * @param array $attributes Block attributes.
-     * @param array $wrapper    Extra wrapper attributes.
      * @return string
      */
-    public static function render( $attributes = array(), $wrapper = array() ) {
+    public static function render( $attributes = array() ) {
         $context = DocsPress_Help_Center::get_context();
 
         if ( 'none' === $context['view'] ) {
@@ -148,26 +147,20 @@ class DocsPress_Help_Center_View {
         $side    = $product ? self::sidebar( $context ) : '';
         $columns = ( $side && $attributes['sidebar'] ? 'side-' : '' ) . 'main' . ( $toc ? '-toc' : '' );
         $bar     = $product ? self::bar( $product ) : '';
-        $ajax    = docspress()->get_option( 'ajax', 'docspress_single', true );
 
-        $wrapper = array_merge(
-            array(
-                'class'        => 'docspress-help-center',
-                'data-view'    => $context['view'],
-                'data-sidebar' => $attributes['sidebar'] ? 'on' : 'off',
-                'data-toc'     => $attributes['toc'] ? 'on' : 'off',
-                'data-width'   => $attributes['contentWidth'],
-            ),
-            $ajax ? array( 'data-docspress-ajax' => '' ) : array(),
-            $wrapper
+        $wrapper = array(
+            'class'        => 'docspress-help-center',
+            'data-view'    => $context['view'],
+            'data-sidebar' => $attributes['sidebar'] ? 'on' : 'off',
+            'data-toc'     => $attributes['toc'] ? 'on' : 'off',
+            'data-width'   => $attributes['contentWidth'],
         );
 
-        $html = '';
-        foreach ( $wrapper as $name => $value ) {
-            $html .= ' ' . esc_attr( $name ) . ( '' === $value ? '' : '="' . esc_attr( $value ) . '"' );
+        if ( docspress()->get_option( 'ajax', 'docspress_single', true ) ) {
+            $wrapper['data-docspress-ajax'] = '1';
         }
 
-        return '<div' . $html . '>'
+        return '<div ' . get_block_wrapper_attributes( $wrapper ) . '>'
             . '<div class="docspress-body" data-cols="' . esc_attr( $columns ) . '">'
             . $side
             . '<div class="docspress-main">' . $bar . $main . '</div>'

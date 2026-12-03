@@ -100,7 +100,6 @@
   }
 }
 
-// Columns.
 .docspress-body {
   display: grid;
   gap: var(--dp-s60);
@@ -141,7 +140,6 @@
   max-width: 760px;
 }
 
-// Sidebar.
 .docspress-side {
   position: sticky;
   top: var(--dp-top);
@@ -229,7 +227,6 @@
   white-space: nowrap;
 }
 
-// Product switcher.
 :is(.docspress-help-center, .docspress-part) .docspress-switcher {
   position: relative;
   min-width: 0;
@@ -328,7 +325,6 @@
   width: auto;
 }
 
-// Search field (live results).
 :is(.docspress-help-center, .docspress-part) .docspress-search {
   position: relative;
   margin-bottom: var(--dp-s40);
@@ -410,7 +406,6 @@
   }
 }
 
-// Bar: the sidebar's controls in one row, on narrow screens and when the sidebar is off.
 .docspress-bar {
   display: none;
   gap: var(--dp-s30);
@@ -467,7 +462,6 @@
   margin-left: auto;
 }
 
-// Article header.
 .docspress-breadcrumbs ol {
   display: flex;
   flex-wrap: wrap;
@@ -497,14 +491,10 @@
 
 .docspress-help-center .docspress-title {
   margin: 0;
-  font-size: var(--wp--preset--font-size--x-large, 2rem);
+  font-size: var(--wp--preset--font-size--xx-large, 2.25rem);
   line-height: 1.2;
   text-wrap: balance;
   overflow-wrap: anywhere;
-}
-
-[data-view="home"] .docspress-title {
-  font-size: var(--wp--preset--font-size--xx-large, 2.5rem);
 }
 
 .docspress-lead {
@@ -591,7 +581,6 @@
   margin-left: 0;
 }
 
-// Article text: the theme styles it; we add anchors room and keep long words inside.
 .docspress-content {
   margin-top: var(--dp-s40);
   overflow-wrap: break-word;
@@ -624,7 +613,6 @@
   }
 }
 
-// End of the article: feedback, then previous and next.
 .docspress-end {
   display: grid;
   gap: var(--dp-s50);
@@ -802,7 +790,6 @@ textarea.docspress-input {
   margin-top: var(--dp-s60);
 }
 
-// Table of contents.
 .docspress-toc {
   position: sticky;
   top: var(--dp-top);
@@ -875,7 +862,6 @@ textarea.docspress-input {
   }
 }
 
-// Product home and docs home.
 .docspress-cols {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
@@ -1035,7 +1021,6 @@ textarea.docspress-input {
   color: var(--dp-muted);
 }
 
-// Markdown view.
 .docspress-md {
   width: min(760px, calc(100% - 32px));
   max-height: 84vh;
@@ -1070,7 +1055,6 @@ textarea.docspress-input {
   }
 }
 
-// Narrow screens.
 @container docspress (max-width: 1080px) {
   .docspress-body[data-cols="side-main-toc"] {
     grid-template-columns: var(--dp-side) minmax(0, 1fr);
@@ -1129,7 +1113,6 @@ textarea.docspress-input {
   }
 }
 
-// The sidebar as a menu over the page on narrow screens.
 .docspress-help-center.is-menu-open {
   .docspress-side {
     position: fixed;

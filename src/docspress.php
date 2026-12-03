@@ -255,7 +255,6 @@ class DocsPress {
             'nonce'         => wp_create_nonce( 'docspress-ajax' ),
             'error_message' => __( 'Something went wrong, please reload the page.', '@@text_domain' ),
             'copied'        => __( 'Copied', '@@text_domain' ),
-            'copy_failed'   => __( 'Could not copy. Select the text and copy it.', '@@text_domain' ),
             'markdown'      => __( 'Page as Markdown', '@@text_domain' ),
             'close'         => __( 'Close', '@@text_domain' ),
         );

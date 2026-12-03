@@ -101,7 +101,7 @@ class DocsPress_Gutenberg {
 
         // Templates saved with the 2.x block show the help center, unless the theme overrides the 2.x PHP templates.
         if ( ! DocsPress_Template_Loader::uses_legacy_templates() ) {
-            return DocsPress_Help_Center_View::render( array(), $this->wrapper_attributes( 'docspress-help-center' ) );
+            return DocsPress_Help_Center_View::render();
         }
 
         ob_start();
@@ -134,7 +134,7 @@ class DocsPress_Gutenberg {
         }
 
         if ( ! DocsPress_Template_Loader::uses_legacy_templates() ) {
-            return DocsPress_Help_Center_View::render( array(), $this->wrapper_attributes( 'docspress-help-center' ) );
+            return DocsPress_Help_Center_View::render();
         }
 
         ob_start();
@@ -224,26 +224,6 @@ class DocsPress_Gutenberg {
     }
 
     /**
-     * Wrapper attributes of the block being rendered, with a class of ours first.
-     *
-     * @param string $class_name Class.
-     * @return array
-     */
-    private function wrapper_attributes( $class_name ) {
-        $html  = get_block_wrapper_attributes();
-        $attrs = array( 'class' => $class_name );
-
-        if ( preg_match_all( '/([a-zA-Z0-9_:-]+)="([^"]*)"/', $html, $matches, PREG_SET_ORDER ) ) {
-            foreach ( $matches as $match ) {
-                $value              = html_entity_decode( $match[2], ENT_QUOTES );
-                $attrs[ $match[1] ] = 'class' === $match[1] ? $class_name . ' ' . $value : $value;
-            }
-        }
-
-        return $attrs;
-    }
-
-    /**
      * Context for the block being rendered: the page's own, or a sample doc in an editor preview.
      *
      * @return array
@@ -305,7 +285,7 @@ class DocsPress_Gutenberg {
             }
         }
 
-        return DocsPress_Help_Center_View::render( $attributes, $this->wrapper_attributes( 'docspress-help-center' ) );
+        return DocsPress_Help_Center_View::render( $attributes );
     }
 
     /**

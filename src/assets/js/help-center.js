@@ -23,8 +23,6 @@ const post = (data) =>
     .catch(() => false);
 const responseMessage = (resp) => (resp && resp.data ? resp.data : vars.error_message);
 
-/* ---------- Phone menu ---------- */
-
 let menuOpener = null;
 
 // Scroll the sidebar, not the page, so the open article shows.
@@ -42,7 +40,7 @@ function revealCurrent(side) {
 function focusables(el) {
   return Array.from(
     el.querySelectorAll('a[href], button:not([disabled]), input:not([type="hidden"]), summary')
-  ).filter((node) => node.offsetParent !== null || node === document.activeElement);
+  ).filter((node) => node.offsetParent !== null);
 }
 
 function closeMenu(restoreFocus = true) {
@@ -110,8 +108,6 @@ function trapFocus(e) {
   }
 }
 
-/* ---------- Menus built on <details> ---------- */
-
 function closeDetails(except) {
   document
     .querySelectorAll('.docspress-switcher[open], .docspress-copy-menu[open]')
@@ -121,8 +117,6 @@ function closeDetails(except) {
       }
     });
 }
-
-/* ---------- Copy page as Markdown ---------- */
 
 function inlineMarkdown(node) {
   let out = '';
@@ -300,8 +294,6 @@ function onCopy(button) {
   );
 }
 
-/* ---------- Feedback (2.x AJAX endpoints) ---------- */
-
 let pendingFeedback = false;
 
 function onVote(button) {
@@ -377,8 +369,6 @@ function onSuggestion(form) {
   });
 }
 
-/* ---------- Table of contents ---------- */
-
 let tocObserver = null;
 
 function initToc() {
@@ -417,8 +407,6 @@ function initToc() {
   headings.forEach((h) => tocObserver.observe(h));
 }
 
-/* ---------- Heading anchors (2.x setting) ---------- */
-
 function initAnchors() {
   if (!window.AnchorJS) {
     return;
@@ -427,8 +415,6 @@ function initAnchors() {
   anchors.options = { placement: 'right', visible: 'hover', icon: '#' };
   anchors.add('.docspress-content h2, .docspress-content h3, .docspress-content h4');
 }
-
-/* ---------- DocSearch (2.x setting) ---------- */
 
 function initDocSearch() {
   if (typeof window.docsearch === 'undefined') {
@@ -443,8 +429,6 @@ function initDocSearch() {
     }
   });
 }
-
-/* ---------- Live search (2.x route) ---------- */
 
 let searchTimer = 0;
 let searchRequest = null;
@@ -487,8 +471,6 @@ function liveSearch(form) {
     })
     .catch(() => {});
 }
-
-/* ---------- AJAX page loading (2.x setting) ---------- */
 
 const cache = new Map();
 let navigation = null;
@@ -672,8 +654,6 @@ function initAjax() {
     }
   });
 }
-
-/* ---------- Wiring ---------- */
 
 document.addEventListener('click', (e) => {
   const target = e.target instanceof Element ? e.target : null;
