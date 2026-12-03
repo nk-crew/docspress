@@ -61,6 +61,85 @@ class DocsPress_Block_Template_Controller {
         add_filter( 'pre_get_block_file_template', array( $this, 'maybe_return_blocks_template' ), 10, 3 );
         add_filter( 'get_block_templates', array( $this, 'add_block_templates' ), 10, 3 );
         add_filter( 'search_template_hierarchy', array( $this, 'add_docs_search_template' ) );
+        add_filter( 'single_template_hierarchy', array( $this, 'add_docs_product_template' ) );
+    }
+
+    /**
+     * A product page looks for the `docs-product` template before `single-docs`, after the
+     * templates for that one product.
+     *
+     * @param string[] $templates Template candidates.
+     * @return string[]
+     */
+    public function add_docs_product_template( $templates ) {
+        if ( self::product_template_slug() !== 'docs-product' ) {
+            return $templates;
+        }
+
+        $at = array_search( 'single-docs.php', $templates, true );
+        array_splice( $templates, false === $at ? 0 : $at, 0, array( 'docs-product.php' ) );
+
+        return $templates;
+    }
+
+    /**
+     * Block template a product page renders: `docs-product`, or `single-docs` where the site has
+     * no `docs-product` of its own and its saved or theme `single-docs` still holds a 2.x-era
+     * block that lays out products itself. Empty outside product pages and for themes with 2.x PHP templates.
+     *
+     * @return string
+     */
+    public static function product_template_slug() {
+        if ( ! is_singular( 'docs' ) || DocsPress_Template_Loader::uses_legacy_templates() ) {
+            return '';
+        }
+
+        $context = DocsPress_Help_Center::get_context();
+
+        if ( 'product' !== $context['view'] ) {
+            return '';
+        }
+
+        if ( null !== self::site_template_content( 'docs-product' ) ) {
+            return 'docs-product';
+        }
+
+        $article = self::site_template_content( 'single-docs' );
+
+        return null !== $article && ( has_block( 'docspress/help-center', $article ) || has_block( 'docspress/single', $article ) ) ? 'single-docs' : 'docs-product';
+    }
+
+    /**
+     * Content of a template the site saved in the Site Editor or its theme ships, or null.
+     *
+     * @param string $slug Template slug.
+     * @return string|null
+     */
+    private static function site_template_content( $slug ) {
+        $saved = get_posts(
+            array(
+                'post_type'      => 'wp_template',
+                'post_status'    => 'publish',
+                'name'           => $slug,
+                'posts_per_page' => 1,
+                'no_found_rows'  => true,
+                'tax_query'      => array( // phpcs:ignore WordPress.DB.SlowDBQuery.slow_db_query_tax_query
+                    array(
+                        'taxonomy' => 'wp_theme',
+                        'field'    => 'name',
+                        'terms'    => array( 'docspress', DocsPress_Block_Template_Utils::PLUGIN_SLUG, get_stylesheet() ),
+                    ),
+                ),
+            )
+        );
+
+        if ( $saved ) {
+            return $saved[0]->post_content;
+        }
+
+        $file = DocsPress_Block_Template_Utils::theme_has_template( $slug ) ? DocsPress_Block_Template_Utils::get_theme_template_path( $slug ) : '';
+
+        return $file ? (string) file_get_contents( $file ) : null; // phpcs:ignore WordPress.WP.AlternativeFunctions.file_get_contents_file_get_contents
     }
 
     /**

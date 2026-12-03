@@ -1,0 +1,18 @@
+{
+  "$schema": "https://schemas.wp.org/trunk/block.json",
+  "apiVersion": 3,
+  "name": "docspress/search",
+  "category": "docspress",
+  "title": "Docs search",
+  "description": "A search field for all docs, or for the product the reader is in.",
+  "keywords": [
+    "docspress",
+    "docs"
+  ],
+  "textdomain": "@@text_domain",
+  "attributes": {},
+  "supports": {
+    "html": false,
+    "reusable": false
+  }
+}

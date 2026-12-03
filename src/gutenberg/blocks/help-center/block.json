@@ -53,6 +53,7 @@
     ],
     "html": false,
     "multiple": false,
-    "reusable": false
+    "reusable": false,
+    "inserter": false
   }
 }

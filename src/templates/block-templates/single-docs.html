@@ -1,5 +1,65 @@
 <!-- wp:template-part {"slug":"header","tagName":"header"} /-->
-<!-- wp:group {"tagName":"main","layout":{"type":"constrained"}} -->
-<main class="wp-block-group"><!-- wp:docspress/help-center {"align":"wide"} /--></main>
+
+<!-- wp:group {"tagName":"main","className":"docspress-help-center","style":{"spacing":{"padding":{"top":"var:preset|spacing|50","bottom":"var:preset|spacing|60"}}},"layout":{"type":"constrained"}} -->
+<main class="docspress-help-center wp-block-group" style="padding-top:var(--wp--preset--spacing--50);padding-bottom:var(--wp--preset--spacing--60)"><!-- wp:columns {"align":"wide","style":{"spacing":{"blockGap":{"left":"var:preset|spacing|60"}}}} -->
+<div class="wp-block-columns alignwide"><!-- wp:column {"width":"15rem"} -->
+<div class="wp-block-column" style="flex-basis:15rem"><!-- wp:docspress/product-sidebar /--></div>
+<!-- /wp:column -->
+
+<!-- wp:column {"layout":{"type":"constrained","contentSize":"680px"}} -->
+<div class="wp-block-column"><!-- wp:docspress/breadcrumbs /-->
+
+<!-- wp:post-title {"level":1} /-->
+
+<!-- wp:post-excerpt {"className":"docspress-lead"} /-->
+
+<!-- wp:group {"className":"docspress-info","layout":{"type":"flex","flexWrap":"wrap","justifyContent":"space-between"}} -->
+<div class="wp-block-group docspress-info"><!-- wp:docspress/updated-date /-->
+
+<!-- wp:docspress/copy-page /--></div>
 <!-- /wp:group -->
+
+<!-- wp:docspress/table-of-contents {"collapsible":true} /-->
+
+<!-- wp:post-content {"className":"docspress-content"} /-->
+
+<!-- wp:docspress/child-articles /-->
+
+<!-- wp:group {"className":"docspress-end","layout":{"type":"default"}} -->
+<div class="wp-block-group docspress-end"><!-- wp:docspress/feedback /-->
+
+<!-- wp:docspress/prev-next /--></div>
+<!-- /wp:group -->
+
+<!-- wp:comments {"className":"docspress-comments"} -->
+<div class="wp-block-comments docspress-comments"><!-- wp:comments-title /-->
+
+<!-- wp:comment-template -->
+<!-- wp:comment-author-name /-->
+
+<!-- wp:comment-date /-->
+
+<!-- wp:comment-content /-->
+
+<!-- wp:comment-reply-link /-->
+<!-- /wp:comment-template -->
+
+<!-- wp:comments-pagination -->
+<!-- wp:comments-pagination-previous /-->
+
+<!-- wp:comments-pagination-numbers /-->
+
+<!-- wp:comments-pagination-next /-->
+<!-- /wp:comments-pagination -->
+
+<!-- wp:post-comments-form /--></div>
+<!-- /wp:comments --></div>
+<!-- /wp:column -->
+
+<!-- wp:column {"width":"13rem"} -->
+<div class="wp-block-column" style="flex-basis:13rem"><!-- wp:docspress/table-of-contents /--></div>
+<!-- /wp:column --></div>
+<!-- /wp:columns --></main>
+<!-- /wp:group -->
+
 <!-- wp:template-part {"slug":"footer","tagName":"footer"} /-->

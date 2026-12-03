@@ -19,6 +19,12 @@ import copyPage from '../copy-page/block.json';
 import feedback from '../feedback/block.json';
 import prevNext from '../prev-next/block.json';
 import collectionsIndex from '../collections-index/block.json';
+import search from '../search/block.json';
+import products from '../products/block.json';
+import docsTitle from '../docs-title/block.json';
+import updatedDate from '../updated-date/block.json';
+import childArticles from '../child-articles/block.json';
+import searchResults from '../search-results/block.json';
 
 import helpCenter from './block.json';
 
@@ -32,6 +38,9 @@ function usePreviewView() {
     }
     if (/search-docs$/.test(id)) {
       return 'search';
+    }
+    if (/docs-product$/.test(id)) {
+      return 'product';
     }
     return 'article';
   }, []);
@@ -117,6 +126,28 @@ function PartEdit({ name, attributes }) {
   );
 }
 
+function TableOfContentsEdit({ name, attributes, setAttributes }) {
+  return (
+    <div {...useBlockProps()}>
+      <InspectorControls>
+        <PanelBody title={__('Settings', '@@text_domain')}>
+          <ToggleControl
+            __nextHasNoMarginBottom
+            label={__('Collapsible', '@@text_domain')}
+            help={__(
+              'A closed “On this page” list for narrow screens. It hides where a table of contents shows beside the article.',
+              '@@text_domain'
+            )}
+            checked={attributes.collapsible}
+            onChange={(value) => setAttributes({ collapsible: value })}
+          />
+        </PanelBody>
+      </InspectorControls>
+      <Preview name={name} attributes={attributes} />
+    </div>
+  );
+}
+
 registerBlockType(helpCenter.name, {
   ...helpCenter,
   icon: 'media-document',
@@ -124,15 +155,27 @@ registerBlockType(helpCenter.name, {
   save: () => null,
 });
 
+registerBlockType(tableOfContents.name, {
+  ...tableOfContents,
+  icon: 'media-document',
+  edit: TableOfContentsEdit,
+  save: () => null,
+});
+
 [
   productSidebar,
   productSwitcher,
   breadcrumbs,
-  tableOfContents,
   copyPage,
   feedback,
   prevNext,
   collectionsIndex,
+  search,
+  products,
+  docsTitle,
+  updatedDate,
+  childArticles,
+  searchResults,
 ].forEach((metadata) => {
   registerBlockType(metadata.name, {
     ...metadata,
