@@ -22,11 +22,14 @@ body.js.toplevel_page_docspress {
 }
 
 .docspress-manager {
-  position: fixed;
-  inset: 0;
   font-size: 13px;
   color: $gray-100;
   background: $gray-900;
+
+  .js & {
+    position: fixed;
+    inset: 0;
+  }
 
   h1,
   h2,
