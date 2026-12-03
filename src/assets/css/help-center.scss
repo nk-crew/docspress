@@ -425,6 +425,7 @@
 
 .docspress-kbd {
   display: inline-flex;
+  gap: 3px;
   align-items: center;
   height: 20px;
   padding: 0 5px;
@@ -560,7 +561,8 @@
   overscroll-behavior: contain;
 }
 
-.docspress-search-dialog.is-empty .docspress-search-body {
+.docspress-search-dialog.is-empty .docspress-search-body,
+.docspress-search-status:empty {
   display: none;
 }
 

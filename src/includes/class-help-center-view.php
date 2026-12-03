@@ -282,7 +282,7 @@ class DocsPress_Help_Center_View {
         return '<div class="docspress-search' . ( 'large' === $size ? ' is-large' : '' ) . '">'
             . '<button type="button" class="docspress-search-open" data-docspress-search="' . esc_attr( $product ? $product->ID : 0 ) . '" data-query="' . esc_attr( $query ) . '" aria-haspopup="dialog" aria-keyshortcuts="Meta+K Control+K">'
             . $icon . '<span>' . esc_html( '' !== $query ? $query : $placeholder ) . '</span>'
-            . '<kbd class="docspress-kbd" aria-hidden="true"><span class="docspress-kbd-ctrl">Ctrl</span><span class="docspress-kbd-cmd">⌘</span> K</kbd>'
+            . '<kbd class="docspress-kbd" aria-hidden="true"><span class="docspress-kbd-ctrl">Ctrl</span><span class="docspress-kbd-cmd">⌘</span>K</kbd>'
             . '</button>'
             . '<form role="search" method="get" class="docspress-search-form" action="' . esc_url( home_url( '/' ) ) . '">'
             . '<label>' . $icon
