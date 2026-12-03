@@ -6,6 +6,8 @@
  */
 
 use DocsPressVendor\HTMLToMarkdown\Converter\TableConverter;
+use DocsPressVendor\HTMLToMarkdown\Converter\TextConverter;
+use DocsPressVendor\HTMLToMarkdown\ElementInterface;
 use DocsPressVendor\HTMLToMarkdown\HtmlConverter;
 
 defined( 'ABSPATH' ) || exit;
@@ -81,7 +83,7 @@ class DocsPress_Markdown {
      * @return string
      */
     public static function render( $post ) {
-        $converter = new HtmlConverter(
+        $converter = self::converter(
             array(
                 'header_style' => 'atx',
                 'strip_tags'   => true,
@@ -125,6 +127,45 @@ class DocsPress_Markdown {
     }
 
     /**
+     * Configure text conversion before the library assembles Markdown blocks.
+     *
+     * @param array $options Converter options.
+     * @return HtmlConverter
+     */
+    private static function converter( $options ) {
+        $converter = new HtmlConverter( $options );
+        $converter->getEnvironment()->addConverter(
+            new class() extends TextConverter {
+                /**
+                 * Replace HTML encoding in prose with Markdown escapes where needed.
+                 *
+                 * @param ElementInterface $element Text node.
+                 * @return string
+                 */
+                public function convert( ElementInterface $element ): string {
+                    $text = parent::convert( $element );
+                    $text = preg_replace( '/^( *)&gt;/', '$1\\>', $text );
+                    $text = strtr(
+                        $text,
+                        array(
+                            '&gt;' => '>',
+                            '&lt;' => '\\<',
+                        )
+                    );
+
+                    return preg_replace_callback(
+                        '/&amp;((?:#[0-9]+|#[xX][0-9a-fA-F]+|[a-zA-Z][a-zA-Z0-9]*);)?/',
+                        static fn( $matches ) => isset( $matches[1] ) ? '\\&' . $matches[1] : '&',
+                        $text
+                    );
+                }
+            }
+        );
+
+        return $converter;
+    }
+
+    /**
      * Resolve llms.txt paths relative to the site's public home URL.
      *
      * @return int|null|false Product ID, null for the site, or false for an ordinary request.
@@ -163,28 +204,27 @@ class DocsPress_Markdown {
     private static function index( $product ) {
         $title = $product ? $product->post_title : get_bloginfo( 'name' );
         $tree  = DocsPress_Help_Center::get_tree();
-        $ids   = array_keys( $tree['rows'] );
+        $ids   = array();
+        $stack = $product ? array( $product->ID ) : array_reverse( DocsPress_Help_Center::get_product_ids() );
 
-        if ( $product ) {
-            $ids   = array();
-            $queue = array( $product->ID );
-            while ( $queue ) {
-                $id  = array_pop( $queue );
-                $row = $tree['rows'][ $id ];
-                if ( 'docs' === $row->post_type ) {
-                    if ( self::is_public( $row ) ) {
-                        $ids[] = $id;
-                    }
-                    if ( 'publish' === $row->post_status ) {
-                        array_push( $queue, ...array_reverse( $tree['children'][ $id ] ?? array() ) );
-                    }
-                } elseif ( 'shared' === get_post_meta( $id, DocsPress_Collection_Items::KIND_META, true ) ) {
-                    $ids[] = (int) get_post_meta( $id, DocsPress_Collection_Items::ARTICLE_META, true );
+        while ( $stack ) {
+            $id  = array_pop( $stack );
+            $row = $tree['rows'][ $id ];
+            if ( 'docs' === $row->post_type ) {
+                if ( 'publish' === $row->post_status ) {
+                    $ids[] = $id;
+                    array_push( $stack, ...array_reverse( $tree['children'][ $id ] ?? array() ) );
                 }
+            } elseif ( 'shared' === get_post_meta( $id, DocsPress_Collection_Items::KIND_META, true ) ) {
+                $ids[] = (int) get_post_meta( $id, DocsPress_Collection_Items::ARTICLE_META, true );
             }
         }
 
-        $converter = new HtmlConverter( array( 'header_style' => 'atx' ) );
+        if ( ! $product ) {
+            $ids = array_merge( $ids, array_keys( $tree['rows'] ) );
+        }
+
+        $converter = self::converter( array( 'header_style' => 'atx' ) );
         $html      = '<h1>' . esc_html( $title ) . '</h1><h2>Documentation</h2><ul>';
 
         foreach ( array_unique( $ids ) as $id ) {
