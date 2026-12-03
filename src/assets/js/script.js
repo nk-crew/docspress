@@ -301,6 +301,7 @@ class DocsPress {
         if (resp && resp.success && $suggestionForm) {
           $suggestionForm.style.display = 'block';
           $suggestionForm.innerHTML += `<input type="hidden" name="feedback_type" value="${feedbackType}">`;
+          $suggestionForm.querySelector('textarea')?.focus();
         }
 
         $wrap.classList.remove('docspress-single-feedback-loading');
