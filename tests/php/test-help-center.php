@@ -213,7 +213,8 @@ docspress_test(
     'heading ids match the ids 2.x anchor links used, and never repeat',
     function () {
         $html = DocsPress_Help_Center::add_heading_ids( '<h2>Установка плагина</h2><h2>Intro</h2><h2 id="intro">Own</h2><h3 data-anchor-id="zzz">Alpha &amp; Beta</h3><h4>Don\'t forget: it.</h4><h2>Content</h2>' );
-        docspress_assert( false !== strpos( $html, '<h2 id="content-1">Content</h2>' ), 'an id themes use for their wrapper moves aside, as in 2.x' );
+        $wrapper = wp_is_block_theme() ? 'content' : 'content-1';
+        docspress_assert( false !== strpos( $html, '<h2 id="' . $wrapper . '">Content</h2>' ), 'an id a classic theme uses for its wrapper moves aside, as anchor-js did in 2.x: ' . $html );
         docspress_assert( false !== strpos( $html, '<h2 id="установка-плагина">' ), 'Cyrillic heading keeps its letters: ' . $html );
         docspress_assert( false !== strpos( $html, '<h2 id="intro-1">Intro</h2>' ) && false !== strpos( $html, '<h2 id="intro">Own</h2>' ), 'an id set in the editor wins and the generated one moves aside' );
         docspress_assert( false !== strpos( $html, '<h3 id="alpha-beta" data-anchor-id="zzz">' ), 'data attributes are not ids' );

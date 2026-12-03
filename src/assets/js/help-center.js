@@ -243,14 +243,13 @@ function blockMarkdown(node, depth = 0) {
 function pageMarkdown(button) {
   const article = button.closest(ROOT)?.querySelector('.docspress-article') || document;
   // Outside the help center, skip post blocks inside query loops such as related posts.
-  const own = (selector) => `${selector}:not(.wp-block-query ${selector})`;
+  const find = (ours, block) =>
+    article.querySelector(ours) ||
+    Array.from(article.querySelectorAll(block)).find((el) => !el.closest('.wp-block-query'));
   const title =
-    article.querySelector(`.docspress-title, ${own('.wp-block-post-title')}`)?.textContent.trim() ||
-    document.title;
-  const lead = article
-    .querySelector(`.docspress-lead, ${own('.wp-block-post-excerpt')}`)
-    ?.textContent.trim();
-  const content = article.querySelector(`.docspress-content, ${own('.wp-block-post-content')}`);
+    find('.docspress-title', '.wp-block-post-title')?.textContent.trim() || document.title;
+  const lead = find('.docspress-lead', '.wp-block-post-excerpt')?.textContent.trim();
+  const content = find('.docspress-content', '.wp-block-post-content');
   return `# ${title}\n\n${lead ? `${lead}\n\n` : ''}${content ? blockMarkdown(content) : ''}\n`;
 }
 

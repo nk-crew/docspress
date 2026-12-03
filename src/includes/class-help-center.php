@@ -21,7 +21,7 @@ class DocsPress_Help_Center {
     const PRODUCT_ARG = 'docs_product';
 
     /**
-     * Ids themes and WordPress commonly put around the article; anchor-js in 2.x saw them on the page and moved aside.
+     * Ids classic themes commonly put around the article; anchor-js in 2.x saw them on the page and moved aside.
      *
      * @var string[]
      */
@@ -591,10 +591,11 @@ class DocsPress_Help_Center {
             array(
                 'post_type'      => 'docs',
                 'post_parent'    => (int) $product_id,
-                'fields'         => 'ids',
+                'post_status'    => array( 'publish', 'private' ),
                 'posts_per_page' => -1, // phpcs:ignore WordPress.WP.PostsPerPage.posts_per_page_posts_per_page
             )
         );
+        $collections = wp_list_pluck( array_filter( $collections, array( __CLASS__, 'is_readable' ) ), 'ID' );
 
         if ( ! $collections ) {
             return array();
@@ -756,7 +757,7 @@ class DocsPress_Help_Center {
      */
     public static function add_heading_ids( $html ) {
         preg_match_all( '/(?<![\w-])id\s*=\s*(["\'])(.*?)\1/i', $html, $existing );
-        $used = array_fill_keys( array_merge( self::PAGE_IDS, $existing[2] ), true );
+        $used = array_fill_keys( array_merge( wp_is_block_theme() ? array() : self::PAGE_IDS, $existing[2] ), true );
 
         return preg_replace_callback(
             '/<h([234])((?:\s[^>]*)?)>(.*?)<\/h\1>/is',
