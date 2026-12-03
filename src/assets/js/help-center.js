@@ -371,7 +371,8 @@ function onSuggestion(form) {
 
   post({
     post_id: section.dataset.id,
-    from: name && email ? `${name} <${email}>` : name || email,
+    name,
+    email,
     suggestion: data.get('suggestion'),
     feedback_type: form.dataset.type || 'negative',
     docspress_website: data.get('docspress_website') || '',
@@ -712,7 +713,7 @@ document.addEventListener('click', (e) => {
     return;
   }
 
-  const vote = target.closest('.docspress-feedback [data-type]');
+  const vote = target.closest('.docspress-feedback button[data-type]');
   if (vote) {
     onVote(vote);
     return;

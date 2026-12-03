@@ -13,31 +13,12 @@ if ( ! defined( 'ABSPATH' ) ) {
     exit;
 }
 
-// phpcs:disable
-$admin_email = docspress()->get_option( 'show_feedback_suggestion_email', 'docspress_single', '' ) ? : get_option( 'admin_email' );
-
 if (
     ! docspress()->get_option( 'show_feedback_buttons', 'docspress_single', true ) ||
-    ! docspress()->get_option( 'show_feedback_suggestion', 'docspress_single', false ) ||
-    ! $admin_email
+    ! docspress()->get_option( 'show_feedback_suggestion', 'docspress_single', false )
 ) {
     return;
 }
-
-$from = '';
-
-if ( is_user_logged_in() ) {
-    $user = wp_get_current_user();
-
-    if ( $user->display_name ) {
-        $from = $user->display_name;
-    }
-
-    if ( $user->user_email ) {
-        $from .= ( $from ? ' <' : '' ) . $user->user_email . ( $from ? '>' : '' );
-    }
-}
-// phpcs:enable
 
 ?>
 
@@ -47,7 +28,9 @@ if ( is_user_logged_in() ) {
     <div>
         <textarea name="suggestion" placeholder="<?php echo esc_attr__( 'Your suggestions', '@@text_domain' ); ?>" required></textarea>
 
-        <input name="from" type="text" value="<?php echo esc_attr( $from ); ?>" placeholder="<?php echo esc_attr__( 'Your Name or Email (Optional)', '@@text_domain' ); ?>">
+        <input name="name" type="text" maxlength="100" autocomplete="name" aria-label="<?php echo esc_attr__( 'Your name (optional)', '@@text_domain' ); ?>" placeholder="<?php echo esc_attr__( 'Your name (optional)', '@@text_domain' ); ?>">
+
+        <input name="email" type="email" maxlength="200" autocomplete="email" aria-label="<?php echo esc_attr__( 'Your email (optional)', '@@text_domain' ); ?>" placeholder="<?php echo esc_attr__( 'Your email (optional)', '@@text_domain' ); ?>">
 
         <div aria-hidden="true" style="position: absolute; left: -9999px;">
             <input name="docspress_website" type="text" value="" tabindex="-1" autocomplete="off">
