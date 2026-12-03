@@ -1,6 +1,6 @@
 <?php
 /**
- * Private product references in the document editor.
+ * Private external references in the document editor.
  *
  * @package docspress
  */
@@ -10,9 +10,9 @@ defined( 'ABSPATH' ) || exit;
 /**
  * Store one validated, newline-separated list per doc.
  */
-class DocsPress_Product_References {
-    public const FIELD = 'docspress_product_references';
-    public const META  = '_docspress_product_references';
+class DocsPress_External_References {
+    public const FIELD = 'docspress_external_references';
+    public const META  = '_docspress_external_references';
 
     /**
      * Register the editor-only field.
@@ -60,7 +60,7 @@ class DocsPress_Product_References {
      */
     public static function save( $value, $post ) {
         if ( ! current_user_can( 'edit_post', $post->ID ) ) {
-            return new WP_Error( 'docspress_references_forbidden', __( 'You cannot edit these product references.', '@@text_domain' ), array( 'status' => 403 ) );
+            return new WP_Error( 'docspress_references_forbidden', __( 'You cannot edit these external references.', '@@text_domain' ), array( 'status' => 403 ) );
         }
 
         if ( get_post_meta( $post->ID, self::META, true ) === $value ) {
@@ -68,7 +68,7 @@ class DocsPress_Product_References {
         }
 
         if ( ! update_post_meta( $post->ID, self::META, wp_slash( $value ) ) ) {
-            return new WP_Error( 'docspress_references_save_failed', __( 'Could not save product references.', '@@text_domain' ), array( 'status' => 500 ) );
+            return new WP_Error( 'docspress_references_save_failed', __( 'Could not save external references.', '@@text_domain' ), array( 'status' => 500 ) );
         }
 
         return true;
@@ -84,12 +84,12 @@ class DocsPress_Product_References {
         $lines = preg_split( '/\r\n|\n|\r/', $value );
         $lines = array_values( array_filter( array_map( 'trim', $lines ), 'strlen' ) );
         if ( count( $lines ) > 100 ) {
-            return new WP_Error( 'docspress_too_many_references', __( 'Enter no more than 100 product references.', '@@text_domain' ), array( 'status' => 400 ) );
+            return new WP_Error( 'docspress_too_many_references', __( 'Enter no more than 100 external references.', '@@text_domain' ), array( 'status' => 400 ) );
         }
 
         foreach ( $lines as $line ) {
             if ( ! self::valid( $line ) ) {
-                return new WP_Error( 'docspress_invalid_reference', __( 'Write each product reference as kind:identifier, up to 256 characters per line. Asterisks are reserved for prefix searches.', '@@text_domain' ), array( 'status' => 400 ) );
+                return new WP_Error( 'docspress_invalid_reference', __( 'Write each external reference as kind:identifier, up to 256 characters per line. Asterisks are reserved for prefix searches.', '@@text_domain' ), array( 'status' => 400 ) );
             }
         }
 

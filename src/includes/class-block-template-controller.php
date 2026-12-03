@@ -61,52 +61,52 @@ class DocsPress_Block_Template_Controller {
         add_filter( 'pre_get_block_file_template', array( $this, 'maybe_return_blocks_template' ), 10, 3 );
         add_filter( 'get_block_templates', array( $this, 'add_block_templates' ), 10, 3 );
         add_filter( 'search_template_hierarchy', array( $this, 'add_docs_search_template' ) );
-        add_filter( 'single_template_hierarchy', array( $this, 'add_docs_product_template' ) );
+        add_filter( 'single_template_hierarchy', array( $this, 'add_docs_documentation_template' ) );
     }
 
     /**
-     * A product page looks for the `docs-product` template before `single-docs`, after the
-     * templates for that one product.
+     * A documentation page looks for the `docs-documentation` template before `single-docs`, after the
+     * templates for that one documentation.
      *
      * @param string[] $templates Template candidates.
      * @return string[]
      */
-    public function add_docs_product_template( $templates ) {
-        if ( self::product_template_slug() !== 'docs-product' ) {
+    public function add_docs_documentation_template( $templates ) {
+        if ( self::documentation_template_slug() !== 'docs-documentation' ) {
             return $templates;
         }
 
         $at = array_search( 'single-docs.php', $templates, true );
-        array_splice( $templates, false === $at ? 0 : $at, 0, array( 'docs-product.php' ) );
+        array_splice( $templates, false === $at ? 0 : $at, 0, array( 'docs-documentation.php' ) );
 
         return $templates;
     }
 
     /**
-     * Block template a product page renders: `docs-product`, or `single-docs` where the site has
-     * no `docs-product` of its own and its saved or theme `single-docs` still holds a 2.x-era
-     * block that lays out products itself. Empty outside product pages and for themes with 2.x PHP templates.
+     * Block template a documentation page renders: `docs-documentation`, or `single-docs` where the site has
+     * no `docs-documentation` of its own and its saved or theme `single-docs` still holds a 2.x-era
+     * block that lays out docs itself. Empty outside documentation pages and for themes with 2.x PHP templates.
      *
      * @return string
      */
-    public static function product_template_slug() {
+    public static function documentation_template_slug() {
         if ( ! is_singular( 'docs' ) || DocsPress_Template_Loader::uses_legacy_templates() ) {
             return '';
         }
 
         $context = DocsPress_Help_Center::get_context();
 
-        if ( 'product' !== $context['view'] ) {
+        if ( 'documentation' !== $context['view'] ) {
             return '';
         }
 
-        if ( null !== self::site_template_content( 'docs-product' ) ) {
-            return 'docs-product';
+        if ( null !== self::site_template_content( 'docs-documentation' ) ) {
+            return 'docs-documentation';
         }
 
         $article = self::site_template_content( 'single-docs' );
 
-        return null !== $article && ( has_block( 'docspress/help-center', $article ) || has_block( 'docspress/single', $article ) ) ? 'single-docs' : 'docs-product';
+        return null !== $article && ( has_block( 'docspress/help-center', $article ) || has_block( 'docspress/single', $article ) ) ? 'single-docs' : 'docs-documentation';
     }
 
     /**

@@ -46,7 +46,7 @@ class DocsPress_Template_Loader {
                 'callback'            => array( __CLASS__, 'render_live_search' ),
                 'permission_callback' => '__return_true',
                 'args'                => array(
-                    's'        => array(
+                    's' => array(
                         'type'              => 'string',
                         'required'          => true,
                         'validate_callback' => static function ( $value ) {
@@ -58,12 +58,12 @@ class DocsPress_Template_Loader {
                         'minimum' => 0,
                         'default' => 0,
                     ),
-                    'product'  => array(
+                    'documentation' => array(
                         'type'    => 'integer',
                         'minimum' => 0,
                         'default' => 0,
                     ),
-                    'format'   => array(
+                    'format' => array(
                         'type'    => 'string',
                         'enum'    => array( 'html', 'json' ),
                         'default' => 'html',
@@ -74,7 +74,7 @@ class DocsPress_Template_Loader {
     }
 
     /**
-     * Live search: results grouped by product as JSON, or the 2.x results list as HTML.
+     * Live search: results grouped by documentation as JSON, or the 2.x results list as HTML.
      *
      * @param WP_REST_Request $request Search request.
      * @return string|WP_REST_Response Search results.
@@ -88,7 +88,7 @@ class DocsPress_Template_Loader {
         $query->posts      = array_values( array_filter( $query->posts, array( 'DocsPress_Search', 'can_read' ) ) );
         $query->post_count = count( $query->posts );
 
-        return DocsPress_Help_Center::with_product_links(
+        return DocsPress_Help_Center::with_documentation_links(
             $request['child_of'],
             static function () use ( $query ) {
                 ob_start();
@@ -121,7 +121,7 @@ class DocsPress_Template_Loader {
         );
 
         if ( $root_id ) {
-            $args['post__in'] = DocsPress_Search::product_ids( $root_id );
+            $args['post__in'] = DocsPress_Search::documentation_ids( $root_id );
         }
 
         return $args;
@@ -243,7 +243,7 @@ class DocsPress_Template_Loader {
         $context = DocsPress_Help_Center::get_context();
 
         if ( is_singular( 'docs' ) ) {
-            $slug = 'product' === $context['view'] ? 'docs-product' : 'single-docs';
+            $slug = 'documentation' === $context['view'] ? 'docs-documentation' : 'single-docs';
         } elseif ( DocsPress_Help_Center::is_docs_search() ) {
             $slug = 'search-docs';
         } else {

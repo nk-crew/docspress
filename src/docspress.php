@@ -233,10 +233,10 @@ class DocsPress {
         include_once docspress()->plugin_path . 'includes/class-help-center-view.php';
         include_once docspress()->plugin_path . 'includes/class-search.php';
         include_once docspress()->plugin_path . 'includes/ai/class-docspress-markdown.php';
-        include_once docspress()->plugin_path . 'includes/ai/class-docspress-product-references.php';
+        include_once docspress()->plugin_path . 'includes/ai/class-docspress-external-references.php';
         include_once docspress()->plugin_path . 'includes/ai/class-docspress-abilities.php';
         DocsPress_Markdown::init();
-        DocsPress_Product_References::init();
+        DocsPress_External_References::init();
         DocsPress_Abilities::init();
         include_once docspress()->plugin_path . 'includes/rest/class-rest-manager.php';
         include_once docspress()->plugin_path . 'includes/class-suggestion.php';
@@ -295,11 +295,11 @@ class DocsPress {
                 'label'    => __( 'Search the docs', '@@text_domain' ),
                 'dismiss'  => __( 'Close search', '@@text_domain' ),
                 'results'  => __( 'Results', '@@text_domain' ),
-                /* translators: %s: product name. */
+                /* translators: %s: documentation name. */
                 'in'       => __( 'In %s', '@@text_domain' ),
                 /* translators: %s: search words. */
                 'none'     => __( 'No articles match “%s”.', '@@text_domain' ),
-                /* translators: %s: product name. */
+                /* translators: %s: documentation name. */
                 'browse'   => __( 'Try fewer or different words, or browse %s:', '@@text_domain' ),
                 'anywhere' => __( 'Try fewer or different words, or browse the docs:', '@@text_domain' ),
                 /* translators: %s: search words. */

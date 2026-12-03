@@ -1,6 +1,6 @@
 <?php
 /**
- * Docs search: articles the current reader may open, grouped by product.
+ * Docs search: articles the current reader may open, grouped by documentation.
  *
  * @package @@plugin_name
  */
@@ -14,11 +14,11 @@ if ( ! defined( 'ABSPATH' ) ) {
  */
 class DocsPress_Search {
     /**
-     * Most results shown for one product.
+     * Most results shown for one documentation.
      *
      * @var int
      */
-    const PER_PRODUCT = 5;
+    const PER_DOCUMENTATION = 5;
 
     /**
      * Most docs read from the database for one search.
@@ -98,8 +98,8 @@ class DocsPress_Search {
      * Search the docs.
      *
      * @param string $search     Search words.
-     * @param int    $current_id Product the reader is in; its results come first.
-     * @return array[] Groups: array( product => array( id, title, url ), current => bool, items => array[] ).
+     * @param int    $current_id Documentation the reader is in; its results come first.
+     * @return array[] Groups: array( documentation => array( id, title, url ), current => bool, items => array[] ).
      *                 Item: array( id, title, url, collection, heading => array( id, text )|null, excerpt ).
      */
     public static function find( $search, $current_id = 0 ) {
@@ -109,8 +109,8 @@ class DocsPress_Search {
             return array();
         }
 
-        // The reader's product is searched on its own too, so matches elsewhere cannot crowd it out of the limit.
-        $posts = $current_id ? self::query( $search, self::product_ids( (int) $current_id ) ) : array();
+        // The reader's documentation is searched on its own too, so matches elsewhere cannot crowd it out of the limit.
+        $posts = $current_id ? self::query( $search, self::documentation_ids( (int) $current_id ) ) : array();
 
         foreach ( self::query( $search ) as $post ) {
             $posts[ $post->ID ] = $post;
@@ -131,28 +131,28 @@ class DocsPress_Search {
                 continue;
             }
 
-            $product_id = $place['product'];
+            $documentation_id = $place['documentation'];
 
-            if ( ! isset( $groups[ $product_id ] ) ) {
-                $groups[ $product_id ] = array(
-                    'product' => array(
-                        'id'    => $product_id,
-                        'title' => self::title( $product_id ),
-                        'url'   => get_permalink( $product_id ),
+            if ( ! isset( $groups[ $documentation_id ] ) ) {
+                $groups[ $documentation_id ] = array(
+                    'documentation' => array(
+                        'id'    => $documentation_id,
+                        'title' => self::title( $documentation_id ),
+                        'url'   => get_permalink( $documentation_id ),
                     ),
-                    'current' => (int) $current_id === $product_id,
-                    'items'   => array(),
+                    'current'       => (int) $current_id === $documentation_id,
+                    'items'         => array(),
                 );
             }
 
-            if ( count( $groups[ $product_id ]['items'] ) >= self::PER_PRODUCT ) {
+            if ( count( $groups[ $documentation_id ]['items'] ) >= self::PER_DOCUMENTATION ) {
                 continue;
             }
 
             $heading = self::heading( $post, $terms );
-            $url     = $post->ID === $product_id ? get_permalink( $post ) : DocsPress_Help_Center::article_url( $post->ID, $product_id );
+            $url     = $post->ID === $documentation_id ? get_permalink( $post ) : DocsPress_Help_Center::article_url( $post->ID, $documentation_id );
 
-            $groups[ $product_id ]['items'][] = array(
+            $groups[ $documentation_id ]['items'][] = array(
                 'id'         => $post->ID,
                 'title'      => self::title( $post ),
                 'url'        => $heading ? $url . '#' . rawurlencode( $heading['id'] ) : $url,
@@ -164,7 +164,7 @@ class DocsPress_Search {
 
         $groups = array_values( $groups );
 
-        // The reader's product first, the others in order of their best result.
+        // The reader's documentation first, the others in order of their best result.
         usort(
             $groups,
             static function ( $a, $b ) {
@@ -176,18 +176,18 @@ class DocsPress_Search {
     }
 
     /**
-     * Where to send a reader with no results: the collections of their product, or the products.
+     * Where to send a reader with no results: the collections of their documentation, or the docs.
      *
-     * @param int $current_id Product the reader is in.
+     * @param int $current_id Documentation the reader is in.
      * @return array array( title => string, items => array( array( title, url ) ) ).
      */
     public static function browse( $current_id ) {
-        $product = $current_id ? get_post( $current_id ) : null;
+        $documentation = $current_id ? get_post( $current_id ) : null;
 
-        if ( $product && DocsPress_Help_Center::is_product( $product ) && DocsPress_Help_Center::is_readable( $product ) ) {
+        if ( $documentation && DocsPress_Help_Center::is_documentation( $documentation ) && DocsPress_Help_Center::is_readable( $documentation ) ) {
             $items = array();
 
-            foreach ( DocsPress_Help_Center::get_nav( $product->ID ) as $group ) {
+            foreach ( DocsPress_Help_Center::get_nav( $documentation->ID ) as $group ) {
                 $url = '' !== $group['url'] ? $group['url'] : ( $group['items'][0]['url'] ?? '' );
 
                 if ( '' !== $group['title'] && '' !== $url ) {
@@ -199,14 +199,14 @@ class DocsPress_Search {
             }
 
             return array(
-                'title' => self::title( $product ),
+                'title' => self::title( $documentation ),
                 'items' => $items,
             );
         }
 
         $items = array();
 
-        foreach ( DocsPress_Help_Center::get_product_ids() as $id ) {
+        foreach ( DocsPress_Help_Center::get_documentation_ids() as $id ) {
             $items[] = array(
                 'title' => self::title( $id ),
                 'url'   => get_permalink( $id ),
@@ -226,7 +226,7 @@ class DocsPress_Search {
      * @return WP_REST_Response
      */
     public static function rest_response( $request ) {
-        $current_id = (int) $request['product'];
+        $current_id = (int) $request['documentation'];
         $groups     = self::find( $request['s'], $current_id );
 
         return rest_ensure_response(
@@ -276,10 +276,10 @@ class DocsPress_Search {
     /**
      * A doc, every doc below it the current reader may open, and the shared articles it places.
      *
-     * @param int $root_id Product or other root doc ID.
+     * @param int $root_id Documentation or other root doc ID.
      * @return int[]
      */
-    public static function product_ids( $root_id ) {
+    public static function documentation_ids( $root_id ) {
         global $wpdb;
 
         $children = array();
@@ -369,10 +369,10 @@ class DocsPress_Search {
     }
 
     /**
-     * Product and collection a doc shows in, readable all the way up.
+     * Documentation and collection a doc shows in, readable all the way up.
      *
      * @param WP_Post $post Doc, or the collection a shared article is placed in.
-     * @return array|null array( product => int, collection => int ).
+     * @return array|null array( documentation => int, collection => int ).
      */
     private static function own_place( $post ) {
         $chain = array_merge( array( (int) $post->ID ), array_map( 'intval', get_post_ancestors( $post ) ) );
@@ -387,25 +387,25 @@ class DocsPress_Search {
 
         $root = get_post( end( $chain ) );
 
-        if ( ! $root || ! DocsPress_Help_Center::is_product( $root ) ) {
+        if ( ! $root || ! DocsPress_Help_Center::is_documentation( $root ) ) {
             return null;
         }
 
         $depth = count( $chain );
 
         return array(
-            'product'    => (int) $root->ID,
-            'collection' => $depth > 2 ? $chain[ $depth - 2 ] : 0,
+            'documentation' => (int) $root->ID,
+            'collection'    => $depth > 2 ? $chain[ $depth - 2 ] : 0,
         );
     }
 
     /**
-     * Product and collection to show a result in. A shared article shows in the reader's product
-     * when that product places it, else where it lives, else in the first product that places it.
+     * Documentation and collection to show a result in. A shared article shows in the reader's documentation
+     * when that documentation places it, else where it lives, else in the first documentation that places it.
      *
      * @param WP_Post $post       Doc.
-     * @param int     $current_id Product the reader is in.
-     * @return array|null array( product => int, collection => int ).
+     * @param int     $current_id Documentation the reader is in.
+     * @return array|null array( documentation => int, collection => int ).
      */
     private static function place( $post, $current_id ) {
         $own = self::own_place( $post );
@@ -438,16 +438,16 @@ class DocsPress_Search {
             $collection = get_post( $item->post_parent );
             $place      = $collection && DocsPress_Help_Center::is_readable( $collection ) ? self::own_place( $collection ) : null;
 
-            if ( $place && $place['product'] !== (int) $collection->ID ) {
+            if ( $place && $place['documentation'] !== (int) $collection->ID ) {
                 $places[] = array(
-                    'product'    => $place['product'],
-                    'collection' => (int) $collection->ID,
+                    'documentation' => $place['documentation'],
+                    'collection'    => (int) $collection->ID,
                 );
             }
         }
 
         foreach ( $places as $place ) {
-            if ( $place['product'] === $current_id ) {
+            if ( $place['documentation'] === $current_id ) {
                 return $place;
             }
         }

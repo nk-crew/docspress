@@ -9,11 +9,11 @@
 * License: GPLv2 or later
 * License URI: <http://www.gnu.org/licenses/gpl-2.0.html>
 
-Create, host and manage multiple products documentations.
+Create, host and manage documentation in WordPress.
 
 ## Description
 
-Online documentation for your multiple products. Create, host and manage documentations in your WordPress site.
+Create and manage separate sets of documentation on one WordPress site.
 
 ### Links
 
@@ -22,7 +22,7 @@ Online documentation for your multiple products. Create, host and manage documen
 
 ## Features
 
-* Multiple products support
+* Multiple documentation sets
 * AJAX search
 * AJAX loading for documentation pages
 * Documentation categories
@@ -71,8 +71,8 @@ If you need to initialize some JS after ajax loaded, you may use **DocsPress > S
 * Requires WordPress 6.9 or later.
 * Copies DocsPress 2.x settings on first load. The original options remain available if you roll back to 2.x.
 * Deprecated PHP template overrides in `your-theme/docspress/` and the `docspress_template_loader_files` filter. They still work in 3.0 and will be removed in the next major version. Use DocsPress blocks and block templates for new layouts.
-* Deprecated the top articles, parent product links, and always-expand-child-links settings for the block help center. The parent links setting still controls the basic search scope.
-* Article breadcrumbs passed to `docspress_breadcrumbs_array` in the block help center now start at the product. They no longer include Home or Docs.
+* Deprecated the top articles, parent documentation links, and always-expand-child-links settings for the block help center. The parent links setting still controls the basic search scope.
+* Article breadcrumbs passed to `docspress_breadcrumbs_array` in the block help center now start at the documentation. They no longer include Home or Docs.
 * Deprecated `DocsPress_Suggestion::get_ip_address()` and `DocsPress_Ajax::suggestion_allowed()`. Both will be removed in the next major version. The IP method now returns an empty string.
 
 = 2.6.0 - Oct 24, 2026 =

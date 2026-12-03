@@ -50,15 +50,15 @@ export default function SharedView({ list, onAction, onSelectPlace }) {
         enableSorting: false,
         getValue: ({ item }) =>
           item.places
-            .map((p) => `${title(p.product.title)} › ${title(p.collection.title)}`)
+            .map((p) => `${title(p.documentation.title)} › ${title(p.collection.title)}`)
             .join(', '),
         render: ({ item }) =>
           item.places.length ? (
             <ul className="docspress-manager-places">
               {item.places.map((p) => (
                 <li key={`${p.collection.id}-${p.item}`}>
-                  <Button variant="link" onClick={() => onSelectPlace(p.product.id, p.item)}>
-                    {title(p.product.title)}
+                  <Button variant="link" onClick={() => onSelectPlace(p.documentation.id, p.item)}>
+                    {title(p.documentation.title)}
                   </Button>
                   <span className="docspress-manager-muted"> › {title(p.collection.title)}</span>
                 </li>
@@ -66,7 +66,7 @@ export default function SharedView({ list, onAction, onSelectPlace }) {
             </ul>
           ) : (
             <span className="docspress-manager-muted">
-              {__('Not in any product yet', '@@text_domain')}
+              {__('Not in any documentation yet', '@@text_domain')}
             </span>
           ),
       },
@@ -93,10 +93,10 @@ export default function SharedView({ list, onAction, onSelectPlace }) {
         },
       },
       {
-        id: 'add-to-product',
-        label: __('Add to a product…', '@@text_domain'),
+        id: 'add-to-documentation',
+        label: __('Add to a set of docs…', '@@text_domain'),
         icon: plus,
-        callback: ([item]) => onAction('add-to-product', { article: item }),
+        callback: ([item]) => onAction('add-to-documentation', { article: item }),
       },
       {
         id: 'trash',
@@ -135,7 +135,7 @@ export default function SharedView({ list, onAction, onSelectPlace }) {
       </div>
       <p className="docspress-manager-page__note">
         {__(
-          'Written once, listed in the sidebar of every product that needs them. Edit one and every product shows the change.',
+          'Written once, listed in the sidebar of every documentation that needs them. Edit one and every documentation shows the change.',
           '@@text_domain'
         )}
       </p>
@@ -168,7 +168,7 @@ export default function SharedView({ list, onAction, onSelectPlace }) {
           <h3>{__('No shared articles yet', '@@text_domain')}</h3>
           <p>
             {__(
-              'Write an answer that several products share, such as Licenses or Refunds, once, then add it to each product.',
+              'Write an answer that several docs share, such as Licenses or Refunds, once, then add it to each documentation.',
               '@@text_domain'
             )}
           </p>

@@ -1,11 +1,11 @@
 <?php
 /**
- * Help center model: what the reader is looking at and the product navigation around it.
+ * Help center model: what the reader is looking at and the documentation navigation around it.
  *
- * A product is a root `docs` post, a collection is its first-level child and an article sits
- * below a collection. A shared article can be shown in other products' collections through
- * `docspress_item` placements; opened from such a product it carries the `docs_product` query
- * argument, so the product's sidebar and breadcrumbs follow it on a direct link and after reload.
+ * A documentation is a root `docs` post, a collection is its first-level child and an article sits
+ * below a collection. A shared article can be shown in other docs' collections through
+ * `docspress_item` placements; opened from such a documentation it carries the `docs_documentation` query
+ * argument, so the documentation's sidebar and breadcrumbs follow it on a direct link and after reload.
  *
  * @package @@plugin_name
  */
@@ -18,7 +18,7 @@ if ( ! defined( 'ABSPATH' ) ) {
  * Help center model.
  */
 class DocsPress_Help_Center {
-    const PRODUCT_ARG = 'docs_product';
+    const DOCUMENTATION_ARG = 'docs_documentation';
 
     /**
      * Ids classic themes commonly put around the article; anchor-js in 2.x saw them on the page and moved aside.
@@ -42,7 +42,7 @@ class DocsPress_Help_Center {
     private static $tree = null;
 
     /**
-     * Built product navigation, by product ID.
+     * Built documentation navigation, by documentation ID.
      *
      * @var array
      */
@@ -85,9 +85,9 @@ class DocsPress_Help_Center {
      * Context of the current request.
      *
      * @return array {
-     *     @type string       $view       home, product, article, search or none.
-     *     @type WP_Post|null $post       The doc being read (product, collection or article).
-     *     @type WP_Post|null $product    Product whose sidebar and breadcrumbs frame the page.
+     *     @type string       $view       home, documentation, article, search or none.
+     *     @type WP_Post|null $post       The doc being read (documentation, collection or article).
+     *     @type WP_Post|null $documentation    Documentation whose sidebar and breadcrumbs frame the page.
      *     @type WP_Post|null $collection Collection the article is read in.
      *     @type bool         $placed     Whether the article is shown through a shared placement.
      * }
@@ -118,16 +118,16 @@ class DocsPress_Help_Center {
         $none = self::empty_context( 'none' );
 
         if ( is_singular( 'docs' ) ) {
-            return self::context_for_post( get_queried_object_id(), self::requested_product_slug() );
+            return self::context_for_post( get_queried_object_id(), self::requested_documentation_slug() );
         }
 
         if ( self::is_docs_search() ) {
             $context = self::empty_context( 'search' );
             // phpcs:ignore WordPress.Security.NonceVerification.Recommended
-            $product = isset( $_GET['child_of'] ) && is_scalar( $_GET['child_of'] ) ? get_post( (int) $_GET['child_of'] ) : null;
+            $documentation = isset( $_GET['child_of'] ) && is_scalar( $_GET['child_of'] ) ? get_post( (int) $_GET['child_of'] ) : null;
 
-            if ( $product && self::is_product( $product ) && self::is_readable( $product ) ) {
-                $context['product'] = $product;
+            if ( $documentation && self::is_documentation( $documentation ) && self::is_readable( $documentation ) ) {
+                $context['documentation'] = $documentation;
             }
 
             return $context;
@@ -148,11 +148,11 @@ class DocsPress_Help_Center {
      */
     public static function empty_context( $view ) {
         return array(
-            'view'       => $view,
-            'post'       => null,
-            'product'    => null,
-            'collection' => null,
-            'placed'     => false,
+            'view'          => $view,
+            'post'          => null,
+            'documentation' => null,
+            'collection'    => null,
+            'placed'        => false,
         );
     }
 
@@ -183,13 +183,13 @@ class DocsPress_Help_Center {
     }
 
     /**
-     * Product slug the reader asked for.
+     * Documentation slug the reader asked for.
      *
      * @return string
      */
-    private static function requested_product_slug() {
+    private static function requested_documentation_slug() {
         // phpcs:ignore WordPress.Security.NonceVerification.Recommended
-        $slug = isset( $_GET[ self::PRODUCT_ARG ] ) && is_string( $_GET[ self::PRODUCT_ARG ] ) ? sanitize_title( wp_unslash( $_GET[ self::PRODUCT_ARG ] ) ) : '';
+        $slug = isset( $_GET[ self::DOCUMENTATION_ARG ] ) && is_string( $_GET[ self::DOCUMENTATION_ARG ] ) ? sanitize_title( wp_unslash( $_GET[ self::DOCUMENTATION_ARG ] ) ) : '';
 
         return $slug;
     }
@@ -198,10 +198,10 @@ class DocsPress_Help_Center {
      * Context for reading one doc.
      *
      * @param int    $post_id      Doc ID.
-     * @param string $product_slug Product the reader came from, if any.
+     * @param string $documentation_slug Documentation the reader came from, if any.
      * @return array
      */
-    public static function context_for_post( $post_id, $product_slug = '' ) {
+    public static function context_for_post( $post_id, $documentation_slug = '' ) {
         $post    = get_post( $post_id );
         $context = self::empty_context( 'article' );
 
@@ -214,64 +214,64 @@ class DocsPress_Help_Center {
         $shared_root     = ! $ancestors && DocsPress_Collection_Items::is_shared( $post->ID );
 
         if ( ! $ancestors && ! $shared_root ) {
-            $context['view']    = 'product';
-            $context['product'] = $post;
+            $context['view']          = 'documentation';
+            $context['documentation'] = $post;
 
             return $context;
         }
 
-        $requested = $product_slug ? self::find_product( $product_slug ) : null;
+        $requested = $documentation_slug ? self::find_documentation( $documentation_slug ) : null;
 
         if ( $requested && ( ! $ancestors || $ancestors[0] !== $requested->ID ) ) {
             $collection = self::find_placement( $post->ID, $requested->ID );
 
             if ( $collection ) {
-                $context['product']    = $requested;
-                $context['collection'] = $collection;
-                $context['placed']     = true;
+                $context['documentation'] = $requested;
+                $context['collection']    = $collection;
+                $context['placed']        = true;
 
                 return $context;
             }
         }
 
         if ( $ancestors ) {
-            $product    = get_post( $ancestors[0] );
-            $collection = isset( $ancestors[1] ) ? get_post( $ancestors[1] ) : $post;
+            $documentation = get_post( $ancestors[0] );
+            $collection    = isset( $ancestors[1] ) ? get_post( $ancestors[1] ) : $post;
 
             // A published article under a draft or private parent must not reveal that parent.
-            if ( $product && self::is_readable( $product ) ) {
-                $context['product']    = $product;
-                $context['collection'] = $collection && self::is_readable( $collection ) ? $collection : null;
+            if ( $documentation && self::is_readable( $documentation ) ) {
+                $context['documentation'] = $documentation;
+                $context['collection']    = $collection && self::is_readable( $collection ) ? $collection : null;
             }
 
             return $context;
         }
 
-        // A shared article from the library: frame it with the first product that shows it.
+        // A shared article from the library: frame it with the first documentation that shows it.
         $collection = self::find_placement( $post->ID, 0 );
 
         if ( $collection ) {
-            $context['product']    = get_post( $collection->post_parent );
-            $context['collection'] = $collection;
-            $context['placed']     = true;
+            $context['documentation'] = get_post( $collection->post_parent );
+            $context['collection']    = $collection;
+            $context['placed']        = true;
         }
 
         return $context;
     }
 
     /**
-     * Readable product by slug.
+     * Readable documentation by slug.
      *
-     * @param string $slug Product slug.
+     * @param string $slug Documentation slug.
      * @return WP_Post|null
      */
-    public static function find_product( $slug ) {
+    public static function find_documentation( $slug ) {
         $tree = self::get_tree();
 
         foreach ( $tree['children'][0] ?? array() as $id ) {
             $row = $tree['rows'][ $id ];
 
-            if ( $row->post_name === $slug && self::is_product( $row ) ) {
+            if ( $row->post_name === $slug && self::is_documentation( $row ) ) {
                 return get_post( $id );
             }
         }
@@ -280,20 +280,20 @@ class DocsPress_Help_Center {
     }
 
     /**
-     * Collection of a product that shows a shared article through a placement.
+     * Collection of a documentation that shows a shared article through a placement.
      *
      * @param int $article_id Article ID.
-     * @param int $product_id Product ID, or 0 for the first product that shows it.
+     * @param int $documentation_id Documentation ID, or 0 for the first documentation that shows it.
      * @return WP_Post|null
      */
-    public static function find_placement( $article_id, $product_id ) {
+    public static function find_placement( $article_id, $documentation_id ) {
         if ( ! DocsPress_Collection_Items::is_shared( $article_id ) ) {
             return null;
         }
 
-        $products = $product_id ? array( $product_id ) : self::get_product_ids();
+        $docs = $documentation_id ? array( $documentation_id ) : self::get_documentation_ids();
 
-        foreach ( $products as $id ) {
+        foreach ( $docs as $id ) {
             foreach ( self::get_nav( $id ) as $group ) {
                 if ( ! $group['collection'] ) {
                     continue;
@@ -335,12 +335,12 @@ class DocsPress_Help_Center {
     }
 
     /**
-     * Whether a root doc is a product (not a shared article stored at the root).
+     * Whether a root doc is a documentation (not a shared article stored at the root).
      *
      * @param object $post Doc or row.
      * @return bool
      */
-    public static function is_product( $post ) {
+    public static function is_documentation( $post ) {
         return 0 === (int) $post->post_parent && 'docs' === $post->post_type && ! DocsPress_Collection_Items::is_shared( (int) $post->ID );
     }
 
@@ -402,18 +402,18 @@ class DocsPress_Help_Center {
     }
 
     /**
-     * Readable products in order.
+     * Readable docs in order.
      *
      * @return int[]
      */
-    public static function get_product_ids() {
+    public static function get_documentation_ids() {
         $tree = self::get_tree();
 
         return array_values(
             array_filter(
                 $tree['children'][0],
                 static function ( $id ) use ( $tree ) {
-                    return self::is_product( $tree['rows'][ $id ] );
+                    return self::is_documentation( $tree['rows'][ $id ] );
                 }
             )
         );
@@ -432,32 +432,32 @@ class DocsPress_Help_Center {
     }
 
     /**
-     * A product's navigation: its collections with their articles, shared articles and links,
+     * A documentation's navigation: its collections with their articles, shared articles and links,
      * at most two levels. 2.x articles nested deeper are listed flat under their collection.
      * A first-level doc with content and no visible children is an article in a group with no heading.
      *
-     * @param int $product_id Product ID.
+     * @param int $documentation_id Documentation ID.
      * @return array[] Groups: array( collection => int|0, title => string, items => array[] ).
      */
-    public static function get_nav( $product_id ) {
-        $product_id = (int) $product_id;
+    public static function get_nav( $documentation_id ) {
+        $documentation_id = (int) $documentation_id;
 
-        if ( isset( self::$nav[ $product_id ] ) ) {
-            return self::$nav[ $product_id ];
+        if ( isset( self::$nav[ $documentation_id ] ) ) {
+            return self::$nav[ $documentation_id ];
         }
 
         $tree   = self::get_tree();
         $groups = array();
         $loose  = null;
 
-        foreach ( $tree['children'][ $product_id ] ?? array() as $id ) {
+        foreach ( $tree['children'][ $documentation_id ] ?? array() as $id ) {
             $row = $tree['rows'][ $id ];
 
             if ( 'docs' !== $row->post_type ) {
                 continue;
             }
 
-            $items = self::flatten( $id, $product_id );
+            $items = self::flatten( $id, $documentation_id );
 
             if ( $items ) {
                 if ( null !== $loose ) {
@@ -481,7 +481,7 @@ class DocsPress_Help_Center {
                     );
                 }
 
-                $loose['items'][] = self::article_item( $id, $product_id, false );
+                $loose['items'][] = self::article_item( $id, $documentation_id, false );
             }
         }
 
@@ -489,7 +489,7 @@ class DocsPress_Help_Center {
             $groups[] = $loose;
         }
 
-        self::$nav[ $product_id ] = $groups;
+        self::$nav[ $documentation_id ] = $groups;
 
         return $groups;
     }
@@ -498,10 +498,10 @@ class DocsPress_Help_Center {
      * Items of a collection, deeper 2.x articles flat after their parent.
      *
      * @param int $parent_id  Collection or article ID.
-     * @param int $product_id Product the navigation belongs to.
+     * @param int $documentation_id Documentation the navigation belongs to.
      * @return array[]
      */
-    private static function flatten( $parent_id, $product_id ) {
+    private static function flatten( $parent_id, $documentation_id ) {
         $tree  = self::get_tree();
         $items = array();
 
@@ -509,8 +509,8 @@ class DocsPress_Help_Center {
             $row = $tree['rows'][ $id ];
 
             if ( 'docs' === $row->post_type ) {
-                $items[] = self::article_item( $id, $product_id, false );
-                $items   = array_merge( $items, self::flatten( $id, $product_id ) );
+                $items[] = self::article_item( $id, $documentation_id, false );
+                $items   = array_merge( $items, self::flatten( $id, $documentation_id ) );
                 continue;
             }
 
@@ -537,7 +537,7 @@ class DocsPress_Help_Center {
                     continue;
                 }
 
-                $item = self::article_item( $article, $product_id, true );
+                $item = self::article_item( $article, $documentation_id, true );
 
                 if ( '' !== $row->post_title ) {
                     $item['title'] = $row->post_title;
@@ -554,50 +554,50 @@ class DocsPress_Help_Center {
      * Navigation entry for an article.
      *
      * @param int  $id         Article ID.
-     * @param int  $product_id Product the navigation belongs to.
+     * @param int  $documentation_id Documentation the navigation belongs to.
      * @param bool $placed     Shown through a shared placement.
      * @return array
      */
-    private static function article_item( $id, $product_id, $placed ) {
+    private static function article_item( $id, $documentation_id, $placed ) {
         return array(
             'kind'     => $placed ? 'shared' : 'article',
             'id'       => $id,
             'title'    => self::nav_title( $id ),
-            'url'      => $placed ? self::article_url( $id, $product_id ) : get_permalink( $id ),
+            'url'      => $placed ? self::article_url( $id, $documentation_id ) : get_permalink( $id ),
             'external' => false,
         );
     }
 
     /**
-     * Address of an article read inside a product. A shared article living elsewhere carries the product.
+     * Address of an article read inside a documentation. A shared article living elsewhere carries the documentation.
      *
      * @param int $article_id Article ID.
-     * @param int $product_id Product ID.
+     * @param int $documentation_id Documentation ID.
      * @return string
      */
-    public static function article_url( $article_id, $product_id ) {
+    public static function article_url( $article_id, $documentation_id ) {
         $url       = get_permalink( $article_id );
         $ancestors = get_post_ancestors( $article_id );
         $root      = $ancestors ? (int) end( $ancestors ) : 0;
 
-        if ( ! $product_id || $root === (int) $product_id ) {
+        if ( ! $documentation_id || $root === (int) $documentation_id ) {
             return $url;
         }
 
-        return add_query_arg( self::PRODUCT_ARG, get_post_field( 'post_name', $product_id ), $url );
+        return add_query_arg( self::DOCUMENTATION_ARG, get_post_field( 'post_name', $documentation_id ), $url );
     }
 
     /**
-     * Shared articles a product shows through placements in its collections.
+     * Shared articles a documentation shows through placements in its collections.
      *
-     * @param int $product_id Product ID.
+     * @param int $documentation_id Documentation ID.
      * @return int[]
      */
-    public static function placed_ids( $product_id ) {
+    public static function placed_ids( $documentation_id ) {
         $collections = get_posts(
             array(
                 'post_type'      => 'docs',
-                'post_parent'    => (int) $product_id,
+                'post_parent'    => (int) $documentation_id,
                 'post_status'    => array( 'publish', 'private' ),
                 'posts_per_page' => -1, // phpcs:ignore WordPress.WP.PostsPerPage.posts_per_page_posts_per_page
             )
@@ -634,22 +634,22 @@ class DocsPress_Help_Center {
     }
 
     /**
-     * Run a callback with links to the product's shared articles carrying the product.
+     * Run a callback with links to the documentation's shared articles carrying the documentation.
      *
-     * @param int      $product_id Product ID.
+     * @param int      $documentation_id Documentation ID.
      * @param callable $callback   Callback.
      * @return mixed What the callback returns.
      */
-    public static function with_product_links( $product_id, $callback ) {
-        $placed = $product_id ? self::placed_ids( $product_id ) : array();
+    public static function with_documentation_links( $documentation_id, $callback ) {
+        $placed = $documentation_id ? self::placed_ids( $documentation_id ) : array();
 
         if ( ! $placed ) {
             return $callback();
         }
 
-        $slug   = get_post_field( 'post_name', $product_id );
+        $slug   = get_post_field( 'post_name', $documentation_id );
         $filter = static function ( $url, $post ) use ( $placed, $slug ) {
-            return in_array( (int) $post->ID, $placed, true ) ? add_query_arg( self::PRODUCT_ARG, $slug, $url ) : $url;
+            return in_array( (int) $post->ID, $placed, true ) ? add_query_arg( self::DOCUMENTATION_ARG, $slug, $url ) : $url;
         };
 
         add_filter( 'post_type_link', $filter, 10, 2 );
@@ -674,16 +674,16 @@ class DocsPress_Help_Center {
     }
 
     /**
-     * Articles of a product in reading order, links left out.
+     * Articles of a documentation in reading order, links left out.
      *
-     * @param int $product_id Product ID.
+     * @param int $documentation_id Documentation ID.
      * @return array[]
      */
-    public static function get_reading_order( $product_id ) {
+    public static function get_reading_order( $documentation_id ) {
         $order = array();
 
         // One article placed in two collections is read once, at its first place.
-        foreach ( self::get_nav( $product_id ) as $group ) {
+        foreach ( self::get_nav( $documentation_id ) as $group ) {
             foreach ( $group['items'] as $item ) {
                 if ( 'link' !== $item['kind'] && ! isset( $order[ $item['id'] ] ) ) {
                     $order[ $item['id'] ] = $item;
@@ -701,11 +701,11 @@ class DocsPress_Help_Center {
      * @return array( previous item|null, next item|null )
      */
     public static function get_adjacent( $context ) {
-        if ( empty( $context['product'] ) || empty( $context['post'] ) ) {
+        if ( empty( $context['documentation'] ) || empty( $context['post'] ) ) {
             return array( null, null );
         }
 
-        $order = self::get_reading_order( $context['product']->ID );
+        $order = self::get_reading_order( $context['documentation']->ID );
 
         foreach ( $order as $i => $item ) {
             if ( $item['id'] === (int) $context['post']->ID ) {
@@ -717,14 +717,14 @@ class DocsPress_Help_Center {
     }
 
     /**
-     * Group of the product navigation for a collection.
+     * Group of the documentation navigation for a collection.
      *
-     * @param int $product_id    Product ID.
+     * @param int $documentation_id    Documentation ID.
      * @param int $collection_id Collection ID.
      * @return array|null
      */
-    public static function get_group( $product_id, $collection_id ) {
-        foreach ( self::get_nav( $product_id ) as $group ) {
+    public static function get_group( $documentation_id, $collection_id ) {
+        foreach ( self::get_nav( $documentation_id ) as $group ) {
             if ( $group['collection'] === (int) $collection_id ) {
                 return $group;
             }
@@ -734,13 +734,13 @@ class DocsPress_Help_Center {
     }
 
     /**
-     * Number of articles in a product.
+     * Number of articles in a documentation.
      *
-     * @param int $product_id Product ID.
+     * @param int $documentation_id Documentation ID.
      * @return int
      */
-    public static function count_articles( $product_id ) {
-        return count( self::get_reading_order( $product_id ) );
+    public static function count_articles( $documentation_id ) {
+        return count( self::get_reading_order( $documentation_id ) );
     }
 
     /**
@@ -887,7 +887,7 @@ class DocsPress_Help_Center {
     /**
      * Context for a block preview in the editor, from a sample doc.
      *
-     * @param string $view Preview view: article, product, home or search.
+     * @param string $view Preview view: article, documentation, home or search.
      * @return array
      */
     public static function preview_context( $view ) {
@@ -895,26 +895,26 @@ class DocsPress_Help_Center {
             return self::empty_context( 'home' );
         }
 
-        $products = self::get_product_ids();
+        $docs = self::get_documentation_ids();
 
-        if ( ! $products ) {
+        if ( ! $docs ) {
             return self::empty_context( 'home' );
         }
 
-        if ( 'product' === $view ) {
-            return self::context_for_post( $products[0] );
+        if ( 'documentation' === $view ) {
+            return self::context_for_post( $docs[0] );
         }
 
         if ( 'search' === $view ) {
-            $context            = self::empty_context( 'search' );
-            $context['product'] = get_post( $products[0] );
+            $context                  = self::empty_context( 'search' );
+            $context['documentation'] = get_post( $docs[0] );
 
             return $context;
         }
 
-        foreach ( $products as $product_id ) {
-            foreach ( self::get_reading_order( $product_id ) as $item ) {
-                $context = self::context_for_post( $item['id'], get_post_field( 'post_name', $product_id ) );
+        foreach ( $docs as $documentation_id ) {
+            foreach ( self::get_reading_order( $documentation_id ) as $item ) {
+                $context = self::context_for_post( $item['id'], get_post_field( 'post_name', $documentation_id ) );
 
                 if ( 'article' === $context['view'] ) {
                     return $context;
@@ -922,7 +922,7 @@ class DocsPress_Help_Center {
             }
         }
 
-        return self::context_for_post( $products[0] );
+        return self::context_for_post( $docs[0] );
     }
 }
 

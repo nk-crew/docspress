@@ -66,7 +66,7 @@ class DocsPress_Abilities {
         );
         self::ability(
             'find-by-reference',
-            __( 'Find articles by product reference', '@@text_domain' ),
+            __( 'Find articles by external reference', '@@text_domain' ),
             __( 'Find up to 20 editable articles for an exact kind:identifier or a prefix ending with *. Matching is case-sensitive.', '@@text_domain' ),
             array(
                 'reference' => array(
@@ -229,7 +229,7 @@ class DocsPress_Abilities {
         $prefix    = str_ends_with( $reference, '*' );
         $reference = $prefix ? substr( $reference, 0, -1 ) : $reference;
 
-        if ( ! DocsPress_Product_References::valid( $reference, $prefix ) ) {
+        if ( ! DocsPress_External_References::valid( $reference, $prefix ) ) {
             return new WP_Error( 'docspress_invalid_reference', __( 'Use kind:identifier for an exact match or end the prefix with an asterisk.', '@@text_domain' ), array( 'status' => 400 ) );
         }
 
@@ -237,14 +237,14 @@ class DocsPress_Abilities {
             array(
                 'meta_query' => array( // phpcs:ignore WordPress.DB.SlowDBQuery.slow_db_query_meta_query
                     array(
-                        'key'     => DocsPress_Product_References::META,
+                        'key'     => DocsPress_External_References::META,
                         'value'   => $reference,
                         'compare' => 'LIKE',
                     ),
                 ),
             ),
             static function ( $post ) use ( $reference, $prefix ) {
-                return current_user_can( 'edit_post', $post->ID ) && DocsPress_Product_References::matches( $post->ID, $reference, $prefix );
+                return current_user_can( 'edit_post', $post->ID ) && DocsPress_External_References::matches( $post->ID, $reference, $prefix );
             }
         );
     }

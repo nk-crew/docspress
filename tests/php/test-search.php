@@ -1,6 +1,6 @@
 <?php
 /**
- * Search route: JSON grouped by product, heading anchors, visibility, and the 2.x HTML answer.
+ * Search route: JSON grouped by documentation, heading anchors, visibility, and the 2.x HTML answer.
  *
  * @package docspress
  */
@@ -45,14 +45,14 @@ update_post_meta( $sr['shared'], 'docspress_shared', '1' );
 docspress_hc_item( 'shared', $sr['basics'], 2, array( 'docspress_article' => $sr['shared'] ) );
 
 docspress_test(
-    'search groups results by product, the reader\'s product first, and links to the matching heading',
+    'search groups results by documentation, the reader\'s documentation first, and links to the matching heading',
     function () use ( $sr ) {
-        $data = docspress_search( array( 's' => 'zebra', 'format' => 'json', 'product' => $sr['beta'] ) );
-        docspress_same( array( 'S Beta', 'S Alpha' ), wp_list_pluck( wp_list_pluck( $data['groups'], 'product' ), 'title' ), 'Beta first' );
+        $data = docspress_search( array( 's' => 'zebra', 'format' => 'json', 'documentation' => $sr['beta'] ) );
+        docspress_same( array( 'S Beta', 'S Alpha' ), wp_list_pluck( wp_list_pluck( $data['groups'], 'documentation' ), 'title' ), 'Beta first' );
         docspress_same( array( true, false ), wp_list_pluck( $data['groups'], 'current' ), 'only Beta is current' );
 
-        $data = docspress_search( array( 's' => 'zebra', 'format' => 'json', 'product' => $sr['alpha'] ) );
-        docspress_same( 'S Alpha', $data['groups'][0]['product']['title'], 'Alpha first when the reader is in Alpha' );
+        $data = docspress_search( array( 's' => 'zebra', 'format' => 'json', 'documentation' => $sr['alpha'] ) );
+        docspress_same( 'S Alpha', $data['groups'][0]['documentation']['title'], 'Alpha first when the reader is in Alpha' );
         $install = wp_list_filter( $data['groups'][0]['items'], array( 'id' => $sr['install'] ) );
         $install = reset( $install );
         docspress_same( get_permalink( $sr['install'] ) . '#zebra-requirements', $install['url'], 'result leads to the heading' );
@@ -85,19 +85,19 @@ docspress_test(
         }
         docspress_assert( false !== strpos( $html, get_permalink( $sr['install'] ) ), 'HTML answer lists the published article' );
         $html = docspress_search( array( 's' => 'zebra', 'child_of' => $sr['alpha'] ), docspress_user( 'editor' ) );
-        docspress_assert( false !== strpos( $html, '/s-zebra-private/"' ), 'HTML answer in a product includes private articles for editors' );
+        docspress_assert( false !== strpos( $html, '/s-zebra-private/"' ), 'HTML answer in a documentation includes private articles for editors' );
     }
 );
 
 docspress_test(
-    'a shared article shows in the reader\'s product when that product places it',
+    'a shared article shows in the reader\'s documentation when that documentation places it',
     function () use ( $sr ) {
-        $find = function ( $product ) use ( $sr ) {
-            $data = docspress_search( array( 's' => 'zebra shared', 'format' => 'json', 'product' => $product ) );
+        $find = function ( $documentation ) use ( $sr ) {
+            $data = docspress_search( array( 's' => 'zebra shared', 'format' => 'json', 'documentation' => $documentation ) );
             docspress_same( 1, count( $data['groups'] ), 'one group' );
-            return array( $data['groups'][0]['product']['title'], $data['groups'][0]['items'][0]['url'], $data['groups'][0]['items'][0]['collection'] );
+            return array( $data['groups'][0]['documentation']['title'], $data['groups'][0]['items'][0]['url'], $data['groups'][0]['items'][0]['collection'] );
         };
-        docspress_same( array( 'S Beta', add_query_arg( 'docs_product', 's-beta', get_permalink( $sr['shared'] ) ), 'S Basics' ), $find( $sr['beta'] ), 'in Beta' );
+        docspress_same( array( 'S Beta', add_query_arg( 'docs_documentation', 's-beta', get_permalink( $sr['shared'] ) ), 'S Basics' ), $find( $sr['beta'] ), 'in Beta' );
         docspress_same( array( 'S Alpha', get_permalink( $sr['shared'] ), 'S Setup' ), $find( $sr['alpha'] ), 'in Alpha' );
         docspress_same( array( 'S Alpha', get_permalink( $sr['shared'] ), 'S Setup' ), $find( 0 ), 'where it lives on the docs home' );
     }
@@ -106,13 +106,13 @@ docspress_test(
 docspress_test(
     'an empty search offers the reader\'s collections, and the 2.x HTML answer stays the default',
     function () use ( $sr ) {
-        $data = docspress_search( array( 's' => 'qqnothingmatches', 'format' => 'json', 'product' => $sr['alpha'] ) );
+        $data = docspress_search( array( 's' => 'qqnothingmatches', 'format' => 'json', 'documentation' => $sr['alpha'] ) );
         docspress_same( array(), $data['groups'], 'no groups' );
-        docspress_same( 'S Alpha', $data['browse']['title'], 'browse names the product' );
+        docspress_same( 'S Alpha', $data['browse']['title'], 'browse names the documentation' );
         docspress_same( array( 'S Setup' ), wp_list_pluck( $data['browse']['items'], 'title' ), 'readable collections only' );
 
         $data = docspress_search( array( 's' => 'qqnothingmatches', 'format' => 'json' ) );
-        docspress_assert( in_array( 'S Beta', wp_list_pluck( $data['browse']['items'], 'title' ), true ), 'on the docs home it offers products' );
+        docspress_assert( in_array( 'S Beta', wp_list_pluck( $data['browse']['items'], 'title' ), true ), 'on the docs home it offers docs' );
 
         $html = docspress_search( array( 's' => 'zebra' ) );
         docspress_assert( is_string( $html ) && false !== strpos( $html, '<ul class="docspress-search-list">' ) && false !== strpos( $html, get_permalink( $sr['blocks'] ) ), 'HTML list by default' );
@@ -125,7 +125,7 @@ docspress_test(
         $saved = get_option( 'docspress_v3_single' );
 
         $html = docspress_hc_render( '<!-- wp:docspress/help-center /-->', $sr['install'] );
-        docspress_assert( false !== strpos( $html, 'data-docspress-search="' . $sr['alpha'] . '"' ), 'sidebar opener carries the product' );
+        docspress_assert( false !== strpos( $html, 'data-docspress-search="' . $sr['alpha'] . '"' ), 'sidebar opener carries the documentation' );
         docspress_same( 'dialog', docspress()->script_vars()['search']['mode'], 'dialog mode by default' );
 
         update_option( 'docspress_v3_single', array_merge( (array) $saved, array( 'sidebar_show_search' => 'docsearch', 'docsearch_app_id' => 'APP', 'docsearch_api_key' => 'KEY', 'docsearch_index_name' => 'INDEX' ) ) );
@@ -139,14 +139,14 @@ docspress_test(
 );
 
 docspress_test(
-    'search results carry plain titles, no collection for a collection itself, and a product links to itself',
+    'search results carry plain titles, no collection for a collection itself, and a documentation links to itself',
     function () use ( $sr ) {
         $quote = docspress_doc( "S Don't zebra & co", $sr['setup'], 9 );
-        $data  = docspress_search( array( 's' => 'zebra', 'format' => 'json', 'product' => $sr['alpha'] ) );
+        $data  = docspress_search( array( 's' => 'zebra', 'format' => 'json', 'documentation' => $sr['alpha'] ) );
         $found = wp_list_filter( $data['groups'][0]['items'], array( 'id' => $quote ) );
         docspress_same( 'S Don’t zebra & co', reset( $found )['title'], 'title decoded' );
         wp_update_post( array( 'ID' => $quote, 'post_excerpt' => 'Q&amp;A here' ) );
-        $data  = docspress_search( array( 's' => 'zebra', 'format' => 'json', 'product' => $sr['alpha'] ) );
+        $data  = docspress_search( array( 's' => 'zebra', 'format' => 'json', 'documentation' => $sr['alpha'] ) );
         $found = wp_list_filter( $data['groups'][0]['items'], array( 'id' => $quote ) );
         docspress_same( 'Q&A here', reset( $found )['excerpt'], 'excerpt decoded' );
 
@@ -154,9 +154,9 @@ docspress_test(
         $found = wp_list_filter( $data['groups'][0]['items'], array( 'id' => $sr['setup'] ) );
         docspress_same( '', reset( $found )['collection'], 'a collection is not its own collection' );
 
-        $data  = docspress_search( array( 's' => 'S Alpha', 'format' => 'json', 'product' => $sr['alpha'] ) );
+        $data  = docspress_search( array( 's' => 'S Alpha', 'format' => 'json', 'documentation' => $sr['alpha'] ) );
         $found = wp_list_filter( $data['groups'][0]['items'], array( 'id' => $sr['alpha'] ) );
-        docspress_same( get_permalink( $sr['alpha'] ), reset( $found )['url'], 'product links to itself' );
+        docspress_same( get_permalink( $sr['alpha'] ), reset( $found )['url'], 'documentation links to itself' );
         wp_delete_post( $quote, true );
     }
 );
@@ -200,7 +200,7 @@ docspress_test(
 );
 
 docspress_test(
-    'matches in other products cannot crowd the reader\'s product out of the results',
+    'matches in other docs cannot crowd the reader\'s documentation out of the results',
     function () use ( $sr ) {
         $many = array();
         for ( $i = 0; $i < 55; $i++ ) {
@@ -208,8 +208,8 @@ docspress_test(
         }
         $mine = docspress_doc( 'S Habitat', $sr['setup'], 20 );
         wp_update_post( array( 'ID' => $mine, 'post_content' => 'A quokka lives here.' ) );
-        $data = docspress_search( array( 's' => 'quokka', 'format' => 'json', 'product' => $sr['alpha'] ) );
-        docspress_same( 'S Alpha', $data['groups'][0]['product']['title'] ?? null, 'Alpha group first' );
+        $data = docspress_search( array( 's' => 'quokka', 'format' => 'json', 'documentation' => $sr['alpha'] ) );
+        docspress_same( 'S Alpha', $data['groups'][0]['documentation']['title'] ?? null, 'Alpha group first' );
         docspress_same( array( $mine ), wp_list_pluck( $data['groups'][0]['items'], 'id' ), 'Alpha match kept' );
         foreach ( array_merge( $many, array( $mine ) ) as $id ) {
             wp_delete_post( $id, true );

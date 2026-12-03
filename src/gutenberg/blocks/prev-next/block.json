@@ -4,7 +4,7 @@
   "name": "docspress/prev-next",
   "category": "docspress",
   "title": "Previous and next",
-  "description": "Links to the previous and next articles of the product.",
+  "description": "Links to the previous and next articles of the documentation.",
   "keywords": [
     "docspress",
     "docs"

@@ -72,11 +72,11 @@ function PageOptions() {
   );
 }
 
-function ProductReferences() {
+function ExternalReferences() {
   const [references, setReferences] = useEntityProp(
     'postType',
     'docs',
-    'docspress_product_references'
+    'docspress_external_references'
   );
 
   if (typeof references !== 'string') {
@@ -85,8 +85,8 @@ function ProductReferences() {
 
   return (
     <PluginDocumentSettingPanel
-      name="docspress-product-references"
-      title={__('Product references', '@@text_domain')}
+      name="docspress-external-references"
+      title={__('External references', '@@text_domain')}
     >
       <TextareaControl
         label={__('References', '@@text_domain')}
@@ -107,7 +107,7 @@ if (PluginDocumentSettingPanel) {
   registerPlugin('docspress-page-options', {
     render: PageOptions,
   });
-  registerPlugin('docspress-product-references', {
-    render: ProductReferences,
+  registerPlugin('docspress-external-references', {
+    render: ExternalReferences,
   });
 }

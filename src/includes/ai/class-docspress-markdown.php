@@ -172,7 +172,7 @@ class DocsPress_Markdown {
     /**
      * Resolve llms.txt paths relative to the site's public home URL.
      *
-     * @return int|null|false Product ID, null for the site, or false for an ordinary request.
+     * @return int|null|false Documentation ID, null for the site, or false for an ordinary request.
      */
     private static function index_target() {
         if ( 'llms' === get_query_var( self::FORMAT ) && is_singular( 'docs' ) ) {
@@ -194,22 +194,22 @@ class DocsPress_Markdown {
             return false;
         }
 
-        $product_path = substr( $path, strlen( $home_path ), -strlen( 'llms.txt' ) );
-        $product_id   = url_to_postid( home_url( $product_path ) );
-        return $product_id > 0 ? $product_id : false;
+        $documentation_path = substr( $path, strlen( $home_path ), -strlen( 'llms.txt' ) );
+        $documentation_id   = url_to_postid( home_url( $documentation_path ) );
+        return $documentation_id > 0 ? $documentation_id : false;
     }
 
     /**
-     * Build a Markdown list of public docs, optionally scoped to a product.
+     * Build a Markdown list of public docs, optionally scoped to a documentation.
      *
-     * @param WP_Post|null $product Product, or null for the site.
+     * @param WP_Post|null $documentation Documentation, or null for the site.
      * @return string
      */
-    private static function index( $product ) {
-        $title = $product ? $product->post_title : get_bloginfo( 'name' );
+    private static function index( $documentation ) {
+        $title = $documentation ? $documentation->post_title : get_bloginfo( 'name' );
         $tree  = DocsPress_Help_Center::get_tree();
         $ids   = array();
-        $stack = $product ? array( $product->ID ) : array_reverse( DocsPress_Help_Center::get_product_ids() );
+        $stack = $documentation ? array( $documentation->ID ) : array_reverse( DocsPress_Help_Center::get_documentation_ids() );
 
         while ( $stack ) {
             $id  = array_pop( $stack );
@@ -224,7 +224,7 @@ class DocsPress_Markdown {
             }
         }
 
-        if ( ! $product ) {
+        if ( ! $documentation ) {
             $ids = array_merge( $ids, array_keys( $tree['rows'] ) );
         }
 
@@ -293,11 +293,11 @@ class DocsPress_Markdown {
 
         $target = self::index_target();
         if ( false !== $target ) {
-            $product = $target ? get_post( $target ) : null;
-            if ( $target && ( ! self::is_public( $product ) || ! DocsPress_Help_Center::is_product( $product ) ) ) {
+            $documentation = $target ? get_post( $target ) : null;
+            if ( $target && ( ! self::is_public( $documentation ) || ! DocsPress_Help_Center::is_documentation( $documentation ) ) ) {
                 self::send( 'text/plain', '', 404 );
             }
-            self::send( 'text/plain', 'head' === $method ? '' : self::index( $product ) );
+            self::send( 'text/plain', 'head' === $method ? '' : self::index( $documentation ) );
         }
 
         $explicit = 'markdown' === get_query_var( self::FORMAT );

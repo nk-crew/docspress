@@ -39,7 +39,7 @@ export default function Layout({ place, isMobile, dialog, sidebar, fallback, onB
       return;
     }
 
-    let destination = 'products';
+    let destination = 'docs';
     if (from.view === 'shared') {
       destination = 'shared';
     } else if (from.view === place.view && from.collection) {
@@ -47,7 +47,7 @@ export default function Layout({ place, isMobile, dialog, sidebar, fallback, onB
     } else if (from.view === place.view && from.view) {
       destination = 'all-articles';
     } else if (from.view && !place.view) {
-      destination = `product-${from.view}`;
+      destination = `documentation-${from.view}`;
     }
 
     const opener = navigation.current?.querySelector(

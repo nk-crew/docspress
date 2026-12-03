@@ -12,18 +12,18 @@ $admin = 1;
 docspress_test(
     'a 2.x tree keeps its order and article URLs when the manager lists it',
     function () use ( $admin ) {
-        $product = docspress_doc( 'Legacy Product', 0, 50 );
-        $c1      = docspress_doc( 'Legacy Start', $product, 2 );
-        $c2      = docspress_doc( 'Legacy Guides', $product, 1 );
+        $documentation = docspress_doc( 'Legacy Product', 0, 50 );
+        $c1      = docspress_doc( 'Legacy Start', $documentation, 2 );
+        $c2      = docspress_doc( 'Legacy Guides', $documentation, 1 );
         $a2      = docspress_doc( 'Second', $c1, 2 );
         $a1      = docspress_doc( 'First', $c1, 1 );
         $nested  = docspress_doc( 'Deep child', $a1, 1 );
         $before  = array_map( 'get_permalink', array( $a1, $a2, $nested ) );
 
-        list( $status, $data ) = docspress_rest( 'GET', "/products/$product", array(), $admin );
-        docspress_same( 200, $status, 'product listing status' );
+        list( $status, $data ) = docspress_rest( 'GET', "/documentation/$documentation", array(), $admin );
+        docspress_same( 200, $status, 'documentation listing status' );
         docspress_same( array( 'Legacy Guides', 'Legacy Start' ), wp_list_pluck( $data['collections'], 'title' ), 'collections follow menu_order' );
-        docspress_same( array( 'First', 'Deep child', 'Second' ), docspress_rows( $product, $c1, $admin ), 'articles follow menu_order, nested ones under their parent' );
+        docspress_same( array( 'First', 'Deep child', 'Second' ), docspress_rows( $documentation, $c1, $admin ), 'articles follow menu_order, nested ones under their parent' );
         docspress_same( 1, $data['collections'][1]['items'][1]['depth'], 'nested 2.x article keeps its depth' );
         docspress_same( home_url( '/docs/legacy-product/legacy-start/first/deep-child/' ), $before[2], 'nested article URL' );
         docspress_same( $before, array_map( 'get_permalink', array( $a1, $a2, $nested ) ), 'URLs did not change' );
@@ -31,13 +31,13 @@ docspress_test(
 );
 
 docspress_test(
-    'products, collections and articles are created once per request ID',
+    'docs, collections and articles are created once per request ID',
     function () use ( $admin ) {
-        list( $status, $product ) = docspress_rest( 'POST', '/docs', array( 'kind' => 'product', 'title' => 'Created Product', 'request_id' => 'req-product-0001' ), $admin );
-        docspress_same( 200, $status, 'create product' );
-        docspress_same( 'publish', get_post_status( $product['id'] ), 'product is published' );
+        list( $status, $documentation ) = docspress_rest( 'POST', '/docs', array( 'kind' => 'documentation', 'title' => 'Created Documentation', 'request_id' => 'req-documentation-0001' ), $admin );
+        docspress_same( 200, $status, 'create documentation' );
+        docspress_same( 'publish', get_post_status( $documentation['id'] ), 'documentation is published' );
 
-        list( , $collection ) = docspress_rest( 'POST', '/docs', array( 'kind' => 'collection', 'title' => 'Created Collection', 'parent' => $product['id'] ), $admin );
+        list( , $collection ) = docspress_rest( 'POST', '/docs', array( 'kind' => 'collection', 'title' => 'Created Collection', 'parent' => $documentation['id'] ), $admin );
         list( , $first )      = docspress_rest( 'POST', '/docs', array( 'kind' => 'article', 'title' => 'Created Article', 'parent' => $collection['id'], 'request_id' => 'req-article-0001' ), $admin );
         list( , $again )      = docspress_rest( 'POST', '/docs', array( 'kind' => 'article', 'title' => 'Created Article', 'parent' => $collection['id'], 'request_id' => 'req-article-0001' ), $admin );
 
@@ -45,7 +45,7 @@ docspress_test(
         docspress_same( false, $again['created'], 'repeated request does not create' );
         docspress_same( $first['id'], $again['id'], 'repeated request returns the same article' );
         docspress_same( 'draft', get_post_status( $first['id'] ), 'new article is a draft' );
-        docspress_same( array( 'Created Article' ), docspress_rows( $product['id'], $collection['id'], $admin ), 'one article in the collection' );
+        docspress_same( array( 'Created Article' ), docspress_rows( $documentation['id'], $collection['id'], $admin ), 'one article in the collection' );
 
         list( $status ) = docspress_rest( 'POST', '/docs', array( 'kind' => 'collection', 'title' => 'Nowhere', 'parent' => $first['id'] ), $admin );
         docspress_same( 400, $status, 'a collection cannot go under an article' );
@@ -56,7 +56,7 @@ docspress_test(
 );
 
 docspress_test(
-    'a shared article shows in two products and the library says where',
+    'a shared article shows in two docs and the library says where',
     function () use ( $admin ) {
         $p1      = docspress_doc( 'Share One' );
         $c1      = docspress_doc( 'Help One', $p1 );
@@ -81,7 +81,7 @@ docspress_test(
         list( $status ) = docspress_rest( 'POST', '/items', array( 'kind' => 'shared', 'collection' => $c1, 'article' => $article ), $admin );
         docspress_same( 409, $status, 'its own collection already holds it' );
 
-        docspress_same( array( 'Before', 'After', 'Licensing' ), docspress_rows( $p2, $c2, $admin ), 'second product lists it last, with its own title' );
+        docspress_same( array( 'Before', 'After', 'Licensing' ), docspress_rows( $p2, $c2, $admin ), 'second documentation lists it last, with its own title' );
 
         list( , $library ) = docspress_rest( 'GET', '/shared', array(), $admin );
         $entry             = wp_list_filter( $library, array( 'id' => $article ) );
@@ -90,7 +90,7 @@ docspress_test(
             array( 'Share One › Help One', 'Share Two › Help Two' ),
             array_map(
                 function ( $place ) {
-                    return $place['product']['title'] . ' › ' . $place['collection']['title'];
+                    return $place['documentation']['title'] . ' › ' . $place['collection']['title'];
                 },
                 $entry['places']
             ),
@@ -100,7 +100,7 @@ docspress_test(
         list( , $new_shared ) = docspress_rest( 'POST', '/docs', array( 'kind' => 'shared', 'title' => 'Refunds' ), $admin );
         docspress_same( 0, wp_get_post_parent_id( $new_shared['id'] ), 'a new shared article sits in the library' );
         list( , $tree ) = docspress_rest( 'GET', '/tree', array(), $admin );
-        docspress_assert( ! in_array( 'Refunds', wp_list_pluck( $tree['products'], 'title' ), true ), 'the library article is not a product' );
+        docspress_assert( ! in_array( 'Refunds', wp_list_pluck( $tree['docs'], 'title' ), true ), 'the library article is not a documentation' );
         docspress_assert( in_array( $new_shared['id'], DocsPress_Collection_Items::get_shared_root_ids(), true ), 'the docs home can skip it' );
     }
 );
@@ -108,8 +108,8 @@ docspress_test(
 docspress_test(
     'links accept full or site addresses and refuse the rest',
     function () use ( $admin ) {
-        $product    = docspress_doc( 'Link Product' );
-        $collection = docspress_doc( 'Link Collection', $product );
+        $documentation    = docspress_doc( 'Link Documentation' );
+        $collection = docspress_doc( 'Link Collection', $documentation );
 
         foreach ( array( 'https://example.com/changelog', 'http://localhost:8080/x', '/changelog/' ) as $url ) {
             list( $status ) = docspress_rest( 'POST', '/items', array( 'kind' => 'link', 'collection' => $collection, 'title' => 'Changelog', 'url' => $url ), $admin );
@@ -122,12 +122,12 @@ docspress_test(
         }
 
         docspress_same( 'docspress_invalid_url', $data['code'], 'error code for a bad address' );
-        docspress_same( array( 'Changelog', 'Changelog', 'Changelog' ), docspress_rows( $product, $collection, $admin ), 'only valid links were added' );
+        docspress_same( array( 'Changelog', 'Changelog', 'Changelog' ), docspress_rows( $documentation, $collection, $admin ), 'only valid links were added' );
     }
 );
 
 docspress_test(
-    'a move to another product can be undone and repeating it changes nothing',
+    'a move to another documentation can be undone and repeating it changes nothing',
     function () use ( $admin ) {
         $p1  = docspress_doc( 'Move One' );
         $c1  = docspress_doc( 'Move Col One', $p1 );
@@ -157,20 +157,20 @@ docspress_test(
 docspress_test(
     'moving a row up or down inside its collection reorders it, and undo puts it back',
     function () use ( $admin ) {
-        $product = docspress_doc( 'Reorder Product' );
-        $col     = docspress_doc( 'Reorder Col', $product );
+        $documentation = docspress_doc( 'Reorder Documentation' );
+        $col     = docspress_doc( 'Reorder Col', $documentation );
         $a       = docspress_doc( 'Ant', $col, 0 );
         $b       = docspress_doc( 'Bee', $col, 1 );
         $c       = docspress_doc( 'Cat', $col, 2 );
 
         list( , $up ) = docspress_rest( 'POST', '/move', array( 'id' => $c, 'parent' => $col, 'before' => $b, 'from' => $col ), $admin );
-        docspress_same( array( 'Ant', 'Cat', 'Bee' ), docspress_rows( $product, $col, $admin ), 'Cat moved up one' );
+        docspress_same( array( 'Ant', 'Cat', 'Bee' ), docspress_rows( $documentation, $col, $admin ), 'Cat moved up one' );
 
         docspress_rest( 'POST', '/move', $up['undo'], $admin );
-        docspress_same( array( 'Ant', 'Bee', 'Cat' ), docspress_rows( $product, $col, $admin ), 'undo puts Cat back last' );
+        docspress_same( array( 'Ant', 'Bee', 'Cat' ), docspress_rows( $documentation, $col, $admin ), 'undo puts Cat back last' );
 
         docspress_rest( 'POST', '/move', array( 'id' => $a, 'parent' => $col, 'after' => $b, 'from' => $col ), $admin );
-        docspress_same( array( 'Bee', 'Ant', 'Cat' ), docspress_rows( $product, $col, $admin ), 'Ant moved down one' );
+        docspress_same( array( 'Bee', 'Ant', 'Cat' ), docspress_rows( $documentation, $col, $admin ), 'Ant moved down one' );
     }
 );
 
@@ -206,13 +206,13 @@ docspress_test(
 docspress_test(
     'a duplicated article keeps its password',
     function () use ( $admin ) {
-        $product = docspress_doc( 'Copy Product' );
-        $col     = docspress_doc( 'Copy Col', $product );
+        $documentation = docspress_doc( 'Copy Documentation' );
+        $col     = docspress_doc( 'Copy Col', $documentation );
         $secret  = wp_insert_post( array( 'post_type' => 'docs', 'post_status' => 'publish', 'post_title' => 'Locked', 'post_parent' => $col, 'post_password' => 'synthetic-pass' ) );
 
         list( , $copy ) = docspress_rest( 'POST', '/duplicate', array( 'id' => $secret ), $admin );
         docspress_same( 'synthetic-pass', get_post_field( 'post_password', $copy['id'] ), 'password copied' );
-        docspress_same( array( 'Locked', 'Locked Copy' ), docspress_rows( $product, $col, $admin ), 'copy sits right after the original' );
+        docspress_same( array( 'Locked', 'Locked Copy' ), docspress_rows( $documentation, $col, $admin ), 'copy sits right after the original' );
     }
 );
 
@@ -220,9 +220,9 @@ docspress_test(
     'two people moving different articles at once both keep their change',
     function () use ( $admin ) {
         $editor  = docspress_user( 'editor' );
-        $product = docspress_doc( 'Race Product' );
-        $col     = docspress_doc( 'Race Col', $product );
-        $other   = docspress_doc( 'Race Other', $product );
+        $documentation = docspress_doc( 'Race Documentation' );
+        $col     = docspress_doc( 'Race Col', $documentation );
+        $other   = docspress_doc( 'Race Other', $documentation );
         $a       = docspress_doc( 'One', $col, 1 );
         $b       = docspress_doc( 'Two', $col, 2 );
         $c       = docspress_doc( 'Three', $col, 3 );
@@ -230,7 +230,7 @@ docspress_test(
         // Both saw the same list: One, Two, Three.
         docspress_rest( 'POST', '/move', array( 'id' => $c, 'parent' => $col, 'before' => $a, 'from' => $col ), $admin );
         docspress_rest( 'POST', '/move', array( 'id' => $a, 'parent' => $col, 'after' => $c, 'from' => $col ), $editor );
-        docspress_same( array( 'Three', 'One', 'Two' ), docspress_rows( $product, $col, $admin ), 'both moves landed' );
+        docspress_same( array( 'Three', 'One', 'Two' ), docspress_rows( $documentation, $col, $admin ), 'both moves landed' );
 
         // The editor still thinks Two is in Race Col, but the admin moved it away.
         docspress_rest( 'POST', '/move', array( 'id' => $b, 'parent' => $other, 'from' => $col ), $admin );
@@ -244,11 +244,11 @@ docspress_test(
 docspress_test(
     'moves keep each kind at its level',
     function () use ( $admin ) {
-        $product = docspress_doc( 'Level Product' );
-        $col     = docspress_doc( 'Level Col', $product );
+        $documentation = docspress_doc( 'Level Documentation' );
+        $col     = docspress_doc( 'Level Col', $documentation );
         $article = docspress_doc( 'Level Article', $col );
 
-        foreach ( array( array( $col, $col ), array( $product, $col ), array( $article, 0 ), array( $col, $article ) ) as $case ) {
+        foreach ( array( array( $col, $col ), array( $documentation, $col ), array( $article, 0 ), array( $col, $article ) ) as $case ) {
             list( $status ) = docspress_rest( 'POST', '/move', array( 'id' => $case[0], 'parent' => $case[1] ), $admin );
             docspress_same( 400, $status, "move {$case[0]} under {$case[1]} is refused" );
         }
@@ -258,8 +258,8 @@ docspress_test(
 docspress_test(
     'trash takes everything inside and restore brings back each status',
     function () use ( $admin ) {
-        $product = docspress_doc( 'Trash Product' );
-        $col     = docspress_doc( 'Trash Col', $product );
+        $documentation = docspress_doc( 'Trash Documentation' );
+        $col     = docspress_doc( 'Trash Col', $documentation );
         $draft   = docspress_doc( 'Trash Draft', $col, 1, 'draft' );
         $live    = docspress_doc( 'Trash Live', $col, 2 );
         $url     = get_permalink( $live );
@@ -282,8 +282,8 @@ docspress_test(
 docspress_test(
     'only a user who can publish brings back a published doc',
     function () use ( $admin ) {
-        $product = docspress_doc( 'Restore Product' );
-        $col     = docspress_doc( 'Restore Col', $product );
+        $documentation = docspress_doc( 'Restore Documentation' );
+        $col     = docspress_doc( 'Restore Col', $documentation );
         $live    = docspress_doc( 'Restore Live', $col );
         list( , $trashed ) = docspress_rest( 'POST', '/trash', array( 'ids' => array( $live ) ), $admin );
 
@@ -302,8 +302,8 @@ docspress_test(
 docspress_test(
     'roles keep their rights',
     function () use ( $admin ) {
-        $product = docspress_doc( 'Role Product' );
-        $col     = docspress_doc( 'Role Col', $product );
+        $documentation = docspress_doc( 'Role Documentation' );
+        $col     = docspress_doc( 'Role Col', $documentation );
 
         list( $status ) = docspress_rest( 'GET', '/tree' );
         docspress_same( 401, $status, 'anonymous cannot list' );
@@ -327,19 +327,19 @@ docspress_test(
 );
 
 docspress_test(
-    'listing a product takes the same number of queries for 20 and 200 articles',
+    'listing a documentation takes the same number of queries for 20 and 200 articles',
     function () use ( $admin ) {
         global $wpdb;
 
         $count = function ( $articles ) use ( $admin, $wpdb ) {
-            $product = docspress_doc( "Perf $articles" );
-            $cols    = array( docspress_doc( 'Perf A', $product ), docspress_doc( 'Perf B', $product ) );
+            $documentation = docspress_doc( "Perf $articles" );
+            $cols    = array( docspress_doc( 'Perf A', $documentation ), docspress_doc( 'Perf B', $documentation ) );
             for ( $i = 0; $i < $articles; $i++ ) {
                 docspress_doc( "Perf article $i", $cols[ $i % 2 ], $i );
             }
             wp_cache_flush();
             $before = $wpdb->num_queries;
-            list( $status ) = docspress_rest( 'GET', "/products/$product", array(), $admin );
+            list( $status ) = docspress_rest( 'GET', "/documentation/$documentation", array(), $admin );
             docspress_same( 200, $status, 'listing status' );
             return $wpdb->num_queries - $before;
         };
@@ -354,8 +354,8 @@ docspress_test(
 docspress_test(
     'two moves in one collection at the same moment both land, or the second is refused',
     function () use ( $admin ) {
-        $product    = docspress_doc( 'Race Product' );
-        $collection = docspress_doc( 'Race Collection', $product );
+        $documentation    = docspress_doc( 'Race Documentation' );
+        $collection = docspress_doc( 'Race Collection', $documentation );
         $a          = docspress_doc( 'Race A', $collection, 1 );
         $b          = docspress_doc( 'Race B', $collection, 2 );
         $c          = docspress_doc( 'Race C', $collection, 3 );
@@ -378,9 +378,9 @@ docspress_test(
 
         if ( 409 === $second[0] ) {
             docspress_same( 'docspress_conflict', $second[1]['code'], 'refused second move uses the conflict response' );
-            docspress_same( array( 'Race D', 'Race A', 'Race B', 'Race C' ), docspress_rows( $product, $collection, $admin ), 'first move kept' );
+            docspress_same( array( 'Race D', 'Race A', 'Race B', 'Race C' ), docspress_rows( $documentation, $collection, $admin ), 'first move kept' );
         } else {
-            docspress_same( array( 'Race D', 'Race A', 'Race C', 'Race B' ), docspress_rows( $product, $collection, $admin ), 'both moves kept' );
+            docspress_same( array( 'Race D', 'Race A', 'Race C', 'Race B' ), docspress_rows( $documentation, $collection, $admin ), 'both moves kept' );
         }
     }
 );
@@ -390,8 +390,8 @@ docspress_test(
     function () use ( $admin ) {
         global $wpdb;
 
-        $product    = docspress_doc( 'Wait Product' );
-        $collection = docspress_doc( 'Wait Collection', $product );
+        $documentation    = docspress_doc( 'Wait Documentation' );
+        $collection = docspress_doc( 'Wait Collection', $documentation );
         $a          = docspress_doc( 'Wait A', $collection, 1 );
         $b          = docspress_doc( 'Wait B', $collection, 2 );
         $lock       = DocsPress_REST_Manager::LOCK_OPTION;
@@ -409,12 +409,12 @@ docspress_test(
         list( $status ) = docspress_rest( 'POST', '/move', array( 'id' => $b, 'parent' => $collection, 'before' => $a ), $admin );
         remove_filter( 'query', $finish );
         docspress_same( 200, $status, 'move after the other write finished' );
-        docspress_same( array( 'Wait B', 'Wait A' ), docspress_rows( $product, $collection, $admin ), 'move applied' );
+        docspress_same( array( 'Wait B', 'Wait A' ), docspress_rows( $documentation, $collection, $admin ), 'move applied' );
 
         $wpdb->insert( $wpdb->options, array( 'option_name' => $lock, 'option_value' => ( time() - 60 ) . ' dead', 'autoload' => 'off' ) );
         list( $status ) = docspress_rest( 'POST', '/move', array( 'id' => $a, 'parent' => $collection, 'before' => $b ), $admin );
         docspress_same( 200, $status, 'move after a dead request' );
-        docspress_same( array( 'Wait A', 'Wait B' ), docspress_rows( $product, $collection, $admin ), 'move applied' );
+        docspress_same( array( 'Wait A', 'Wait B' ), docspress_rows( $documentation, $collection, $admin ), 'move applied' );
         docspress_same( null, $wpdb->get_var( $wpdb->prepare( "SELECT option_value FROM {$wpdb->options} WHERE option_name = %s", $lock ) ), 'lock released' );
     }
 );
@@ -424,8 +424,8 @@ docspress_test(
     function () use ( $admin ) {
         global $wpdb;
 
-        $product    = docspress_doc( 'Renew Product' );
-        $collection = docspress_doc( 'Renew Collection', $product );
+        $documentation    = docspress_doc( 'Renew Documentation' );
+        $collection = docspress_doc( 'Renew Collection', $documentation );
         docspress_doc( 'Renew A', $collection, 1 );
         docspress_doc( 'Renew B', $collection, 2 );
         $lock = DocsPress_REST_Manager::LOCK_OPTION;

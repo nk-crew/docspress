@@ -34,20 +34,25 @@ export function errorMessage(error) {
   );
 }
 
-// The address holds the open product (or the shared library) and collection, so Back, reload
+// The address holds the open documentation (or the shared library) and collection, so Back, reload
 // and the editor's back button return to the same panel. See DocsPress_Admin::return_to_manager().
 export function readLocation() {
   const params = new URLSearchParams(window.location.search);
   const view = params.get('view');
-  const product = view === 'shared' ? 'shared' : parseInt(view, 10) || null;
+  const documentation = view === 'shared' ? 'shared' : parseInt(view, 10) || null;
   const collection =
-    typeof product === 'number' ? parseInt(params.get('collection'), 10) || null : null;
+    typeof documentation === 'number' ? parseInt(params.get('collection'), 10) || null : null;
   const focus = parseInt(params.get('focus'), 10) || null;
 
   return {
-    view: product,
+    view: documentation,
     collection,
-    canvas: !!(collection || product === 'shared' || focus || params.get('canvas') === 'list'),
+    canvas: !!(
+      collection ||
+      documentation === 'shared' ||
+      focus ||
+      params.get('canvas') === 'list'
+    ),
     focus,
   };
 }

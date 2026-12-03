@@ -1,6 +1,6 @@
 # DocsPress design
 
-Rules for the reader side of the help center: the docs home, a product home, an article and the
+Rules for the reader side of the help center: the docs index, a documentation home, an article and the
 search page. The styles live in `src/assets/css/help-center.scss`, the markup in
 `src/includes/class-help-center-view.php` and the block templates in
 `src/templates/block-templates/`. The admin manager follows WordPress's Appearance → Editor and is
@@ -8,14 +8,14 @@ not covered here.
 
 ## Direction
 
-- The reference is a modern product documentation site, such as the Polar docs
+- The reference is a modern documentation site, such as the Polar docs
   (polar.sh/docs): navigation pinned to the left edge of the screen, the table of contents pinned
   to the right edge, one centered column of text between them, quiet one-pixel lines, and
   restraint everywhere else. Study its layout, spacing and type scale, never its brand.
 - The help center must fit any theme. The font family, the link color and the accent come from
   the active theme. Layout, spacing, the type scale, radii and the components below are the help
   center's own, with fixed values, so a theme's presets cannot break the rhythm.
-- Cards are the pattern for lists of products and collections. Lists of articles stay plain
+- Cards are the pattern for lists of documentation sets and collections. Lists of articles stay plain
   rows of links.
 - At most two navigation levels: a collection heading and its articles.
 
@@ -58,7 +58,7 @@ Muted text never goes below 72%, because some themes already use a translucent t
 - Both side columns are sticky, start at the top of the screen (below the admin bar) and scroll
   on their own.
 - The contents column hides at 1200px and below; the collapsible "On this page" box above the
-  text replaces it. At 1023px and below, the navigation becomes a row with Menu, the product and
+  text replaces it. At 1023px and below, the navigation becomes a row with Menu, the documentation title and
   search, and opens as a menu from the left; Escape closes it and returns focus to Menu.
 - The docs home is a full-width band (`--dp-surface`, lines above and below) with the centered
   title and a large search, then the cards at the theme's wide width.
@@ -76,7 +76,7 @@ Muted text never goes below 72%, because some themes already use a translucent t
 - Contents: "On this page" with a lines icon; the same rail; H3 entries indented 28px; the
   section in view is marked like the current article.
 - Cards: 1px `--dp-line` border, radius 14px (`--dp-radius-l`), padding 20 by 22px, no fill.
-  Linked cards gain `--dp-line-strong` and `--dp-shadow` on hover; the arrow moves 2px. Product
+  Linked cards gain `--dp-line-strong` and `--dp-shadow` on hover; the arrow moves 2px. Documentation
   cards show the title, the summary and the article count. Collection cards show the title, the
   summary, the count and the article links under a line.
 - Controls: radius 10px (`--dp-radius`), 1px `--dp-line-strong` border, no fill; 32px tall, 36px

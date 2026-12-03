@@ -25,7 +25,7 @@ import {
 import { ActionsMenu } from './actions';
 import { config, title } from './utils';
 
-const pathOf = (view) => (typeof view === 'number' ? `/product/${view}` : '/');
+const pathOf = (view) => (typeof view === 'number' ? `/documentation/${view}` : '/');
 
 // Navigator keeps its own location; the app's view decides which panel shows.
 function FollowView({ view, hidden, root }) {
@@ -39,7 +39,7 @@ function FollowView({ view, hidden, root }) {
         isBack: path === '/',
         skipFocus: hidden,
         focusTargetSelector:
-          path === '/' ? undefined : `[data-docspress-destination="product-${view}"]`,
+          path === '/' ? undefined : `[data-docspress-destination="documentation-${view}"]`,
       });
     }
   }, [path, view, hidden, location.path, goTo]);
@@ -50,7 +50,7 @@ function FollowView({ view, hidden, root }) {
     }
     if (path === '/' && !hidden && typeof previous.current === 'number') {
       root.current
-        ?.querySelector(`[data-docspress-destination="product-${previous.current}"]`)
+        ?.querySelector(`[data-docspress-destination="documentation-${previous.current}"]`)
         ?.focus();
     }
     previous.current = view;
@@ -108,22 +108,22 @@ export default function Sidebar({
   onSelect,
   onBack,
   onAdd,
-  productActions,
+  documentationActions,
   dragging,
   onDropOnCollection,
 }) {
   const root = useRef(null);
-  const open = typeof view === 'number' ? tree?.products.find((p) => p.id === view) : null;
-  // The product panel keeps its content while it slides out after Back.
+  const open = typeof view === 'number' ? tree?.docs.find((p) => p.id === view) : null;
+  // The documentation panel keeps its content while it slides out after Back.
   const last = useRef(open);
   if (open) {
     last.current = open;
   }
-  const product = open || last.current;
+  const documentation = open || last.current;
   const groups = tree ? [{ id: 0, name: '' }, ...tree.groups] : [];
 
   const dropProps = (target) =>
-    dragging && dragging.kind !== 'collection' && dragging.kind !== 'product'
+    dragging && dragging.kind !== 'collection' && dragging.kind !== 'documentation'
       ? {
           onDragOver: (event) => {
             event.preventDefault();
@@ -159,10 +159,10 @@ export default function Sidebar({
                       icon={box}
                       onClick={() => {
                         onClose();
-                        onAdd({ kind: 'product' });
+                        onAdd({ kind: 'documentation' });
                       }}
                     >
-                      {__('New product', '@@text_domain')}
+                      {__('New documentation', '@@text_domain')}
                     </MenuItem>
                     <MenuItem
                       icon={share}
@@ -182,8 +182,8 @@ export default function Sidebar({
         <ul aria-label={__('DocsPress', '@@text_domain')}>
           <Item
             icon={postList}
-            label={__('Products', '@@text_domain')}
-            destination="products"
+            label={__('All docs', '@@text_domain')}
+            destination="docs"
             selected={!isMobile && !view}
             drill={isMobile}
             onClick={() => onSelect({ view: null, collection: null, canvas: true })}
@@ -212,13 +212,13 @@ export default function Sidebar({
             />
           ) : null}
         </ul>
-        {tree?.products.length ? (
+        {tree?.docs.length ? (
           <div className="docspress-manager-nav__separator" aria-hidden="true" />
         ) : null}
-        <ul className="docspress-manager-nav__list" aria-label={__('Products', '@@text_domain')}>
+        <ul className="docspress-manager-nav__list" aria-label={__('Docs', '@@text_domain')}>
           {groups.map((group) => {
-            const products = tree.products.filter((p) => p.group === group.id);
-            if (!products.length) {
+            const docs = tree.docs.filter((p) => p.group === group.id);
+            if (!docs.length) {
               return null;
             }
             return [
@@ -227,14 +227,14 @@ export default function Sidebar({
                   {title(group.name)}
                 </li>
               ) : null,
-              ...products.map((p) => (
+              ...docs.map((p) => (
                 <Item
                   key={p.id}
                   icon={box}
                   label={title(p.title)}
                   count={p.count}
                   drill
-                  destination={`product-${p.id}`}
+                  destination={`documentation-${p.id}`}
                   onClick={() => onSelect({ view: p.id, collection: null })}
                 />
               )),
@@ -258,32 +258,32 @@ export default function Sidebar({
         </ul>
       </Navigator.Screen>
 
-      <Navigator.Screen path="/product/:id">
-        {product ? (
+      <Navigator.Screen path="/documentation/:id">
+        {documentation ? (
           <>
             <Header
-              title={title(product.title)}
+              title={title(documentation.title)}
               onBack={onBack}
               actions={
                 <>
                   <Button
                     size="compact"
                     icon={plus}
-                    // translators: %s - product title.
+                    // translators: %s - documentation title.
                     label={sprintf(
                       __('New collection in %s', '@@text_domain'),
-                      title(product.title)
+                      title(documentation.title)
                     )}
                     className="docspress-manager-nav__button"
-                    onClick={() => onAdd({ kind: 'collection', product })}
+                    onClick={() => onAdd({ kind: 'collection', documentation })}
                   />
                   <ActionsMenu
-                    item={{ ...product, kind: 'product', parent: 0 }}
-                    actions={productActions}
-                    // translators: %s - product title.
+                    item={{ ...documentation, kind: 'documentation', parent: 0 }}
+                    actions={documentationActions}
+                    // translators: %s - documentation title.
                     label={sprintf(
-                      __('Actions for product %s', '@@text_domain'),
-                      title(product.title)
+                      __('Actions for documentation %s', '@@text_domain'),
+                      title(documentation.title)
                     )}
                     toggleProps={{ size: 'compact', className: 'docspress-manager-nav__button' }}
                   />
@@ -292,19 +292,22 @@ export default function Sidebar({
             />
             <ul
               className="docspress-manager-nav__list"
-              // translators: %s - product title.
-              aria-label={sprintf(__('Collections in %s', '@@text_domain'), title(product.title))}
+              // translators: %s - documentation title.
+              aria-label={sprintf(
+                __('Collections in %s', '@@text_domain'),
+                title(documentation.title)
+              )}
             >
               <Item
                 icon={postList}
                 label={__('All articles', '@@text_domain')}
-                count={product.count}
+                count={documentation.count}
                 destination="all-articles"
                 selected={!isMobile && !collection}
                 drill={isMobile}
-                onClick={() => onSelect({ view: product.id, collection: null, canvas: true })}
+                onClick={() => onSelect({ view: documentation.id, collection: null, canvas: true })}
               />
-              {product.collections.map((c) => (
+              {documentation.collections.map((c) => (
                 <Item
                   key={c.id}
                   icon={category}
@@ -313,7 +316,7 @@ export default function Sidebar({
                   destination={`collection-${c.id}`}
                   selected={collection === c.id}
                   drill={isMobile}
-                  onClick={() => onSelect({ view: product.id, collection: c.id })}
+                  onClick={() => onSelect({ view: documentation.id, collection: c.id })}
                   dropProps={dropProps(c)}
                 />
               ))}

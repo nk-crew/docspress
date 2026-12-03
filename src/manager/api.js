@@ -17,7 +17,7 @@ function post(path, data) {
 
 export const api = {
   tree: () => apiFetch({ path: `${BASE}/tree` }),
-  product: (id) => apiFetch({ path: `${BASE}/products/${id}` }),
+  documentation: (id) => apiFetch({ path: `${BASE}/documentation/${id}` }),
   shared: () => apiFetch({ path: `${BASE}/shared` }),
   createDoc: (data) => post('/docs', { request_id: requestId(), ...data }),
   createItem: (data) => post('/items', { request_id: requestId(), ...data }),

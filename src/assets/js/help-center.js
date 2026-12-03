@@ -1,5 +1,5 @@
 /**
- * DocsPress help center: phone menu, product and copy menus, copy page, feedback,
+ * DocsPress help center: phone menu, documentation and copy menus, copy page, feedback,
  * table of contents, search dialog, heading anchors and AJAX page loading.
  */
 const { trigger } = window.ivent;
@@ -563,7 +563,7 @@ const search = {
   list: null,
   status: null,
   opener: null,
-  product: 0,
+  documentation: 0,
   options: [],
   sel: -1,
   timer: 0,
@@ -693,7 +693,7 @@ function drawResults(data, query) {
     const label = make(
       'div',
       'docspress-search-group-label',
-      group.current ? format(searchVars.in, group.product.title) : group.product.title
+      group.current ? format(searchVars.in, group.documentation.title) : group.documentation.title
     );
     label.id = `docspress-search-g${g}`;
     box.setAttribute('role', 'group');
@@ -784,8 +784,8 @@ function runSearch() {
   const url = new URL(vars.search_url);
   url.searchParams.set('s', query);
   url.searchParams.set('format', 'json');
-  if (search.product) {
-    url.searchParams.set('product', search.product);
+  if (search.documentation) {
+    url.searchParams.set('documentation', search.documentation);
   }
   const controller = new AbortController();
   search.request = controller;
@@ -817,7 +817,7 @@ function openSearch(opener) {
   } else {
     search.opener = opener || document.activeElement;
   }
-  search.product = parseInt(source?.getAttribute('data-docspress-search'), 10) || 0;
+  search.documentation = parseInt(source?.getAttribute('data-docspress-search'), 10) || 0;
   search.el.hidden = false;
   document.body.classList.add('docspress-search-open');
   const query = source?.getAttribute('data-query') || '';
