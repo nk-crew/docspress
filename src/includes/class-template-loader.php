@@ -84,7 +84,7 @@ class DocsPress_Template_Loader {
             return DocsPress_Search::rest_response( $request );
         }
 
-        $root_id           = $request['child_of'] ? (int) $request['child_of'] : DocsPress_Single_Documentation::id();
+        $root_id           = $request['child_of'] ? (int) $request['child_of'] : DocsPress_Single_Documentation::public_id();
         $query             = new WP_Query( self::get_search_args( $request['s'], $root_id ) );
         $query->posts      = array_values( array_filter( $query->posts, array( 'DocsPress_Search', 'can_read' ) ) );
         $query->post_count = count( $query->posts );
@@ -121,7 +121,7 @@ class DocsPress_Template_Loader {
             DocsPress_Search::password_args()
         );
 
-        $root_id = $root_id ? (int) $root_id : DocsPress_Single_Documentation::id();
+        $root_id = $root_id ? (int) $root_id : DocsPress_Single_Documentation::public_id();
         if ( $root_id ) {
             $ids              = DocsPress_Search::documentation_ids( $root_id );
             $args['post__in'] = $ids ? $ids : array( 0 );
@@ -360,11 +360,11 @@ class DocsPress_Template_Loader {
 
             // Add query for page docs.
             global $wp_query;
-            $single = DocsPress_Single_Documentation::id();
+            $single = DocsPress_Single_Documentation::public_id();
             $args   = array(
                 'post_type'      => 'docs',
                 'posts_per_page' => -1, // phpcs:ignore
-                'post_parent'    => $single,
+                'post_parent'    => 0,
                 'post__not_in'   => DocsPress_Collection_Items::get_shared_root_ids(), // phpcs:ignore WordPressVIPMinimum.Performance.WPQueryParams.PostNotIn_post__not_in
                 'orderby'        => array(
                     'menu_order' => 'ASC',
@@ -388,7 +388,9 @@ class DocsPress_Template_Loader {
             }
 
             if ( $single && ! is_search() ) {
-                $args = array_merge( $args, DocsPress_Search::password_args() );
+                $ids              = DocsPress_Single_Documentation::collections( $single );
+                $args['post__in'] = $ids ? $ids : array( 0 );
+                $args             = array_merge( $args, DocsPress_Search::password_args() );
             }
 
             // make order by term.

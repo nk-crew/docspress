@@ -215,8 +215,6 @@ class DocsPress_REST_Manager {
      */
     private function one_at_a_time( $callback ) {
         return function ( $request ) use ( $callback ) {
-            global $wpdb;
-
             $token = DocsPress_Lock::acquire( self::LOCK_OPTION );
 
             if ( ! $token ) {
@@ -224,10 +222,7 @@ class DocsPress_REST_Manager {
             }
 
             // Every post the write saves renews the lock, so a long duplicate or trash is never taken for dead.
-            $renew = function () use ( $wpdb, $token ) {
-                // phpcs:ignore WordPress.DB.DirectDatabaseQuery
-                $wpdb->query( $wpdb->prepare( "UPDATE {$wpdb->options} SET option_value = %s WHERE option_name = %s AND option_value LIKE %s", time() . ' ' . $token, self::LOCK_OPTION, '% ' . $token ) );
-            };
+            $renew = static fn () => DocsPress_Lock::renew( self::LOCK_OPTION, $token );
             add_action( 'clean_post_cache', $renew );
 
             try {
@@ -267,9 +262,13 @@ class DocsPress_REST_Manager {
 
         $item_ids = array();
 
+        if ( DocsPress_Single_Documentation::id() ) {
+            update_meta_cache( 'post', wp_list_pluck( $rows, 'ID' ) );
+        }
+
         foreach ( $rows as $row ) {
             $row->ID          = (int) $row->ID;
-            $row->post_parent = (int) $row->post_parent;
+            $row->post_parent = DocsPress_Single_Documentation::parent_id( $row );
             $row->menu_order  = (int) $row->menu_order;
             $row->post_author = (int) $row->post_author;
             $row->visible     = $this->is_visible( $row );
@@ -1160,7 +1159,7 @@ class DocsPress_REST_Manager {
                     $result = wp_update_post(
                         array(
                             'ID'          => $id,
-                            'post_parent' => $parent_id,
+                            'post_parent' => $row->post_parent !== $parent_id ? $parent_id : wp_get_post_parent_id( $id ),
                             'menu_order'  => $menu_order,
                         ),
                         true
@@ -1319,8 +1318,9 @@ class DocsPress_REST_Manager {
 
         $source = get_post( $id );
         // translators: %s - title of the copied item.
-        $title = sprintf( __( '%s Copy', '@@text_domain' ), $source->post_title );
-        $copy  = $this->copy_post( $source, $source->post_parent, $title, (string) $request['request_id'] );
+        $title  = sprintf( __( '%s Copy', '@@text_domain' ), $source->post_title );
+        $parent = $this->rows[ $id ]->post_parent;
+        $copy   = $this->copy_post( $source, $parent, $title, (string) $request['request_id'] );
 
         if ( is_wp_error( $copy ) ) {
             return $copy;
@@ -1328,9 +1328,9 @@ class DocsPress_REST_Manager {
 
         $this->load();
 
-        $order = array_values( array_diff( $this->children_of( $source->post_parent, false ), array( $copy ) ) );
+        $order = array_values( array_diff( $this->children_of( $parent, false ), array( $copy ) ) );
         array_splice( $order, array_search( $id, $order, true ) + 1, 0, array( $copy ) );
-        $this->write_order( $source->post_parent, $order, $copy );
+        $this->write_order( $parent, $order, $copy );
 
         return rest_ensure_response( $this->created( $copy, true ) );
     }
@@ -1369,7 +1369,7 @@ class DocsPress_REST_Manager {
             return $copy;
         }
 
-        $skip = array( 'positive', 'negative', '_edit_lock', '_edit_last', '_wp_old_slug', '_wp_trash_meta_status', '_wp_trash_meta_time', '_wp_desired_post_slug', DocsPress_Collection_Items::REQUEST_META, DocsPress_Single_Documentation::RESERVED_PATH );
+        $skip = array( 'positive', 'negative', '_edit_lock', '_edit_last', '_wp_old_slug', '_wp_trash_meta_status', '_wp_trash_meta_time', '_wp_desired_post_slug', DocsPress_Collection_Items::REQUEST_META, DocsPress_Single_Documentation::PREVIOUS_PARENT, DocsPress_Single_Documentation::PREVIOUS_SLUG );
 
         foreach ( get_post_custom( $source->ID ) as $key => $values ) {
             if ( in_array( $key, $skip, true ) ) {

@@ -1,6 +1,6 @@
 <?php
 /**
- * Public routes for a documentation whose collections appear at the top level.
+ * Opt-in storage and legacy URLs for a single documentation.
  *
  * @package @@plugin_name
  */
@@ -10,511 +10,519 @@ if ( ! defined( 'ABSPATH' ) ) {
 }
 
 /**
- * The selected documentation remains the stored parent of its collections.
+ * One documentation stored as root collections.
  */
 class DocsPress_Single_Documentation {
     const SETTING         = 'single_documentation_id';
-    const USED_SHORT_URLS = 'docspress_used_short_urls';
-    const RESERVED_PATH   = '_docspress_reserved_path';
+    const PREVIOUS_PARENT = '_docspress_previous_parent';
+    const PREVIOUS_SLUG   = '_docspress_previous_slug';
 
     /**
-     * Previously published paths held by nonpublic posts.
+     * Whether an internal move is saving a post.
      *
-     * @var array<string, WP_Post>|null
+     * @var bool
      */
-    private static $reserved_paths = null;
+    private static $moving = false;
 
     /**
-     * WordPress posts cache version used to load the reserved paths.
-     *
-     * @var string
-     */
-    private static $posts_changed = '';
-
-    /**
-     * Register the permalink and incoming route hooks.
+     * Register the settings, collection and reader hooks.
      */
     public static function init() {
-        add_filter( 'post_type_link', array( __CLASS__, 'permalink' ), 10, 3 );
-        add_filter( 'request', array( __CLASS__, 'request' ) );
-        add_filter( 'url_to_postid', array( __CLASS__, 'lookup_url' ) );
-        add_filter( 'attachment_link', array( __CLASS__, 'attachment_link' ), 10, 2 );
-        add_filter( 'wp_unique_post_slug', array( __CLASS__, 'reserve_short_url' ), 10, 5 );
-        add_action( 'post_updated', array( __CLASS__, 'remember_published_path' ), 10, 3 );
-        add_filter( 'do_redirect_guess_404_permalink', array( __CLASS__, 'allow_redirect_guess' ) );
-        add_action( 'add_option_docspress_v3_settings', array( __CLASS__, 'remember_short_urls' ), 10, 2 );
-        add_action( 'update_option_docspress_v3_settings', array( __CLASS__, 'remember_short_urls' ), 10, 2 );
+        add_filter( 'pre_update_option_docspress_v3_settings', array( __CLASS__, 'save' ), 10, 2 );
+        add_action( 'wp_after_insert_post', array( __CLASS__, 'update_collection' ), 10, 4 );
         add_action( 'template_redirect', array( __CLASS__, 'redirect' ), -1 );
+        add_filter( 'do_redirect_guess_404_permalink', array( __CLASS__, 'allow_redirect_guess' ) );
+        add_filter( 'the_posts', array( __CLASS__, 'feed_posts' ), 10, 2 );
     }
 
     /**
-     * Validate the selected documentation independently of the current visitor.
-     *
-     * @param mixed $value Settings input.
-     * @return int
-     */
-    public static function sanitize( $value ) {
-        $id   = filter_var( $value, FILTER_VALIDATE_INT );
-        $post = $id > 0 ? get_post( $id ) : null;
-
-        return $post && DocsPress_Help_Center::is_documentation( $post ) && DocsPress_Markdown::is_public( $post ) ? $id : 0;
-    }
-
-    /**
-     * The selected public documentation, or 0 for the original layout.
+     * Selected documentation, including one that has become non-public.
      *
      * @return int
      */
     public static function id() {
-        return self::sanitize( docspress()->get_option( self::SETTING, 'docspress_settings', 0 ) );
+        return (int) docspress()->get_option( self::SETTING, 'docspress_settings', 0 );
     }
 
     /**
-     * The relative path below the selected documentation.
+     * Selected documentation to use on the public docs home.
      *
-     * @param string $path Stored hierarchical post path.
-     * @param int    $root_id Selected documentation.
-     * @return string
+     * @return int
      */
-    private static function relative_path( $path, $root_id ) {
-        $prefix = get_post_field( 'post_name', $root_id ) . '/';
+    public static function public_id() {
+        $id = self::id();
 
-        return str_starts_with( $path, $prefix ) ? substr( $path, strlen( $prefix ) ) : '';
+        return $id && DocsPress_Markdown::is_public( get_post( $id ) ) ? $id : 0;
     }
 
     /**
-     * The exact stored path can belong to a published doc, a reserved doc or an attachment.
+     * Logical parent for navigation and the manager.
      *
-     * @param string $path Stored hierarchical post path.
-     * @return WP_Post|null
+     * @param object $post Post or tree row.
+     * @return int
      */
-    private static function stored_owner( $path ) {
-        $post = self::docs_owner( $path );
-        if ( $post ) {
-            return $post;
+    public static function parent_id( $post ) {
+        $parent = (int) $post->post_parent;
+        if ( $parent || 'docs' !== $post->post_type || ! self::id() ) {
+            return $parent;
         }
 
-        $attachment = get_page_by_path( $path, OBJECT, array( 'docs', 'attachment' ) );
-        if ( $attachment && 'attachment' === $attachment->post_type && $attachment->post_parent ) {
-            $actual = wp_parse_url( get_attachment_link( $attachment ), PHP_URL_PATH );
-            $target = wp_parse_url( self::url_prefix() . $path, PHP_URL_PATH );
-            if ( self::same_path( $actual, $target ) ) {
-                return $attachment;
+        return self::id() === (int) get_post_meta( $post->ID, self::PREVIOUS_PARENT, true ) ? self::id() : 0;
+    }
+
+    /**
+     * Ancestor IDs from the nearest parent to the logical documentation.
+     *
+     * @param WP_Post|null $post Post.
+     * @return int[]
+     */
+    public static function ancestors( $post ) {
+        $ancestors = get_post_ancestors( $post );
+        if ( $post && self::id() ) {
+            $root = $ancestors ? get_post( end( $ancestors ) ) : $post;
+            if ( $root && self::parent_id( $root ) ) {
+                $ancestors[] = self::id();
             }
         }
 
-        return null;
+        return $ancestors;
     }
 
     /**
-     * The published or reserved documentation post for a stored path.
+     * Preserve the visibility of ancestors in the selected documentation.
      *
-     * @param string $path Stored hierarchical post path.
-     * @return WP_Post|null
-     */
-    private static function docs_owner( $path ) {
-        $post = get_page_by_path( $path, OBJECT, array( 'docs' ) );
-        return $post && 'publish' === $post->post_status ? $post : self::reserved_owner( $path );
-    }
-
-    /**
-     * The original owner of a formerly public path can still be in the trash or a draft.
-     *
-     * @param string $path Stored hierarchical post path.
-     * @return WP_Post|null
-     */
-    private static function reserved_owner( $path ) {
-        $changed = wp_cache_get_last_changed( 'posts' );
-        if ( null === self::$reserved_paths || self::$posts_changed !== $changed ) {
-            self::$posts_changed  = $changed;
-            self::$reserved_paths = array();
-            $posts                = get_posts(
-                array(
-                    'post_type'              => 'docs',
-                    'post_status'            => array( 'trash', 'private', 'draft', 'pending', 'future' ),
-                    'posts_per_page'         => -1, // phpcs:ignore WordPress.WP.PostsPerPage.posts_per_page_posts_per_page
-                    'meta_key'               => self::RESERVED_PATH, // phpcs:ignore WordPress.DB.SlowDBQuery.slow_db_query_meta_key
-                    'update_post_term_cache' => false,
-                )
-            );
-            foreach ( $posts as $post ) {
-                self::$reserved_paths[ rawurldecode( get_post_meta( $post->ID, self::RESERVED_PATH, true ) ) ] = $post;
-            }
-        }
-
-        return self::$reserved_paths[ rawurldecode( trim( $path, '/' ) ) ] ?? null;
-    }
-
-    /**
-     * Compare two URL paths independently of their encoding and trailing slash.
-     *
-     * @param string|null $left First path.
-     * @param string|null $right Second path.
+     * @param WP_Post|null $post Post.
+     * @param bool         $public_only Require publicly readable ancestors.
      * @return bool
      */
-    private static function same_path( $left, $right ) {
-        return rawurldecode( untrailingslashit( (string) $left ) ) === rawurldecode( untrailingslashit( (string) $right ) );
-    }
-
-    /**
-     * Publish the short permalink without changing the registered WordPress rewrite rules.
-     *
-     * @param string  $url Post permalink.
-     * @param WP_Post $post Post.
-     * @param bool    $leave_name Whether the URL contains an editable slug placeholder.
-     * @return string
-     */
-    public static function permalink( $url, $post, $leave_name ) {
-        if ( 'docs' !== $post->post_type || $leave_name ) {
-            return $url;
+    public static function readable_ancestors( $post, $public_only = false ) {
+        $selected = self::id();
+        if ( ! $selected || ! $post || 'docs' !== $post->post_type ) {
+            return true;
         }
 
-        $root_id = self::id();
-        if ( ! $root_id ) {
-            return $url;
+        $ancestors = self::ancestors( $post );
+        if ( ! in_array( $selected, $ancestors, true ) ) {
+            return true;
         }
 
-        if ( str_contains( $url, '?' ) ) {
-            return $url;
-        }
-        if ( $root_id === $post->ID ) {
-            return DocsPress_Help_Center_View::docs_home_url();
-        }
-
-        $path  = get_page_uri( $post );
-        $short = self::relative_path( $path, $root_id );
-        $tail  = user_trailingslashit( $path );
-
-        if ( '' === $short || ! str_ends_with( $url, '/' . $tail ) || ( self::short_post( $short, $root_id )->ID ?? null ) !== $post->ID ) {
-            return $url;
-        }
-
-        return substr( $url, 0, -strlen( $tail ) ) . user_trailingslashit( $short );
-    }
-
-    /**
-     * Use a singular main query at the docs home and for resolved short links.
-     *
-     * @param array $query Main query variables.
-     * @return array
-     */
-    public static function request( $query ) {
-        $root_id = self::id();
-        if ( ! $root_id || ! self::url_prefix() || ! empty( $query['feed'] ) || isset( $query['s'] ) ) {
-            return $query;
-        }
-
-        // phpcs:ignore WordPress.Security.ValidatedSanitizedInput.InputNotSanitized -- Compared only with the generated home path.
-        $path = wp_parse_url( wp_unslash( $_SERVER['REQUEST_URI'] ?? '' ), PHP_URL_PATH );
-        $home = wp_parse_url( DocsPress_Help_Center_View::docs_home_url(), PHP_URL_PATH );
-        $tail = self::singular_suffix( $path, $home );
-        if ( null !== $tail ) {
-            $post = get_post( $root_id );
-            if ( preg_match( '#^/(\d+)$#', $tail, $page ) ) {
-                $query['page'] = $page[1];
-            } elseif ( preg_match( '#^/comment-page-(\d+)$#', $tail, $page ) ) {
-                $query['cpage'] = $page[1];
+        foreach ( $ancestors as $id ) {
+            $ancestor = get_post( $id );
+            if ( ! $ancestor || ( 'publish' !== $ancestor->post_status && ( $public_only || 'private' !== $ancestor->post_status || ! current_user_can( 'read_post', $id ) ) ) ) {
+                return false;
             }
-        } else {
-            if ( isset( $query['p'] ) ) {
-                return $query;
+            if ( '' !== $ancestor->post_password && ( $public_only || post_password_required( $ancestor ) ) ) {
+                return false;
             }
-            $post = self::short_post( $query['docs'] ?? '', $root_id );
         }
 
-        if ( $post ) {
-            unset( $query['docs'], $query['name'], $query['pagename'], $query['page_id'], $query['error'] );
-            $query['p']         = $post->ID;
-            $query['post_type'] = 'docs';
-        }
-
-        return $query;
+        return true;
     }
 
     /**
-     * The trailing suffix of a singular URL, or null if the path belongs to another route.
+     * Flat collection IDs, optionally matched by their pre-move slug.
      *
-     * @param string|null $path Request path.
-     * @param string|null $base Singular base path.
+     * @param int         $id Documentation ID.
+     * @param string|null $slug Previous slug.
+     * @return int[]
+     */
+    public static function collections( $id, $slug = null ) {
+        $query = array(
+            'post_type'      => 'docs',
+            'post_status'    => array_keys( get_post_stati() ),
+            'post_parent'    => 0,
+            'posts_per_page' => null === $slug ? -1 : 1, // phpcs:ignore WordPress.WP.PostsPerPage.posts_per_page_posts_per_page
+            'fields'         => 'ids',
+            'meta_query'     => array( // phpcs:ignore WordPress.DB.SlowDBQuery.slow_db_query_meta_query
+                array(
+                    'key'   => self::PREVIOUS_PARENT,
+                    'value' => (string) $id,
+                ),
+            ),
+        );
+        if ( null !== $slug ) {
+            $query['meta_query'][] = array(
+                'key'   => self::PREVIOUS_SLUG,
+                'value' => $slug,
+            );
+        }
+
+        return get_posts( $query );
+    }
+
+    /**
+     * Move collections before committing an explicit settings change.
+     *
+     * @param array       $settings New settings.
+     * @param array|false $previous Stored settings.
+     * @return array|false
+     */
+    public static function save( $settings, $previous ) {
+        if ( ! is_array( $settings ) || ! array_key_exists( self::SETTING, $settings ) ) {
+            if ( is_array( $settings ) && ! empty( $previous[ self::SETTING ] ) ) {
+                $settings[ self::SETTING ] = $previous[ self::SETTING ];
+            }
+            return $settings;
+        }
+
+        $old = (int) ( $previous[ self::SETTING ] ?? 0 );
+        $id  = filter_var( $settings[ self::SETTING ], FILTER_VALIDATE_INT, array( 'options' => array( 'min_range' => 0 ) ) );
+        $doc = $id ? get_post( $id ) : null;
+
+        if ( false === $id || ( $id && $id !== $old && ( ! DocsPress_Markdown::is_public( $doc ) || ! DocsPress_Help_Center::is_documentation( $doc ) ) ) ) {
+            return self::save_error( $previous, __( 'Select a published documentation.', '@@text_domain' ) );
+        }
+
+        if ( ! $old && ! $id ) {
+            if ( ! array_key_exists( self::SETTING, (array) $previous ) ) {
+                unset( $settings[ self::SETTING ] );
+            }
+            return $settings;
+        }
+
+        $lock  = DocsPress_REST_Manager::LOCK_OPTION;
+        $token = DocsPress_Lock::acquire( $lock, 0 );
+        if ( ! $token ) {
+            return self::save_error( $previous, __( 'Another request is changing these docs. Save again to retry.', '@@text_domain' ) );
+        }
+
+        $renew   = static fn () => DocsPress_Lock::renew( $lock, $token );
+        $release = static function () use ( $lock, $token, $renew, &$release ) {
+            remove_action( 'clean_post_cache', $renew );
+            remove_action( 'update_option_docspress_v3_settings', $release );
+            remove_action( 'add_option_docspress_v3_settings', $release );
+            remove_action( 'shutdown', $release );
+            DocsPress_Lock::release( $lock, '% ' . $token );
+        };
+        add_action( 'clean_post_cache', $renew );
+        add_action( 'update_option_docspress_v3_settings', $release, 10, 0 );
+        add_action( 'add_option_docspress_v3_settings', $release, 10, 0 );
+        add_action( 'shutdown', $release );
+
+        global $wpdb;
+        // phpcs:ignore WordPress.DB.DirectDatabaseQuery -- Check the committed selection under the lock, independently of this request's option cache.
+        $stored = maybe_unserialize( $wpdb->get_var( $wpdb->prepare( "SELECT option_value FROM {$wpdb->options} WHERE option_name = %s", 'docspress_v3_settings' ) ) );
+        if ( (int) ( $stored[ self::SETTING ] ?? 0 ) !== $old ) {
+            $release();
+            return self::save_error( $previous, __( 'The selected documentation has changed. Reload Settings and try again.', '@@text_domain' ) );
+        }
+
+        if ( ( $old && $old !== $id && ! self::relocate( $old, false ) ) || ( $id && ! self::relocate( $id, true ) ) ) {
+            $release();
+            return self::save_error( $previous, __( 'Some collections could not be moved. Save again to retry.', '@@text_domain' ) );
+        }
+
+        flush_rewrite_rules( false );
+        DocsPress_Help_Center::forget();
+        $settings[ self::SETTING ] = $id;
+
+        if ( maybe_serialize( $settings ) === maybe_serialize( $previous ) ) {
+            $release();
+        }
+
+        return $settings;
+    }
+
+    /**
+     * Keep the previous settings when a change cannot finish.
+     *
+     * @param array|false $previous Stored settings.
+     * @param string      $message Settings notice.
+     * @return array|false
+     */
+    private static function save_error( $previous, $message ) {
+        if ( function_exists( 'add_settings_error' ) ) {
+            add_settings_error( self::SETTING, self::SETTING, $message );
+        }
+
+        return $previous;
+    }
+
+    /**
+     * Move or restore collections in ID order using bounded batches.
+     *
+     * @param int  $id Documentation ID.
+     * @param bool $enable Move collections to the root.
+     * @return bool
+     */
+    private static function relocate( $id, $enable ) {
+        global $wpdb;
+
+        $cursor = 0;
+        do {
+            // phpcs:disable WordPress.DB.DirectDatabaseQuery
+            $ids = $enable
+                ? $wpdb->get_col( $wpdb->prepare( "SELECT ID FROM {$wpdb->posts} WHERE post_type = 'docs' AND post_parent = %d AND ID > %d ORDER BY ID LIMIT 100", $id, $cursor ) )
+                : $wpdb->get_col( $wpdb->prepare( "SELECT DISTINCT p.ID FROM {$wpdb->posts} p JOIN {$wpdb->postmeta} m ON m.post_id = p.ID WHERE m.meta_key = %s AND m.meta_value = %s AND p.post_type = 'docs' AND p.ID > %d ORDER BY p.ID LIMIT 100", self::PREVIOUS_PARENT, (string) $id, $cursor ) );
+            // phpcs:enable WordPress.DB.DirectDatabaseQuery
+            if ( $wpdb->last_error ) {
+                return false;
+            }
+
+            foreach ( $ids as $cursor ) {
+                $post = get_post( (int) $cursor );
+                if ( $post && ! ( $enable ? self::flatten( $post ) : self::restore( $post, $id ) ) ) {
+                    return false;
+                }
+            }
+            wp_cache_delete_multiple( array_map( 'intval', $ids ), 'posts' );
+            wp_cache_delete_multiple( array_map( 'intval', $ids ), 'post_meta' );
+            $count = count( $ids );
+        } while ( 100 === $count );
+
+        return true;
+    }
+
+    /**
+     * Record the original parent before changing the hierarchy.
+     *
+     * @param WP_Post $post Collection.
+     * @return bool
+     */
+    private static function flatten( $post ) {
+        $id     = $post->ID;
+        $parent = (int) $post->post_parent;
+        if ( ! metadata_exists( 'post', $id, self::PREVIOUS_PARENT ) && ! add_post_meta( $id, self::PREVIOUS_PARENT, $parent, true ) ) {
+            return false;
+        }
+
+        $slug = '' === $post->post_name ? '' : wp_unique_post_slug( $post->post_name, $id, 'publish', 'docs', 0 );
+        if ( $slug !== $post->post_name && ! metadata_exists( 'post', $id, self::PREVIOUS_SLUG ) && ! add_post_meta( $id, self::PREVIOUS_SLUG, $post->post_name, true ) ) {
+            return false;
+        }
+
+        return self::move( $id, 0, $slug );
+    }
+
+    /**
+     * Restore one collection and clear its metadata after the move succeeds.
+     *
+     * @param WP_Post $post Collection.
+     * @param int     $id Original parent ID.
+     * @return bool
+     */
+    private static function restore( $post, $id ) {
+        $parent     = get_post( $id );
+        $slug       = get_post_meta( $post->ID, self::PREVIOUS_SLUG, true );
+        $needs_move = $id !== (int) $post->post_parent || ( '' !== $slug && $slug !== $post->post_name );
+        if ( $parent && 'docs' === $parent->post_type && $needs_move && ! self::move( $post->ID, $id, '' !== $slug ? $slug : $post->post_name ) ) {
+            return false;
+        }
+
+        delete_post_meta( $post->ID, self::PREVIOUS_SLUG );
+        delete_post_meta( $post->ID, self::PREVIOUS_PARENT );
+
+        return ! metadata_exists( 'post', $post->ID, self::PREVIOUS_PARENT );
+    }
+
+    /**
+     * Save a stored parent without triggering collection housekeeping again.
+     *
+     * @param int    $id Collection ID.
+     * @param int    $parent_id Target parent ID.
+     * @param string $slug Collection slug.
+     * @return bool
+     */
+    private static function move( $id, $parent_id, $slug ) {
+        self::$moving = true;
+        try {
+            return ! is_wp_error(
+                wp_update_post(
+                    array(
+                        'ID'          => $id,
+                        'post_parent' => $parent_id,
+                        'post_name'   => $slug,
+                    ),
+                    true
+                )
+            );
+        } finally {
+            self::$moving = false;
+        }
+    }
+
+    /**
+     * Keep newly created or reparented collections in the selected layout.
+     *
+     * @param int          $id Post ID.
+     * @param WP_Post      $post Saved post.
+     * @param bool         $update Whether this was an update.
+     * @param WP_Post|null $before Previous post.
+     */
+    public static function update_collection( $id, $post, $update, $before ) {
+        $selected = self::id();
+        if ( self::$moving || ! $selected || 'docs' !== $post->post_type ) {
+            return;
+        }
+
+        if ( $selected === (int) $post->post_parent && 'auto-draft' !== $post->post_status ) {
+            self::flatten( $post );
+        } elseif ( $update && $post->post_parent && ! $before->post_parent ) {
+            delete_post_meta( $id, self::PREVIOUS_SLUG );
+            delete_post_meta( $id, self::PREVIOUS_PARENT );
+        }
+    }
+
+    /**
+     * Path below the selected documentation’s former URL, including any endpoint suffix.
+     *
      * @return string|null
      */
-    private static function singular_suffix( $path, $base ) {
-        $base = rawurldecode( untrailingslashit( (string) $base ) );
-        $path = rawurldecode( untrailingslashit( (string) $path ) );
+    private static function old_path() {
+        global $wp, $wp_rewrite;
 
-        if ( '' !== $base && preg_match( '#^' . preg_quote( $base, '#' ) . '(/(?:comment-page-)?[0-9]+)?$#D', $path, $match ) ) {
-            return $match[1] ?? '';
-        }
-
-        return null;
-    }
-
-    /**
-     * Resolve an alias only when the stored hierarchy has no owner for that path.
-     *
-     * @param mixed $path Relative docs path.
-     * @param int   $root_id Selected documentation.
-     * @return WP_Post|null
-     */
-    private static function short_post( $path, $root_id ) {
-        if ( ! is_string( $path ) || '' === $path ) {
+        $id        = self::id();
+        $structure = $id ? $wp_rewrite->get_extra_permastruct( 'docs' ) : null;
+        if ( ! $structure || ! isset( $wp->request ) ) {
             return null;
         }
 
-        $path = trim( $path, '/' );
-        $post = get_page_by_path( get_post_field( 'post_name', $root_id ) . '/' . $path, OBJECT, array( 'docs' ) );
+        $slug   = get_post_field( 'post_name', $id );
+        $prefix = ltrim( str_replace( '%docs%', $slug, $structure ), '/' );
+        $path   = rawurldecode( trim( $wp->request, '/' ) );
+        $prefix = rawurldecode( $prefix );
 
-        return $post && ! self::stored_owner( $path ) ? $post : null;
+        if ( '' === $slug || ( $path !== $prefix && ! str_starts_with( $path, $prefix . '/' ) ) ) {
+            return null;
+        }
+
+        return ltrim( substr( $path, strlen( $prefix ) ), '/' );
     }
 
     /**
-     * The pretty URL prefix for the registered docs rewrite structure.
+     * Leave unmatched legacy paths at 404.
      *
-     * @return string
-     */
-    private static function url_prefix() {
-        global $wp_rewrite;
-
-        $structure = $wp_rewrite->get_extra_permastruct( 'docs' );
-        return $structure ? trailingslashit( home_url( str_replace( '%docs%', '', $structure ) ) ) : '';
-    }
-
-    /**
-     * Feed the stored path to WordPress URL lookup, including REST oEmbed.
-     *
-     * @param string $url URL to resolve.
-     * @return string
-     */
-    public static function lookup_url( $url ) {
-        $root_id = self::id();
-        if ( ! $root_id ) {
-            return $url;
-        }
-
-        $prefix = self::url_prefix();
-        $parts  = wp_parse_url( $url );
-        $host   = preg_replace( '/^www\./i', '', $parts['host'] ?? '' );
-        $local  = preg_replace( '/^www\./i', '', (string) wp_parse_url( $prefix, PHP_URL_HOST ) );
-        $base   = wp_parse_url( $prefix, PHP_URL_PATH );
-        $path   = $parts['path'] ?? '';
-
-        if ( ! $base || ( '' !== $host && 0 !== strcasecmp( $host, $local ) ) ) {
-            return $url;
-        }
-
-        $home   = wp_parse_url( DocsPress_Help_Center_View::docs_home_url(), PHP_URL_PATH );
-        $suffix = self::singular_suffix( $path, $home );
-        if ( null !== $suffix ) {
-            return add_query_arg( 'p', $root_id, $url );
-        }
-
-        if ( ! str_starts_with( $path, $base ) ) {
-            return $url;
-        }
-
-        $relative = trim( substr( $path, strlen( $base ) ), '/' );
-        $name     = preg_replace( '#/(?:comment-page-)?[0-9]+$#D', '', $relative );
-        $post     = self::short_post( $name, $root_id );
-        if ( ! DocsPress_Markdown::is_public( $post ) ) {
-            return $url;
-        }
-
-        return $prefix . user_trailingslashit( get_page_uri( $post ) . substr( $relative, strlen( $name ) ) ) . substr( $url, strcspn( $url, '?#' ) );
-    }
-
-    /**
-     * Preserve the stored path on attachment links derived from a changed parent permalink.
-     *
-     * @param string $link Attachment permalink.
-     * @param int    $attachment_id Attachment ID.
-     * @return string
-     */
-    public static function attachment_link( $link, $attachment_id ) {
-        $root_id   = self::id();
-        $parent_id = $root_id ? wp_get_post_parent_id( $attachment_id ) : 0;
-        $parent    = $parent_id ? get_post( $parent_id ) : null;
-        if ( ! $parent || 'docs' !== $parent->post_type ) {
-            return $link;
-        }
-
-        $path = get_page_uri( $parent );
-        if ( $root_id !== $parent->ID && '' === self::relative_path( $path, $root_id ) ) {
-            return $link;
-        }
-
-        $prefix = self::url_prefix();
-        $from   = trailingslashit( get_permalink( $parent ) );
-        return $prefix && str_starts_with( $link, $from ) ? $prefix . trailingslashit( $path ) . substr( $link, strlen( $from ) ) : $link;
-    }
-
-    /**
-     * Reserve a previously public path during a temporary status change.
-     *
-     * @param int     $post_id Updated post.
-     * @param WP_Post $after Saved post.
-     * @param WP_Post $before Original post.
-     */
-    public static function remember_published_path( $post_id, $after, $before ) {
-        if ( 'docs' !== $after->post_type || ! docspress()->get_option( self::SETTING, 'docspress_settings', 0 ) ) {
-            return;
-        }
-
-        if ( 'publish' === $before->post_status && 'publish' !== $after->post_status ) {
-            update_post_meta( $post_id, self::RESERVED_PATH, get_page_uri( $before ) );
-        } elseif ( get_post_meta( $post_id, self::RESERVED_PATH, true ) && ( 'publish' === $after->post_status || ( 'trash' !== $before->post_status && 'trash' !== $after->post_status && get_page_uri( $before ) !== get_page_uri( $after ) ) ) ) {
-            delete_post_meta( $post_id, self::RESERVED_PATH );
-        } else {
-            return;
-        }
-
-        self::$reserved_paths = null;
-    }
-
-    /**
-     * Keep newly published paths out of another doc's short URLs.
-     *
-     * @param string $slug WordPress's unique slug.
-     * @param int    $post_id Post ID.
-     * @param string $status Post status.
-     * @param string $type Post type.
-     * @param int    $parent_id Parent ID.
-     * @return string
-     */
-    public static function reserve_short_url( $slug, $post_id, $status, $type, $parent_id ) {
-        if ( 'docs' !== $type || 'publish' !== $status || '' === $slug || ! self::url_prefix() ) {
-            return $slug;
-        }
-
-        $root_id = self::id();
-        if ( ! $root_id ) {
-            return $slug;
-        }
-
-        $prefix = $parent_id ? get_page_uri( $parent_id ) . '/' : '';
-        $path   = $prefix . $slug;
-        $before = $post_id ? get_post( $post_id ) : null;
-        if ( $before && 'publish' === $before->post_status && get_page_uri( $before ) === $path ) {
-            return $slug;
-        }
-
-        $paths = array( '' => (int) $post_id );
-        if ( $before ) {
-            $old_path = get_page_uri( $before );
-            foreach ( get_pages(
-                array(
-                    'post_type' => 'docs',
-                    'child_of'  => $post_id,
-                )
-            ) as $child ) {
-                $paths[ substr( get_page_uri( $child ), strlen( $old_path ) ) ] = $child->ID;
-            }
-        }
-
-        $candidate = $slug;
-        $suffix    = 2;
-        $truncate  = function_exists( 'wp_truncate_slug' ) ? 'wp_truncate_slug' : '_truncate_post_slug';
-        while ( self::conflicts_with_alias( $prefix . $candidate, $paths, $root_id ) ) {
-            do {
-                $candidate = $truncate( $slug, 200 - strlen( (string) $suffix ) - 1 ) . '-' . $suffix;
-                ++$suffix;
-            } while ( get_page_by_path( $prefix . $candidate, OBJECT, 'docs' ) );
-        }
-
-        return $candidate;
-    }
-
-    /**
-     * Check the proposed stored path and all descendants affected by a rename or move.
-     *
-     * @param string $path Proposed stored path.
-     * @param array  $paths Relative paths and IDs of posts moving together.
-     * @param int    $root_id Selected documentation.
-     * @return bool
-     */
-    private static function conflicts_with_alias( $path, $paths, $root_id ) {
-        $prefix = get_post_field( 'post_name', $root_id ) . '/';
-
-        foreach ( $paths as $tail => $id ) {
-            $stored = $path . $tail;
-            $owner  = self::stored_owner( $stored );
-            if ( $owner ) {
-                if ( $owner->ID !== $id ) {
-                    return true;
-                }
-                continue;
-            }
-
-            $alias = self::docs_owner( $prefix . $stored );
-            if ( $alias && $alias->ID !== $id ) {
-                return true;
-            }
-        }
-
-        return false;
-    }
-
-    /**
-     * Remember that short URLs may have been bookmarked.
-     *
-     * @param array|string $previous Previous settings or the newly added option name.
-     * @param array        $settings Saved settings.
-     */
-    public static function remember_short_urls( $previous, $settings ) {
-        if ( ! empty( $settings[ self::SETTING ] ) || ( is_array( $previous ) && ! empty( $previous[ self::SETTING ] ) ) ) {
-            add_option( self::USED_SHORT_URLS, true );
-        }
-    }
-
-    /**
-     * Leave missing docs routes at 404 when short URLs are or have been in use.
-     *
-     * @param bool $allow Whether WordPress should guess a redirect.
+     * @param bool $allow Whether WordPress should guess.
      * @return bool
      */
     public static function allow_redirect_guess( $allow ) {
-        return $allow && ( ! get_query_var( 'docs' ) || ( ! self::id() && ! get_option( self::USED_SHORT_URLS ) ) );
+        return $allow && null === self::old_path();
     }
 
     /**
-     * Redirect an old public URL before rendering HTML or Markdown.
+     * Apply reader visibility and redirect exact legacy documentation paths.
      */
     public static function redirect() {
-        $method  = sanitize_key( wp_unslash( $_SERVER['REQUEST_METHOD'] ?? '' ) );
-        $root_id = self::id();
-        if ( ! in_array( $method, array( 'get', 'head' ), true ) || ! is_singular( 'docs' ) || is_preview() || ! $root_id ) {
+        $method = sanitize_key( wp_unslash( $_SERVER['REQUEST_METHOD'] ?? '' ) );
+        if ( ! self::id() || ! in_array( $method, array( 'get', 'head' ), true ) || is_preview() ) {
             return;
         }
 
-        $post   = get_queried_object();
-        $prefix = self::url_prefix();
-        if ( ! DocsPress_Markdown::is_public( $post ) || ! $prefix ) {
+        $post = is_singular( 'docs' ) ? get_queried_object() : null;
+        if ( $post && ( ! self::readable_ancestors( $post ) || ( is_feed() && ! self::visible_in_feed( $post ) ) ) ) {
+            self::not_found();
             return;
         }
 
-        $path    = get_page_uri( $post );
-        $target  = get_permalink( $post );
-        $old_url = $prefix . user_trailingslashit( $path );
-        if ( str_contains( $target, '?' ) || self::same_path( wp_parse_url( $target, PHP_URL_PATH ), wp_parse_url( $old_url, PHP_URL_PATH ) ) ) {
+        global $wp_query;
+        if ( is_comment_feed() && ! is_singular() && $wp_query->comments ) {
+            $wp_query->comments      = array_values( array_filter( $wp_query->comments, static fn ( $comment ) => self::visible_in_feed( get_post( (int) $comment->comment_post_ID ) ) ) );
+            $wp_query->comment_count = count( $wp_query->comments );
+        }
+
+        $old = self::old_path();
+        if ( null === $old ) {
             return;
         }
 
-        // phpcs:ignore WordPress.Security.ValidatedSanitizedInput.InputNotSanitized -- Compare against the generated permalink; wp_safe_redirect sanitizes the destination.
-        $request = wp_parse_url( wp_unslash( $_SERVER['REQUEST_URI'] ?? '' ) );
-        $suffix  = self::singular_suffix( $request['path'] ?? '', wp_parse_url( $old_url, PHP_URL_PATH ) );
-        if ( null === $suffix ) {
-            return;
-        }
-        if ( '' !== $suffix ) {
-            $target = user_trailingslashit( untrailingslashit( $target ) . $suffix, 'single_paged' );
+        if ( '' === $old && $post && self::public_id() === $post->ID && ! is_feed() && ! get_query_var( 'page' ) && ! get_query_var( 'cpage' ) ) {
+            self::send_redirect( DocsPress_Help_Center_View::docs_home_url() );
         }
 
-        if ( ! empty( $request['query'] ) ) {
-            $target .= ( str_contains( $target, '?' ) ? '&' : '?' ) . $request['query'];
+        if ( '' === $old || ! is_404() ) {
+            return;
+        }
+
+        global $wp;
+        parse_str( $wp->matched_query, $matched );
+        $slug = rawurldecode( get_post_field( 'post_name', self::id() ) );
+        $docs = rawurldecode( $matched['docs'] ?? '' );
+        if ( ! str_starts_with( $docs, $slug . '/' ) ) {
+            return;
+        }
+
+        $relative                   = substr( $docs, strlen( $slug ) + 1 );
+        list( $collection, $child ) = array_pad( explode( '/', $relative, 2 ), 2, '' );
+        $original                   = self::collections( self::id(), sanitize_title( $collection ) );
+        $root                       = $original ? get_post( $original[0] ) : get_page_by_path( $collection, OBJECT, array( 'docs' ) );
+        if ( ! $root || self::id() !== self::parent_id( $root ) ) {
+            return;
+        }
+
+        $target = '' === $child ? $root : get_page_by_path( $root->post_name . '/' . $child, OBJECT, array( 'docs' ) );
+        if ( ! $target || post_password_required( $target ) || ! self::readable_ancestors( $target ) ) {
+            return;
+        }
+        if ( 'publish' !== $target->post_status && ( 'private' !== $target->post_status || ! current_user_can( 'read_post', $target->ID ) ) ) {
+            return;
+        }
+
+        $url    = get_permalink( $target );
+        $suffix = substr( $old, strlen( $relative ) );
+        if ( '' !== $suffix && '/' === $suffix[0] ) {
+            $url = user_trailingslashit( untrailingslashit( $url ) . $suffix );
+        }
+        self::send_redirect( $url );
+    }
+
+    /**
+     * Return the theme’s 404 page for an unreadable doc.
+     */
+    private static function not_found() {
+        global $wp_query;
+
+        $wp_query->set_404();
+        $wp_query->is_feed           = false;
+        $wp_query->posts             = array();
+        $wp_query->post_count        = 0;
+        $wp_query->post              = null;
+        $wp_query->queried_object    = null;
+        $wp_query->queried_object_id = 0;
+        remove_action( 'template_redirect', 'redirect_canonical' );
+        status_header( 404 );
+        nocache_headers();
+    }
+
+    /**
+     * Send a permanent redirect preserving the query string.
+     *
+     * @param string $url Destination URL.
+     */
+    private static function send_redirect( $url ) {
+        // phpcs:ignore WordPress.Security.ValidatedSanitizedInput.InputNotSanitized -- wp_safe_redirect sanitizes the URL.
+        $query = wp_parse_url( wp_unslash( $_SERVER['REQUEST_URI'] ?? '' ), PHP_URL_QUERY );
+        if ( $query ) {
+            $url .= ( str_contains( $url, '?' ) ? '&' : '?' ) . $query;
         }
 
         nocache_headers();
-        if ( wp_safe_redirect( $target, 301, 'DocsPress' ) ) {
+        if ( wp_safe_redirect( $url, 301, 'DocsPress' ) ) {
             exit;
         }
+    }
+
+    /**
+     * Leave protected docs and descendants of hidden collections out of public feeds.
+     *
+     * @param WP_Post[] $posts Feed posts.
+     * @param WP_Query  $query Feed query.
+     * @return WP_Post[]
+     */
+    public static function feed_posts( $posts, $query ) {
+        if ( ! self::id() || ! $query->is_feed() || $query->is_singular() ) {
+            return $posts;
+        }
+
+        return array_values( array_filter( $posts, array( __CLASS__, 'visible_in_feed' ) ) );
+    }
+
+    /**
+     * Whether a feed may display a post or its comments.
+     *
+     * @param WP_Post|null $post Post.
+     * @return bool
+     */
+    private static function visible_in_feed( $post ) {
+        return ! $post || 'docs' !== $post->post_type || ! in_array( self::id(), self::ancestors( $post ), true ) || DocsPress_Markdown::is_public( $post );
     }
 }

@@ -109,7 +109,7 @@ class DocsPress_Search {
             return array();
         }
 
-        $single     = DocsPress_Single_Documentation::id();
+        $single     = DocsPress_Single_Documentation::public_id();
         $current_id = $current_id ? (int) $current_id : $single;
 
         // The reader's documentation is searched on its own too, so matches elsewhere cannot crowd it out of the limit.
@@ -187,7 +187,7 @@ class DocsPress_Search {
      * @return array array( title => string, items => array( array( title, url ) ) ).
      */
     public static function browse( $current_id ) {
-        $single        = DocsPress_Single_Documentation::id();
+        $single        = DocsPress_Single_Documentation::public_id();
         $current_id    = $current_id ? (int) $current_id : $single;
         $documentation = $current_id ? get_post( $current_id ) : null;
 
@@ -299,6 +299,15 @@ class DocsPress_Search {
             $children[ (int) $row->post_parent ][] = $row;
         }
 
+        if ( $root_id && DocsPress_Single_Documentation::id() === (int) $root_id ) {
+            foreach ( DocsPress_Single_Documentation::collections( $root_id ) as $id ) {
+                $post = get_post( $id );
+                if ( $post && self::can_read( $post ) ) {
+                    $children[ $root_id ][] = $post;
+                }
+            }
+        }
+
         $ids  = array( (int) $root_id => true );
         $next = array( (int) $root_id );
 
@@ -386,7 +395,7 @@ class DocsPress_Search {
      * @return array|null array( documentation => int, collection => int ).
      */
     private static function own_place( $post ) {
-        $chain = array_merge( array( (int) $post->ID ), array_map( 'intval', get_post_ancestors( $post ) ) );
+        $chain = array_merge( array( (int) $post->ID ), array_map( 'intval', DocsPress_Single_Documentation::ancestors( $post ) ) );
 
         foreach ( array_slice( $chain, 1 ) as $id ) {
             $ancestor = get_post( $id );
@@ -406,7 +415,7 @@ class DocsPress_Search {
 
         return array(
             'documentation' => (int) $root->ID,
-            'collection'    => $depth > 2 ? $chain[ $depth - 2 ] : 0,
+            'collection'    => $depth > 2 || ( $depth > 1 && DocsPress_Single_Documentation::id() === $root->ID ) ? $chain[ $depth - 2 ] : 0,
         );
     }
 

@@ -17,7 +17,13 @@ if ( ! defined( 'ABSPATH' ) ) {
 <article id="post-<?php the_ID(); ?>" <?php post_class(); ?>>
 
     <div class="entry-content">
-        <?php docspress()->get_template_part( 'archive/description' ); ?>
+        <?php
+        docspress()->get_template_part( 'archive/description' );
+        $docspress_single = DocsPress_Single_Documentation::public_id();
+        if ( $docspress_single ) {
+            echo DocsPress_Help_Center::get_content( get_post( $docspress_single ), true ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped
+        }
+        ?>
 
         <div class="docspress-archive">
             <ul class="docspress-archive-list">

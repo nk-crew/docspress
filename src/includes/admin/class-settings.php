@@ -121,10 +121,9 @@ class DocsPress_Settings {
                 array(
                     'name'              => DocsPress_Single_Documentation::SETTING,
                     'label'             => __( 'Single documentation', '@@text_domain' ),
-                    'desc'              => __( 'Start at the collections and redirect existing article URLs to their shorter addresses.', '@@text_domain' ),
+                    'desc'              => __( 'Move this documentation’s collections to the root and redirect their old URLs. Turn this off to restore the previous structure.', '@@text_domain' ),
                     'type'              => 'select',
                     'options'           => $this->documentation_layout_options(),
-                    'sanitize_callback' => array( 'DocsPress_Single_Documentation', 'sanitize' ),
                 ),
             ),
             'docspress_v3_single' => array(
@@ -315,15 +314,17 @@ class DocsPress_Settings {
      */
     private function documentation_layout_options() {
         $options = array( 0 => __( 'Keep documentation in URLs', '@@text_domain' ) );
-        $ids     = array_filter( DocsPress_Help_Center::get_documentation_ids(), array( 'DocsPress_Single_Documentation', 'sanitize' ) );
-        $id      = DocsPress_Single_Documentation::id();
+        $current = DocsPress_Single_Documentation::id();
 
-        if ( ! $id && 1 === count( $ids ) ) {
-            $id = reset( $ids );
+        foreach ( DocsPress_Help_Center::get_documentation_ids() as $id ) {
+            if ( DocsPress_Markdown::is_public( get_post( $id ) ) ) {
+                $options[ $id ] = esc_html( get_the_title( $id ) );
+            }
         }
 
-        if ( $id ) {
-            $options[ $id ] = esc_html( get_the_title( $id ) );
+        if ( $current && ! isset( $options[ $current ] ) ) {
+            $title               = get_the_title( $current );
+            $options[ $current ] = esc_html( '' !== $title ? $title : __( 'Current documentation', '@@text_domain' ) );
         }
 
         return $options;

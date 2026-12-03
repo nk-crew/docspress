@@ -46,6 +46,19 @@ class DocsPress_Lock {
     }
 
     /**
+     * Keep an active lock from expiring between writes.
+     *
+     * @param string $name Option name of the lock.
+     * @param string $token Holder token.
+     */
+    public static function renew( $name, $token ) {
+        global $wpdb;
+
+        // phpcs:ignore WordPress.DB.DirectDatabaseQuery
+        $wpdb->query( $wpdb->prepare( "UPDATE {$wpdb->options} SET option_value = %s WHERE option_name = %s AND option_value LIKE %s", time() . ' ' . $token, $name, '% ' . $token ) );
+    }
+
+    /**
      * Delete a lock if its value matches.
      *
      * @param string $name  Option name of the lock.

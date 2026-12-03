@@ -522,7 +522,7 @@ class DocsPress_Gutenberg {
             return $content;
         }
 
-        $post  = get_queried_object();
+        $post  = get_post( $post_id );
         $inner = DocsPress_Help_Center::get_content( $post ) . DocsPress_Help_Center_View::page_links( $post );
 
         return $parts[1] . $inner . $parts[4];

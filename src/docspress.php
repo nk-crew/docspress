@@ -741,7 +741,7 @@ class DocsPress {
         $ancestors    = 'docs' === $post->post_type ? get_post_ancestors( $post ) : array();
         $single       = DocsPress_Single_Documentation::id();
 
-        if ( $single && in_array( $single, $ancestors, true ) ) {
+        if ( $single && in_array( $single, DocsPress_Single_Documentation::ancestors( $post ), true ) ) {
             foreach ( array_reverse( $ancestors ) as $id ) {
                 if ( $single === $id ) {
                     continue;
