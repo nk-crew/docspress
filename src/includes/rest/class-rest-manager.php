@@ -214,21 +214,22 @@ class DocsPress_REST_Manager {
      */
     private function one_at_a_time( $callback ) {
         return function ( $request ) use ( $callback ) {
-            $token = DocsPress_Lock::acquire( DocsPress_Lock::DOCS_WRITE_OPTION );
+            $lock  = DocsPress_Lock::DOCS_WRITE_OPTION;
+            $token = DocsPress_Lock::held_here( $lock ) ? false : DocsPress_Lock::acquire( $lock, 3, true );
 
             if ( ! $token ) {
                 return $this->error( 'docspress_conflict', __( 'Someone else is changing these docs right now. Try again in a moment.', '@@text_domain' ), 409 );
             }
 
             // Every post the write saves renews the lock, so a long duplicate or trash is never taken for dead.
-            $renew = static fn () => DocsPress_Lock::renew( DocsPress_Lock::DOCS_WRITE_OPTION, $token );
+            $renew = static fn () => DocsPress_Lock::renew( $lock, $token );
             add_action( 'clean_post_cache', $renew );
 
             try {
                 return DocsPress_Single_Documentation::with_stored_selection( static fn () => $callback( $request ) );
             } finally {
                 remove_action( 'clean_post_cache', $renew );
-                DocsPress_Lock::release( DocsPress_Lock::DOCS_WRITE_OPTION, '% ' . $token );
+                DocsPress_Lock::release( $lock, '% ' . $token );
             }
         };
     }

@@ -177,7 +177,7 @@ class DocsPress {
      * @param bool $network_wide Whether deactivation applies to the network.
      */
     public function deactivation_hook( $network_wide = false ) {
-        DocsPress_Single_Documentation::apply_saved_layout( false, $network_wide );
+        DocsPress_Single_Documentation::deactivate( $network_wide );
     }
 
     /**
@@ -237,6 +237,7 @@ class DocsPress {
         include_once docspress()->plugin_path . 'includes/class-collection-items.php';
         include_once docspress()->plugin_path . 'includes/class-help-center.php';
         include_once docspress()->plugin_path . 'includes/class-single-documentation.php';
+        include_once docspress()->plugin_path . 'includes/class-hierarchy-operation.php';
         include_once docspress()->plugin_path . 'includes/class-help-center-view.php';
         include_once docspress()->plugin_path . 'includes/class-search.php';
         include_once docspress()->plugin_path . 'includes/ai/class-docspress-markdown.php';

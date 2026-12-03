@@ -7,12 +7,6 @@
 
 // phpcs:disable
 
-function docspress_single_setting( $id ) {
-    $settings = get_option( 'docspress_v3_settings', array() );
-    $settings['single_documentation_id'] = $id;
-    update_option( 'docspress_v3_settings', $settings );
-}
-
 function docspress_test_single( $name, $callback ) {
     docspress_test(
         $name,
@@ -612,5 +606,162 @@ docspress_test_single(
         }
         docspress_same( $original, get_permalink( $collection ), 'uninstall restores the nested URL' );
         docspress_same( array(), get_post_meta( $collection, '_docspress_previous_parent', false ), 'uninstall clears the restoration marker' );
+    }
+);
+
+docspress_test_single(
+    'disable cannot interleave with promotion during a collection deletion',
+    function () {
+        $root = docspress_doc( 'Promotion Race Manual' );
+        $collection = docspress_doc( 'Promotion Race Collection', $root );
+        $article = docspress_doc( 'Promotion Race Article', $collection );
+        docspress_single_setting( $root );
+
+        $disable = static function ( $meta_id, $id, $key ) use ( $article ) {
+            if ( $article === $id && '_docspress_previous_parent' === $key ) {
+                docspress_single_setting( 0 );
+            }
+        };
+        add_action( 'added_post_meta', $disable, 10, 3 );
+        try {
+            docspress_assert( wp_delete_post( $collection, true ) instanceof WP_Post, 'the collection is deleted' );
+        } finally {
+            remove_action( 'added_post_meta', $disable, 10 );
+        }
+
+        docspress_same( $root, DocsPress_Single_Documentation::id(), 'the nested disable cannot change the selection' );
+        docspress_same( (string) $root, get_post_meta( $article, '_docspress_previous_parent', true ), 'the promoted post has its restore record' );
+        docspress_single_setting( 0 );
+        docspress_same( $root, wp_get_post_parent_id( $article ), 'a later disable restores the post under the surviving documentation' );
+    }
+);
+
+docspress_test_single(
+    'reparenting an intermediate doc cannot form a cycle through a flat collection',
+    function () {
+        $root = docspress_doc( 'Intermediate Cycle Manual' );
+        $collection = docspress_doc( 'Intermediate Cycle Collection', $root );
+        $intermediate = docspress_doc( 'Intermediate Cycle Other' );
+        docspress_single_setting( $root );
+
+        wp_update_post( array( 'ID' => $root, 'post_parent' => $intermediate ) );
+        wp_update_post( array( 'ID' => $intermediate, 'post_parent' => $collection ) );
+        docspress_same( $intermediate, wp_get_post_parent_id( $root ), 'the first edit is valid' );
+        try {
+            docspress_same( 0, wp_get_post_parent_id( $intermediate ), 'the second edit cannot create a cycle' );
+            docspress_single_setting( 0 );
+            docspress_same( $root, wp_get_post_parent_id( $collection ), 'disable restores the collection' );
+        } finally {
+            wp_update_post( array( 'ID' => $intermediate, 'post_parent' => 0 ) );
+        }
+    }
+);
+
+docspress_test_single(
+    'collections trashed before enable recover their desired slug after disable',
+    function () {
+        $root = docspress_doc( 'Already Trashed Manual' );
+        $existing = docspress_doc( 'Already Trashed Start' );
+        $collection = docspress_doc( 'Already Trashed Start', $root );
+        $original = get_permalink( $collection );
+        wp_trash_post( $existing );
+        wp_trash_post( $collection );
+        docspress_same( 'already-trashed-start__trashed', get_post_field( 'post_name', $collection ), 'WordPress stores a temporary trash slug' );
+
+        docspress_single_setting( $root );
+        docspress_single_setting( 0 );
+        wp_untrash_post( $collection );
+        wp_publish_post( $collection );
+        docspress_same( $original, get_permalink( $collection ), 'the temporary trash suffix is never published' );
+    }
+);
+
+docspress_test_single(
+    'a late deletion veto preserves the selection and restore records',
+    function () {
+        $root = docspress_doc( 'Vetoed Delete Manual' );
+        $collection = docspress_doc( 'Vetoed Delete Collection', $root );
+        docspress_single_setting( $root );
+        $veto = static fn ( $result, $post ) => $root === $post->ID ? false : $result;
+        add_filter( 'pre_delete_post', $veto, 99, 2 );
+        try {
+            docspress_same( false, wp_delete_post( $root, true ), 'the filter vetoes the deletion' );
+        } finally {
+            remove_filter( 'pre_delete_post', $veto, 99 );
+        }
+
+        docspress_same( 'publish', get_post_status( $root ), 'the selected post remains published' );
+        docspress_same( $root, DocsPress_Single_Documentation::id(), 'the selection is unchanged' );
+        docspress_same( 0, wp_get_post_parent_id( $collection ), 'the collection is still flat' );
+        docspress_same( (string) $root, get_post_meta( $collection, '_docspress_previous_parent', true ), 'the restore record remains' );
+    }
+);
+
+docspress_test_single(
+    'a rejected second article move rolls back the first during collection deletion',
+    function () {
+        $root = docspress_doc( 'Rejected Delete Manual' );
+        $collection = docspress_doc( 'Rejected Delete Collection', $root );
+        $first = docspress_doc( 'Rejected Delete First', $collection );
+        $second = docspress_doc( 'Rejected Delete Second', $collection );
+        docspress_single_setting( $root );
+        $reject = static fn ( $parent, $id ) => $second === $id ? $collection : $parent;
+        $handler = static fn () => static function () {
+            throw new RuntimeException( 'Deletion stopped' );
+        };
+        add_filter( 'wp_insert_post_parent', $reject, 20, 2 );
+        add_filter( 'wp_die_handler', $handler );
+        try {
+            try {
+                $deleted = wp_delete_post( $collection, true );
+            } catch ( RuntimeException $error ) {
+                docspress_same( 'Deletion stopped', $error->getMessage(), 'the operation failed before deleting the collection' );
+                $deleted = false;
+            }
+            docspress_same( false, $deleted, 'the incomplete promotion cancels deletion' );
+        } finally {
+            remove_filter( 'wp_insert_post_parent', $reject, 20 );
+            remove_filter( 'wp_die_handler', $handler );
+        }
+
+        foreach ( array( $first, $second ) as $id ) {
+            docspress_same( $collection, wp_get_post_parent_id( $id ), 'both articles are still in their collection' );
+            docspress_same( array(), get_post_meta( $id, '_docspress_previous_parent' ), 'no promotion metadata survived the rollback' );
+        }
+        docspress_assert( wp_delete_post( $collection, true ) instanceof WP_Post, 'deletion succeeds when retried' );
+        docspress_same( $root, DocsPress_Single_Documentation::parent_id( get_post( $first ) ), 'retry attaches the article to the surviving documentation' );
+    }
+);
+
+docspress_test_single(
+    'a failed switch or disable leaves the previous flat hierarchy intact',
+    function () {
+        $root = docspress_doc( 'Atomic Switch First' );
+        $first = docspress_doc( 'Atomic Switch Collection One', $root );
+        $second = docspress_doc( 'Atomic Switch Collection Two', $root );
+        $next = docspress_doc( 'Atomic Switch Second' );
+        $new = docspress_doc( 'Atomic Switch New Collection', $next );
+        docspress_single_setting( $root );
+
+        foreach ( array( $next => $new, 0 => $second ) as $selection => $blocked ) {
+            $reject = static fn ( $parent, $id ) => $blocked === $id ? wp_get_post_parent_id( $id ) : $parent;
+            add_filter( 'wp_insert_post_parent', $reject, 20, 2 );
+            try {
+                docspress_single_setting( $selection );
+                docspress_same( $root, DocsPress_Single_Documentation::id(), 'the selection stays on the first documentation' );
+                foreach ( array( $first, $second ) as $id ) {
+                    docspress_same( 0, wp_get_post_parent_id( $id ), 'both old collections remain flat' );
+                    docspress_same( (string) $root, get_post_meta( $id, '_docspress_previous_parent', true ), 'both restore records remain' );
+                }
+                docspress_same( $next, wp_get_post_parent_id( $new ), 'the new documentation remains nested' );
+                docspress_same( array(), get_post_meta( $new, '_docspress_previous_parent' ), 'the rejected switch leaves no new restore marker' );
+            } finally {
+                remove_filter( 'wp_insert_post_parent', $reject, 20 );
+            }
+        }
+
+        docspress_single_setting( $next );
+        docspress_same( $root, wp_get_post_parent_id( $first ), 'the old collection is restored on retry' );
+        docspress_same( 0, wp_get_post_parent_id( $new ), 'the new collection is flat on retry' );
     }
 );

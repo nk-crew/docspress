@@ -18,13 +18,6 @@ class DocsPress_Single_Documentation {
     const PREVIOUS_SLUG   = '_docspress_previous_slug';
 
     /**
-     * Whether an internal move is saving a post.
-     *
-     * @var bool
-     */
-    private static $moving = false;
-
-    /**
      * Committed selection during a manager write, or null outside it.
      *
      * @var int|null
@@ -42,9 +35,9 @@ class DocsPress_Single_Documentation {
      * Register the settings, collection and reader hooks.
      */
     public static function init() {
-        add_filter( 'pre_update_option_docspress_v3_settings', array( __CLASS__, 'save' ), 10, 2 );
-        add_filter( 'wp_insert_post_parent', array( __CLASS__, 'guard_parent' ), 10, 2 );
-        add_filter( 'pre_delete_post', array( __CLASS__, 'prepare_delete' ), 10, 2 );
+        add_filter( 'pre_update_option', array( __CLASS__, 'save' ), PHP_INT_MAX, 3 );
+        add_filter( 'wp_insert_post_parent', array( __CLASS__, 'guard_parent' ), 10, 3 );
+        add_action( 'before_delete_post', array( __CLASS__, 'prepare_delete' ), 10, 2 );
         add_action( 'wp_after_insert_post', array( __CLASS__, 'update_collection' ), 10, 4 );
         add_action( 'template_redirect', array( __CLASS__, 'redirect' ), -1 );
         add_filter( 'do_redirect_guess_404_permalink', array( __CLASS__, 'allow_redirect_guess' ) );
@@ -189,10 +182,19 @@ class DocsPress_Single_Documentation {
      * Move collections before committing an explicit settings change.
      *
      * @param array       $settings New settings.
+     * @param string      $option Option name.
      * @param array|false $previous Stored settings.
      * @return array|false
      */
-    public static function save( $settings, $previous ) {
+    public static function save( $settings, $option, $previous ) {
+        if ( 'docspress_v3_settings' !== $option ) {
+            return $settings;
+        }
+
+        if ( DocsPress_Hierarchy_Operation::busy() ) {
+            return self::save_error( $previous, __( 'Another request is changing these docs. Save again to retry.', '@@text_domain' ) );
+        }
+
         if ( ! is_array( $settings ) || ! array_key_exists( self::SETTING, $settings ) ) {
             if ( is_array( $settings ) && ! empty( $previous[ self::SETTING ] ) ) {
                 $settings[ self::SETTING ] = $previous[ self::SETTING ];
@@ -216,40 +218,43 @@ class DocsPress_Single_Documentation {
         }
 
         $lock  = DocsPress_Lock::DOCS_WRITE_OPTION;
-        $token = DocsPress_Lock::acquire( $lock, 0 );
+        $token = DocsPress_Lock::acquire( $lock, 0, true );
         if ( ! $token ) {
             return self::save_error( $previous, __( 'Another request is changing these docs. Save again to retry.', '@@text_domain' ) );
         }
 
-        $renew   = static fn () => DocsPress_Lock::renew( $lock, $token );
-        $release = static function () use ( $lock, $token, $renew, &$release ) {
-            remove_action( 'clean_post_cache', $renew );
-            remove_action( 'update_option_docspress_v3_settings', $release );
-            remove_action( 'add_option_docspress_v3_settings', $release );
-            remove_action( 'shutdown', $release );
-            DocsPress_Lock::release( $lock, '% ' . $token );
-        };
+        $renew = static fn () => DocsPress_Lock::renew( $lock, $token );
         add_action( 'clean_post_cache', $renew );
-        add_action( 'update_option_docspress_v3_settings', $release, 10, 0 );
-        add_action( 'add_option_docspress_v3_settings', $release, 10, 0 );
-        add_action( 'shutdown', $release );
 
-        if ( self::stored_id() !== $old ) {
-            $release();
-            return self::save_error( $previous, __( 'The selected documentation has changed. Reload Settings and try again.', '@@text_domain' ) );
-        }
-
-        if ( ! self::relocate( $id, true ) || ( $id && ! self::relocate( $id, false ) ) ) {
-            $release();
+        $operation = new DocsPress_Hierarchy_Operation();
+        if ( self::stored_id() !== $old || ! $operation->layout( $id, self::$deleting_id ) || ! $operation->apply() ) {
+            remove_action( 'clean_post_cache', $renew );
+            DocsPress_Lock::release( $lock, '% ' . $token );
             return self::save_error( $previous, __( 'Some collections could not be moved. Save again to retry.', '@@text_domain' ) );
         }
 
-        flush_rewrite_rules( false );
-        DocsPress_Help_Center::forget();
         $settings[ self::SETTING ] = $id;
+        $finish                    = static function ( $committed = false ) use ( $operation, $lock, $token, $renew, &$commit, &$rollback ) {
+            remove_action( 'update_option_docspress_v3_settings', $commit );
+            remove_action( 'add_option_docspress_v3_settings', $commit );
+            remove_action( 'shutdown', $rollback );
+            remove_action( 'clean_post_cache', $renew );
+            $operation->finish( $committed );
+            DocsPress_Lock::release( $lock, '% ' . $token );
+            DocsPress_Help_Center::forget();
+            if ( $committed ) {
+                flush_rewrite_rules( false );
+            }
+        };
 
         if ( maybe_serialize( $settings ) === maybe_serialize( $previous ) ) {
-            $release();
+            $finish( true );
+        } else {
+            $commit   = static fn () => $finish( true );
+            $rollback = static fn () => $finish( false );
+            add_action( 'update_option_docspress_v3_settings', $commit, 10, 0 );
+            add_action( 'add_option_docspress_v3_settings', $commit, 10, 0 );
+            add_action( 'shutdown', $rollback );
         }
 
         return $settings;
@@ -280,6 +285,37 @@ class DocsPress_Single_Documentation {
 
         // phpcs:ignore WordPress.DB.DirectDatabaseQuery
         return (bool) $wpdb->get_var( $wpdb->prepare( "SELECT meta_id FROM {$wpdb->postmeta} WHERE meta_key = %s LIMIT 1", self::PREVIOUS_PARENT ) );
+    }
+
+    /**
+     * Wait for WordPress to decide which multisite activation records it removes.
+     *
+     * @param bool $network_wide Whether network activation is being removed.
+     */
+    public static function deactivate( $network_wide ) {
+        if ( ! is_multisite() ) {
+            self::apply_saved_layout( false, false );
+            return;
+        }
+
+        $plugin = plugin_basename( dirname( __DIR__ ) . '/docspress.php' );
+        if ( ! $network_wide && is_plugin_active_for_network( $plugin ) ) {
+            return;
+        }
+
+        // WordPress updates the current site's activation list before the network list.
+        $hook    = $network_wide ? 'pre_update_site_option_active_sitewide_plugins' : 'pre_update_option_active_plugins';
+        $restore = static function ( $plugins, $previous ) use ( $plugin, $network_wide, $hook, &$restore ) {
+            $removed = $network_wide
+                ? isset( $previous[ $plugin ] ) && ! isset( $plugins[ $plugin ] )
+                : in_array( $plugin, $previous, true ) && ! in_array( $plugin, $plugins, true );
+            if ( $removed ) {
+                remove_filter( $hook, $restore, PHP_INT_MAX );
+                self::apply_saved_layout( false, $network_wide );
+            }
+            return $plugins;
+        };
+        add_filter( $hook, $restore, PHP_INT_MAX, 2 );
     }
 
     /**
@@ -336,7 +372,7 @@ class DocsPress_Single_Documentation {
         }
 
         $lock  = DocsPress_Lock::DOCS_WRITE_OPTION;
-        $token = DocsPress_Lock::acquire( $lock );
+        $token = DocsPress_Lock::acquire( $lock, 3, true );
         if ( ! $token ) {
             return false;
         }
@@ -360,8 +396,13 @@ class DocsPress_Single_Documentation {
                 }
             }
 
-            $id = $active ? self::stored_id() : 0;
-            return self::relocate( $id, true ) && ( ! $id || self::relocate( $id, false ) );
+            $id        = $active ? self::stored_id() : 0;
+            $operation = new DocsPress_Hierarchy_Operation();
+            if ( ! $operation->layout( $id ) || ! $operation->apply() ) {
+                return false;
+            }
+            $operation->finish( true );
+            return true;
         } finally {
             if ( $register && ! $active ) {
                 unregister_post_type( 'docs' );
@@ -375,132 +416,6 @@ class DocsPress_Single_Documentation {
     }
 
     /**
-     * Move children of the selected documentation or restore the others.
-     *
-     * @param int  $id Selected documentation ID, or zero if none.
-     * @param bool $restore Restore collections that do not belong to the selection.
-     * @return bool
-     */
-    private static function relocate( $id, $restore ) {
-        global $wpdb;
-
-        $cursor = 0;
-        do {
-            // phpcs:disable WordPress.DB.DirectDatabaseQuery
-            $ids = $restore
-                ? $wpdb->get_col( $wpdb->prepare( "SELECT DISTINCT p.ID FROM {$wpdb->posts} p JOIN {$wpdb->postmeta} m ON m.post_id = p.ID WHERE m.meta_key = %s AND (%d = 0 OR m.meta_value <> %s) AND p.post_type = 'docs' AND p.ID > %d ORDER BY p.ID LIMIT 100", self::PREVIOUS_PARENT, $id, (string) $id, $cursor ) )
-                : self::child_ids( $id, $cursor );
-            // phpcs:enable WordPress.DB.DirectDatabaseQuery
-            if ( $wpdb->last_error ) {
-                return false;
-            }
-
-            foreach ( $ids as $cursor ) {
-                $post = get_post( (int) $cursor );
-                if ( $post && ! ( $restore ? self::restore( $post ) : self::flatten( $post, $id ) ) ) {
-                    return false;
-                }
-            }
-            wp_cache_delete_multiple( array_map( 'intval', $ids ), 'posts' );
-            wp_cache_delete_multiple( array_map( 'intval', $ids ), 'post_meta' );
-            $count = count( $ids );
-        } while ( 100 === $count );
-
-        return true;
-    }
-
-    /**
-     * Next batch of docs directly under a parent.
-     *
-     * @param int $parent_id Parent ID.
-     * @param int $cursor Last seen child ID.
-     * @return int[]
-     */
-    private static function child_ids( $parent_id, $cursor ) {
-        global $wpdb;
-
-        // phpcs:ignore WordPress.DB.DirectDatabaseQuery
-        return $wpdb->get_col( $wpdb->prepare( "SELECT ID FROM {$wpdb->posts} WHERE post_type = 'docs' AND post_parent = %d AND ID > %d ORDER BY ID LIMIT 100", $parent_id, $cursor ) );
-    }
-
-    /**
-     * Record the original parent before changing the hierarchy.
-     *
-     * @param WP_Post $post Collection.
-     * @param int     $parent_id Parent to restore.
-     * @return bool
-     */
-    private static function flatten( $post, $parent_id ) {
-        $id = $post->ID;
-        if ( ! metadata_exists( 'post', $id, self::PREVIOUS_PARENT ) && ! add_post_meta( $id, self::PREVIOUS_PARENT, $parent_id, true ) ) {
-            return false;
-        }
-
-        $slug = '' === $post->post_name ? '' : wp_unique_post_slug( $post->post_name, $id, 'publish', 'docs', 0 );
-        if ( $slug !== $post->post_name && ! metadata_exists( 'post', $id, self::PREVIOUS_SLUG ) && ! add_post_meta( $id, self::PREVIOUS_SLUG, $post->post_name, true ) ) {
-            return false;
-        }
-
-        return self::move( $id, 0, $slug );
-    }
-
-    /**
-     * Restore one collection and clear its metadata after the move succeeds.
-     *
-     * @param WP_Post $post Collection.
-     * @return bool
-     */
-    private static function restore( $post ) {
-        $id         = (int) get_post_meta( $post->ID, self::PREVIOUS_PARENT, true );
-        $parent     = $id ? get_post( $id ) : null;
-        $slug       = get_post_meta( $post->ID, self::PREVIOUS_SLUG, true );
-        $needs_move = $id !== (int) $post->post_parent || ( '' !== $slug && $slug !== $post->post_name );
-        // Core reparents the remaining nested posts when it deletes the documentation.
-        if ( $parent && $id !== self::$deleting_id && 'docs' === $parent->post_type ) {
-            if ( $needs_move && ! self::move( $post->ID, $id, '' !== $slug ? $slug : $post->post_name ) ) {
-                return false;
-            }
-
-            // WordPress reapplies this slug when the collection is untrashed.
-            $desired_slug = get_post_meta( $post->ID, '_wp_desired_post_slug', true );
-            if ( 'trash' === $post->post_status && '' !== $slug && '' !== $desired_slug && $desired_slug !== $slug && ! update_post_meta( $post->ID, '_wp_desired_post_slug', $slug ) ) {
-                return false;
-            }
-        }
-
-        delete_post_meta( $post->ID, self::PREVIOUS_SLUG );
-        delete_post_meta( $post->ID, self::PREVIOUS_PARENT );
-
-        return ! metadata_exists( 'post', $post->ID, self::PREVIOUS_PARENT );
-    }
-
-    /**
-     * Save a stored parent without triggering collection housekeeping again.
-     *
-     * @param int    $id Collection ID.
-     * @param int    $parent_id Target parent ID.
-     * @param string $slug Collection slug.
-     * @return bool
-     */
-    private static function move( $id, $parent_id, $slug ) {
-        self::$moving = true;
-        try {
-            $result = wp_update_post(
-                array(
-                    'ID'          => $id,
-                    'post_parent' => $parent_id,
-                    'post_name'   => $slug,
-                ),
-                true
-            );
-
-            return $result && ! is_wp_error( $result ) && wp_get_post_parent_id( $id ) === $parent_id;
-        } finally {
-            self::$moving = false;
-        }
-    }
-
-    /**
      * Keep newly created or reparented collections in the selected layout.
      *
      * @param int          $id Post ID.
@@ -509,84 +424,110 @@ class DocsPress_Single_Documentation {
      * @param WP_Post|null $before Previous post.
      */
     public static function update_collection( $id, $post, $update, $before ) {
-        $selected = self::id();
-        if ( self::$moving || ! $selected || 'docs' !== $post->post_type ) {
+        if ( DocsPress_Hierarchy_Operation::busy() || ! self::id() || 'docs' !== $post->post_type ) {
             return;
         }
 
-        if ( $selected === (int) $post->post_parent && 'auto-draft' !== $post->post_status ) {
-            self::flatten( $post, $selected );
-        } elseif ( $update && $post->post_parent && ! $before->post_parent ) {
-            delete_post_meta( $id, self::PREVIOUS_SLUG );
-            delete_post_meta( $id, self::PREVIOUS_PARENT );
+        $lock  = DocsPress_Lock::DOCS_WRITE_OPTION;
+        $token = DocsPress_Lock::acquire( $lock, 3, true );
+        if ( ! $token ) {
+            return;
+        }
+
+        try {
+            $selected = self::stored_id();
+            if ( ! $selected ) {
+                return;
+            }
+
+            $operation = new DocsPress_Hierarchy_Operation();
+            if ( $selected === (int) $post->post_parent && 'auto-draft' !== $post->post_status ) {
+                $operation->flatten( $post, $selected );
+            } elseif ( $update && $post->post_parent && ! $before->post_parent ) {
+                $operation->restore( $post, 0, true );
+            }
+            if ( $operation->apply() ) {
+                $operation->finish( true );
+            }
+        } finally {
+            DocsPress_Lock::release( $lock, '% ' . $token );
         }
     }
 
     /**
-     * Reject a physical parent that already belongs to this post in the flat hierarchy.
+     * Reject a parent that closes a cycle through the stored or flat hierarchy.
      *
-     * @param int $parent_id Proposed parent.
-     * @param int $id Post ID.
+     * @param int   $parent_id Proposed parent.
+     * @param int   $id Post ID.
+     * @param array $post Parsed post data.
      * @return int
      */
-    public static function guard_parent( $parent_id, $id ) {
-        if ( ! $parent_id || ! $id || self::$moving ) {
+    public static function guard_parent( $parent_id, $id, $post ) {
+        if ( ! $parent_id || ! $id || 'docs' !== $post['post_type'] || ! self::id() || DocsPress_Hierarchy_Operation::busy() ) {
             return $parent_id;
         }
 
-        if ( self::id() === $id && in_array( $id, self::ancestors( get_post( $parent_id ) ), true ) ) {
-            return (int) wp_get_post_parent_id( $id );
-        }
-
-        return $parent_id;
+        return DocsPress_Hierarchy_Operation::valid_parent( $id, $parent_id ) ? $parent_id : (int) wp_get_post_parent_id( $id );
     }
 
     /**
-     * Keep docs attached to a surviving parent before WordPress deletes a post.
+     * Preserve surviving docs once WordPress has accepted a permanent deletion.
      *
-     * @param mixed   $result Earlier short-circuit result.
+     * @param int     $id Post ID.
      * @param WP_Post $post Post being deleted.
-     * @return mixed
      */
-    public static function prepare_delete( $result, $post ) {
-        if ( null !== $result || 'docs' !== $post->post_type ) {
-            return $result;
+    public static function prepare_delete( $id, $post ) {
+        if ( 'docs' !== $post->post_type || ! self::id() ) {
+            return;
         }
 
-        if ( self::id() === $post->ID ) {
-            $settings                  = get_option( 'docspress_v3_settings', array() );
-            $settings[ self::SETTING ] = 0;
-            self::$deleting_id         = $post->ID;
-            try {
-                return update_option( 'docspress_v3_settings', $settings ) ? null : false;
-            } finally {
-                self::$deleting_id = 0;
-            }
+        $lock  = DocsPress_Lock::DOCS_WRITE_OPTION;
+        $token = DocsPress_Lock::acquire( $lock, 3, true );
+        if ( ! $token ) {
+            wp_die( esc_html__( 'Another request is changing these docs. Try again.', '@@text_domain' ) );
         }
 
-        $parent = self::parent_id( $post );
-        if ( $post->post_parent || ! $parent ) {
-            return $result;
-        }
-
-        global $wpdb;
-        $cursor = 0;
-        do {
-            $ids = self::child_ids( $post->ID, $cursor );
-            if ( $wpdb->last_error ) {
-                return false;
-            }
-
-            foreach ( $ids as $cursor ) {
-                $child = get_post( (int) $cursor );
-                if ( $child && ! self::flatten( $child, $parent ) ) {
-                    return false;
+        try {
+            $selected = self::stored_id();
+            if ( $selected === $id ) {
+                $settings                  = get_option( 'docspress_v3_settings', array() );
+                $settings[ self::SETTING ] = 0;
+                self::$deleting_id         = $id;
+                try {
+                    $saved = update_option( 'docspress_v3_settings', $settings );
+                } finally {
+                    self::$deleting_id = 0;
                 }
+            } elseif ( $selected && ! $post->post_parent && (int) get_post_meta( $id, self::PREVIOUS_PARENT, true ) === $selected ) {
+                $operation = new DocsPress_Hierarchy_Operation();
+                $saved     = $operation->promote( $id, $selected ) && $operation->apply();
+                if ( $saved ) {
+                    $operation->finish( true );
+                }
+            } else {
+                return;
             }
-            $count = count( $ids );
-        } while ( 100 === $count );
 
-        return $result;
+            if ( ! $saved ) {
+                wp_die( esc_html__( 'The documentation could not be reorganized. Try again.', '@@text_domain' ) );
+            }
+
+            // Core still has to remove the post, so hold the lock through its deletion.
+            $release = static function ( $deleted = null ) use ( $id, $lock, $token, &$release ) {
+                if ( null === $deleted || $id === $deleted ) {
+                    remove_action( 'deleted_post_docs', $release );
+                    remove_action( 'shutdown', $release );
+                    DocsPress_Lock::release( $lock, '% ' . $token );
+                }
+            };
+            add_action( 'deleted_post_docs', $release );
+            add_action( 'shutdown', $release, 10, 0 );
+            $token = false;
+        } finally {
+            if ( $token ) {
+                DocsPress_Lock::release( $lock, '% ' . $token );
+            }
+        }
     }
 
     /**
