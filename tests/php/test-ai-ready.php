@@ -252,6 +252,14 @@ docspress_test( 'An expired draft writer returns the draft already saved by its 
     $retry = null;
     $database_options = array( $wpdb->reconnect_retries, $wpdb->suppress_errors );
     $save_options = null;
+    $other_post = null;
+    $insert_other_post = static function ( $data ) use ( $guid, &$other_post ) {
+        if ( null === $other_post && $guid === $data['guid'] ) {
+            $other_post = wp_insert_post( array( 'post_type' => 'post', 'post_status' => 'draft', 'post_title' => $guid ), true );
+        }
+        return $data;
+    };
+    add_filter( 'wp_insert_post_data', $insert_other_post );
     $before_insert = static function ( $sql ) use ( $wpdb, $create, $input, $lock, $guid, &$retry ) {
         if ( null === $retry && str_starts_with( $sql, "INSERT INTO `{$wpdb->posts}`" ) && str_contains( $sql, $guid ) ) {
             $retry = false;
@@ -287,7 +295,9 @@ docspress_test( 'An expired draft writer returns the draft already saved by its 
         docspress_same( array( $retry['id'] ?? null ), wp_list_pluck( $drafts, 'ID' ), 'the returned draft is the one stored' );
         docspress_same( $input['content'], $drafts[0]->post_content ?? null, 'the draft content is saved verbatim' );
         docspress_same( $database_options, $save_options, 'post hooks retain the normal database settings' );
+        docspress_same( 'post', get_post_type( $other_post ), 'an unrelated post can use the GUID as its title' );
     } finally {
+        remove_filter( 'wp_insert_post_data', $insert_other_post );
         remove_filter( 'query', $before_insert );
         remove_filter( 'query', $observe_query, 20 );
         remove_action( 'save_post_docs', $observe_save );

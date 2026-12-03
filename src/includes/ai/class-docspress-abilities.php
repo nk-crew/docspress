@@ -372,7 +372,7 @@ class DocsPress_Abilities {
         static $active_claim = null;
         $outer_claim         = $active_claim;
         $active_claim        = $claim;
-        $guarded             = false;
+        $guarded_at          = null;
         $prefix              = "INSERT INTO `{$wpdb->posts}` (";
         $guid                = "'" . $post['guid'] . "'";
         $database_options    = null;
@@ -388,22 +388,37 @@ class DocsPress_Abilities {
                 $database_options = null;
             }
         };
-        $guard_insert             = static function ( $sql ) use ( $claim, $prefix, $guid, $lease, $restore_database_options, &$active_claim, &$guarded ) {
+        $query_depth              = static fn () => count( array_keys( $GLOBALS['wp_current_filter'], 'query', true ) );
+        $guard_insert             = static function ( $sql ) use ( $claim, $prefix, $guid, $lease, $query_depth, $restore_database_options, &$active_claim, &$guarded_at ) {
             if ( $active_claim !== $claim ) {
                 return $sql;
             }
-            $restore_database_options();
-            if ( $guarded || ! str_starts_with( $sql, $prefix ) || ! str_contains( $sql, $guid ) ) {
+            $depth = $query_depth();
+            if ( $guarded_at === $depth ) {
+                $restore_database_options();
+            }
+            if ( null !== $guarded_at || ! str_starts_with( $sql, $prefix ) || ! str_contains( $sql, $guid ) ) {
+                return $sql;
+            }
+
+            list( $columns, $values ) = explode( ') VALUES (', substr( $sql, 0, -1 ), 2 );
+            $fields                   = explode( ', ', substr( $columns, strlen( $prefix ) ) );
+            $literals                 = preg_split( "/'(?:[^'\\\\]++|\\\\.|'')*+'(*SKIP)(*F)|, /s", $values );
+            if ( false === $literals || count( $fields ) !== count( $literals ) ) {
+                return '';
+            }
+            $guid_column = array_search( '`guid`', $fields, true );
+            $type_column = array_search( '`post_type`', $fields, true );
+            if ( false === $guid_column || false === $type_column || $guid !== $literals[ $guid_column ] || "'docs'" !== $literals[ $type_column ] ) {
                 return $sql;
             }
 
             // NULL generates an ID. Overflow rejects a stale write because wp_insert_post() only aborts on a DB error.
-            list( $columns, $values ) = explode( ') VALUES (', substr( $sql, 0, -1 ), 2 );
-            $guarded                  = true;
+            $guarded_at = $depth;
             return "$columns, `ID`) VALUES ($values, CASE WHEN EXISTS ($lease) THEN NULL ELSE ABS(CAST('-9223372036854775808' AS SIGNED)) END)";
         };
-        $configure_insert         = static function ( $sql ) use ( $wpdb, $claim, &$active_claim, &$guarded, &$database_options, &$configure_insert ) {
-            if ( $active_claim === $claim && $guarded && str_contains( $sql, "'" . $claim . "'" ) ) {
+        $configure_insert         = static function ( $sql ) use ( $wpdb, $claim, $query_depth, &$active_claim, &$guarded_at, &$database_options, &$configure_insert ) {
+            if ( $active_claim === $claim && $guarded_at === $query_depth() && str_contains( $sql, "'" . $claim . "'" ) ) {
                 remove_filter( 'query', $configure_insert, PHP_INT_MAX );
                 // Scope logging and automatic replay to the guarded statement, outside other query filters and post hooks.
                 $database_options        = array( $wpdb->reconnect_retries, $wpdb->suppress_errors );
@@ -424,7 +439,7 @@ class DocsPress_Abilities {
             $active_claim = $outer_claim;
         }
 
-        if ( $guarded && is_wp_error( $id ) && 'db_insert_error' === $id->get_error_code() ) {
+        if ( null !== $guarded_at && is_wp_error( $id ) && 'db_insert_error' === $id->get_error_code() ) {
             // phpcs:ignore WordPress.DB.DirectDatabaseQuery
             $held = $wpdb->get_var( $wpdb->prepare( "SELECT option_value FROM {$wpdb->options} WHERE option_name = %s", $lock ) );
             if ( ! $wpdb->last_error && $held !== $claim ) {
