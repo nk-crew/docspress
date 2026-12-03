@@ -158,6 +158,7 @@ export default function App() {
   useEffect(() => {
     const onPop = () => {
       const next = readLocation();
+      setDialog(null);
       setFocus(null);
       setPlace({ view: next.view, collection: next.collection });
     };
@@ -438,8 +439,15 @@ export default function App() {
         // Collections move to another product. Shared articles placed here and links are added
         // to other products, not moved there.
         const all = rows || [row];
-        const kind = all.every((x) => x.kind === 'collection') ? 'collection' : 'article';
-        const movable = all.filter((x) => x.kind === kind);
+        const kind = all.some((x) => x.kind === 'collection') ? 'collection' : 'article';
+        if (kind === 'collection' && all.some((x) => x.kind !== 'collection')) {
+          createErrorNotice(__('Move collections and articles separately.', '@@text_domain'), {
+            type: 'snackbar',
+          });
+          break;
+        }
+        // DataViews hands a bulk action every selected row, eligible or not.
+        const movable = all.filter((x) => x.kind === kind && x.caps.edit);
         setDialog({
           kind: 'move',
           rows: movable,

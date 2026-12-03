@@ -298,6 +298,10 @@ body.toplevel_page_docspress {
 
     &.is-flash td {
       animation: docspress-manager-flash 1.6s ease-out;
+
+      @media (prefers-reduced-motion: reduce) {
+        animation: none;
+      }
     }
   }
 }

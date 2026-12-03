@@ -273,7 +273,7 @@ export function AddSharedDialog({
       submitLabel={__('Add to sidebar', '@@text_domain')}
       busy={busy}
       error={error || loadError}
-      canSubmit={!!article}
+      canSubmit={!!article && !inHere.has(article)}
       onSubmit={() =>
         run((id) =>
           api.createItem({

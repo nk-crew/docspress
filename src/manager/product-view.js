@@ -89,13 +89,16 @@ export default function ProductView({
 
   const dropFor = (moving, target, after) => {
     if (moving.kind === 'collection') {
-      return target.kind === 'collection'
-        ? {
-            parent: product.id,
-            [after ? 'after' : 'before']: target.id,
-            mark: after ? 'after' : 'before',
-          }
-        : null;
+      if (target.kind !== 'collection') {
+        return null;
+      }
+      const inside = rows.filter((x) => x.collection === target.id);
+      return {
+        parent: product.id,
+        [after ? 'after' : 'before']: target.id,
+        mark: after ? 'after' : 'before',
+        markRow: after && inside.length ? inside[inside.length - 1].id : null,
+      };
     }
     if (target.kind === 'collection') {
       return { parent: target.id, position: 'start', mark: 'inside', collection: target.id };
@@ -125,7 +128,7 @@ export default function ProductView({
   };
 
   const collections = data ? data.collections : [];
-  const addTarget = collection || collections[0];
+  const addTarget = collection || collections.find((c) => c.caps.edit) || collections[0];
   const heading = collection ? title(collection.title) : title(product.title);
   const status = collection ? collection.status : product.status;
 
@@ -215,6 +218,7 @@ export default function ProductView({
         </div>
       ) : (
         <DocsList
+          key={`${product.id}-${collectionId}`}
           rows={rows}
           actions={actions}
           hrefFor={hrefFor}

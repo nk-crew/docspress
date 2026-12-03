@@ -211,7 +211,7 @@ export default function Sidebar({
                     onClick={() => onAdd({ kind: 'collection', product })}
                   />
                   <ActionsMenu
-                    item={{ ...product, kind: 'product' }}
+                    item={{ ...product, kind: 'product', parent: 0 }}
                     actions={productActions}
                     // translators: %s - product title.
                     label={sprintf(

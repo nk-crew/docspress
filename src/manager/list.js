@@ -211,7 +211,10 @@ export default function DocsList({
     if (!focus) {
       return;
     }
-    const index = shown.findIndex((row) => row.id === focus || row.article === focus);
+    let index = shown.findIndex((row) => row.id === focus);
+    if (index < 0) {
+      index = shown.findIndex((row) => row.article === focus);
+    }
     if (index < 0) {
       onFocusDone();
       return;
@@ -269,10 +272,13 @@ export default function DocsList({
           return;
         }
         const drop = dropAt(event, tr);
-        tr.classList.remove(...MARKS);
+        clearMarks();
         if (drop) {
           event.preventDefault();
-          tr.classList.add(`is-drop-${drop.mark}`);
+          // A row dropped after a parent lands after the parent's children; the line goes there.
+          const marker =
+            drop.markRow && wrapper.current.querySelector(`[data-row-id="${drop.markRow}"]`);
+          (marker ? marker.closest('tr') : tr).classList.add(`is-drop-${drop.mark}`);
         }
       }}
       onDragLeave={(event) => {

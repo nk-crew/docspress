@@ -39,7 +39,7 @@ export function rowActions({ product, products, from, siblings, onAction }) {
       icon: pencil,
       isEligible: (row) => row.kind !== 'link' && canEdit(row),
       callback: ([row]) => {
-        window.location.href = editLink(row.edit_link, from);
+        window.location.href = editLink(row.edit_link, row.kind === 'product' ? row.id : from);
       },
     },
     {
@@ -90,8 +90,7 @@ export function rowActions({ product, products, from, siblings, onAction }) {
       icon: file,
       supportsBulk: true,
       isEligible: movable,
-      // DataViews hands a bulk action every selected row, eligible or not.
-      callback: (rows) => onAction('move-dialog', { rows: rows.filter(movable) }),
+      callback: (rows) => onAction('move-dialog', { rows }),
     },
     {
       id: 'move-up',
