@@ -108,27 +108,20 @@ class DocsPress_Template_Loader {
      * @return array Search query arguments.
      */
     private static function get_search_args( $search, $root_id ) {
-        $args = array(
-            'post_type'    => 'docs',
-            's'            => wp_slash( $search ),
-            'has_password' => DocsPress_Search::has_password_arg(),
-            'orderby'      => array(
-                'menu_order' => 'ASC',
-                'date'       => 'DESC',
+        $args = array_merge(
+            array(
+                'post_type' => 'docs',
+                's'         => wp_slash( $search ),
+                'orderby'   => array(
+                    'menu_order' => 'ASC',
+                    'date'       => 'DESC',
+                ),
             ),
+            DocsPress_Search::password_args()
         );
 
         if ( $root_id ) {
-            $children = get_pages(
-                array(
-                    'child_of'    => $root_id,
-                    'post_type'   => 'docs',
-                    'post_status' => current_user_can( get_post_type_object( 'docs' )->cap->read_private_posts ) ? array( 'publish', 'private' ) : 'publish',
-                    'depth'       => -1,
-                )
-            );
-
-            $args['post__in'] = array_merge( array( $root_id ), wp_list_pluck( (array) $children, 'ID' ), DocsPress_Help_Center::placed_ids( $root_id ) );
+            $args['post__in'] = DocsPress_Search::product_ids( $root_id );
         }
 
         return $args;

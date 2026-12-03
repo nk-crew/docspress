@@ -653,7 +653,7 @@ const search = {
   fallback: '',
 };
 
-const format = (text, value) => text.replace('%s', value);
+const format = (text, value) => text.replace('%s', () => value);
 
 function make(tag, className, text) {
   const node = document.createElement(tag);
@@ -878,11 +878,7 @@ function runSearch() {
     .then((response) => (response.ok ? response.json() : null))
     .catch((error) => (error.name === 'AbortError' ? undefined : null))
     .then((data) => {
-      if (
-        search.request !== controller ||
-        data === undefined ||
-        search.input.value.trim() !== query
-      ) {
+      if (search.request !== controller || data === undefined) {
         return;
       }
       search.request = null;
@@ -991,10 +987,14 @@ if (searchVars.mode === 'dialog') {
   });
 
   // Back and Forward can bring another page in under the open dialog.
-  window.addEventListener('popstate', () => closeSearch(false));
+  window.addEventListener('popstate', () => closeSearch());
 
   document.addEventListener('input', (e) => {
-    if (search.input && e.target === search.input) {
+    if (search.input && e.target === search.input && isSearchOpen()) {
+      if (search.fallback) {
+        search.fallback = '';
+        search.status.textContent = '';
+      }
       search.request?.abort();
       search.request = null;
       search.enter = false;

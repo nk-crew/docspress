@@ -28,6 +28,20 @@ class DocsPress_Search {
     const LIMIT = 50;
 
     /**
+     * Query variable: a user whose own password-protected docs a query keeps, leaving out everyone else's.
+     *
+     * @var string
+     */
+    const OWN_PASSWORDS = 'docspress_own_passwords';
+
+    /**
+     * Hook in methods.
+     */
+    public static function init() {
+        add_filter( 'posts_where', array( __CLASS__, 'own_passwords_where' ), 10, 2 );
+    }
+
+    /**
      * Whether the current reader may see a doc in search results: published, private only with
      * the right to read it, password-protected only for those who can edit it.
      *
@@ -43,12 +57,41 @@ class DocsPress_Search {
     }
 
     /**
-     * Value of the `has_password` query argument for the current reader.
+     * Query arguments that leave out, before any limit, the password-protected docs the current reader cannot edit.
      *
-     * @return bool|null
+     * @return array
      */
-    public static function has_password_arg() {
-        return current_user_can( get_post_type_object( 'docs' )->cap->edit_posts ) ? null : false;
+    public static function password_args() {
+        $cap = get_post_type_object( 'docs' )->cap;
+
+        if ( current_user_can( $cap->edit_others_posts ) ) {
+            return array();
+        }
+
+        if ( current_user_can( $cap->edit_posts ) ) {
+            return array( self::OWN_PASSWORDS => get_current_user_id() );
+        }
+
+        return array( 'has_password' => false );
+    }
+
+    /**
+     * Keep only the reader's own password-protected docs in a query that asks for it.
+     *
+     * @param string   $where WHERE clause.
+     * @param WP_Query $query Query.
+     * @return string
+     */
+    public static function own_passwords_where( $where, $query ) {
+        $user_id = (int) $query->get( self::OWN_PASSWORDS );
+
+        if ( $user_id ) {
+            global $wpdb;
+
+            $where .= $wpdb->prepare( " AND ( {$wpdb->posts}.post_password = '' OR {$wpdb->posts}.post_author = %d )", $user_id );
+        }
+
+        return $where;
     }
 
     /**
@@ -206,13 +249,15 @@ class DocsPress_Search {
             return array();
         }
 
-        $args = array(
-            'post_type'           => 'docs',
-            's'                   => wp_slash( $search ),
-            'posts_per_page'      => self::LIMIT,
-            'has_password'        => self::has_password_arg(),
-            'no_found_rows'       => true,
-            'ignore_sticky_posts' => true,
+        $args = array_merge(
+            array(
+                'post_type'           => 'docs',
+                's'                   => wp_slash( $search ),
+                'posts_per_page'      => self::LIMIT,
+                'no_found_rows'       => true,
+                'ignore_sticky_posts' => true,
+            ),
+            self::password_args()
         );
 
         if ( null !== $ids ) {
@@ -229,45 +274,39 @@ class DocsPress_Search {
     }
 
     /**
-     * A product, every doc below it and the shared articles it places.
+     * A doc, every doc below it the current reader may open, and the shared articles it places.
      *
-     * @param int $product_id Product ID.
+     * @param int $root_id Product or other root doc ID.
      * @return int[]
      */
-    private static function product_ids( $product_id ) {
-        $product = get_post( $product_id );
-
-        if ( ! $product || ! DocsPress_Help_Center::is_product( $product ) ) {
-            return array();
-        }
-
+    public static function product_ids( $root_id ) {
         global $wpdb;
 
         $children = array();
 
-        // A cached `id=>parent` WP_Query comes back as post objects, so the rows are read directly.
+        // One light query instead of get_pages(), whose status filter cannot follow per-post read rights.
         // phpcs:ignore WordPress.DB.DirectDatabaseQuery
-        $rows = $wpdb->get_results( $wpdb->prepare( "SELECT ID, post_parent FROM {$wpdb->posts} WHERE post_type = %s AND post_status IN ( 'publish', 'private' )", 'docs' ) );
+        $rows = $wpdb->get_results( $wpdb->prepare( "SELECT ID, post_parent, post_status FROM {$wpdb->posts} WHERE post_type = %s AND post_status IN ( 'publish', 'private' )", 'docs' ) );
 
         foreach ( $rows as $row ) {
-            $children[ (int) $row->post_parent ][] = (int) $row->ID;
+            $children[ (int) $row->post_parent ][] = $row;
         }
 
-        $ids  = array( (int) $product_id => true );
-        $next = array( (int) $product_id );
+        $ids  = array( (int) $root_id => true );
+        $next = array( (int) $root_id );
 
-        while ( $next ) {
-            foreach ( $children[ array_shift( $next ) ] ?? array() as $id ) {
-                if ( ! isset( $ids[ $id ] ) ) {
+        for ( $i = 0; isset( $next[ $i ] ); $i++ ) {
+            foreach ( $children[ $next[ $i ] ] ?? array() as $row ) {
+                $id = (int) $row->ID;
+
+                if ( ! isset( $ids[ $id ] ) && ( 'publish' === $row->post_status || current_user_can( 'read_post', $id ) ) ) {
                     $ids[ $id ] = true;
                     $next[]     = $id;
                 }
             }
         }
 
-        $ids = array_keys( $ids );
-
-        return array_merge( $ids, DocsPress_Help_Center::placed_ids( $product_id ) );
+        return array_merge( array_keys( $ids ), DocsPress_Help_Center::placed_ids( $root_id ) );
     }
 
     /**
@@ -465,7 +504,7 @@ class DocsPress_Search {
      */
     private static function excerpt( $post, $terms ) {
         $text  = trim( preg_replace( '/\s+/u', ' ', html_entity_decode( wp_strip_all_tags( str_replace( '<', ' <', strip_shortcodes( $post->post_content ) ) ), ENT_QUOTES, 'UTF-8' ) ) );
-        $intro = '' !== $post->post_excerpt ? wp_strip_all_tags( $post->post_excerpt ) : wp_trim_words( $text, 24 );
+        $intro = '' !== $post->post_excerpt ? self::plain( wp_strip_all_tags( $post->post_excerpt ) ) : wp_trim_words( $text, 24 );
         $at    = mb_stripos( $text, $terms[0] );
 
         if ( false === $at || false !== mb_stripos( self::title( $post ), $terms[0] ) ) {
@@ -496,3 +535,5 @@ class DocsPress_Search {
         return $count;
     }
 }
+
+DocsPress_Search::init();

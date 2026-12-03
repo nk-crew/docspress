@@ -145,6 +145,10 @@ docspress_test(
         $data  = docspress_search( array( 's' => 'zebra', 'format' => 'json', 'product' => $sr['alpha'] ) );
         $found = wp_list_filter( $data['groups'][0]['items'], array( 'id' => $quote ) );
         docspress_same( 'S Don’t zebra & co', reset( $found )['title'], 'title decoded' );
+        wp_update_post( array( 'ID' => $quote, 'post_excerpt' => 'Q&amp;A here' ) );
+        $data  = docspress_search( array( 's' => 'zebra', 'format' => 'json', 'product' => $sr['alpha'] ) );
+        $found = wp_list_filter( $data['groups'][0]['items'], array( 'id' => $quote ) );
+        docspress_same( 'Q&A here', reset( $found )['excerpt'], 'excerpt decoded' );
 
         $data  = docspress_search( array( 's' => 'S Setup', 'format' => 'json' ) );
         $found = wp_list_filter( $data['groups'][0]['items'], array( 'id' => $sr['setup'] ) );
@@ -165,6 +169,22 @@ docspress_test(
         $own    = wp_insert_post( array( 'post_type' => 'docs', 'post_status' => 'publish', 'post_title' => 'S Zebra own locked', 'post_parent' => $sr['setup'], 'post_password' => 'x', 'post_author' => $author ) );
         docspress_assert( in_array( $own, docspress_search_ids( docspress_search( array( 's' => 'zebra', 'format' => 'json' ), $author ) ), true ), 'author gets their own protected article' );
         docspress_assert( ! in_array( $own, docspress_search_ids( docspress_search( array( 's' => 'zebra', 'format' => 'json' ) ) ), true ), 'reader does not' );
+
+        $others = array();
+        for ( $i = 0; $i < 12; $i++ ) {
+            $others[] = wp_insert_post( array( 'post_type' => 'docs', 'post_status' => 'publish', 'post_title' => "S Wombat locked $i", 'post_parent' => $sr['setup'], 'menu_order' => -20 + $i, 'post_password' => 'x', 'post_author' => 1 ) );
+        }
+        $public = docspress_doc( 'S Wombat public', $sr['setup'], 30 );
+        $html   = docspress_search( array( 's' => 'wombat', 'child_of' => $sr['alpha'] ), $author );
+        docspress_assert( false !== strpos( $html, 's-wombat-public' ) && false === strpos( $html, 's-wombat-locked' ), 'others\' protected articles do not use up the writer\'s HTML page' );
+        $mine = docspress_doc( 'S Writer closed', $sr['alpha'], 8, 'private' );
+        wp_update_post( array( 'ID' => $mine, 'post_author' => $author ) );
+        $kid  = docspress_doc( 'S Wombat in writer closed', $mine, 1 );
+        $html = docspress_search( array( 's' => 'wombat', 'child_of' => $sr['alpha'] ), $author );
+        docspress_assert( false !== strpos( $html, 's-wombat-in-writer-closed' ), 'a writer gets articles under their own private collection' );
+        foreach ( array_merge( $others, array( $public, $kid, $mine ) ) as $id ) {
+            wp_delete_post( $id, true );
+        }
 
         $closed = docspress_doc( 'S Closed collection', $sr['alpha'], 7, 'private' );
         $inside = docspress_doc( 'S Zebra inside closed', $closed, 1 );
