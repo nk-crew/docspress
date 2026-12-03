@@ -113,34 +113,48 @@ export default function App() {
   undoVisible.current = snackbars.some((n) => n.id === UNDO_NOTICE);
 
   const loadView = useCallback((target) => {
-    if (target === 'shared') {
-      return api.shared().then((list) => viewRef.current === target && setSharedList(list));
+    const shared = target === 'shared';
+    if (!shared && typeof target !== 'number') {
+      return Promise.resolve();
     }
-    if (typeof target === 'number') {
-      return api.product(target).then((data) => viewRef.current === target && setProductData(data));
-    }
-    return Promise.resolve();
+
+    return (shared ? api.shared() : api.product(target)).then((data) => {
+      if (viewRef.current === target) {
+        setViewError(null);
+        if (shared) {
+          setSharedList(data);
+        } else {
+          setProductData(data);
+        }
+      }
+    });
   }, []);
+
+  const fetchTree = useCallback(
+    () =>
+      api.tree().then((data) => {
+        setTree(data);
+        setLoadError('');
+      }),
+    []
+  );
 
   const refresh = useCallback(
     () =>
-      Promise.all([api.tree().then(setTree), loadView(viewRef.current)]).catch((error) => {
+      Promise.all([fetchTree(), loadView(viewRef.current)]).catch((error) => {
         if (error && error.code === 'docspress_not_found') {
           setPlace({ view: null, collection: null, canvas: false });
           return;
         }
         createErrorNotice(errorMessage(error), { type: 'snackbar' });
       }),
-    [loadView, createErrorNotice]
+    [fetchTree, loadView, createErrorNotice]
   );
 
   const loadTree = useCallback(() => {
     setLoadError('');
-    api
-      .tree()
-      .then(setTree)
-      .catch((error) => setLoadError(errorMessage(error)));
-  }, []);
+    fetchTree().catch((error) => setLoadError(errorMessage(error)));
+  }, [fetchTree]);
   useEffect(loadTree, [loadTree]);
 
   // Keep the place valid when products and collections come and go.

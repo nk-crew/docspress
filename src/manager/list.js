@@ -38,19 +38,18 @@ export function useTableColumns(view, fields, setView) {
   }
 
   const dateIndex = view.fields.indexOf('modified');
-  const dateSort = view.sort?.field === 'modified' ? view.sort : undefined;
   return {
     view: {
       ...view,
       fields: view.fields.filter((field) => field !== 'modified'),
-      sort: dateSort ? undefined : view.sort,
     },
-    fields: fields.filter((field) => field.id !== 'modified'),
+    fields: fields.map((field) =>
+      field.id === 'modified' ? { ...field, enableHiding: false } : field
+    ),
     onChangeView: (next) => {
-      const { fields: nextFields } = next;
+      const nextFields = next.fields.filter((field) => field !== 'modified');
       setView({
         ...next,
-        sort: next.sort || dateSort,
         fields:
           dateIndex === -1
             ? nextFields

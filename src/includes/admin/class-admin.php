@@ -332,7 +332,7 @@ class DocsPress_Admin {
     public function page_index() {
         echo '<div id="docspress-manager" class="docspress-manager"></div>';
         printf(
-            '<p class="hide-if-js"><a href="%s">%s</a></p>',
+            '<p class="docspress-manager-fallback"><a href="%s">%s</a></p>',
             esc_url( admin_url( 'edit.php?post_type=docs' ) ),
             esc_html__( 'Open the classic docs list', '@@text_domain' )
         );

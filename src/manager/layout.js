@@ -12,12 +12,24 @@ export default function Layout({ place, isMobile, dialog, sidebar, fallback, onB
   const list = useRef(null);
   const dashboard = useRef(null);
   const listBack = useRef(null);
-  const previous = useRef(place);
+  const lastFocused = useRef(null);
+  const previous = useRef({ place, isMobile });
   const [iconFailed, setIconFailed] = useState(false);
 
   useLayoutEffect(() => {
-    const from = previous.current;
-    previous.current = place;
+    const { place: from, isMobile: wasMobile } = previous.current;
+    previous.current = { place, isMobile };
+    if (isMobile !== wasMobile) {
+      const active = document.activeElement;
+      const focused = active === document.body ? lastFocused.current : active;
+      if (isMobile && (showList ? navigation : list).current?.contains(focused)) {
+        (showList ? listBack : dashboard).current?.focus();
+      } else if (!isMobile && active === document.body && focused && !focused.isConnected) {
+        list.current?.focus();
+      }
+      return;
+    }
+
     if (!isMobile || from.canvas === place.canvas) {
       return;
     }
@@ -69,7 +81,12 @@ export default function Layout({ place, isMobile, dialog, sidebar, fallback, onB
   }, [dialog, onBack, place.view, showList]);
 
   return (
-    <div className={`docspress-manager-layout${isMobile ? ' is-mobile' : ''}`}>
+    <div
+      className={`docspress-manager-layout${isMobile ? ' is-mobile' : ''}`}
+      onFocusCapture={(event) => {
+        lastFocused.current = event.target;
+      }}
+    >
       <aside
         ref={navigation}
         className="docspress-manager-sidebar"
@@ -102,6 +119,7 @@ export default function Layout({ place, isMobile, dialog, sidebar, fallback, onB
         className="docspress-manager-frame"
         aria-label={__('Docs list', '@@text_domain')}
         hidden={isMobile && !showList}
+        tabIndex={-1}
       >
         {showList ? (
           <div className="docspress-manager-mobile-header">

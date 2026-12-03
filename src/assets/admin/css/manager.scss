@@ -26,9 +26,13 @@ body.js.toplevel_page_docspress {
   color: $gray-100;
   background: $gray-900;
 
-  .js & {
+  &:not(:empty) {
     position: fixed;
     inset: 0;
+
+    + .docspress-manager-fallback {
+      display: none;
+    }
   }
 
   h1,
