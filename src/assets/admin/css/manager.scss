@@ -277,6 +277,15 @@ body.toplevel_page_docspress {
 
 // Rows: DataViews tables with a drag handle, a small indent per level, and a click on the whole row.
 .docspress-manager-list {
+  // The owner found the gap between the checkbox and the title too wide.
+  .dataviews-view-table__checkbox-column + :is(td, th) {
+    padding-inline-start: 0;
+  }
+
+  .dataviews-view-table thead .dataviews-view-table__checkbox-column + th {
+    padding-inline-start: 20px;
+  }
+
   .dataviews-view-table tbody tr {
     cursor: pointer;
 
@@ -321,7 +330,7 @@ body.toplevel_page_docspress {
   display: flex;
   gap: 4px;
   align-items: center;
-  padding-inline-start: calc(var(--docspress-level, 0) * 20px);
+  padding-inline-start: calc(var(--docspress-level, 0) * 16px);
 }
 
 .docspress-manager-row__grip {

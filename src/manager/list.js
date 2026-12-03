@@ -36,6 +36,8 @@ export function onRowClick(event, wrapper, open) {
     !tr ||
     !wrapper.contains(tr) ||
     event.button !== 0 ||
+    // The second click of a double-click may land on a row once a dialog above it has closed.
+    event.detail > 1 ||
     event.metaKey ||
     event.ctrlKey ||
     event.shiftKey ||
