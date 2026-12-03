@@ -339,7 +339,7 @@ class DocsPress_Help_Center {
         // phpcs:ignore WordPress.DB.DirectDatabaseQuery
         $rows = $wpdb->get_results(
             $wpdb->prepare(
-                "SELECT ID, post_parent, post_type, post_status, post_title, post_name, post_password, menu_order, ( post_content <> '' ) AS has_content
+                "SELECT ID, post_parent, post_type, post_status, post_title, post_name, post_password, menu_order, ( TRIM( post_content ) <> '' ) AS has_content
                 FROM {$wpdb->posts}
                 WHERE post_type IN ( %s, %s ) AND post_status IN ( 'publish', 'private' )
                 ORDER BY menu_order ASC, post_date DESC, ID ASC",
