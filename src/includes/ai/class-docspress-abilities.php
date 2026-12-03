@@ -460,8 +460,8 @@ class DocsPress_Abilities {
         global $wpdb;
 
         $lookup = $wpdb->prepare( "SELECT ID FROM {$wpdb->posts} WHERE guid IN (%s, %s) AND post_type = 'docs' LIMIT 1", $guid, $shared_guid );
-        // A caller's MySQL transaction may have started before another writer committed this draft.
-        if ( ! defined( 'DB_ENGINE' ) || 'sqlite' !== DB_ENGINE ) {
+        // Only a caller's existing transaction can have a snapshot older than a completed write.
+        if ( ( ! defined( 'DB_ENGINE' ) || 'sqlite' !== DB_ENGINE ) && self::has_mysql_transaction() ) {
             $lookup .= ' LOCK IN SHARE MODE';
         }
         // phpcs:ignore WordPress.DB.DirectDatabaseQuery, WordPress.DB.PreparedSQL.NotPrepared
@@ -477,6 +477,26 @@ class DocsPress_Abilities {
             return self::draft_result( $post, $shared_guid );
         }
         return new WP_Error( 'docspress_draft_exists', __( 'A draft was already created for this request.', '@@text_domain' ), array( 'status' => 409 ) );
+    }
+
+    /**
+     * MySQL discards a savepoint immediately when there is no active transaction.
+     *
+     * @return bool Whether a caller transaction already exists.
+     */
+    private static function has_mysql_transaction() {
+        global $wpdb;
+
+        $savepoint       = wp_generate_uuid4();
+        $suppress_errors = $wpdb->suppress_errors( true );
+        try {
+            // phpcs:disable WordPress.DB.DirectDatabaseQuery
+            return false !== $wpdb->query( $wpdb->prepare( 'SAVEPOINT %i', $savepoint ) )
+                && false !== $wpdb->query( $wpdb->prepare( 'RELEASE SAVEPOINT %i', $savepoint ) );
+            // phpcs:enable WordPress.DB.DirectDatabaseQuery
+        } finally {
+            $wpdb->suppress_errors( $suppress_errors );
+        }
     }
 
     /**
