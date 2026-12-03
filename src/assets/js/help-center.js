@@ -1,6 +1,6 @@
 /**
  * DocsPress help center: phone menu, product and copy menus, copy page, feedback,
- * table of contents, live search, heading anchors and AJAX page loading.
+ * table of contents, search dialog, heading anchors and AJAX page loading.
  */
 const { trigger } = window.ivent;
 const vars = window.docspress_vars || {};
@@ -13,7 +13,6 @@ const NAV_LINKS = [
   '.docspress-pager a',
   '.docspress-cols a',
   '.docspress-switcher a',
-  '.docspress-search-form-result a',
 ].join(',');
 
 const stripHash = (href) => href.replace(/#.*/, '');
@@ -449,48 +448,6 @@ function initDocSearch() {
   });
 }
 
-let searchTimer = 0;
-let searchRequest = null;
-
-function liveSearch(form) {
-  const field = form.querySelector('.docspress-search-field');
-  const query = field.value;
-  const result = form.parentElement.querySelector(':scope > .docspress-search-form-result');
-
-  searchRequest?.abort();
-  if (!query.trim()) {
-    if (result) {
-      result.innerHTML = '';
-    }
-    return;
-  }
-
-  const url = new URL(vars.search_url);
-  const parent = new FormData(form).get('child_of');
-  url.searchParams.set('s', query);
-  if (parent) {
-    url.searchParams.set('child_of', parent);
-  }
-
-  const controller = new AbortController();
-  searchRequest = controller;
-  fetch(url, {
-    signal: controller.signal,
-    headers: vars.search_nonce ? { 'X-WP-Nonce': vars.search_nonce } : {},
-  })
-    .then((response) => (response.ok ? response.json() : ''))
-    .then((html) => {
-      if (!form.isConnected || field.value !== query || !result) {
-        return;
-      }
-      const list = new DOMParser()
-        .parseFromString(typeof html === 'string' ? html : '', 'text/html')
-        .querySelector('.docspress-search-list');
-      result.innerHTML = list && list.children.length ? list.outerHTML : '';
-    })
-    .catch(() => {});
-}
-
 const cache = new Map();
 let navigation = null;
 let currentPath = window.location.pathname + window.location.search;
@@ -679,9 +636,396 @@ function initAjax() {
   });
 }
 
+const searchVars = vars.search || {};
+const isMac = /Mac|iPhone|iPad|iPod/.test(navigator.platform || navigator.userAgent);
+const search = {
+  el: null,
+  input: null,
+  list: null,
+  status: null,
+  opener: null,
+  product: 0,
+  options: [],
+  sel: -1,
+  timer: 0,
+  request: null,
+  enter: false,
+  fallback: '',
+};
+
+const format = (text, value) => text.replace('%s', () => value);
+
+function make(tag, className, text) {
+  const node = document.createElement(tag);
+  if (className) {
+    node.className = className;
+  }
+  if (text) {
+    node.textContent = text;
+  }
+  return node;
+}
+
+// Text with each search word in bold, built as nodes so result text is never parsed as HTML.
+function marked(text, terms) {
+  const frag = document.createDocumentFragment();
+  const words = terms.map((t) => t.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')).filter(Boolean);
+  if (!words.length) {
+    frag.append(text);
+    return frag;
+  }
+  text.split(new RegExp(`(${words.join('|')})`, 'gi')).forEach((part, i) => {
+    frag.append(i % 2 ? make('mark', '', part) : part);
+  });
+  return frag;
+}
+
+function buildSearch() {
+  const root = make('div', 'docspress-search-dialog');
+  root.hidden = true;
+  root.innerHTML = `<div class="docspress-search-overlay" data-docspress-search-close></div>
+    <div class="docspress-search-box" role="dialog" aria-modal="true">
+      <div class="docspress-search-input">${
+        searchVars.icon || ''
+      }<input type="search" role="combobox" aria-expanded="false" aria-autocomplete="list" aria-controls="docspress-search-list" autocomplete="off" spellcheck="false" maxlength="200"><button type="button" class="docspress-search-close" data-docspress-search-close>${
+    searchVars.close || ''
+  }</button></div>
+      <div class="docspress-search-body"><div id="docspress-search-list" role="listbox"></div><div class="docspress-search-status" role="status"></div></div>
+      <div class="docspress-search-foot" aria-hidden="true"><span><kbd>↑</kbd><kbd>↓</kbd> </span><span><kbd>↵</kbd> </span><span><kbd>Esc</kbd> </span></div>
+    </div>`;
+  const hints = [searchVars.move, searchVars.open, searchVars.esc];
+  root
+    .querySelectorAll('.docspress-search-foot > span')
+    .forEach((span, i) => span.append(hints[i]));
+  root.querySelector('[role="dialog"]').setAttribute('aria-label', searchVars.label);
+  search.input = root.querySelector('input');
+  search.input.setAttribute('aria-label', searchVars.label);
+  search.input.placeholder = searchVars.label;
+  root.querySelector('.docspress-search-close').setAttribute('aria-label', searchVars.dismiss);
+  search.list = root.querySelector('[role="listbox"]');
+  search.list.setAttribute('aria-label', searchVars.results);
+  search.status = root.querySelector('.docspress-search-status');
+  document.body.appendChild(root);
+  search.el = root;
+}
+
+function selectOption(index) {
+  const { options } = search;
+  if (!options.length) {
+    search.sel = -1;
+    search.input.removeAttribute('aria-activedescendant');
+    return;
+  }
+  search.sel = (index + options.length) % options.length;
+  options.forEach((option, i) => option.setAttribute('aria-selected', String(i === search.sel)));
+  const current = options[search.sel];
+  search.input.setAttribute('aria-activedescendant', current.id);
+  current.scrollIntoView({ block: 'nearest' });
+}
+
+function isSearchOpen() {
+  return !!search.el && !search.el.hidden;
+}
+
+function closeSearch(restoreFocus = true) {
+  if (!isSearchOpen()) {
+    return;
+  }
+  clearTimeout(search.timer);
+  search.timer = 0;
+  search.enter = false;
+  search.request?.abort();
+  search.request = null;
+  search.el.removeAttribute('aria-busy');
+  search.el.hidden = true;
+  document.body.classList.remove('docspress-search-open');
+  if (restoreFocus && search.opener && search.opener.isConnected) {
+    search.opener.focus();
+  }
+  search.opener = null;
+}
+
+function goTo(link) {
+  const { href } = link;
+  closeSearch(false);
+  if (stripHash(href) === stripHash(window.location.href)) {
+    window.location.hash = new URL(href).hash;
+    return;
+  }
+  if (
+    document.querySelector(`${ROOT}[data-docspress-ajax]`) &&
+    link.origin === window.location.origin
+  ) {
+    load(href);
+    return;
+  }
+  window.location.href = href;
+}
+
+function drawResults(data, query) {
+  const terms = query.toLowerCase().split(/\s+/).filter(Boolean);
+  const groups = (data && data.groups) || [];
+  search.list.textContent = '';
+  search.status.textContent = '';
+  search.options = [];
+
+  groups.forEach((group, g) => {
+    const box = make('div', 'docspress-search-group');
+    const label = make(
+      'div',
+      'docspress-search-group-label',
+      group.current ? format(searchVars.in, group.product.title) : group.product.title
+    );
+    label.id = `docspress-search-g${g}`;
+    box.setAttribute('role', 'group');
+    box.setAttribute('aria-labelledby', label.id);
+    box.appendChild(label);
+
+    group.items.forEach((item) => {
+      const option = make('a', 'docspress-search-option');
+      option.href = item.url;
+      option.id = `docspress-search-o${search.options.length}`;
+      option.setAttribute('role', 'option');
+      option.setAttribute('aria-selected', 'false');
+      option.tabIndex = -1;
+      const title = make('b');
+      title.appendChild(marked(item.title, terms));
+      if (item.heading) {
+        const heading = make('span', 'docspress-search-heading', ' › ');
+        heading.appendChild(marked(item.heading.text, terms));
+        title.appendChild(heading);
+      }
+      option.appendChild(title);
+      const meta = [item.collection, item.excerpt].filter(Boolean).join(' · ');
+      if (meta) {
+        const small = make('small');
+        small.appendChild(marked(meta, terms));
+        option.appendChild(small);
+      }
+      box.appendChild(option);
+      search.options.push(option);
+    });
+    search.list.appendChild(box);
+  });
+
+  search.input.setAttribute('aria-expanded', String(search.options.length > 0));
+
+  search.fallback = '';
+  if (!data) {
+    // Without the search route the results page still answers.
+    const page = new URL(searchVars.page);
+    page.searchParams.set('s', query);
+    page.searchParams.set('post_type', 'docs');
+    search.fallback = page.href;
+    const link = make('a', '', format(searchVars.fallback, query));
+    link.href = search.fallback;
+    search.status.appendChild(make('p', 'docspress-search-error', vars.error_message));
+    search.status.appendChild(make('p')).appendChild(link);
+  } else if (!groups.length && query) {
+    search.status.appendChild(make('p', 'docspress-search-none', format(searchVars.none, query)));
+    const browse = data.browse || { title: '', items: [] };
+    if (browse.items.length) {
+      search.status.appendChild(
+        make('p', '', browse.title ? format(searchVars.browse, browse.title) : searchVars.anywhere)
+      );
+      const list = make('ul');
+      browse.items.forEach((item) => {
+        const link = make('a', '', item.title);
+        link.href = item.url;
+        list.appendChild(make('li')).appendChild(link);
+      });
+      search.status.appendChild(list);
+    }
+  }
+  search.el.classList.toggle('is-empty', !search.options.length && !search.status.firstChild);
+  selectOption(0);
+  // Enter pressed before these results arrived opens the first of them, not a stale one.
+  if (search.enter) {
+    search.enter = false;
+    if (search.options[0]) {
+      goTo(search.options[0]);
+    } else if (search.fallback) {
+      window.location.href = search.fallback;
+    }
+  }
+}
+
+function runSearch() {
+  clearTimeout(search.timer);
+  search.timer = 0;
+  const query = search.input.value.trim();
+  search.request?.abort();
+  search.request = null;
+  search.el.removeAttribute('aria-busy');
+  if (!query) {
+    drawResults({ groups: [] }, '');
+    return;
+  }
+
+  const url = new URL(vars.search_url);
+  url.searchParams.set('s', query);
+  url.searchParams.set('format', 'json');
+  if (search.product) {
+    url.searchParams.set('product', search.product);
+  }
+  const controller = new AbortController();
+  search.request = controller;
+  search.el.setAttribute('aria-busy', 'true');
+  fetch(url, {
+    signal: controller.signal,
+    headers: vars.search_nonce ? { 'X-WP-Nonce': vars.search_nonce } : {},
+  })
+    .then((response) => (response.ok ? response.json() : null))
+    .catch((error) => (error.name === 'AbortError' ? undefined : null))
+    .then((data) => {
+      if (search.request !== controller || data === undefined) {
+        return;
+      }
+      search.request = null;
+      search.el.removeAttribute('aria-busy');
+      drawResults(data && Array.isArray(data.groups) ? data : null, query);
+    });
+}
+
+function openSearch(opener) {
+  if (!search.el) {
+    buildSearch();
+  }
+  const source = opener || document.querySelector('[data-docspress-search]');
+  if (document.querySelector(`${ROOT}.is-menu-open`)) {
+    closeMenu();
+    search.opener = document.activeElement;
+  } else {
+    search.opener = opener || document.activeElement;
+  }
+  search.product = parseInt(source?.getAttribute('data-docspress-search'), 10) || 0;
+  search.el.hidden = false;
+  document.body.classList.add('docspress-search-open');
+  const query = source?.getAttribute('data-query') || '';
+  if (query && !search.input.value) {
+    search.input.value = query;
+  }
+  search.input.focus();
+  search.input.select();
+  runSearch();
+}
+
+function onSearchKey(e) {
+  if (e.target === search.input) {
+    if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
+      e.preventDefault();
+      selectOption(search.sel + (e.key === 'ArrowDown' ? 1 : -1));
+      return;
+    }
+    if (e.key === 'Enter' && !e.isComposing) {
+      e.preventDefault();
+      if (search.timer || search.request) {
+        search.enter = true;
+        if (search.timer) {
+          runSearch();
+        }
+      } else if (search.options[search.sel]) {
+        goTo(search.options[search.sel]);
+      } else if (search.fallback) {
+        window.location.href = search.fallback;
+      }
+      return;
+    }
+  }
+  if (e.key === 'Tab') {
+    const items = focusables(search.el.querySelector('[role="dialog"]')).filter(
+      (node) => !node.matches('[role="option"]')
+    );
+    const first = items[0];
+    const last = items[items.length - 1];
+    if (e.shiftKey && document.activeElement === first) {
+      e.preventDefault();
+      last.focus();
+    } else if (!e.shiftKey && document.activeElement === last) {
+      e.preventDefault();
+      first.focus();
+    }
+  }
+}
+
+if (searchVars.mode === 'dialog') {
+  document.documentElement.classList.add('docspress-js');
+  if (isMac) {
+    document.documentElement.classList.add('docspress-mac');
+  }
+
+  document.addEventListener('keydown', (e) => {
+    const shortcut =
+      (isMac ? e.metaKey && !e.ctrlKey : e.ctrlKey && !e.metaKey) &&
+      !e.altKey &&
+      !e.shiftKey &&
+      e.key.toLowerCase() === 'k';
+    if (shortcut) {
+      e.preventDefault();
+      if (isSearchOpen()) {
+        closeSearch();
+      } else {
+        openSearch();
+      }
+      return;
+    }
+    if (isSearchOpen()) {
+      if (e.key === 'Escape') {
+        e.preventDefault();
+        e.stopImmediatePropagation();
+        closeSearch();
+        return;
+      }
+      onSearchKey(e);
+      return;
+    }
+    const typing = e.target.closest?.('input, textarea, select, [contenteditable]');
+    if (e.key === '/' && !typing && !e.metaKey && !e.ctrlKey && !e.altKey) {
+      e.preventDefault();
+      openSearch();
+    }
+  });
+
+  // Back and Forward can bring another page in under the open dialog.
+  window.addEventListener('popstate', () => closeSearch());
+
+  document.addEventListener('input', (e) => {
+    if (search.input && e.target === search.input && isSearchOpen()) {
+      if (search.fallback) {
+        search.fallback = '';
+        search.status.textContent = '';
+      }
+      search.request?.abort();
+      search.request = null;
+      search.enter = false;
+      clearTimeout(search.timer);
+      search.timer = setTimeout(runSearch, 150);
+    }
+  });
+}
+
 document.addEventListener('click', (e) => {
   const target = e.target instanceof Element ? e.target : null;
   if (!target) {
+    return;
+  }
+
+  if (search.el?.contains(target)) {
+    if (target.closest('[data-docspress-search-close]')) {
+      closeSearch();
+      return;
+    }
+    const link = target.closest('a[href]');
+    if (link && !e.metaKey && !e.ctrlKey && !e.shiftKey && !e.altKey && e.button === 0) {
+      e.preventDefault();
+      goTo(link);
+    }
+    return;
+  }
+
+  const searchOpener = searchVars.mode === 'dialog' && target.closest('[data-docspress-search]');
+  if (searchOpener) {
+    openSearch(searchOpener);
     return;
   }
 
@@ -758,14 +1102,6 @@ document.addEventListener('submit', (e) => {
   if (form.classList?.contains('docspress-feedback-form')) {
     e.preventDefault();
     onSuggestion(form);
-  }
-});
-
-document.addEventListener('input', (e) => {
-  const form = e.target.closest?.('.docspress-search-form');
-  if (form) {
-    clearTimeout(searchTimer);
-    searchTimer = setTimeout(() => liveSearch(form), 300);
   }
 });
 
