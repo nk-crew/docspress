@@ -145,17 +145,16 @@ class DocsPress_Markdown {
                 public function convert( ElementInterface $element ): string {
                     $text = parent::convert( $element );
                     $text = preg_replace( '/^( *)&gt;/', '$1\\>', $text );
-                    $text = strtr(
-                        $text,
-                        array(
-                            '&gt;' => '>',
-                            '&lt;' => '\\<',
-                        )
-                    );
+                    // League removes literal doctype declarations in its final sanitization.
+                    $text = preg_replace( '/&lt;(?=[^!])/', '\\<', $text );
+                    $text = str_replace( '&gt;', '>', $text );
+
+                    // League recognizes autolink labels by decoding entities, but cannot undo a Markdown ampersand escape.
+                    $escaped_ampersand = $element->isDescendantOf( 'a' ) ? '&amp;' : '\\&';
 
                     return preg_replace_callback(
-                        '/&amp;((?:#[0-9]+|#[xX][0-9a-fA-F]+|[a-zA-Z][a-zA-Z0-9]*);)?/',
-                        static fn( $matches ) => isset( $matches[1] ) ? '\\&' . $matches[1] : '&',
+                        '/&amp;((?:#[0-9]+|#x[0-9a-f]+|[a-z][a-z0-9]*);|[#a-z0-9]*$)?/i',
+                        static fn( $matches ) => isset( $matches[1] ) ? $escaped_ampersand . $matches[1] : '&',
                         $text
                     );
                 }

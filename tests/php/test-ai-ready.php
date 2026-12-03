@@ -59,7 +59,9 @@ docspress_test( 'Markdown decodes prose entities and preserves literal Markdown 
         'ID'           => $id,
         'post_content' => '<p>Appearance &gt; Editor &amp; Settings &quot;today&#8217;s&quot; [*]</p>'
             . '<p>&gt; Keep this as text, including &lt;mark&gt; and &amp;gt;.</p>'
+            . '<p>&lt;!DOCTYPE html&gt; and &amp;co<span>py;</span></p>'
             . '<p><a href="/support/">Support &gt; Settings &amp; Help</a></p>'
+            . '<p><a href="https://example.test/?a=1&amp;copy;">https://example.test/?a=1&amp;copy;</a></p>'
             . '<pre><code>Appearance &gt; Editor &amp; Settings &quot;today&#8217;s&quot; &amp;gt;</code></pre>',
     ) );
     $markdown = DocsPress_Markdown::render( get_post( $id ) );
@@ -68,7 +70,9 @@ docspress_test( 'Markdown decodes prose entities and preserves literal Markdown 
         '# Appearance > Editor & Settings',
         'Appearance > Editor & Settings "today’s" \[\*\]',
         '\> Keep this as text, including \<mark> and \&gt;.',
+        '&lt;!DOCTYPE html> and \&copy;',
         '[Support > Settings & Help](' . home_url( '/support/' ) . ')',
+        '<https://example.test/?a=1&copy;>',
         "```\nAppearance > Editor & Settings \"today’s\" &gt;\n```",
     ) as $expected ) {
         docspress_assert( str_contains( $markdown, $expected ), "Markdown should contain $expected. Got $markdown" );
