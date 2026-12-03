@@ -210,8 +210,7 @@
 }
 
 // Classic themes put a group's children in an inner container and give it the theme's width.
-.docspress-help-center > .wp-block-group__inner-container,
-.docspress-help-center > .wp-block-group__inner-container > .wp-block-columns.docspress-layout {
+.docspress-help-center > .wp-block-group__inner-container {
   width: 100%;
   max-width: none;
   margin: 0;
