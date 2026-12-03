@@ -128,7 +128,7 @@ class DocsPress_Feedback {
             return new WP_Error( 'docspress_feedback_article', __( 'Sorry, something went wrong on the server side!', '@@text_domain' ), array( 'status' => 400 ) );
         }
 
-        $comment = trim( sanitize_textarea_field( mb_substr( (string) $args['comment'], 0, 5000 ) ) );
+        $comment = self::plain_text( $args['comment'] );
         $vote    = in_array( $args['vote'], self::VOTES, true ) ? $args['vote'] : '';
         $name    = mb_substr( trim( sanitize_text_field( (string) $args['name'] ) ), 0, 100 );
         $email   = trim( (string) $args['email'] );
@@ -159,6 +159,15 @@ class DocsPress_Feedback {
             return new WP_Error( 'docspress_feedback_limit', __( 'Too many suggestions, please try again later.', '@@text_domain' ), array( 'status' => 429 ) );
         }
 
+        // Visitors lack unfiltered_html, so kses would strip what the reader typed; the text is stored as typed and escaped on output.
+        $keep_text = function ( $data ) use ( $comment ) {
+            if ( self::POST_TYPE === $data['post_type'] ) {
+                $data['post_content'] = wp_slash( $comment );
+            }
+            return $data;
+        };
+        add_filter( 'wp_insert_post_data', $keep_text, 99 );
+
         // wp_insert_post() and the meta it saves expect slashed data.
         $id = wp_insert_post(
             wp_slash(
@@ -182,6 +191,8 @@ class DocsPress_Feedback {
             ),
             true
         );
+
+        remove_filter( 'wp_insert_post_data', $keep_text, 99 );
 
         if ( is_wp_error( $id ) ) {
             self::count_submit( -1 );
@@ -219,7 +230,21 @@ class DocsPress_Feedback {
     }
 
     /**
-     * Entries with the same content for the same article received in the last day, oldest first.
+     * Text as the person typed it: valid UTF-8, Unix line ends, trimmed, at most 5000 characters.
+     * Every place that shows it escapes it.
+     *
+     * @param mixed $text Text.
+     * @return string
+     */
+    public static function plain_text( $text ) {
+        $text = wp_check_invalid_utf8( (string) $text, true );
+        $text = str_replace( array( "\r\n", "\r" ), "\n", $text );
+
+        return trim( mb_substr( trim( $text ), 0, 5000 ) );
+    }
+
+    /**
+     * Entries with the same content for the same article received in the last hour, oldest first.
      *
      * @param int    $article Article ID.
      * @param string $hash    Content hash.
@@ -242,7 +267,7 @@ class DocsPress_Feedback {
                     'date_query'       => array(
                         array(
                             'column' => 'post_date_gmt',
-                            'after'  => gmdate( 'Y-m-d H:i:s', time() - DAY_IN_SECONDS ),
+                            'after'  => gmdate( 'Y-m-d H:i:s', time() - HOUR_IN_SECONDS ),
                         ),
                     ),
                     'meta_key'         => self::HASH_META, // phpcs:ignore WordPress.DB.SlowDBQuery.slow_db_query_meta_key

@@ -201,19 +201,17 @@ body.docs_page_docspress-feedback {
   -webkit-box-orient: vertical;
 }
 
-// The answer icon is the row's media: a round mark, not an image frame.
-.docspress-feedback-list .dataviews-column-primary__media {
-  align-self: flex-start;
-  overflow: visible;
-  background: none;
-
-  &::after {
-    display: none;
-  }
+.docspress-feedback-row {
+  display: flex;
+  gap: 12px;
+  align-items: flex-start;
+  font-weight: 400;
 }
 
-.docspress-feedback-list .dataviews-view-table__primary-column-content .docspress-feedback-comment {
-  font-weight: 400;
+.docspress-feedback-article {
+  display: block;
+  margin-top: 4px;
+  font-size: 12px;
 }
 
 .docspress-feedback-list .dataviews-view-table tr:has([data-open]) {

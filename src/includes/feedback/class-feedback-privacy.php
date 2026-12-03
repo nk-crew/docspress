@@ -17,6 +17,25 @@ class DocsPress_Feedback_Privacy {
     public static function init() {
         add_filter( 'wp_privacy_personal_data_exporters', array( __CLASS__, 'register_exporter' ) );
         add_filter( 'wp_privacy_personal_data_erasers', array( __CLASS__, 'register_eraser' ) );
+        add_action( 'admin_init', array( __CLASS__, 'add_policy_text' ) );
+    }
+
+    /**
+     * Suggest privacy policy text for what feedback stores.
+     */
+    public static function add_policy_text() {
+        if ( ! function_exists( 'wp_add_privacy_policy_content' ) ) {
+            return;
+        }
+
+        wp_add_privacy_policy_content(
+            __( 'DocsPress', '@@text_domain' ),
+            wp_kses_post(
+                wpautop(
+                    __( 'When you answer “Was this page helpful?” on a documentation article and write a suggestion, we store the suggestion with the article it is about. We store your name and email address only when you type them into the form. We do not store your IP address. Our team reads suggestions to improve the documentation. Suggestions are kept until we delete them or you ask us to; you can request an export or erasure of the suggestions sent with your email address.', '@@text_domain' )
+                )
+            )
+        );
     }
 
     /**
@@ -161,20 +180,24 @@ class DocsPress_Feedback_Privacy {
     public static function erase( $email, $page = 1 ) {
         unset( $page );
 
-        $ids     = self::entries( $email, 1 );
-        $removed = false;
+        $ids      = self::entries( $email, 1 );
+        $removed  = 0;
+        $retained = 0;
 
         foreach ( $ids as $id ) {
             if ( wp_delete_post( $id, true ) ) {
-                $removed = true;
+                ++$removed;
+            } else {
+                ++$retained;
             }
         }
 
         return array(
-            'items_removed'  => $removed,
-            'items_retained' => false,
-            'messages'       => array(),
-            'done'           => count( $ids ) < self::PER_PAGE,
+            'items_removed'  => $removed > 0,
+            'items_retained' => $retained > 0,
+            'messages'       => $retained ? array( __( 'Some docs feedback could not be deleted.', '@@text_domain' ) ) : array(),
+            // A batch that deleted nothing would come back unchanged on the next call.
+            'done'           => count( $ids ) < self::PER_PAGE || ! $removed,
         );
     }
 }

@@ -334,7 +334,7 @@ class DocsPress_REST_Feedback {
             return $entry;
         }
 
-        $text = trim( sanitize_textarea_field( mb_substr( (string) $request['text'], 0, 5000 ) ) );
+        $text = DocsPress_Feedback::plain_text( $request['text'] );
 
         if ( '' === $text ) {
             return new WP_Error( 'docspress_feedback_note', __( 'Write the note first.', '@@text_domain' ), array( 'status' => 400 ) );
@@ -342,6 +342,14 @@ class DocsPress_REST_Feedback {
 
         $request_id = (string) $request['request_id'];
         $repeated   = false;
+
+        // A retry that arrives while the first request still runs must see its note.
+        $lock  = 'docspress_feedback_note_' . $entry->ID;
+        $token = DocsPress_Lock::acquire( $lock );
+
+        if ( ! $token ) {
+            return new WP_Error( 'docspress_conflict', __( 'Someone else is changing this feedback right now. Try again in a moment.', '@@text_domain' ), array( 'status' => 409 ) );
+        }
 
         if ( $request_id ) {
             foreach ( get_post_meta( $entry->ID, DocsPress_Feedback::EVENT_META, false ) as $event ) {
@@ -361,6 +369,8 @@ class DocsPress_REST_Feedback {
                 )
             );
         }
+
+        DocsPress_Lock::release( $lock, '% ' . $token );
 
         return rest_ensure_response( $this->entry_data( get_post( $entry->ID ), true ) );
     }
@@ -411,7 +421,7 @@ class DocsPress_REST_Feedback {
      * @return array
      */
     public function entry_data( $entry, $details = false ) {
-        $article  = $entry->post_parent && 'docs' === get_post_type( $entry->post_parent ) ? get_post( $entry->post_parent ) : null;
+        $article  = $entry->post_parent && 'docs' === get_post_type( $entry->post_parent ) && current_user_can( 'read_post', $entry->post_parent ) ? get_post( $entry->post_parent ) : null;
         $assignee = (int) get_post_meta( $entry->ID, DocsPress_Feedback::ASSIGNEE_META, true );
         $user     = $assignee ? get_userdata( $assignee ) : false;
 
@@ -446,9 +456,9 @@ class DocsPress_REST_Feedback {
                 $who   = ! empty( $event['user'] ) ? get_userdata( (int) $event['user'] ) : false;
                 $value = isset( $event['value'] ) ? $event['value'] : '';
 
-                if ( 'assignee' === $event['type'] ) {
-                    $person = $value ? get_userdata( (int) $value ) : false;
-                    $value  = $person ? $person->display_name : '';
+                if ( 'assignee' === $event['type'] && $value ) {
+                    $person = get_userdata( (int) $value );
+                    $value  = $person ? $person->display_name : __( 'a deleted user', '@@text_domain' );
                 }
 
                 $data['history'][] = array(
@@ -506,10 +516,12 @@ class DocsPress_REST_Feedback {
         $ids      = $wpdb->get_col( $wpdb->prepare( "SELECT DISTINCT post_parent FROM {$wpdb->posts} WHERE post_type = %s AND post_status = 'private' AND post_parent > 0", DocsPress_Feedback::POST_TYPE ) );
         $articles = array();
 
+        _prime_post_caches( array_map( 'intval', $ids ), false, false );
+
         foreach ( $ids as $id ) {
             $article = get_post( (int) $id );
 
-            if ( $article && 'docs' === $article->post_type ) {
+            if ( $article && 'docs' === $article->post_type && current_user_can( 'read_post', $article->ID ) ) {
                 $articles[] = array(
                     'id'    => $article->ID,
                     'title' => get_the_title( $article ),

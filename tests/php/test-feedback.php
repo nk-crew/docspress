@@ -370,3 +370,67 @@ docspress_test(
         docspress_same( 403, $status, 'an author cannot change feedback' );
     }
 );
+
+docspress_test(
+    'comments and notes keep what was typed, code and encoded addresses included',
+    function () {
+        docspress_feedback_client( '203.0.113.16' );
+        $article = docspress_feedback_article( 'Literal Article' );
+        $text    = "If a < b the sample breaks.\nThe <Button> prop is wrong; see /a%20b and 100%ab.";
+        $result  = DocsPress_Feedback::submit( array( 'article' => $article, 'comment' => $text ) );
+
+        docspress_same( $text, get_post_field( 'post_content', $result['id'] ), 'stored as typed' );
+
+        list( , $entry ) = docspress_feedback_rest( 'POST', "/{$result['id']}/notes", array( 'text' => 'check if x < y and <b>' ), docspress_user( 'editor' ) );
+        docspress_same( 'check if x < y and <b>', $entry['history'][0]['value'], 'note as typed' );
+        docspress_same( $text, $entry['comment'], 'inbox returns the text as typed' );
+    }
+);
+
+docspress_test(
+    'the inbox hides an article the user cannot read and keeps a deleted assignee in the history',
+    function () {
+        docspress_feedback_client( '203.0.113.17' );
+        $editor  = docspress_user( 'editor' );
+        $article = docspress_feedback_article( 'Hidden Article' );
+        $result  = DocsPress_Feedback::submit( array( 'article' => $article, 'comment' => 'About a private page.' ) );
+        wp_update_post( array( 'ID' => $article, 'post_status' => 'private', 'post_author' => 1 ) );
+
+        add_role( 'feedback_triage', 'Feedback triage', array( 'read' => true, 'edit_docs' => true, 'edit_others_docs' => true ) );
+        $triage = wp_insert_user( array( 'user_login' => 'test-triage', 'user_pass' => wp_generate_password(), 'role' => 'feedback_triage' ) );
+
+        list( , $entry ) = docspress_feedback_rest( 'GET', "/{$result['id']}", array(), $triage );
+        docspress_same( null, $entry['article'], 'no private article title for a user who cannot read it' );
+        list( , $entry ) = docspress_feedback_rest( 'GET', "/{$result['id']}", array(), $editor );
+        docspress_assert( false !== strpos( $entry['article']['title'], 'Hidden Article' ), 'an editor still sees it' );
+
+        $gone = wp_insert_user( array( 'user_login' => 'test-gone', 'user_pass' => wp_generate_password(), 'role' => 'editor', 'display_name' => 'Gone Editor' ) );
+        docspress_feedback_rest( 'POST', "/{$result['id']}", array( 'assignee' => $gone ), $editor );
+        require_once ABSPATH . 'wp-admin/includes/user.php';
+        wp_delete_user( $gone );
+        list( , $entry ) = docspress_feedback_rest( 'GET', "/{$result['id']}", array(), $editor );
+        $last = wp_list_filter( $entry['history'], array( 'type' => 'assignee' ) );
+        docspress_same( 'a deleted user', array_values( $last )[0]['value'], 'history keeps that it was assigned' );
+        remove_role( 'feedback_triage' );
+    }
+);
+
+docspress_test(
+    'the eraser reports entries it could not delete and does not loop on them',
+    function () {
+        docspress_feedback_client( '203.0.113.18' );
+        $article = docspress_feedback_article( 'Kept Article' );
+        DocsPress_Feedback::submit( array( 'article' => $article, 'comment' => 'Kept.', 'email' => 'kept@example.test' ) );
+        $block = function () {
+            return false;
+        };
+        add_filter( 'pre_delete_post', $block );
+        $erasers = apply_filters( 'wp_privacy_personal_data_erasers', array() );
+        $erased  = call_user_func( $erasers['docspress-feedback']['callback'], 'kept@example.test', 1 );
+        remove_filter( 'pre_delete_post', $block );
+
+        docspress_same( false, $erased['items_removed'], 'nothing removed' );
+        docspress_same( true, $erased['items_retained'], 'retained reported' );
+        docspress_same( true, $erased['done'], 'done, so the tool stops asking' );
+    }
+);

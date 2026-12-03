@@ -325,7 +325,10 @@ class DocsPress_Settings {
 
                     $('tr.show_feedback_suggestion')[ isCheckedFeedback ? 'show' : 'hide' ]();
 
-                    $('tr.show_feedback_suggestion_email, tr.feedback_email')[ isCheckedFeedback && isCheckedSuggestion ? 'show' : 'hide' ]();
+                    $('tr.show_feedback_suggestion_email')[ isCheckedFeedback && isCheckedSuggestion ? 'show' : 'hide' ]();
+
+                    // Feedback can arrive without the 2.x form, so its email setting stays reachable.
+                    $('tr.feedback_email')[ isCheckedFeedback ? 'show' : 'hide' ]();
 
                 }).trigger('change');
 

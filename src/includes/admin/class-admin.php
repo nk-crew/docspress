@@ -109,7 +109,8 @@ class DocsPress_Admin {
             'docspress-feedback',
             'docspressFeedback',
             array(
-                'settingsUrl' => current_user_can( 'manage_options' ) ? admin_url( 'admin.php?page=docspress-settings' ) : '',
+                'settingsUrl'   => current_user_can( 'manage_options' ) ? admin_url( 'admin.php?page=docspress-settings' ) : '',
+                'suggestionsOn' => (bool) docspress()->get_option( 'show_feedback_buttons', 'docspress_single', true ) && (bool) docspress()->get_option( 'show_feedback_suggestion', 'docspress_single', false ),
             )
         );
 

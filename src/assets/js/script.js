@@ -363,9 +363,28 @@ class DocsPress {
       .then((response) => response.json())
       .catch(() => false)
       .then((resp) => {
-        wrap.innerHTML = `<div>${self.getResponseMessage(resp)}</div>`;
         wrap.classList.remove('docspress-single-feedback-suggestion-loading');
         self.pendingAjax = false;
+
+        if (resp && resp.success) {
+          wrap.innerHTML = `<div>${self.getResponseMessage(resp)}</div>`;
+          return;
+        }
+
+        // Keep what the reader wrote, so they can fix the field and send again.
+        const preloader = wrap.querySelector('.docspress-preloader');
+        if (preloader) {
+          preloader.remove();
+        }
+        let error = form.querySelector('.docspress-single-feedback-suggestion-error');
+        if (!error) {
+          error = document.createElement('p');
+          error.className = 'docspress-single-feedback-suggestion-error';
+          error.setAttribute('role', 'alert');
+          button.before(error);
+        }
+        error.textContent = self.getResponseMessage(resp);
+        button.disabled = false;
       });
   }
 

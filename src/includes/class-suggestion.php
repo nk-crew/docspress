@@ -47,10 +47,10 @@ class DocsPress_Suggestion {
         $email    = isset( $data['email'] ) ? (string) $data['email'] : '';
 
         if ( $email ) {
-            $from     = $name ? '"' . esc_attr( $name ) . '" <' . $email . '>' : $email;
-            $reply_to = $from;
+            $from     = $name ? $name . ' <' . $email . '>' : $email;
+            $reply_to = $name ? '"' . esc_attr( $name ) . '" <' . $email . '>' : $email;
         } else {
-            $from     = $name ? $name : esc_html__( 'Anonymous', '@@text_domain' );
+            $from     = $name ? $name : __( 'Anonymous', '@@text_domain' );
             $reply_to = '"' . esc_attr( $from ) . '" <' . $wp_email . '>';
         }
 

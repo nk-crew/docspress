@@ -198,6 +198,7 @@ export default function Detail({ id, entry, team, onClose, onUpdate, onNote, onC
                 noteRequest.current = null;
               }}
               rows={3}
+              disabled={noteBusy}
             />
             <div className="docspress-feedback-detail__note-actions">
               <Button

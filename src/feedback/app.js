@@ -22,8 +22,6 @@ const DEFAULT_VIEW = {
   perPage: 20,
   sort: { field: 'date', direction: 'desc' },
   titleField: 'comment',
-  mediaField: 'vote',
-  descriptionField: 'article',
   fields: ['status', 'assignee', 'date'],
   filters: [],
   layout: {},
@@ -122,6 +120,10 @@ export default function App() {
       .list(query)
       .then((data) => {
         if (request === listRequest.current) {
+          // A change can empty the last page; step back to a page that still has entries.
+          if (!data.items.length && query.page > 1) {
+            setView((current) => ({ ...current, page: current.page - 1 }));
+          }
           setList(data);
           setLoadError('');
           syncMenuCount(data.counts.new);
@@ -171,6 +173,10 @@ export default function App() {
     return () => window.removeEventListener('focus', onFocus);
   }, [loadList, loadEntry, openId]);
 
+  // Replies to a save land after the person may have opened another entry.
+  const openRef = useRef(openId);
+  openRef.current = openId;
+
   const open = (item) => {
     opener.current = document.activeElement;
     setOpenId(item.id);
@@ -185,11 +191,14 @@ export default function App() {
     }
   };
 
-  const onUpdate = (change) =>
-    api
-      .update(openId, change)
+  const onUpdate = (change) => {
+    const id = openId;
+    return api
+      .update(id, change)
       .then((data) => {
-        setEntry(data);
+        if (data.id === openRef.current) {
+          setEntry(data);
+        }
         createSuccessNotice(
           change.status
             ? __('Status changed.', '@@text_domain')
@@ -200,14 +209,17 @@ export default function App() {
       })
       .catch((error) => {
         createErrorNotice(errorMessage(error), { type: 'snackbar' });
-        return loadEntry(openId);
+        return id === openRef.current ? loadEntry(id) : null;
       });
+  };
 
   const onNote = (text, request) =>
     api
       .note(openId, text, request)
       .then((data) => {
-        setEntry(data);
+        if (data.id === openRef.current) {
+          setEntry(data);
+        }
         createSuccessNotice(__('Note added.', '@@text_domain'), { type: 'snackbar' });
         return true;
       })
@@ -226,7 +238,6 @@ export default function App() {
         enableSorting: false,
         enableHiding: false,
         getValue: ({ item }) => item.vote,
-        render: ({ item }) => <VoteIcon vote={item.vote} />,
       },
       {
         id: 'comment',
@@ -235,8 +246,14 @@ export default function App() {
         enableHiding: false,
         getValue: ({ item }) => item.comment,
         render: ({ item }) => (
-          <span className="docspress-feedback-comment" data-open={item.id === openId || undefined}>
-            {item.comment}
+          <span className="docspress-feedback-row" data-open={item.id === openId || undefined}>
+            <VoteIcon vote={item.vote} />
+            <span>
+              <span className="docspress-feedback-comment">{item.comment}</span>
+              <span className="docspress-feedback-muted docspress-feedback-article">
+                {item.article ? title(item.article.title) : __('Deleted article', '@@text_domain')}
+              </span>
+            </span>
           </span>
         ),
       },
@@ -294,12 +311,17 @@ export default function App() {
   );
 
   const onTabKey = (event) => {
-    const keys = { ArrowRight: 1, ArrowLeft: -1 };
-    if (!keys[event.key]) {
+    const index = TABS.findIndex(([key]) => key === status);
+    const targets = {
+      ArrowRight: (index + 1) % TABS.length,
+      ArrowLeft: (index - 1 + TABS.length) % TABS.length,
+      Home: 0,
+      End: TABS.length - 1,
+    };
+    if (targets[event.key] === undefined) {
       return;
     }
-    const index = TABS.findIndex(([key]) => key === status);
-    const next = TABS[(index + keys[event.key] + TABS.length) % TABS.length][0];
+    const next = TABS[targets[event.key]][0];
     event.preventDefault();
     setStatus(next);
     setView((current) => ({ ...current, page: 1 }));
@@ -413,10 +435,15 @@ export default function App() {
               <Icon icon={inbox} size={48} />
               <h3>{__('No feedback yet', '@@text_domain')}</h3>
               <p>
-                {__(
-                  'Readers answer “Was this page helpful?” at the end of every article. What they write shows up here.',
-                  '@@text_domain'
-                )}
+                {config.suggestionsOn
+                  ? __(
+                      'Readers answer “Was this page helpful?” at the end of every article. What they write shows up here.',
+                      '@@text_domain'
+                    )
+                  : __(
+                      'Readers can only vote right now. Turn on “Display Suggestion Form After Like” in Docs → Settings → Single Document so they can write what to improve.',
+                      '@@text_domain'
+                    )}
               </p>
             </div>
           )}
@@ -425,7 +452,7 @@ export default function App() {
         {openId ? (
           <Detail
             id={openId}
-            entry={entry}
+            entry={entry && entry.id === openId ? entry : null}
             team={list.team}
             onClose={closeDetail}
             onUpdate={onUpdate}

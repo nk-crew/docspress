@@ -310,9 +310,13 @@
                 <tr>
                 <td class="content-block">
                     <?php
-                    echo '<span style="color: ' . esc_attr( 'negative' === $data['feedback_type'] ? '#F24040' : '#3f9c53' ) . ';">';
-                    echo 'negative' === $data['feedback_type'] ? esc_html__( '😡 Negative Feedback', '@@text_domain' ) : esc_html__( '😀 Positive Feedback', '@@text_domain' );
-                    echo '</span>';
+                    if ( 'negative' === $data['feedback_type'] ) {
+                        echo '<span style="color: #F24040;">' . esc_html__( '😡 Negative Feedback', '@@text_domain' ) . '</span>';
+                    } elseif ( 'positive' === $data['feedback_type'] ) {
+                        echo '<span style="color: #3f9c53;">' . esc_html__( '😀 Positive Feedback', '@@text_domain' ) . '</span>';
+                    } else {
+                        echo esc_html__( 'Suggestion', '@@text_domain' );
+                    }
                     ?>
                 </td>
                 </tr>
