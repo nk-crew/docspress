@@ -765,3 +765,94 @@ docspress_test_single(
         docspress_same( 0, wp_get_post_parent_id( $new ), 'the new collection is flat on retry' );
     }
 );
+
+docspress_test_single(
+    'a collection created while the docs lock is held is promoted on retry',
+    function () {
+        $root = docspress_doc( 'Contended Insert Manual' );
+        docspress_single_setting( $root );
+        $lock = DocsPress_Lock::DOCS_WRITE_OPTION;
+        $token = DocsPress_Lock::acquire( $lock );
+        try {
+            $collection = docspress_doc( 'Contended Insert Collection', $root );
+            docspress_same( $root, wp_get_post_parent_id( $collection ), 'the insert completes under its requested parent' );
+        } finally {
+            DocsPress_Lock::release( $lock, '% ' . $token );
+        }
+
+        $hook = 'docspress_retry_collection';
+        $args = array( get_current_blog_id(), $collection );
+        $event = wp_get_scheduled_event( $hook, $args );
+        docspress_assert( false !== $event, 'the contended insert schedules another attempt' );
+        if ( $event ) {
+            wp_unschedule_event( $event->timestamp, $hook, $args );
+            do_action_ref_array( $hook, $args );
+        }
+
+        docspress_same( 0, wp_get_post_parent_id( $collection ), 'the retry moves the collection to its short URL' );
+        docspress_same( (string) $root, get_post_meta( $collection, '_docspress_previous_parent', true ), 'the retry records the original parent' );
+        docspress_single_setting( 0 );
+        docspress_same( $root, wp_get_post_parent_id( $collection ), 'disabling restores the retried collection' );
+    }
+);
+
+docspress_test(
+    'planning a large hierarchy uses memory independent of collection content',
+    function () {
+        global $wpdb;
+
+        $root = docspress_doc( 'Large Layout Manual' );
+        $collection = wp_insert_post(
+            array(
+                'post_type' => 'docs',
+                'post_status' => 'publish',
+                'post_parent' => $root,
+                'post_title' => 'Large Layout Collection',
+                'post_content' => str_repeat( 'x', 36 * 1024 ),
+            )
+        );
+        try {
+            for ( $size = 1; $size < 256; $size *= 2 ) {
+                $copies = $wpdb->query( "INSERT INTO {$wpdb->posts} (post_parent, post_type, post_status, post_content, post_title, post_excerpt, to_ping, pinged, post_content_filtered) SELECT post_parent, post_type, post_status, post_content, post_title, post_excerpt, to_ping, pinged, post_content_filtered FROM {$wpdb->posts} WHERE post_parent = $root" );
+                docspress_same( $size, $copies, 'the fixture doubles the number of large collections' );
+            }
+            $start = memory_get_usage();
+            $operation = new DocsPress_Hierarchy_Operation();
+            docspress_assert( $operation->promote( $root, $root ), 'the plan covers every batch' );
+            docspress_assert( memory_get_usage() - $start < 4 * 1024 * 1024, 'planning 9 MiB of collections uses less than 4 MiB' );
+        } finally {
+            $wpdb->query( "DELETE FROM {$wpdb->posts} WHERE post_parent = $root AND ID <> $collection" );
+            wp_delete_post( $collection, true );
+            wp_delete_post( $root, true );
+        }
+    }
+);
+
+docspress_test_single(
+    'rejecting the final DELETE keeps the published documentation selected',
+    function () {
+        global $wpdb;
+
+        $root = docspress_doc( 'Failed Delete Manual' );
+        $collection = docspress_doc( 'Failed Delete Collection', $root );
+        docspress_single_setting( $root );
+
+        $table = $wpdb->posts;
+        $reject = static fn ( $query ) => str_starts_with( $query, "DELETE FROM `$table`" ) && str_contains( $query, "`ID` = $root" )
+            ? "DELETE FROM $table WHERE 1 = 0"
+            : $query;
+        add_filter( 'query', $reject );
+        try {
+            docspress_same( false, wp_delete_post( $root, true ), 'the database rejects deleting the post row' );
+            docspress_same( 'publish', get_post_status( $root ), 'the documentation stays published' );
+            docspress_same( $root, DocsPress_Single_Documentation::id(), 'the documentation stays selected' );
+            docspress_same( 0, wp_get_post_parent_id( $collection ), 'short URLs stay active' );
+            docspress_same( (string) $root, get_post_meta( $collection, '_docspress_previous_parent', true ), 'the restore record survives the failed delete' );
+        } finally {
+            remove_filter( 'query', $reject );
+            do_action( 'shutdown' );
+        }
+        docspress_assert( wp_delete_post( $root, true ) instanceof WP_Post, 'deletion succeeds when retried' );
+        docspress_same( 0, DocsPress_Single_Documentation::id(), 'the mode is disabled after the database confirms deletion' );
+    }
+);

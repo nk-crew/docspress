@@ -18,18 +18,13 @@ class DocsPress_Single_Documentation {
     const PREVIOUS_SLUG   = '_docspress_previous_slug';
 
     /**
-     * Committed selection during a manager write, or null outside it.
+     * Committed selections during manager writes, keyed by site.
      *
-     * @var int|null
+     * @var array<int, int>
      */
-    private static ?int $stored_id = null;
+    private static array $stored_ids = array();
 
-    /**
-     * Documentation being permanently deleted in this request, or zero.
-     *
-     * @var int
-     */
-    private static int $deleting_id = 0;
+    const RETRY_COLLECTION = 'docspress_retry_collection';
 
     /**
      * Register the settings, collection and reader hooks.
@@ -39,6 +34,7 @@ class DocsPress_Single_Documentation {
         add_filter( 'wp_insert_post_parent', array( __CLASS__, 'guard_parent' ), 10, 3 );
         add_action( 'before_delete_post', array( __CLASS__, 'prepare_delete' ), 10, 2 );
         add_action( 'wp_after_insert_post', array( __CLASS__, 'update_collection' ), 10, 4 );
+        add_action( self::RETRY_COLLECTION, array( __CLASS__, 'retry_collection' ), 10, 2 );
         add_action( 'template_redirect', array( __CLASS__, 'redirect' ), -1 );
         add_filter( 'do_redirect_guess_404_permalink', array( __CLASS__, 'allow_redirect_guess' ) );
         add_filter( 'the_posts', array( __CLASS__, 'feed_posts' ), 10, 2 );
@@ -50,7 +46,7 @@ class DocsPress_Single_Documentation {
      * @return int
      */
     public static function id() {
-        return self::$stored_id ?? (int) docspress()->get_option( self::SETTING, 'docspress_settings', 0 );
+        return self::$stored_ids[ get_current_blog_id() ] ?? (int) docspress()->get_option( self::SETTING, 'docspress_settings', 0 );
     }
 
     /**
@@ -60,12 +56,37 @@ class DocsPress_Single_Documentation {
      * @return mixed
      */
     public static function with_stored_selection( $callback ) {
-        $previous        = self::$stored_id;
-        self::$stored_id = self::stored_id();
+        $site                      = get_current_blog_id();
+        $previous                  = self::$stored_ids[ $site ] ?? null;
+        self::$stored_ids[ $site ] = self::stored_id();
         try {
             return $callback();
         } finally {
-            self::$stored_id = $previous;
+            if ( null === $previous ) {
+                unset( self::$stored_ids[ $site ] );
+            } else {
+                self::$stored_ids[ $site ] = $previous;
+            }
+        }
+    }
+
+    /**
+     * Run a deferred operation on the site that owns it.
+     *
+     * @param int      $site Site ID.
+     * @param callable $callback Operation.
+     * @return mixed
+     */
+    private static function on_site( $site, $callback ) {
+        if ( get_current_blog_id() === $site ) {
+            return $callback();
+        }
+
+        switch_to_blog( $site );
+        try {
+            return $callback();
+        } finally {
+            restore_current_blog();
         }
     }
 
@@ -223,34 +244,43 @@ class DocsPress_Single_Documentation {
             return self::save_error( $previous, __( 'Another request is changing these docs. Save again to retry.', '@@text_domain' ) );
         }
 
-        $renew = static fn () => DocsPress_Lock::renew( $lock, $token );
+        $site  = get_current_blog_id();
+        $renew = static fn () => get_current_blog_id() === $site && DocsPress_Lock::renew( $lock, $token );
         add_action( 'clean_post_cache', $renew );
 
         $operation = new DocsPress_Hierarchy_Operation();
-        if ( self::stored_id() !== $old || ! $operation->layout( $id, self::$deleting_id ) || ! $operation->apply() ) {
+        if ( self::stored_id() !== $old || ! $operation->layout( $id ) || ! $operation->apply() ) {
             remove_action( 'clean_post_cache', $renew );
             DocsPress_Lock::release( $lock, '% ' . $token );
             return self::save_error( $previous, __( 'Some collections could not be moved. Save again to retry.', '@@text_domain' ) );
         }
 
         $settings[ self::SETTING ] = $id;
-        $finish                    = static function ( $committed = false ) use ( $operation, $lock, $token, $renew, &$commit, &$rollback ) {
+        $finish                    = static function ( $committed ) use ( $site, $operation, $lock, $token, $renew, &$commit, &$rollback ) {
             remove_action( 'update_option_docspress_v3_settings', $commit );
             remove_action( 'add_option_docspress_v3_settings', $commit );
             remove_action( 'shutdown', $rollback );
             remove_action( 'clean_post_cache', $renew );
-            $operation->finish( $committed );
-            DocsPress_Lock::release( $lock, '% ' . $token );
-            DocsPress_Help_Center::forget();
-            if ( $committed ) {
-                flush_rewrite_rules( false );
-            }
+            self::on_site(
+                $site,
+                static function () use ( $operation, $committed, $lock, $token ) {
+                    try {
+                        $operation->finish( $committed );
+                    } finally {
+                        DocsPress_Lock::release( $lock, '% ' . $token );
+                        DocsPress_Help_Center::forget();
+                    }
+                    if ( $committed ) {
+                        flush_rewrite_rules( false );
+                    }
+                }
+            );
         };
 
         if ( maybe_serialize( $settings ) === maybe_serialize( $previous ) ) {
             $finish( true );
         } else {
-            $commit   = static fn () => $finish( true );
+            $commit   = static fn () => get_current_blog_id() === $site && $finish( true );
             $rollback = static fn () => $finish( false );
             add_action( 'update_option_docspress_v3_settings', $commit, 10, 0 );
             add_action( 'add_option_docspress_v3_settings', $commit, 10, 0 );
@@ -305,7 +335,11 @@ class DocsPress_Single_Documentation {
 
         // WordPress updates the current site's activation list before the network list.
         $hook    = $network_wide ? 'pre_update_site_option_active_sitewide_plugins' : 'pre_update_option_active_plugins';
-        $restore = static function ( $plugins, $previous ) use ( $plugin, $network_wide, $hook, &$restore ) {
+        $site    = get_current_blog_id();
+        $restore = static function ( $plugins, $previous ) use ( $plugin, $network_wide, $hook, $site, &$restore ) {
+            if ( get_current_blog_id() !== $site ) {
+                return $plugins;
+            }
             $removed = $network_wide
                 ? isset( $previous[ $plugin ] ) && ! isset( $plugins[ $plugin ] )
                 : in_array( $plugin, $previous, true ) && ! in_array( $plugin, $plugins, true );
@@ -326,8 +360,12 @@ class DocsPress_Single_Documentation {
      */
     public static function apply_saved_layout( $active, $network_wide ) {
         if ( ! $network_wide || ! is_multisite() ) {
-            if ( ! self::apply_site_layout( $active ) ) {
+            $finish = self::start_site_layout( $active );
+            if ( false === $finish ) {
                 wp_die( esc_html__( 'Some collections could not be moved. Try again.', '@@text_domain' ) );
+            }
+            if ( $finish ) {
+                $finish( true );
             }
             return;
         }
@@ -335,40 +373,61 @@ class DocsPress_Single_Documentation {
         $uninstall = defined( 'WP_UNINSTALL_PLUGIN' );
         $plugin    = plugin_basename( dirname( __DIR__ ) . '/docspress.php' );
         $offset    = 0;
-        do {
-            $sites = get_sites(
-                array(
-                    'fields'     => 'ids',
-                    'network_id' => $uninstall ? null : get_current_network_id(),
-                    'number'     => 100,
-                    'offset'     => $offset,
-                )
-            );
-            foreach ( $sites as $site ) {
-                switch_to_blog( $site );
-                try {
-                    if ( $active || $uninstall || ! in_array( $plugin, (array) get_option( 'active_plugins' ), true ) ) {
-                        self::apply_saved_layout( $active, false );
+        $pending   = array();
+        $committed = false;
+        try {
+            do {
+                $sites = get_sites(
+                    array(
+                        'fields'     => 'ids',
+                        'network_id' => $uninstall ? null : get_current_network_id(),
+                        'number'     => 100,
+                        'offset'     => $offset,
+                    )
+                );
+                foreach ( $sites as $site ) {
+                    $finish = self::on_site(
+                        (int) $site,
+                        static function () use ( $active, $uninstall, $plugin ) {
+                            if ( $active || $uninstall || ! in_array( $plugin, (array) get_option( 'active_plugins' ), true ) ) {
+                                return self::start_site_layout( $active );
+                            }
+                            return null;
+                        }
+                    );
+                    if ( false === $finish ) {
+                        break 2;
                     }
-                } finally {
-                    restore_current_blog();
+                    if ( $finish ) {
+                        $pending[] = $finish;
+                    }
                 }
+                $count   = count( $sites );
+                $offset += $count;
+                if ( $count < 100 ) {
+                    $committed = true;
+                }
+            } while ( ! $committed );
+        } finally {
+            foreach ( array_reverse( $pending ) as $finish ) {
+                $finish( $committed );
             }
-            $count   = count( $sites );
-            $offset += $count;
-        } while ( 100 === $count );
+        }
+        if ( ! $committed ) {
+            wp_die( esc_html__( 'Some collections could not be moved. Try again.', '@@text_domain' ) );
+        }
     }
 
     /**
-     * Reapply the selection on activation or restore all moved collections.
+     * Apply the site layout and hold the lock until the lifecycle operation finishes.
      *
      * @param bool $active Whether DocsPress is being activated.
-     * @return bool
+     * @return Closure|false|null Completion callback, failure, or no changes needed.
      */
-    private static function apply_site_layout( $active ) {
+    private static function start_site_layout( $active ) {
         $id = $active ? self::stored_id() : 0;
         if ( ! $id && ( $active || ! self::has_restore_records() ) ) {
-            return true;
+            return null;
         }
 
         $lock  = DocsPress_Lock::DOCS_WRITE_OPTION;
@@ -381,6 +440,7 @@ class DocsPress_Single_Documentation {
         add_action( 'clean_post_cache', $renew );
 
         $register = ! post_type_exists( 'docs' );
+        $applied  = false;
         try {
             if ( $register ) {
                 if ( $active ) {
@@ -398,17 +458,32 @@ class DocsPress_Single_Documentation {
 
             $id        = $active ? self::stored_id() : 0;
             $operation = new DocsPress_Hierarchy_Operation();
-            if ( ! $operation->layout( $id ) || ! $operation->apply() ) {
+            $applied   = $operation->layout( $id ) && $operation->apply();
+            if ( ! $applied ) {
                 return false;
             }
-            $operation->finish( true );
-            return true;
+
+            $site = get_current_blog_id();
+            return static function ( $committed ) use ( $site, $lock, $token, $operation ) {
+                self::on_site(
+                    $site,
+                    static function () use ( $lock, $token, $operation, $committed ) {
+                        try {
+                            $operation->finish( $committed );
+                        } finally {
+                            DocsPress_Lock::release( $lock, '% ' . $token );
+                        }
+                    }
+                );
+            };
         } finally {
             if ( $register && ! $active ) {
                 unregister_post_type( 'docs' );
             }
             remove_action( 'clean_post_cache', $renew );
-            DocsPress_Lock::release( $lock, '% ' . $token );
+            if ( ! $applied ) {
+                DocsPress_Lock::release( $lock, '% ' . $token );
+            }
             if ( class_exists( 'DocsPress_Help_Center', false ) ) {
                 DocsPress_Help_Center::forget();
             }
@@ -431,6 +506,9 @@ class DocsPress_Single_Documentation {
         $lock  = DocsPress_Lock::DOCS_WRITE_OPTION;
         $token = DocsPress_Lock::acquire( $lock, 3, true );
         if ( ! $token ) {
+            if ( self::stored_id() === (int) $post->post_parent && $post->post_parent && 'auto-draft' !== $post->post_status ) {
+                wp_schedule_single_event( time() + MINUTE_IN_SECONDS, self::RETRY_COLLECTION, array( get_current_blog_id(), $id ) );
+            }
             return;
         }
 
@@ -452,6 +530,24 @@ class DocsPress_Single_Documentation {
         } finally {
             DocsPress_Lock::release( $lock, '% ' . $token );
         }
+    }
+
+    /**
+     * Revisit a collection that was written while the docs lock was held.
+     *
+     * @param int $site Site ID.
+     * @param int $id Collection ID.
+     */
+    public static function retry_collection( $site, $id ) {
+        self::on_site(
+            $site,
+            static function () use ( $id ) {
+                $post = get_post( $id );
+                if ( $post && self::stored_id() === (int) $post->post_parent && $post->post_parent ) {
+                    self::update_collection( $id, $post, false, null );
+                }
+            }
+        );
     }
 
     /**
@@ -488,40 +584,46 @@ class DocsPress_Single_Documentation {
         }
 
         try {
-            $selected = self::stored_id();
-            if ( $selected === $id ) {
-                $settings                  = get_option( 'docspress_v3_settings', array() );
-                $settings[ self::SETTING ] = 0;
-                self::$deleting_id         = $id;
-                try {
-                    $saved = update_option( 'docspress_v3_settings', $settings );
-                } finally {
-                    self::$deleting_id = 0;
+            $selected  = self::stored_id();
+            $operation = null;
+            if ( $selected !== $id ) {
+                if ( ! $selected || $post->post_parent || (int) get_post_meta( $id, self::PREVIOUS_PARENT, true ) !== $selected ) {
+                    return;
                 }
-            } elseif ( $selected && ! $post->post_parent && (int) get_post_meta( $id, self::PREVIOUS_PARENT, true ) === $selected ) {
                 $operation = new DocsPress_Hierarchy_Operation();
-                $saved     = $operation->promote( $id, $selected ) && $operation->apply();
-                if ( $saved ) {
-                    $operation->finish( true );
+                if ( ! $operation->promote( $id, $selected ) || ! $operation->apply() ) {
+                    wp_die( esc_html__( 'The documentation could not be reorganized. Try again.', '@@text_domain' ) );
                 }
-            } else {
-                return;
             }
 
-            if ( ! $saved ) {
-                wp_die( esc_html__( 'The documentation could not be reorganized. Try again.', '@@text_domain' ) );
-            }
-
-            // Core still has to remove the post, so hold the lock through its deletion.
-            $release = static function ( $deleted = null ) use ( $id, $lock, $token, &$release ) {
-                if ( null === $deleted || $id === $deleted ) {
-                    remove_action( 'deleted_post_docs', $release );
-                    remove_action( 'shutdown', $release );
-                    DocsPress_Lock::release( $lock, '% ' . $token );
+            $site   = get_current_blog_id();
+            $finish = static function ( $deleted = null ) use ( $id, $site, $lock, $token, $operation, &$finish ) {
+                if ( null !== $deleted && ( $id !== $deleted || get_current_blog_id() !== $site ) ) {
+                    return;
                 }
+                remove_action( 'after_delete_post', $finish );
+                remove_action( 'shutdown', $finish );
+                self::on_site(
+                    $site,
+                    static function () use ( $deleted, $lock, $token, $operation ) {
+                        try {
+                            if ( $operation ) {
+                                $operation->finish( null !== $deleted );
+                            } elseif ( null !== $deleted ) {
+                                $settings                  = get_option( 'docspress_v3_settings', array() );
+                                $settings[ self::SETTING ] = 0;
+                                if ( ! update_option( 'docspress_v3_settings', $settings ) ) {
+                                    wp_die( esc_html__( 'The documentation could not be reorganized. Try again.', '@@text_domain' ) );
+                                }
+                            }
+                        } finally {
+                            DocsPress_Lock::release( $lock, '% ' . $token );
+                        }
+                    }
+                );
             };
-            add_action( 'deleted_post_docs', $release );
-            add_action( 'shutdown', $release, 10, 0 );
+            add_action( 'after_delete_post', $finish );
+            add_action( 'shutdown', $finish, 10, 0 );
             $token = false;
         } finally {
             if ( $token ) {

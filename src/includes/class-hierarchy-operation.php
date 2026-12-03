@@ -49,29 +49,26 @@ class DocsPress_Hierarchy_Operation {
      * Plan a switch to the selection, or restore the nested hierarchy when it is zero.
      *
      * @param int $selection Selected documentation.
-     * @param int $deleting Documentation that will be deleted.
      * @return bool
      */
-    public function layout( $selection, $deleting = 0 ) {
+    public function layout( $selection ) {
         global $wpdb;
 
         $cursor = 0;
         do {
             // phpcs:ignore WordPress.DB.DirectDatabaseQuery
-            $ids = $wpdb->get_col( $wpdb->prepare( "SELECT DISTINCT p.ID FROM {$wpdb->posts} p JOIN {$wpdb->postmeta} m ON m.post_id = p.ID WHERE m.meta_key = %s AND (%d = 0 OR m.meta_value <> %s) AND p.post_type = 'docs' AND p.ID > %d ORDER BY p.ID LIMIT 100", self::PARENT, $selection, (string) $selection, $cursor ) );
+            $posts = $wpdb->get_results( $wpdb->prepare( "SELECT DISTINCT p.ID, p.post_parent, p.post_name, p.post_status, p.post_modified, p.post_modified_gmt FROM {$wpdb->posts} p JOIN {$wpdb->postmeta} m ON m.post_id = p.ID WHERE m.meta_key = %s AND (%d = 0 OR m.meta_value <> %s) AND p.post_type = 'docs' AND p.ID > %d ORDER BY p.ID LIMIT 100", self::PARENT, $selection, (string) $selection, $cursor ) );
             if ( $wpdb->last_error ) {
                 return false;
             }
 
-            foreach ( $ids as $cursor ) {
-                $post = get_post( (int) $cursor );
-                if ( ! $post ) {
-                    return false;
-                }
-                $parent_id = (int) get_post_meta( $post->ID, self::PARENT, true );
-                $this->restore( $post, $parent_id, $parent_id === $deleting || 'docs' !== get_post_type( $parent_id ) );
+            foreach ( $posts as $post ) {
+                $cursor      = (int) $post->ID;
+                $parent_id   = (int) get_post_meta( $cursor, self::PARENT, true );
+                $parent_type = get_post_type( $parent_id );
+                $this->restore( $post, $parent_id, 'docs' !== $parent_type );
             }
-            $count = count( $ids );
+            $count = count( $posts );
         } while ( 100 === $count );
 
         return ! $selection || $this->promote( $selection, $selection );
@@ -90,19 +87,16 @@ class DocsPress_Hierarchy_Operation {
         $cursor = 0;
         do {
             // phpcs:ignore WordPress.DB.DirectDatabaseQuery
-            $ids = $wpdb->get_col( $wpdb->prepare( "SELECT ID FROM {$wpdb->posts} WHERE post_type = 'docs' AND post_parent = %d AND ID > %d ORDER BY ID LIMIT 100", $parent_id, $cursor ) );
+            $posts = $wpdb->get_results( $wpdb->prepare( "SELECT ID, post_parent, post_name, post_status, post_modified, post_modified_gmt FROM {$wpdb->posts} WHERE post_type = 'docs' AND post_parent = %d AND ID > %d ORDER BY ID LIMIT 100", $parent_id, $cursor ) );
             if ( $wpdb->last_error ) {
                 return false;
             }
 
-            foreach ( $ids as $cursor ) {
-                $post = get_post( (int) $cursor );
-                if ( ! $post ) {
-                    return false;
-                }
+            foreach ( $posts as $post ) {
+                $cursor = (int) $post->ID;
                 $this->flatten( $post, $documentation );
             }
-            $count = count( $ids );
+            $count = count( $posts );
         } while ( 100 === $count );
 
         return true;
@@ -111,8 +105,8 @@ class DocsPress_Hierarchy_Operation {
     /**
      * Plan a flat collection, with enough metadata to recover its original URL.
      *
-     * @param WP_Post $post Collection.
-     * @param int     $documentation Logical parent.
+     * @param object $post Collection structure.
+     * @param int    $documentation Logical parent.
      */
     public function flatten( $post, $documentation ) {
         $change                             = $this->snapshot( $post );
@@ -125,9 +119,9 @@ class DocsPress_Hierarchy_Operation {
     /**
      * Plan restoring a nested post or releasing metadata for a deleted parent.
      *
-     * @param WP_Post $post Collection.
-     * @param int     $parent_id Original parent.
-     * @param bool    $keep_position Whether to leave the post where it is.
+     * @param object $post Collection structure.
+     * @param int    $parent_id Original parent.
+     * @param bool   $keep_position Whether to leave the post where it is.
      */
     public function restore( $post, $parent_id, $keep_position ) {
         $change = $this->snapshot( $post );
@@ -150,7 +144,7 @@ class DocsPress_Hierarchy_Operation {
     /**
      * Capture every field this operation can change.
      *
-     * @param WP_Post $post Collection.
+     * @param object $post Collection structure.
      * @return array
      */
     private function snapshot( $post ) {
@@ -160,7 +154,13 @@ class DocsPress_Hierarchy_Operation {
         }
 
         return array(
-            'post'          => $post,
+            'id'            => (int) $post->ID,
+            'original_post' => array(
+                'post_parent'       => (int) $post->post_parent,
+                'post_name'         => $post->post_name,
+                'post_modified'     => $post->post_modified,
+                'post_modified_gmt' => $post->post_modified_gmt,
+            ),
             'parent'        => (int) $post->post_parent,
             'slug'          => $post->post_name,
             'unique_slug'   => false,
@@ -180,8 +180,7 @@ class DocsPress_Hierarchy_Operation {
     public static function valid_parent( $id, $parent_id, $changes = array() ) {
         $seen = array( $id => true );
         while ( $parent_id ) {
-            $post = get_post( $parent_id );
-            if ( isset( $seen[ $parent_id ] ) || ! $post || 'docs' !== $post->post_type ) {
+            if ( isset( $seen[ $parent_id ] ) ) {
                 return false;
             }
             $seen[ $parent_id ] = true;
@@ -189,6 +188,10 @@ class DocsPress_Hierarchy_Operation {
                 $change    = $changes[ $parent_id ];
                 $parent_id = $change['parent'] ? $change['parent'] : (int) ( $change['metadata'][ self::PARENT ][0] ?? 0 );
             } else {
+                $post = get_post( $parent_id );
+                if ( ! $post || 'docs' !== $post->post_type ) {
+                    return false;
+                }
                 $parent_id = $post->post_parent ? (int) $post->post_parent : (int) get_post_meta( $parent_id, self::PARENT, true );
             }
         }
@@ -208,12 +211,14 @@ class DocsPress_Hierarchy_Operation {
         }
         foreach ( $this->changes as $id => $change ) {
             $parent_id = $change['parent'] ? $change['parent'] : (int) ( $change['metadata'][ self::PARENT ][0] ?? 0 );
-            if ( ! get_post( $id ) || ! self::valid_parent( $id, $parent_id, $this->changes ) ) {
+            if ( ! self::valid_parent( $id, $parent_id, $this->changes ) ) {
                 return false;
             }
         }
 
         self::$running[ get_current_blog_id() ] = true;
+        $cache_suspended                        = wp_suspend_cache_addition();
+        wp_suspend_cache_addition( true );
         try {
             foreach ( $this->changes as $id => $change ) {
                 $this->applied[] = $id;
@@ -225,6 +230,8 @@ class DocsPress_Hierarchy_Operation {
         } catch ( Throwable $error ) {
             $this->finish( false );
             throw $error;
+        } finally {
+            wp_suspend_cache_addition( $cache_suspended );
         }
 
         return true;
@@ -237,8 +244,8 @@ class DocsPress_Hierarchy_Operation {
      * @return bool
      */
     private function write( $change ) {
-        $post = $change['post'];
-        $id   = $post->ID;
+        $post = $change['original_post'];
+        $id   = $change['id'];
         $slug = $change['slug'];
         $meta = $change['metadata'];
         if ( $change['unique_slug'] ) {
@@ -253,7 +260,7 @@ class DocsPress_Hierarchy_Operation {
             return false;
         }
 
-        if ( $change['parent'] !== (int) $post->post_parent || $slug !== $post->post_name ) {
+        if ( $change['parent'] !== $post['post_parent'] || $slug !== $post['post_name'] ) {
             $result = wp_update_post(
                 array(
                     'ID'          => $id,
@@ -324,8 +331,7 @@ class DocsPress_Hierarchy_Operation {
         if ( ! $committed ) {
             foreach ( array_reverse( $this->applied ) as $id ) {
                 $change = $this->changes[ $id ];
-                $post   = $change['post'];
-                $fields = array_intersect_key( $post->to_array(), array_flip( array( 'post_parent', 'post_name', 'post_modified', 'post_modified_gmt' ) ) );
+                $fields = $change['original_post'];
 
                 // Rollback must not run the filters that rejected the original write.
                 // phpcs:ignore WordPress.DB.DirectDatabaseQuery
