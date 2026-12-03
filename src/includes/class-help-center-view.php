@@ -193,10 +193,11 @@ class DocsPress_Help_Center_View {
      */
     public static function sidebar( $context ) {
         $documentation = $context['documentation'];
+        $switcher      = self::switcher( $documentation, 'side' );
 
         return '<div class="docspress-side" id="docspress-side">'
-            . '<div class="docspress-side-head">'
-            . self::switcher( $documentation, 'side' )
+            . '<div class="docspress-side-head' . ( $switcher ? '' : ' is-titleless' ) . '">'
+            . $switcher
             . '<button type="button" class="docspress-iconbtn docspress-side-close" aria-label="' . esc_attr__( 'Close navigation', '@@text_domain' ) . '">' . self::icon( 'close', 20 ) . '</button>'
             . '</div>'
             . self::search_field( $documentation )
@@ -221,12 +222,12 @@ class DocsPress_Help_Center_View {
      * @return string
      */
     private static function bar( $documentation ) {
-        $search = docspress()->get_option( 'sidebar_show_search', 'docspress_single', true );
+        $search   = docspress()->get_option( 'sidebar_show_search', 'docspress_single', true );
+        $switcher = self::switcher( $documentation, 'bar' );
 
         return '<div class="docspress-bar">'
             . '<button type="button" class="docspress-menubtn" aria-controls="docspress-side" aria-expanded="false">' . self::icon( 'menu', 18 ) . esc_html__( 'Menu', '@@text_domain' ) . '</button>'
-            . '<span class="docspress-bar-sep" aria-hidden="true"></span>'
-            . self::switcher( $documentation, 'bar' )
+            . ( $switcher ? '<span class="docspress-bar-sep" aria-hidden="true"></span>' . $switcher : '' )
             . ( $search ? '<button type="button" class="docspress-iconbtn docspress-bar-search" aria-controls="docspress-side" aria-label="' . esc_attr__( 'Search the docs', '@@text_domain' ) . '"' . ( 'docsearch' === $search ? '' : ' data-docspress-search="' . esc_attr( $documentation->ID ) . '" data-query="' . esc_attr( DocsPress_Help_Center::is_docs_search() ? get_search_query( false ) : '' ) . '"' ) . '>' . self::icon( 'search', 18 ) . '</button>' : '' )
             . '</div>';
     }
@@ -239,6 +240,10 @@ class DocsPress_Help_Center_View {
      * @return string
      */
     public static function switcher( $documentation, $where = 'side' ) {
+        if ( DocsPress_Single_Documentation::id() === (int) $documentation->ID ) {
+            return '';
+        }
+
         $docs  = DocsPress_Help_Center::get_documentation_ids();
         $title = get_the_title( $documentation );
 
@@ -301,8 +306,13 @@ class DocsPress_Help_Center_View {
             return '<div class="docspress-docsearch" data-docsearch-app-id="' . esc_attr( $app ) . '" data-docsearch-api-key="' . esc_attr( $key ) . '" data-docsearch-index-name="' . esc_attr( $index ) . '"></div>';
         }
 
+        $single = DocsPress_Single_Documentation::id();
+        if ( ! $documentation && $single ) {
+            $documentation = get_post( $single );
+        }
+
         $all         = ! $documentation;
-        $placeholder = $documentation && ! $all ? __( 'Search', '@@text_domain' ) : __( 'Search all docs', '@@text_domain' );
+        $placeholder = $all ? __( 'Search all docs', '@@text_domain' ) : __( 'Search', '@@text_domain' );
         $query       = DocsPress_Help_Center::is_docs_search() ? get_search_query( false ) : '';
         $icon        = self::icon( 'search', 'large' === $size ? 18 : 16 );
 
@@ -342,14 +352,16 @@ class DocsPress_Help_Center_View {
         foreach ( $groups as $group ) {
             $html .= '<div class="docspress-nav-group">'
                 . self::group_heading( $group )
-                . '<ul>' . self::item_links( $group['items'], $current ) . '</ul>'
+                . ( $group['items'] ? '<ul>' . self::item_links( $group['items'], $current ) . '</ul>' : '' )
                 . '</div>';
         }
 
-        return '<nav class="docspress-nav" aria-label="' . esc_attr(
+        $label = $documentation_id && DocsPress_Single_Documentation::id() === $documentation_id
+            ? __( 'Documentation', '@@text_domain' )
             /* translators: %s: documentation name. */
-            sprintf( __( '%s docs', '@@text_domain' ), get_the_title( $documentation_id ) )
-        ) . '">' . $html . '</nav>';
+            : sprintf( __( '%s docs', '@@text_domain' ), get_the_title( $documentation_id ) );
+
+        return '<nav class="docspress-nav" aria-label="' . esc_attr( $label ) . '">' . $html . '</nav>';
     }
 
     /**
@@ -402,6 +414,7 @@ class DocsPress_Help_Center_View {
     public static function breadcrumbs( $context ) {
         $crumbs = array();
         $home   = array( docspress()->get_docs_page_title(), self::docs_home_url() );
+        $single = $context['documentation'] && DocsPress_Single_Documentation::id() === (int) $context['documentation']->ID;
 
         switch ( $context['view'] ) {
             case 'documentation':
@@ -409,7 +422,7 @@ class DocsPress_Help_Center_View {
                 break;
             case 'search':
                 $crumbs = array( $home );
-                if ( $context['documentation'] ) {
+                if ( $context['documentation'] && ! $single ) {
                     $crumbs[] = array( get_the_title( $context['documentation'] ), get_permalink( $context['documentation'] ) );
                 }
                 $crumbs[] = array( __( 'Search', '@@text_domain' ), '' );
@@ -420,7 +433,9 @@ class DocsPress_Help_Center_View {
                     break;
                 }
 
-                $crumbs[] = array( get_the_title( $context['documentation'] ), get_permalink( $context['documentation'] ) );
+                if ( ! $single ) {
+                    $crumbs[] = array( get_the_title( $context['documentation'] ), get_permalink( $context['documentation'] ) );
+                }
 
                 if ( $context['collection'] && $context['collection']->ID !== $context['post']->ID ) {
                     $crumbs[] = array( get_the_title( $context['collection'] ), get_permalink( $context['collection'] ) );
@@ -624,7 +639,7 @@ class DocsPress_Help_Center_View {
                 . self::group_heading( $group )
                 . $about
                 . ( $count ? '<span class="docspress-meta">' . esc_html( self::articles_count( $count ) ) . '</span>' : '' )
-                . '<ul>' . self::item_links( $group['items'] ) . '</ul>'
+                . ( $group['items'] ? '<ul>' . self::item_links( $group['items'] ) . '</ul>' : '' )
                 . '</section>';
         }
 
@@ -818,6 +833,11 @@ class DocsPress_Help_Center_View {
      * @return string
      */
     public static function documentation_index() {
+        $single = DocsPress_Single_Documentation::id();
+        if ( $single ) {
+            return self::collections_index( get_post( $single ) );
+        }
+
         $docs = DocsPress_Help_Center::get_documentation_ids();
 
         if ( 1 === count( $docs ) ) {

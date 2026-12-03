@@ -230,11 +230,13 @@ class DocsPress {
         include_once docspress()->plugin_path . 'includes/class-lock.php';
         include_once docspress()->plugin_path . 'includes/class-collection-items.php';
         include_once docspress()->plugin_path . 'includes/class-help-center.php';
+        include_once docspress()->plugin_path . 'includes/class-single-documentation.php';
         include_once docspress()->plugin_path . 'includes/class-help-center-view.php';
         include_once docspress()->plugin_path . 'includes/class-search.php';
         include_once docspress()->plugin_path . 'includes/ai/class-docspress-markdown.php';
         include_once docspress()->plugin_path . 'includes/ai/class-docspress-external-references.php';
         include_once docspress()->plugin_path . 'includes/ai/class-docspress-abilities.php';
+        DocsPress_Single_Documentation::init();
         DocsPress_Markdown::init();
         DocsPress_External_References::init();
         DocsPress_Abilities::init();
@@ -736,6 +738,28 @@ class DocsPress {
 
         $result       = array();
         $docs_page_id = docspress()->get_option( 'docs_page_id', 'docspress_settings' );
+        $ancestors    = 'docs' === $post->post_type ? get_post_ancestors( $post ) : array();
+        $single       = DocsPress_Single_Documentation::id();
+
+        if ( $single && in_array( $single, $ancestors, true ) ) {
+            foreach ( array_reverse( $ancestors ) as $id ) {
+                if ( $single === $id ) {
+                    continue;
+                }
+
+                $ancestor = get_post( $id );
+                if ( ! $ancestor || ! DocsPress_Help_Center::is_readable( $ancestor ) ) {
+                    break;
+                }
+
+                $result[] = array(
+                    'label' => get_the_title( $ancestor ),
+                    'url'   => get_permalink( $ancestor ),
+                );
+            }
+
+            return apply_filters( 'docspress_breadcrumbs_array', $result );
+        }
 
         $result[] = array(
             'label'    => __( 'Home', '@@text_domain' ),

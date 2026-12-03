@@ -752,10 +752,11 @@ class DocsPress_REST_Manager {
 
         return rest_ensure_response(
             array(
-                'docs'     => $docs,
-                'groups'   => $groups,
-                'shared'   => $shared_count,
-                'caps'     => array(
+                'docs'                 => $docs,
+                'single_documentation' => DocsPress_Single_Documentation::id(),
+                'groups'               => $groups,
+                'shared'               => $shared_count,
+                'caps'                 => array(
                     'publish' => current_user_can( $type->cap->publish_posts ),
                 ),
             )
@@ -870,6 +871,10 @@ class DocsPress_REST_Manager {
         $existing = $this->find_request( $request['request_id'] );
         if ( $existing ) {
             return rest_ensure_response( $this->created( $existing, false ) );
+        }
+
+        if ( 'documentation' === $kind && DocsPress_Single_Documentation::id() ) {
+            return $this->error( 'docspress_single_documentation', __( 'Turn off Single documentation in Settings to add another documentation.', '@@text_domain' ) );
         }
 
         $this->load();

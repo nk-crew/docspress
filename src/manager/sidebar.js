@@ -101,6 +101,7 @@ function Header({ title: heading, onBack, actions }) {
 
 export default function Sidebar({
   tree,
+  single,
   view,
   collection,
   isMobile,
@@ -113,6 +114,7 @@ export default function Sidebar({
   onDropOnCollection,
 }) {
   const root = useRef(null);
+  const panel = view === single?.id ? null : view;
   const open = typeof view === 'number' ? tree?.docs.find((p) => p.id === view) : null;
   // The documentation panel keeps its content while it slides out after Back.
   const last = useRef(open);
@@ -138,9 +140,24 @@ export default function Sidebar({
         }
       : {};
 
+  const collectionItems = (doc) =>
+    doc.collections.map((c) => (
+      <Item
+        key={c.id}
+        icon={category}
+        label={title(c.title)}
+        count={c.count}
+        destination={`collection-${c.id}`}
+        selected={view === doc.id && collection === c.id}
+        drill={isMobile}
+        onClick={() => onSelect({ view: doc.id, collection: c.id })}
+        dropProps={dropProps(c)}
+      />
+    ));
+
   return (
-    <Navigator initialPath={pathOf(view)} className="docspress-manager-nav">
-      <FollowView view={view} hidden={hidden} root={root} />
+    <Navigator initialPath={pathOf(panel)} className="docspress-manager-nav">
+      <FollowView view={panel} hidden={hidden} root={root} />
 
       <Navigator.Screen path="/" ref={root}>
         <Header
@@ -156,13 +173,19 @@ export default function Sidebar({
                 {({ onClose }) => (
                   <MenuGroup>
                     <MenuItem
-                      icon={box}
+                      icon={single ? category : box}
                       onClick={() => {
                         onClose();
-                        onAdd({ kind: 'documentation' });
+                        onAdd(
+                          single
+                            ? { kind: 'collection', documentation: single }
+                            : { kind: 'documentation' }
+                        );
                       }}
                     >
-                      {__('New documentation', '@@text_domain')}
+                      {single
+                        ? __('New collection', '@@text_domain')
+                        : __('New documentation', '@@text_domain')}
                     </MenuItem>
                     <MenuItem
                       icon={share}
@@ -182,11 +205,11 @@ export default function Sidebar({
         <ul aria-label={__('DocsPress', '@@text_domain')}>
           <Item
             icon={postList}
-            label={__('All docs', '@@text_domain')}
-            destination="docs"
-            selected={!isMobile && !view}
+            label={single ? __('All articles', '@@text_domain') : __('All docs', '@@text_domain')}
+            destination={single ? 'all-articles' : 'docs'}
+            selected={!isMobile && !collection && view === (single?.id ?? null)}
             drill={isMobile}
-            onClick={() => onSelect({ view: null, collection: null, canvas: true })}
+            onClick={() => onSelect({ view: single?.id ?? null, collection: null, canvas: true })}
           />
           <Item
             icon={share}
@@ -216,8 +239,9 @@ export default function Sidebar({
           <div className="docspress-manager-nav__separator" aria-hidden="true" />
         ) : null}
         <ul className="docspress-manager-nav__list" aria-label={__('Docs', '@@text_domain')}>
+          {single ? collectionItems(single) : null}
           {groups.map((group) => {
-            const docs = tree.docs.filter((p) => p.group === group.id);
+            const docs = tree.docs.filter((p) => p.id !== single?.id && p.group === group.id);
             if (!docs.length) {
               return null;
             }
@@ -307,19 +331,7 @@ export default function Sidebar({
                 drill={isMobile}
                 onClick={() => onSelect({ view: documentation.id, collection: null, canvas: true })}
               />
-              {documentation.collections.map((c) => (
-                <Item
-                  key={c.id}
-                  icon={category}
-                  label={title(c.title)}
-                  count={c.count}
-                  destination={`collection-${c.id}`}
-                  selected={collection === c.id}
-                  drill={isMobile}
-                  onClick={() => onSelect({ view: documentation.id, collection: c.id })}
-                  dropProps={dropProps(c)}
-                />
-              ))}
+              {collectionItems(documentation)}
             </ul>
           </>
         ) : null}

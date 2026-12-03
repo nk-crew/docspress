@@ -124,7 +124,9 @@ class DocsPress_Help_Center {
         if ( self::is_docs_search() ) {
             $context = self::empty_context( 'search' );
             // phpcs:ignore WordPress.Security.NonceVerification.Recommended
-            $documentation = isset( $_GET['child_of'] ) && is_scalar( $_GET['child_of'] ) ? get_post( (int) $_GET['child_of'] ) : null;
+            $requested     = isset( $_GET['child_of'] ) && is_scalar( $_GET['child_of'] ) ? (int) $_GET['child_of'] : 0;
+            $id            = $requested ? $requested : DocsPress_Single_Documentation::id();
+            $documentation = $id ? get_post( $id ) : null;
 
             if ( $documentation && self::is_documentation( $documentation ) && self::is_readable( $documentation ) ) {
                 $context['documentation'] = $documentation;
@@ -317,6 +319,10 @@ class DocsPress_Help_Center {
      * @return bool
      */
     private static function row_is_readable( $row ) {
+        if ( DocsPress_Single_Documentation::id() && '' !== $row->post_password && ! current_user_can( 'edit_post', (int) $row->ID ) ) {
+            return false;
+        }
+
         if ( 'publish' === $row->post_status ) {
             return true;
         }
@@ -449,6 +455,7 @@ class DocsPress_Help_Center {
         $tree   = self::get_tree();
         $groups = array();
         $loose  = null;
+        $single = $documentation_id && DocsPress_Single_Documentation::id() === $documentation_id;
 
         foreach ( $tree['children'][ $documentation_id ] ?? array() as $id ) {
             $row = $tree['rows'][ $id ];
@@ -459,7 +466,7 @@ class DocsPress_Help_Center {
 
             $items = self::flatten( $id, $documentation_id );
 
-            if ( $items ) {
+            if ( $items || $single ) {
                 if ( null !== $loose ) {
                     $groups[] = $loose;
                     $loose    = null;
@@ -468,7 +475,7 @@ class DocsPress_Help_Center {
                 $groups[] = array(
                     'collection' => $id,
                     'title'      => self::nav_title( $id ),
-                    'url'        => $row->has_content ? get_permalink( $id ) : '',
+                    'url'        => $single || $row->has_content ? get_permalink( $id ) : '',
                     'items'      => $items,
                 );
             } elseif ( $row->has_content ) {

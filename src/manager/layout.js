@@ -6,7 +6,16 @@ import { Icon, chevronLeft, wordpress } from '@wordpress/icons';
 
 import { config, title } from './utils';
 
-export default function Layout({ place, isMobile, dialog, sidebar, fallback, onBack, children }) {
+export default function Layout({
+  place,
+  single,
+  isMobile,
+  dialog,
+  sidebar,
+  fallback,
+  onBack,
+  children,
+}) {
   const showList = isMobile && place.canvas;
   const navigation = useRef(null);
   const list = useRef(null);
@@ -57,7 +66,7 @@ export default function Layout({ place, isMobile, dialog, sidebar, fallback, onB
   }, [isMobile, place, showList]);
 
   useEffect(() => {
-    if (dialog || (!showList && typeof place.view !== 'number')) {
+    if (dialog || (!showList && (single || typeof place.view !== 'number'))) {
       return undefined;
     }
 
@@ -78,7 +87,7 @@ export default function Layout({ place, isMobile, dialog, sidebar, fallback, onB
     };
     document.addEventListener('keydown', onEscape);
     return () => document.removeEventListener('keydown', onEscape);
-  }, [dialog, onBack, place.view, showList]);
+  }, [dialog, onBack, place.view, showList, single]);
 
   return (
     <div

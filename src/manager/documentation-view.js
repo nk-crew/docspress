@@ -33,6 +33,7 @@ function buildRows(data, collectionId) {
 
 export default function DocumentationView({
   documentation,
+  single,
   docs,
   data,
   collectionId,
@@ -141,8 +142,11 @@ export default function DocumentationView({
 
   const collections = data ? data.collections : [];
   const addTarget = collection || collections.find((c) => c.caps.edit) || collections[0];
-  const heading = collection ? title(collection.title) : title(documentation.title);
-  const status = collection ? collection.status : documentation.status;
+  const documentationHeading = single
+    ? __('All articles', '@@text_domain')
+    : title(documentation.title);
+  const heading = collection ? title(collection.title) : documentationHeading;
+  const status = collection?.status || (!single && documentation.status);
 
   return (
     <div className="docspress-manager-page">

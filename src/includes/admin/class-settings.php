@@ -118,6 +118,14 @@ class DocsPress_Settings {
                     'type'    => 'select',
                     'options' => $this->get_pages(),
                 ),
+                array(
+                    'name'              => DocsPress_Single_Documentation::SETTING,
+                    'label'             => __( 'Single documentation', '@@text_domain' ),
+                    'desc'              => __( 'Start at the collections and redirect existing article URLs to their shorter addresses.', '@@text_domain' ),
+                    'type'              => 'select',
+                    'options'           => $this->documentation_layout_options(),
+                    'sanitize_callback' => array( 'DocsPress_Single_Documentation', 'sanitize' ),
+                ),
             ),
             'docspress_v3_single' => array(
                 array(
@@ -300,6 +308,27 @@ class DocsPress_Settings {
 
         echo '</div>';
     }
+    /**
+     * Existing documentation eligible for the single documentation layout.
+     *
+     * @return array
+     */
+    private function documentation_layout_options() {
+        $options = array( 0 => __( 'Keep documentation in URLs', '@@text_domain' ) );
+        $ids     = array_filter( DocsPress_Help_Center::get_documentation_ids(), array( 'DocsPress_Single_Documentation', 'sanitize' ) );
+        $id      = DocsPress_Single_Documentation::id();
+
+        if ( ! $id && 1 === count( $ids ) ) {
+            $id = reset( $ids );
+        }
+
+        if ( $id ) {
+            $options[ $id ] = esc_html( get_the_title( $id ) );
+        }
+
+        return $options;
+    }
+
     /**
      * Get all the pages
      *
