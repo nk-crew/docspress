@@ -141,8 +141,12 @@ class DocsPress {
 
     /**
      * Activation hook.
+     *
+     * @param bool $network_wide Whether activation applies to the network.
      */
-    public function activation_hook() {
+    public function activation_hook( $network_wide = false ) {
+        DocsPress_Single_Documentation::apply_saved_layout( true, $network_wide );
+
         // Create Docs page if not created.
         $settings = (array) get_option( 'docspress_v3_settings', array() );
         if ( empty( $settings['docs_page_id'] ) ) {
@@ -169,9 +173,11 @@ class DocsPress {
 
     /**
      * Deactivation hook.
+     *
+     * @param bool $network_wide Whether deactivation applies to the network.
      */
-    public function deactivation_hook() {
-        /* Deactivation actions */
+    public function deactivation_hook( $network_wide = false ) {
+        DocsPress_Single_Documentation::apply_saved_layout( false, $network_wide );
     }
 
     /**

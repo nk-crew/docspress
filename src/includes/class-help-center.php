@@ -551,6 +551,10 @@ class DocsPress_Help_Center {
                     continue;
                 }
 
+                if ( ! DocsPress_Single_Documentation::readable_ancestors( get_post( $article ) ) ) {
+                    continue;
+                }
+
                 $item = self::article_item( $article, $documentation_id, true );
 
                 if ( '' !== $row->post_title ) {

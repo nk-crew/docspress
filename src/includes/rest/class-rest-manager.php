@@ -12,7 +12,6 @@
 class DocsPress_REST_Manager {
     const ROUTE_NAMESPACE = 'docspress/v1';
 
-    const LOCK_OPTION = 'docspress_manager_lock';
 
     /**
      * Every docs post and collection item that is not trashed, by ID.
@@ -215,21 +214,21 @@ class DocsPress_REST_Manager {
      */
     private function one_at_a_time( $callback ) {
         return function ( $request ) use ( $callback ) {
-            $token = DocsPress_Lock::acquire( self::LOCK_OPTION );
+            $token = DocsPress_Lock::acquire( DocsPress_Lock::DOCS_WRITE_OPTION );
 
             if ( ! $token ) {
                 return $this->error( 'docspress_conflict', __( 'Someone else is changing these docs right now. Try again in a moment.', '@@text_domain' ), 409 );
             }
 
             // Every post the write saves renews the lock, so a long duplicate or trash is never taken for dead.
-            $renew = static fn () => DocsPress_Lock::renew( self::LOCK_OPTION, $token );
+            $renew = static fn () => DocsPress_Lock::renew( DocsPress_Lock::DOCS_WRITE_OPTION, $token );
             add_action( 'clean_post_cache', $renew );
 
             try {
-                return call_user_func( $callback, $request );
+                return DocsPress_Single_Documentation::with_stored_selection( static fn () => $callback( $request ) );
             } finally {
                 remove_action( 'clean_post_cache', $renew );
-                DocsPress_Lock::release( self::LOCK_OPTION, '% ' . $token );
+                DocsPress_Lock::release( DocsPress_Lock::DOCS_WRITE_OPTION, '% ' . $token );
             }
         };
     }

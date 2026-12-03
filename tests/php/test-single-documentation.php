@@ -173,7 +173,7 @@ docspress_test_single(
     function () {
         $root       = docspress_doc( 'Busy Manual' );
         $collection = docspress_doc( 'Busy Start', $root );
-        $lock       = DocsPress_REST_Manager::LOCK_OPTION;
+        $lock       = DocsPress_Lock::DOCS_WRITE_OPTION;
         $token      = DocsPress_Lock::acquire( $lock );
         try {
             docspress_single_setting( $root );
@@ -409,5 +409,208 @@ docspress_test_single(
         docspress_single_setting( 0 );
         docspress_same( $root, wp_get_post_parent_id( $new ), 'the newly created collection is restored too' );
         docspress_same( $root, wp_get_post_parent_id( $copy_id ), 'the copied collection is restored too' );
+    }
+);
+
+docspress_test_single(
+    'disable restores interrupted enables and switches across all recorded parents',
+    function () {
+        $first  = docspress_doc( 'Interrupted Switch First' );
+        $second = docspress_doc( 'Interrupted Switch Second' );
+        $a      = docspress_doc( 'Interrupted Switch A', $first );
+        $b      = docspress_doc( 'Interrupted Switch B', $second );
+
+        foreach ( array( 0, $first ) as $previous ) {
+            docspress_single_setting( $previous );
+            foreach ( array( $a => $first, $b => $second ) as $collection => $parent ) {
+                if ( ! get_post_meta( $collection, '_docspress_previous_parent', true ) ) {
+                    add_post_meta( $collection, '_docspress_previous_parent', $parent );
+                    wp_update_post( array( 'ID' => $collection, 'post_parent' => 0 ) );
+                }
+            }
+
+            for ( $attempt = 0; $attempt < 2; ++$attempt ) {
+                docspress_single_setting( 0 );
+                docspress_same( $first, wp_get_post_parent_id( $a ), 'disable restores the first hierarchy' );
+                docspress_same( $second, wp_get_post_parent_id( $b ), 'disable restores the second hierarchy' );
+                docspress_same( array(), get_post_meta( $b, '_docspress_previous_parent', false ), 'disable clears the second restore marker' );
+            }
+        }
+
+        docspress_single_setting( $first );
+        docspress_single_setting( $second );
+        docspress_single_setting( $second );
+        docspress_same( $first, wp_get_post_parent_id( $a ), 'a completed switch restores the first hierarchy' );
+        docspress_same( 0, wp_get_post_parent_id( $b ), 'a completed switch moves the new collection to the root' );
+        docspress_single_setting( 0 );
+        docspress_same( $second, wp_get_post_parent_id( $b ), 'disable restores the switched collection' );
+    }
+);
+
+docspress_test_single(
+    'a manager write uses the committed selection even with an older option in memory',
+    function () {
+        $root = docspress_doc( 'Stale Manager Manual' );
+        $admin = docspress_user( 'administrator' );
+        docspress_single_setting( $root );
+        $cached = get_option( 'docspress_v3_settings' );
+        docspress_single_setting( 0 );
+
+        $stale = static fn () => $cached;
+        add_filter( 'pre_option_docspress_v3_settings', $stale );
+        try {
+            list( $status, $data ) = docspress_rest( 'POST', '/docs', array( 'kind' => 'collection', 'title' => 'Stale Manager Collection', 'parent' => $root, 'request_id' => 'stale-manager-fixture' ), $admin );
+            docspress_same( 200, $status, 'the manager creates the collection after disable' );
+            docspress_same( $root, wp_get_post_parent_id( $data['id'] ?? 0 ), 'the collection stays under the documentation' );
+        } finally {
+            remove_filter( 'pre_option_docspress_v3_settings', $stale );
+        }
+    }
+);
+
+docspress_test_single(
+    'a duplicate collection cannot take the original collection legacy URL',
+    function () {
+        $root = docspress_doc( 'Legacy Owner Manual' );
+        $old  = docspress_doc( 'Legacy Owner Start', $root );
+        docspress_single_setting( $root );
+        $new  = docspress_doc( 'Legacy Owner Start', $root );
+
+        docspress_same( home_url( '/docs/legacy-owner-start-2/' ), get_permalink( $new ), 'the second collection uses a different root URL' );
+        docspress_same( array( 301, get_permalink( $old ) ), docspress_single_redirect( '/docs/legacy-owner-manual/legacy-owner-start/' ), 'the old URL redirects to its original owner' );
+    }
+);
+
+docspress_test_single(
+    'the anonymous sidebar hides shared placements from private collections',
+    function () {
+        $root    = docspress_doc( 'Shared Placement Manual' );
+        $public  = docspress_doc( 'Shared Placement Public', $root );
+        $private = docspress_doc( 'Shared Placement Private', $root, 0, 'private' );
+        $article = docspress_doc( 'Visible Placement Anchor', $public );
+        $shared  = docspress_doc( 'Private Placement Target', $private );
+        update_post_meta( $shared, DocsPress_Collection_Items::SHARED_META, '1' );
+        wp_insert_post( array(
+            'post_type' => DocsPress_Collection_Items::POST_TYPE, 'post_status' => 'publish',
+            'post_title' => 'Private Placement Label', 'post_parent' => $public,
+            'meta_input' => array(
+                DocsPress_Collection_Items::KIND_META => 'shared',
+                DocsPress_Collection_Items::ARTICLE_META => $shared,
+            ),
+        ) );
+        docspress_single_setting( $root );
+        $sidebar = DocsPress_Help_Center_View::sidebar( DocsPress_Help_Center::context_for_post( $article ) );
+
+        docspress_assert( str_contains( $sidebar, 'Visible Placement Anchor' ), 'the public collection is rendered' );
+        docspress_assert( ! str_contains( $sidebar, 'Private Placement Label' ), 'the private shared placement is absent' );
+        docspress_assert( ! str_contains( $sidebar, get_permalink( $shared ) ), 'the private article link is absent' );
+    }
+);
+
+docspress_test_single(
+    'core parent edits cannot create a logical cycle or discard a failed restore',
+    function () {
+        $root = docspress_doc( 'Cycle Manual' );
+        $collection = docspress_doc( 'Cycle Collection', $root );
+        $article = docspress_doc( 'Cycle Article', $collection );
+        docspress_single_setting( $root );
+
+        wp_update_post( array( 'ID' => $root, 'post_parent' => $article ) );
+        docspress_same( 0, wp_get_post_parent_id( $root ), 'the documentation stays at the root' );
+
+        $reject = static fn ( $parent, $id ) => $collection === $id ? 0 : $parent;
+        add_filter( 'wp_insert_post_parent', $reject, 20, 2 );
+        try {
+            docspress_single_setting( 0 );
+            docspress_same( (string) $root, get_post_meta( $collection, '_docspress_previous_parent', true ), 'WordPress silently declining the move retains restore data' );
+        } finally {
+            remove_filter( 'wp_insert_post_parent', $reject, 20 );
+        }
+        docspress_single_setting( 0 );
+        docspress_same( $root, wp_get_post_parent_id( $collection ), 'disable can finish after the rejected move' );
+    }
+);
+
+docspress_test_single(
+    'deleting selected documentation disables the mode and preserves collection navigation',
+    function () {
+        $root = docspress_doc( 'Deleted Manual' );
+        $other = docspress_doc( 'Deleted Manual Collection' );
+        $collection = docspress_doc( 'Deleted Manual Collection', $root );
+        $article = docspress_doc( 'Deleted Manual Article', $collection );
+        docspress_single_setting( $root );
+        wp_delete_post( $root, true );
+
+        docspress_same( 0, DocsPress_Single_Documentation::id(), 'the deleted documentation is no longer selected' );
+        docspress_same( $collection, wp_get_post_parent_id( $article ), 'the article keeps its collection' );
+        docspress_assert( in_array( $collection, DocsPress_Help_Center::get_documentation_ids(), true ), 'the former collection is publicly listed at the root' );
+        docspress_same( $other, url_to_postid( home_url( '/docs/deleted-manual-collection/' ) ), 'deletion cannot take another documentation URL' );
+        docspress_same( $collection, url_to_postid( home_url( '/docs/deleted-manual-collection-2/' ) ), 'the promoted collection keeps its unique root URL' );
+    }
+);
+
+docspress_test_single(
+    'deleting a flat collection keeps its articles in the surviving documentation',
+    function () {
+        $root = docspress_doc( 'Deleted Collection Manual' );
+        $collection = docspress_doc( 'Deleted Collection', $root );
+        $article = docspress_doc( 'Deleted Collection Article', $collection );
+        docspress_single_setting( $root );
+        wp_delete_post( $collection, true );
+
+        docspress_same( $root, DocsPress_Single_Documentation::parent_id( get_post( $article ) ), 'the surviving docs still belong to the documentation' );
+        docspress_single_setting( 0 );
+        docspress_same( $root, wp_get_post_parent_id( $article ), 'disable restores the surviving docs under their documentation' );
+    }
+);
+
+docspress_test_single(
+    'untrashing after disable recovers the original slug following a root collision',
+    function () {
+        $root = docspress_doc( 'Trashed Collision Manual' );
+        docspress_doc( 'Trashed Collision Start' );
+        $collection = docspress_doc( 'Trashed Collision Start', $root );
+        $original = get_permalink( $collection );
+        docspress_single_setting( $root );
+        wp_trash_post( $collection );
+        docspress_same( 'trashed-collision-start-2', get_post_meta( $collection, '_wp_desired_post_slug', true ), 'WordPress remembers the flat slug while trashed' );
+        docspress_single_setting( 0 );
+        wp_untrash_post( $collection );
+        wp_publish_post( $collection );
+
+        docspress_same( $original, get_permalink( $collection ), 'the original nested URL is recovered' );
+    }
+);
+
+docspress_test_single(
+    'deactivation, reactivation and uninstall preserve the hierarchy for a rollback',
+    function () {
+        require_once ABSPATH . 'wp-admin/includes/plugin.php';
+        $root = docspress_doc( 'Rollback Manual' );
+        $collection = docspress_doc( 'Rollback Collection', $root );
+        $original = get_permalink( $collection );
+        docspress_single_setting( $root );
+
+        for ( $attempt = 0; $attempt < 2; ++$attempt ) {
+            do_action( 'deactivate_docspress/docspress.php', false );
+            docspress_same( $original, get_permalink( $collection ), 'deactivation restores the nested URL' );
+            docspress_same( $root, DocsPress_Single_Documentation::id(), 'deactivation keeps the selection for next activation' );
+        }
+
+        for ( $attempt = 0; $attempt < 2; ++$attempt ) {
+            do_action( 'activate_docspress/docspress.php', false );
+            docspress_same( 0, wp_get_post_parent_id( $collection ), 'activation re-applies the flat layout' );
+        }
+
+        unregister_post_type( 'docs' );
+        try {
+            uninstall_plugin( 'docspress/docspress.php' );
+            uninstall_plugin( 'docspress/docspress.php' );
+            docspress_assert( ! post_type_exists( 'docs' ), 'uninstall leaves the inactive post type unregistered' );
+        } finally {
+            docspress()->register_post_type();
+        }
+        docspress_same( $original, get_permalink( $collection ), 'uninstall restores the nested URL' );
+        docspress_same( array(), get_post_meta( $collection, '_docspress_previous_parent', false ), 'uninstall clears the restoration marker' );
     }
 );

@@ -11,6 +11,8 @@
  * and the holder's token.
  */
 class DocsPress_Lock {
+    const DOCS_WRITE_OPTION = 'docspress_manager_lock';
+
     /**
      * Take a lock, waiting up to $wait seconds for its holder to release it.
      *
