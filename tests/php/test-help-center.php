@@ -205,7 +205,7 @@ docspress_test(
         docspress_assert( false !== strpos( $html, 'data-view="product"' ), 'product home view' );
         $cols = docspress_hc_slice( $html, '<div class="docspress-cols">', '</div>' );
         docspress_assert( false !== strpos( $cols, '<h2>HC Start</h2>' ) && false !== strpos( $cols, '>HC Changelog<' ), 'collections index with links' );
-        docspress_assert( false !== strpos( $html, '<p class="docspress-lead">Alpha tagline.</p>' ), 'product summary' );
+        docspress_assert( 1 === preg_match( '/class="[^"]*docspress-lead[^"]*"><p[^>]*>Alpha tagline\.\s*<\/p>/', $html ), 'product summary: ' . docspress_hc_slice( $html, 'docspress-lead', '</div>' ) );
     }
 );
 
@@ -311,5 +311,143 @@ docspress_test(
         $html   = docspress_hc_render( '<!-- wp:docspress/help-center /-->', $inside );
         docspress_assert( false === strpos( $html, 'HC Private collection' ), 'private collection hidden' );
         docspress_assert( false !== strpos( $html, 'docspress-nav' ), 'the public product keeps its sidebar' );
+    }
+);
+
+/**
+ * Render a page the way the plugin's templates do, for the doc (or the docs home when 0).
+ */
+function docspress_hc_page( $post_id = 0, $product = '' ) {
+    docspress_hc_render( '', $post_id, $product );
+    if ( $product ) {
+        $_GET['docs_product'] = $product;
+    }
+    DocsPress_Help_Center::forget();
+    $html = DocsPress_Template_Loader::render_classic_help_center();
+    unset( $_GET['docs_product'] );
+    return $html;
+}
+
+docspress_test(
+    'the article template is built from separate blocks inside core columns, each rendering its part',
+    function () use ( $hc ) {
+        $template = file_get_contents( docspress()->template_path . 'block-templates/single-docs.html' );
+        docspress_assert( false === strpos( $template, 'wp:docspress/help-center' ), 'the default template no longer uses the single Help center block' );
+
+        $html = docspress_hc_page( $hc['a1'] );
+        docspress_assert( 1 === preg_match( '/^<main [^>]*class="docspress-help-center /', ltrim( $html ) ), 'the template group is the help center root: ' . substr( ltrim( $html ), 0, 160 ) );
+        docspress_assert( false !== strpos( $html, 'data-view="article"' ) && false !== strpos( $html, 'data-docspress-ajax="1"' ), 'root carries the view and the AJAX loading switch' );
+        docspress_assert( false === strpos( $html, 'wp-block-docspress-help-center' ), 'no single Help center block' );
+        $parts = array(
+            'wp-block-columns'                     => 'core columns',
+            'wp-block-docspress-product-sidebar'   => 'product sidebar',
+            'aria-current="page">HC Install<'      => 'open article marked in the sidebar',
+            'class="docspress-menubtn"'            => 'phone menu button with the sidebar',
+            'wp-block-docspress-breadcrumbs'       => 'breadcrumbs',
+            'wp-block-post-title'                  => 'core post title',
+            'docspress-updated'                    => 'updated date',
+            'class="docspress-copy"'               => 'copy page',
+            'class="docspress-otp"'                => 'collapsible table of contents',
+            'class="docspress-toc"'                => 'table of contents beside the article',
+            '<h2 id="requirements">Requirements</h2>' => 'content with heading ids',
+            'class="docspress-feedback"'           => 'feedback',
+            'class="docspress-pager"'              => 'previous and next',
+        );
+        foreach ( $parts as $needle => $what ) {
+            docspress_assert( false !== strpos( $html, $needle ), "$what renders" );
+        }
+        docspress_assert( false === strpos( $html, 'docspress-lead' ), 'an article without a written summary shows no cut-off text as its summary' );
+        docspress_assert( false === strpos( $html, 'wp-block-docspress-collections-index' ), 'no collections index on an article' );
+
+        $html = docspress_hc_page( $hc['lic'], 'hc-beta' );
+        docspress_assert( false !== strpos( docspress_hc_slice( $html, '<nav class="docspress-nav"', '</nav>' ), '<h2>HC Basics</h2>' ), 'a shared article opened from Beta keeps the Beta sidebar in the composed template' );
+    }
+);
+
+docspress_test(
+    'a product page uses the product template unless the site customized only the article template',
+    function () use ( $hc ) {
+        docspress_hc_render( '', $hc['p1'] );
+        $templates = apply_filters( 'single_template_hierarchy', array( 'single-docs-hc-alpha.php', 'single-docs.php', 'single.php' ) );
+        docspress_same( 'docs-product.php', $templates[0], 'product template first' );
+
+        $html = docspress_hc_page( $hc['p1'] );
+        docspress_assert( false !== strpos( $html, 'data-view="product"' ), 'product view' );
+        docspress_assert( false !== strpos( docspress_hc_slice( $html, '<div class="docspress-cols">', '</section>' ), '>HC Start<' ), 'collections index' );
+        docspress_assert( false === strpos( $html, 'class="docspress-toc"' ) && false === strpos( $html, 'docspress-pager' ), 'no article parts on the product home' );
+
+        $insert = static function ( $slug ) {
+            $id = wp_insert_post( array( 'post_type' => 'wp_template', 'post_status' => 'publish', 'post_name' => $slug, 'post_title' => $slug, 'post_content' => '<!-- wp:docspress/help-center /-->' ) );
+            wp_set_post_terms( $id, array( get_stylesheet() ), 'wp_theme' );
+            return $id;
+        };
+        $single = $insert( 'single-docs' );
+        docspress_hc_render( '', $hc['p1'] );
+        docspress_same( 'single-docs', DocsPress_Block_Template_Controller::product_template_slug(), 'a customized article template keeps serving products' );
+        $product = $insert( 'docs-product' );
+        docspress_hc_render( '', $hc['p1'] );
+        docspress_same( 'docs-product', DocsPress_Block_Template_Controller::product_template_slug(), 'a customized product template wins' );
+        wp_delete_post( $single, true );
+        wp_delete_post( $product, true );
+
+        docspress_hc_render( '', $hc['a1'] );
+        docspress_same( 'single-docs.php', apply_filters( 'single_template_hierarchy', array( 'single-docs.php' ) )[0], 'articles keep the article template' );
+    }
+);
+
+docspress_test(
+    'with one product the docs home lists its collections and articles instead of a product list',
+    function () use ( $hc ) {
+        $html = docspress_hc_page();
+        docspress_assert( false !== strpos( $html, 'class="docspress-products"' ) && false !== strpos( $html, '>HC Beta<' ), 'several products: the product list' );
+        docspress_assert( false !== strpos( $html, 'class="docspress-search is-large"' ) && false !== strpos( $html, 'class="docspress-title"' ), 'title and search on the docs home' );
+
+        $others = get_posts( array( 'post_type' => 'docs', 'post_parent' => 0, 'post_status' => 'publish', 'posts_per_page' => -1, 'fields' => 'ids', 'exclude' => array( $hc['p1'] ) ) );
+        foreach ( $others as $id ) {
+            wp_update_post( array( 'ID' => $id, 'post_status' => 'draft' ) );
+        }
+        $html   = docspress_hc_page();
+        $legacy = docspress_hc_render( '<!-- wp:docspress/help-center /-->' );
+        foreach ( $others as $id ) {
+            wp_update_post( array( 'ID' => $id, 'post_status' => 'publish' ) );
+        }
+        DocsPress_Help_Center::forget();
+
+        docspress_assert( false === strpos( $html, 'class="docspress-products"' ), 'no product list' );
+        $cols = docspress_hc_slice( $html, '<div class="docspress-cols">', '</div>' );
+        docspress_assert( false !== strpos( $cols, '>HC Start<' ) && false !== strpos( $cols, '>HC Install<' ), 'collections with their articles: ' . $cols );
+        docspress_assert( false !== strpos( docspress_hc_slice( $legacy, '<div class="docspress-cols">', '</section>' ), '>HC Start<' ) && false === strpos( $legacy, 'class="docspress-products"' ), 'templates saved with the Help center block show the same list' );
+    }
+);
+
+docspress_test(
+    'docs comments follow the Display Comments setting',
+    function () use ( $hc ) {
+        wp_update_post( array( 'ID' => $hc['a2'], 'comment_status' => 'open' ) );
+        $markup = DocsPress_Help_Center_View::COMMENTS_BLOCK;
+        docspress_assert( false !== strpos( docspress_hc_render( $markup, $hc['a2'] ), 'wp-block-comments' ), 'comments show when the setting is on' );
+        $stored = get_option( 'docspress_v3_single' );
+        update_option( 'docspress_v3_single', array_merge( (array) $stored, array( 'show_comments' => 'off' ) ) );
+        $html = docspress_hc_render( $markup, $hc['a2'] );
+        update_option( 'docspress_v3_single', $stored );
+        docspress_same( '', trim( $html ), 'no comments when the setting is off' );
+    }
+);
+
+docspress_test(
+    'the settings screen hides the 2.x navigation and archive settings while no theme overrides the PHP templates',
+    function () {
+        require_once docspress()->plugin_path . 'includes/class-settings-api.php';
+        require_once docspress()->plugin_path . 'includes/admin/class-settings.php';
+        docspress_assert( ! DocsPress_Template_Loader::uses_legacy_templates(), 'the test theme overrides nothing' );
+        $settings = new DocsPress_Settings();
+        docspress_assert( ! in_array( 'docspress_v3_archive', wp_list_pluck( $settings->get_settings_sections(), 'id' ), true ), 'no Archive tab' );
+        $fields = $settings->get_settings_fields();
+        docspress_assert( ! isset( $fields['docspress_v3_archive'] ), 'no archive fields' );
+        $rows = array_column( $fields['docspress_v3_single'], null, 'name' );
+        foreach ( array( 'sidebar_show_nav_parents', 'sidebar_show_nav_childs', 'sidebar_show_nav_number_of_childs' ) as $name ) {
+            docspress_same( 'hidden', $rows[ $name ]['class'] ?? '', "$name row hidden, its value kept in the form" );
+        }
+        docspress_assert( ! isset( $rows['show_comments']['class'] ) && ! isset( $rows['ajax']['class'] ), 'settings that still change something stay visible' );
     }
 );

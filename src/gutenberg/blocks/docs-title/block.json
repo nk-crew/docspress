@@ -1,0 +1,18 @@
+{
+  "$schema": "https://schemas.wp.org/trunk/block.json",
+  "apiVersion": 3,
+  "name": "docspress/docs-title",
+  "category": "docspress",
+  "title": "Docs home title",
+  "description": "The docs home title, with the text of the page chosen as the docs home.",
+  "keywords": [
+    "docspress",
+    "docs"
+  ],
+  "textdomain": "@@text_domain",
+  "attributes": {},
+  "supports": {
+    "html": false,
+    "reusable": false
+  }
+}

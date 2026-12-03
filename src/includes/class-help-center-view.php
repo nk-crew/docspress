@@ -29,6 +29,18 @@ class DocsPress_Help_Center_View {
     );
 
     /**
+     * Comments of a block theme: title, list, pagination and form.
+     *
+     * @var string
+     */
+    const COMMENTS_BLOCK = '<!-- wp:comments --><div class="wp-block-comments">'
+        . '<!-- wp:comments-title /--><!-- wp:comment-template --><!-- wp:columns --><div class="wp-block-columns"><!-- wp:column --><div class="wp-block-column">'
+        . '<!-- wp:comment-author-name /--><!-- wp:comment-date /--><!-- wp:comment-content /--><!-- wp:comment-reply-link /-->'
+        . '</div><!-- /wp:column --></div><!-- /wp:columns --><!-- /wp:comment-template -->'
+        . '<!-- wp:comments-pagination --><!-- wp:comments-pagination-previous /--><!-- wp:comments-pagination-numbers /--><!-- wp:comments-pagination-next /--><!-- /wp:comments-pagination -->'
+        . '<!-- wp:post-comments-form /--></div><!-- /wp:comments -->';
+
+    /**
      * Icon paths, drawn on a 24px grid with a 1.75 stroke.
      *
      * @var array
@@ -188,6 +200,16 @@ class DocsPress_Help_Center_View {
     }
 
     /**
+     * Product sidebar block: the sidebar, and the row that opens it as a menu on phones.
+     *
+     * @param array $context Context.
+     * @return string
+     */
+    public static function sidebar_block( $context ) {
+        return '<div class="docspress-sidebar">' . self::bar( $context['product'] ) . self::sidebar( $context ) . '</div>';
+    }
+
+    /**
      * Row with the menu button, the product and search, shown on narrow screens and when the sidebar is off.
      *
      * @param WP_Post $product Product.
@@ -274,7 +296,7 @@ class DocsPress_Help_Center_View {
             return '<div class="docspress-docsearch" data-docsearch-app-id="' . esc_attr( $app ) . '" data-docsearch-api-key="' . esc_attr( $key ) . '" data-docsearch-index-name="' . esc_attr( $index ) . '"></div>';
         }
 
-        $all         = ! $product || docspress()->get_option( 'sidebar_show_nav_parents', 'docspress_single', false );
+        $all         = ! $product;
         $placeholder = $product && ! $all ? __( 'Search', '@@text_domain' ) : __( 'Search all docs', '@@text_domain' );
         $query       = DocsPress_Help_Center::is_docs_search() ? get_search_query( false ) : '';
         $icon        = self::icon( 'search', 'large' === $size ? 18 : 16 );
@@ -600,34 +622,46 @@ class DocsPress_Help_Center_View {
     }
 
     /**
-     * Comments under the article, when the setting allows them.
+     * Whether a doc shows comments: the setting allows them and the doc takes or has some.
      *
-     * @param WP_Post $post Article.
+     * @param WP_Post $post Doc.
+     * @return bool
+     */
+    public static function shows_comments( $post ) {
+        return docspress()->get_option( 'show_comments', 'docspress_single', true ) && ( comments_open( $post ) || get_comments_number( $post ) );
+    }
+
+    /**
+     * The classic theme's own comments template, as 2.x showed it.
+     *
      * @return string
      */
-    private static function comments( $post ) {
-        if ( ! docspress()->get_option( 'show_comments', 'docspress_single', true ) || ! ( comments_open( $post ) || get_comments_number( $post ) ) ) {
-            return '';
-        }
-
-        if ( wp_is_block_theme() ) {
-            return '<div class="docspress-comments">' . do_blocks(
-                '<!-- wp:comments --><div class="wp-block-comments">'
-                . '<!-- wp:comments-title /--><!-- wp:comment-template --><!-- wp:columns --><div class="wp-block-columns"><!-- wp:column --><div class="wp-block-column">'
-                . '<!-- wp:comment-author-name /--><!-- wp:comment-date /--><!-- wp:comment-content /--><!-- wp:comment-reply-link /-->'
-                . '</div><!-- /wp:column --></div><!-- /wp:columns --><!-- /wp:comment-template -->'
-                . '<!-- wp:comments-pagination --><!-- wp:comments-pagination-previous /--><!-- wp:comments-pagination-numbers /--><!-- wp:comments-pagination-next /--><!-- /wp:comments-pagination -->'
-                . '<!-- wp:post-comments-form /--></div><!-- /wp:comments -->'
-            ) . '</div>';
-        }
-
+    public static function classic_comments() {
         ob_start();
         // The theme's comments.php may be the deprecated compat one; this call is the 2.x behavior.
         add_filter( 'deprecated_file_trigger_error', '__return_false' );
         comments_template();
         remove_filter( 'deprecated_file_trigger_error', '__return_false' );
 
-        return '<div class="docspress-comments">' . ob_get_clean() . '</div>';
+        return ob_get_clean();
+    }
+
+    /**
+     * Comments under the article, when the setting allows them.
+     *
+     * @param WP_Post $post Article.
+     * @return string
+     */
+    private static function comments( $post ) {
+        if ( ! self::shows_comments( $post ) ) {
+            return '';
+        }
+
+        if ( wp_is_block_theme() ) {
+            return '<div class="docspress-comments">' . do_blocks( self::COMMENTS_BLOCK ) . '</div>';
+        }
+
+        return '<div class="docspress-comments">' . self::classic_comments() . '</div>';
     }
 
     /**
@@ -642,11 +676,7 @@ class DocsPress_Help_Center_View {
         $content = DocsPress_Help_Center::get_content( $post );
         $lead    = has_excerpt( $post ) ? '<p class="docspress-lead">' . esc_html( get_the_excerpt( $post ) ) . '</p>' : '';
 
-        $updated = '<span class="docspress-meta docspress-updated">' . sprintf(
-            /* translators: %s: date the article was last changed. */
-            esc_html__( 'Updated %s', '@@text_domain' ),
-            '<time datetime="' . esc_attr( get_the_modified_date( 'c', $post ) ) . '">' . esc_html( get_the_modified_date( '', $post ) ) . '</time>'
-        ) . '</span>';
+        $updated = self::updated( $post );
 
         $end = ( $attributes['showFeedback'] ? self::feedback( $post ) : '' )
             . ( $attributes['showPrevNext'] ? self::prev_next( $context ) : '' );
@@ -752,11 +782,39 @@ class DocsPress_Help_Center_View {
     }
 
     /**
-     * Docs home: title, description, search and the products, grouped by product group.
+     * Docs home: title, description, search and the products.
      *
      * @return string
      */
     public static function home() {
+        return '<div class="docspress-home">' . self::docs_title() . self::search_field( null, 'large' ) . self::products() . '</div>';
+    }
+
+    /**
+     * Docs home title, with the docs page text under it.
+     *
+     * @return string
+     */
+    public static function docs_title() {
+        $description = docspress()->get_docs_page_content();
+
+        return '<h1 class="docspress-title">' . esc_html( wp_strip_all_tags( docspress()->get_docs_page_title() ) ) . '</h1>'
+            . ( $description ? '<div class="docspress-home-description">' . $description . '</div>' : '' );
+    }
+
+    /**
+     * The products, grouped by product group. A help center with one product lists
+     * that product's collections and articles instead, since a single product needs no list.
+     *
+     * @return string
+     */
+    public static function products() {
+        $products = DocsPress_Help_Center::get_product_ids();
+
+        if ( 1 === count( $products ) ) {
+            return self::collections_index( get_post( $products[0] ) );
+        }
+
         // Products without a group come first, then each group in term order, as on the 2.x docs home.
         $groups = array(
             '' => array(
@@ -778,7 +836,7 @@ class DocsPress_Help_Center_View {
             );
         }
 
-        foreach ( DocsPress_Help_Center::get_product_ids() as $id ) {
+        foreach ( $products as $id ) {
             $terms = get_the_terms( $id, 'docs_category' );
             $term  = $terms && ! is_wp_error( $terms ) ? $terms[0] : null;
             $key   = $term ? $term->slug : '';
@@ -823,14 +881,21 @@ class DocsPress_Help_Center_View {
                 . '<ul class="docspress-products">' . $items . '</ul>';
         }
 
-        $description = docspress()->get_docs_page_content();
+        return $list ? $list : '<p class="docspress-empty">' . esc_html__( 'No documentation yet.', '@@text_domain' ) . '</p>';
+    }
 
-        return '<div class="docspress-home">'
-            . '<h1 class="docspress-title">' . esc_html( wp_strip_all_tags( docspress()->get_docs_page_title() ) ) . '</h1>'
-            . ( $description ? '<div class="docspress-home-description">' . $description . '</div>' : '' )
-            . self::search_field( null, 'large' )
-            . ( $list ? $list : '<p class="docspress-empty">' . esc_html__( 'No documentation yet.', '@@text_domain' ) . '</p>' )
-            . '</div>';
+    /**
+     * When the article was last changed.
+     *
+     * @param WP_Post $post Article.
+     * @return string
+     */
+    public static function updated( $post ) {
+        return '<span class="docspress-meta docspress-updated">' . sprintf(
+            /* translators: %s: date the article was last changed. */
+            esc_html__( 'Updated %s', '@@text_domain' ),
+            '<time datetime="' . esc_attr( get_the_modified_date( 'c', $post ) ) . '">' . esc_html( get_the_modified_date( '', $post ) ) . '</time>'
+        ) . '</span>';
     }
 
     /**

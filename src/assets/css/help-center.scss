@@ -34,7 +34,13 @@
   box-sizing: border-box;
 }
 
-.docspress-help-center {
+.docspress-help-center :focus-visible {
+  outline: 1px dotted var(--dp-strong);
+  outline-offset: 3px;
+}
+
+// The 2.x-era Help center block lays out its own columns.
+.wp-block-docspress-help-center {
   container: docspress / inline-size;
   position: relative;
 
@@ -49,10 +55,49 @@
   :where(h1, h2, p, ul, ol) {
     margin-top: 0;
   }
+}
 
-  :focus-visible {
-    outline: 1px dotted var(--dp-strong);
-    outline-offset: 3px;
+// Docs templates built from blocks: the sidebar and the table of contents stay in view while the
+// article scrolls; on phones the sidebar turns into a menu and the table of contents folds above the text.
+.docspress-help-center .wp-block-column {
+  &:not(:has(*)) {
+    display: none;
+  }
+
+  > :is(.wp-block-docspress-product-sidebar, .wp-block-docspress-table-of-contents) {
+    position: sticky;
+    top: var(--dp-top);
+  }
+}
+
+.docspress-part .docspress-otp {
+  display: block;
+}
+
+@media (min-width: 1081px) {
+  .docspress-help-center:has(.docspress-toc) .docspress-otp {
+    display: none;
+  }
+}
+
+@media (max-width: 1080px) {
+  .docspress-help-center .wp-block-column:has(> .wp-block-docspress-table-of-contents .docspress-toc) {
+    display: none;
+  }
+}
+
+@media (max-width: 781px) {
+  .docspress-help-center .wp-block-column > .wp-block-docspress-product-sidebar {
+    position: static;
+  }
+
+  .docspress-sidebar .docspress-bar {
+    display: flex;
+    margin-bottom: 0;
+  }
+
+  .docspress-sidebar .docspress-side {
+    display: none;
   }
 }
 
@@ -768,7 +813,7 @@ body.docspress-search-open {
 }
 
 // Script focuses the title after an in-place load; mouse users get no ring.
-.docspress-help-center .docspress-title:focus:not(:focus-visible) {
+.docspress-help-center :is(.docspress-title, h1):focus:not(:focus-visible) {
   outline: none;
 }
 
@@ -1181,12 +1226,6 @@ textarea.docspress-input {
       text-underline-offset: 0.2em;
     }
   }
-}
-
-.docspress-part .docspress-cols {
-  padding-top: 0;
-  margin-top: 0;
-  border-top: 0;
 }
 
 .docspress-home-description {

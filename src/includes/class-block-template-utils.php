@@ -281,6 +281,8 @@ class DocsPress_Block_Template_Utils {
                 return __( 'Help center article', '@@text_domain' );
             case 'archive-docs':
                 return __( 'Help center home', '@@text_domain' );
+            case 'docs-product':
+                return __( 'Help center product', '@@text_domain' );
             case 'search-docs':
                 return __( 'Help center search', '@@text_domain' );
             default:

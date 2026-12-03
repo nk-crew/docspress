@@ -1,6 +1,7 @@
 /**
  * DocsPress help center: phone menu, product and copy menus, copy page, feedback,
- * table of contents, search dialog, heading anchors and AJAX page loading.
+ * table of contents, search dialog, heading anchors and AJAX page loading. The root is the
+ * 2.x-era Help center block, or the group a docs template wraps its blocks in.
  */
 const { trigger } = window.ivent;
 const vars = window.docspress_vars || {};
@@ -30,6 +31,23 @@ const post = (data) =>
 const responseMessage = (resp) => (resp && resp.data ? resp.data : vars.error_message);
 
 let menuOpener = null;
+let inertNodes = [];
+
+// While the menu is open, everything around it on the way up to the help center root is inert.
+function setOutsideInert(root, side) {
+  inertNodes.forEach((node) => node.removeAttribute('inert'));
+  inertNodes = [];
+  if (!side) {
+    return;
+  }
+  const outside = [];
+  for (let node = side; node && node !== root && node.parentElement; node = node.parentElement) {
+    const kept = node;
+    outside.push(...Array.from(node.parentElement.children).filter((sibling) => sibling !== kept));
+  }
+  inertNodes = outside.filter((node) => !node.hasAttribute('inert'));
+  inertNodes.forEach((node) => node.setAttribute('inert', ''));
+}
 
 // Scroll the sidebar, not the page, so the open article shows.
 function revealCurrent(side) {
@@ -59,8 +77,7 @@ function closeMenu(restoreFocus = true) {
   root.querySelectorAll('[aria-controls="docspress-side"]').forEach((btn) => {
     btn.setAttribute('aria-expanded', 'false');
   });
-  root.querySelector('.docspress-main')?.removeAttribute('inert');
-  root.querySelector('.docspress-toc')?.removeAttribute('inert');
+  setOutsideInert(root, null);
   if (restoreFocus && menuOpener && menuOpener.isConnected) {
     menuOpener.focus();
   }
@@ -79,8 +96,7 @@ function openMenu(opener, focusSearch) {
   root.querySelectorAll('[aria-controls="docspress-side"]').forEach((btn) => {
     btn.setAttribute('aria-expanded', 'true');
   });
-  root.querySelector('.docspress-main')?.setAttribute('inert', '');
-  root.querySelector('.docspress-toc')?.setAttribute('inert', '');
+  setOutsideInert(root, side);
 
   const search = side.querySelector('.docspress-search-field');
   if (focusSearch && search) {
@@ -434,7 +450,7 @@ async function render(href, entry, push) {
   } else if (next.getBoundingClientRect().top < 0) {
     next.scrollIntoView();
   }
-  const title = next.querySelector('.docspress-title');
+  const title = next.querySelector('.docspress-title, h1');
   if (title) {
     title.setAttribute('tabindex', '-1');
     title.focus({ preventScroll: true });

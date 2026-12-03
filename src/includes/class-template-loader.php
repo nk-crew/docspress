@@ -234,14 +234,15 @@ class DocsPress_Template_Loader {
     }
 
     /**
-     * Help center for classic themes: the layout block of the plugin's block template,
-     * rendered between the theme's header and footer.
+     * Help center for classic themes: the plugin's block template for the page, without its
+     * header and footer template parts, rendered between the theme's header and footer.
      *
      * @return string
      */
     public static function render_classic_help_center() {
         if ( is_singular( 'docs' ) ) {
-            $slug = 'single-docs';
+            $slug = DocsPress_Block_Template_Controller::product_template_slug();
+            $slug = $slug ? $slug : 'single-docs';
         } elseif ( DocsPress_Help_Center::is_docs_search() ) {
             $slug = 'search-docs';
         } else {
@@ -249,32 +250,24 @@ class DocsPress_Template_Loader {
         }
 
         $markup = (string) file_get_contents( docspress()->template_path . 'block-templates/' . $slug . '.html' ); // phpcs:ignore WordPress.WP.AlternativeFunctions.file_get_contents_file_get_contents
-        $block  = self::find_block( parse_blocks( $markup ), 'docspress/help-center' );
-
-        return $block ? render_block( $block ) : '';
-    }
-
-    /**
-     * First block of a name in a parsed block list.
-     *
-     * @param array  $blocks Parsed blocks.
-     * @param string $name   Block name.
-     * @return array|null
-     */
-    private static function find_block( $blocks, $name ) {
-        foreach ( $blocks as $block ) {
-            if ( $name === $block['blockName'] ) {
-                return $block;
+        $blocks = array_filter(
+            parse_blocks( $markup ),
+            static function ( $block ) {
+                return $block['blockName'] && 'core/template-part' !== $block['blockName'];
             }
+        );
 
-            $inner = self::find_block( $block['innerBlocks'], $name );
-
-            if ( $inner ) {
-                return $inner;
-            }
+        // Post blocks read the post the way a block theme's template does: inside the main loop.
+        if ( is_singular( 'docs' ) && have_posts() ) {
+            the_post();
         }
 
-        return null;
+        $html = '';
+        foreach ( $blocks as $block ) {
+            $html .= render_block( $block );
+        }
+
+        return $html;
     }
 
     /**
