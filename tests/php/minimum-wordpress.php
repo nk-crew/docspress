@@ -29,7 +29,12 @@ foreach ( $GLOBALS['docspress_test_hooks']['all_admin_notices'] ?? array() as $n
 }
 $output = ob_get_clean();
 
-if ( ! str_contains( $output, 'DocsPress 3.0 requires WordPress 6.9 or later.' ) || isset( $GLOBALS['docspress_test_hooks']['init'] ) ) {
+if (
+    ! str_contains( $output, 'DocsPress 3.0 requires WordPress 6.9 or later.' ) ||
+    isset( $GLOBALS['docspress_test_hooks']['init'] ) ||
+    function_exists( 'docspress' ) ||
+    null !== DocsPress::instance()
+) {
     fwrite( STDERR, "FAIL DocsPress must show the requirement and skip initialization on WordPress 6.8\n" );
     exit( 1 );
 }

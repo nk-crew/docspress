@@ -94,6 +94,10 @@ class DocsPress {
      * Ensures only one instance of this class exists in memory at any one time.
      */
     public static function instance() {
+        if ( ! function_exists( 'docspress' ) ) {
+            return null;
+        }
+
         if ( is_null( self::$instance ) ) {
             self::$instance = new self();
             self::$instance->plugin_init();
@@ -803,12 +807,14 @@ class DocsPress {
     }
 } // DocsPress
 
-/**
- * Initialize the plugin
- *
- * @return \DocsPress
- */
-function docspress() {
-    return DocsPress::instance();
+if ( ! function_exists( 'docspress' ) ) {
+    /**
+     * Initialize the plugin
+     *
+     * @return \DocsPress
+     */
+    function docspress() {
+        return DocsPress::instance();
+    }
 }
 docspress();
