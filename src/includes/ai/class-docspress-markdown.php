@@ -116,7 +116,8 @@ class DocsPress_Markdown {
             )[ $html->get_tag() ] ?? null;
             $link      = $attribute ? $html->get_attribute( $attribute ) : null;
             if ( is_string( $link ) && '' !== $link ) {
-                $html->set_attribute( $attribute, WP_Http::make_absolute_url( $link, $base ) );
+                $absolute = str_starts_with( $link, '#' ) ? explode( '#', $base, 2 )[0] . $link : WP_Http::make_absolute_url( $link, $base );
+                $html->set_attribute( $attribute, $absolute );
             }
         }
 

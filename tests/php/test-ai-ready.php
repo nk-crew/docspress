@@ -34,6 +34,16 @@ docspress_test( 'Markdown preserves blocks and resolves relative links', functio
     foreach ( array( 'Unpublished child chapter', 'Private child chapter', 'Password child chapter' ) as $hidden ) {
         docspress_assert( ! str_contains( $markdown, $hidden ), 'Markdown excludes restricted child links even for an editor' );
     }
+    $plain = add_query_arg( array( 'post_type' => 'docs', 'p' => $id ), home_url( '/' ) );
+    $plain_link = static fn ( $link, $post ) => $id === $post->ID ? $plain : $link;
+    add_filter( 'post_type_link', $plain_link, 10, 2 );
+    try {
+        $markdown = DocsPress_Markdown::render( get_post( $id ) );
+        docspress_assert( str_contains( $markdown, '[Requirements](' . $plain . '#requirements)' ), 'a fragment link keeps plain permalink parameters' );
+    } finally {
+        remove_filter( 'post_type_link', $plain_link, 10 );
+    }
+
     docspress_assert( DocsPress_Markdown::accepts_markdown( 'text/markdown, text/html;q=0.5' ), 'explicit Markdown is preferred' );
     docspress_assert( ! DocsPress_Markdown::accepts_markdown( 'text/markdown;q=0, */*;q=1' ), 'q=0 excludes Markdown even with a wildcard' );
     docspress_assert( ! DocsPress_Markdown::accepts_markdown( 'text/markdown;q=0.8, text/html' ), 'higher-priority HTML wins' );
@@ -88,6 +98,8 @@ docspress_test( 'Abilities respect doc permissions, exact references and draft r
     $private = docspress_doc( 'Gasket private', 0, 0, 'private' );
     $password = docspress_doc( 'Gasket password' );
     wp_update_post( array( 'ID' => $password, 'post_password' => 'fixture-only', 'post_content' => 'Hidden fixture detail' ) );
+    $path = 'C:\\GasketHub';
+    wp_update_post( array( 'ID' => $public, 'post_content' => wp_slash( $path ) ) );
     update_post_meta( $public, DocsPress_Product_References::META, "screen:Docs – Gasket\nsetting:GasketTitle" );
     update_post_meta( $draft, DocsPress_Product_References::META, 'setting:GasketTitle suffix' );
     update_post_meta( $private, DocsPress_Product_References::META, 'setting:GASKETTITLE' );
@@ -104,6 +116,7 @@ docspress_test( 'Abilities respect doc permissions, exact references and draft r
     try {
         wp_set_current_user( docspress_user( 'subscriber' ) );
         docspress_same( array( $public ), array_column( $search->execute( array( 'query' => 'Gasket' ) )['articles'], 'id' ), 'subscriber sees only public matches' );
+        docspress_same( array( $public ), array_column( $search->execute( array( 'query' => $path ) )['articles'], 'id' ), 'ability finds a literal path containing a backslash' );
         foreach ( array( $draft, $private, $password ) as $id ) {
             docspress_assert( is_wp_error( $read->execute( array( 'id' => $id ) ) ), 'subscriber cannot read a restricted article' );
         }

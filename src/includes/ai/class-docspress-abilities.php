@@ -197,7 +197,7 @@ class DocsPress_Abilities {
             return new WP_Error( 'docspress_empty_query', __( 'Enter a search query.', '@@text_domain' ), array( 'status' => 400 ) );
         }
 
-        return self::results( array( 's' => $query ), array( self::class, 'can_read' ) );
+        return self::results( array( 's' => wp_slash( $query ) ), array( self::class, 'can_read' ) );
     }
 
     /**
