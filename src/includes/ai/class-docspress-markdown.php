@@ -144,17 +144,21 @@ class DocsPress_Markdown {
                  * @return string
                  */
                 public function convert( ElementInterface $element ): string {
-                    $text = parent::convert( $element );
-                    $text = preg_replace( '/^( *)&gt;/', '$1\\>', $text );
+                    $next             = $element->getNext();
+                    $continues_inline = $next && ! $next->isBlock() && ! $next->isWhitespace() && 'br' !== $next->getTagName();
+                    $text             = parent::convert( $element );
+                    $text             = preg_replace( '/^( *)&gt;/', '$1\\>', $text );
+
                     // League removes literal doctype declarations in its final sanitization.
-                    $text = preg_replace( '/&lt;(?=[^!])/', '\\<', $text );
+                    $text = preg_replace( $continues_inline ? '/&lt;(?=[^!])/' : '/&lt;(?!\!)/', '\\<', $text );
                     $text = str_replace( '&gt;', '>', $text );
 
                     // League recognizes autolink labels by decoding entities, but cannot undo a Markdown ampersand escape.
                     $escaped_ampersand = $element->isDescendantOf( 'a' ) ? '&amp;' : '\\&';
+                    $partial_entity    = $continues_inline ? '|[#a-z0-9]*$' : '';
 
                     return preg_replace_callback(
-                        '/&amp;((?:#[0-9]+|#x[0-9a-f]+|[a-z][a-z0-9]*);|[#a-z0-9]*$)?/i',
+                        '/&amp;((?:#[0-9]+|#x[0-9a-f]+|[a-z][a-z0-9]*);' . $partial_entity . ')?/i',
                         static fn( $matches ) => isset( $matches[1] ) ? $escaped_ampersand . $matches[1] : '&',
                         $text
                     );
