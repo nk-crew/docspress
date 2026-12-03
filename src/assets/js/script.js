@@ -296,12 +296,15 @@ class DocsPress {
       .then((response) => response.json())
       .catch(() => false)
       .then((resp) => {
+        const shouldFocusSuggestion = $wrap.contains(document.activeElement);
         $wrap.innerHTML = `<div>${self.getResponseMessage(resp)}</div>`;
 
         if (resp && resp.success && $suggestionForm) {
           $suggestionForm.style.display = 'block';
           $suggestionForm.innerHTML += `<input type="hidden" name="feedback_type" value="${feedbackType}">`;
-          $suggestionForm.querySelector('textarea')?.focus();
+          if (shouldFocusSuggestion) {
+            $suggestionForm.querySelector('textarea')?.focus();
+          }
         }
 
         $wrap.classList.remove('docspress-single-feedback-loading');
