@@ -40,22 +40,29 @@ export function readLocation() {
   const params = new URLSearchParams(window.location.search);
   const view = params.get('view');
   const product = view === 'shared' ? 'shared' : parseInt(view, 10) || null;
+  const collection =
+    typeof product === 'number' ? parseInt(params.get('collection'), 10) || null : null;
+  const focus = parseInt(params.get('focus'), 10) || null;
 
   return {
     view: product,
-    collection: typeof product === 'number' ? parseInt(params.get('collection'), 10) || null : null,
-    focus: parseInt(params.get('focus'), 10) || null,
+    collection,
+    canvas: !!(collection || product === 'shared' || focus || params.get('canvas') === 'list'),
+    focus,
   };
 }
 
-export function writeLocation({ view, collection }, push) {
+export function writeLocation({ view, collection, canvas }, push) {
   const url = new URL(window.location.href);
-  ['view', 'collection', 'focus'].forEach((key) => url.searchParams.delete(key));
+  ['view', 'collection', 'canvas', 'focus'].forEach((key) => url.searchParams.delete(key));
   if (view) {
     url.searchParams.set('view', view);
   }
   if (view && collection) {
     url.searchParams.set('collection', collection);
+  }
+  if (canvas && !collection && view !== 'shared') {
+    url.searchParams.set('canvas', 'list');
   }
   if (url.toString() !== window.location.href) {
     window.history[push ? 'pushState' : 'replaceState'](null, '', url.toString());

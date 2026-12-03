@@ -1,5 +1,5 @@
 import { __, sprintf } from '@wordpress/i18n';
-import { useEffect, useRef } from '@wordpress/element';
+import { useEffect, useLayoutEffect, useRef } from '@wordpress/element';
 import {
   Button,
   DropdownMenu,
@@ -15,37 +15,60 @@ import {
   category,
   chevronLeft,
   chevronRight,
+  comment,
   plus,
   postList,
+  settings,
   share,
 } from '@wordpress/icons';
 
 import { ActionsMenu } from './actions';
-import { title } from './utils';
+import { config, title } from './utils';
 
 const pathOf = (view) => (typeof view === 'number' ? `/product/${view}` : '/');
 
 // Navigator keeps its own location; the app's view decides which panel shows.
-function FollowView({ view }) {
+function FollowView({ view, hidden, root }) {
   const { location, goTo } = useNavigator();
+  const previous = useRef(view);
   const path = pathOf(view);
+
+  useLayoutEffect(() => {
+    if (location.path !== path) {
+      goTo(path, {
+        isBack: path === '/',
+        skipFocus: hidden,
+        focusTargetSelector:
+          path === '/' ? undefined : `[data-docspress-destination="product-${view}"]`,
+      });
+    }
+  }, [path, view, hidden, location.path, goTo]);
 
   useEffect(() => {
     if (location.path !== path) {
-      goTo(path, { isBack: path === '/' });
+      return;
     }
-  }, [path, location.path, goTo]);
+    if (path === '/' && !hidden && typeof previous.current === 'number') {
+      root.current
+        ?.querySelector(`[data-docspress-destination="product-${previous.current}"]`)
+        ?.focus();
+    }
+    previous.current = view;
+  }, [path, view, hidden, location.path, root]);
 
   return null;
 }
 
-function Item({ icon, label, count, selected, drill, onClick, dropProps = {} }) {
+function Item({ icon, label, count, selected, drill, destination, href, onClick, dropProps }) {
+  const Control = href ? 'a' : 'button';
   return (
     <li>
-      <button
-        type="button"
+      <Control
+        href={href}
+        type={href ? undefined : 'button'}
         className="docspress-manager-nav__item"
         aria-current={selected ? 'true' : undefined}
+        data-docspress-destination={destination}
         onClick={onClick}
         {...dropProps}
       >
@@ -53,7 +76,7 @@ function Item({ icon, label, count, selected, drill, onClick, dropProps = {} }) 
         <span className="docspress-manager-nav__label">{label}</span>
         {count !== undefined ? <span className="docspress-manager-nav__count">{count}</span> : null}
         {drill ? <Icon icon={chevronRight} size={24} /> : null}
-      </button>
+      </Control>
     </li>
   );
 }
@@ -80,20 +103,24 @@ export default function Sidebar({
   tree,
   view,
   collection,
+  isMobile,
+  hidden,
   onSelect,
+  onBack,
   onAdd,
   productActions,
   dragging,
   onDropOnCollection,
 }) {
-  const open = typeof view === 'number' ? tree.products.find((p) => p.id === view) : null;
+  const root = useRef(null);
+  const open = typeof view === 'number' ? tree?.products.find((p) => p.id === view) : null;
   // The product panel keeps its content while it slides out after Back.
   const last = useRef(open);
   if (open) {
     last.current = open;
   }
   const product = open || last.current;
-  const groups = [{ id: 0, name: '' }, ...tree.groups];
+  const groups = tree ? [{ id: 0, name: '' }, ...tree.groups] : [];
 
   const dropProps = (target) =>
     dragging && dragging.kind !== 'collection' && dragging.kind !== 'product'
@@ -113,43 +140,81 @@ export default function Sidebar({
 
   return (
     <Navigator initialPath={pathOf(view)} className="docspress-manager-nav">
-      <FollowView view={view} />
+      <FollowView view={view} hidden={hidden} root={root} />
 
-      <Navigator.Screen path="/">
+      <Navigator.Screen path="/" ref={root}>
         <Header
           title={__('Docs', '@@text_domain')}
           actions={
-            <DropdownMenu
-              icon={plus}
-              label={__('Add new', '@@text_domain')}
-              toggleProps={{ size: 'compact', className: 'docspress-manager-nav__button' }}
-              popoverProps={{ placement: 'bottom-end' }}
-            >
-              {({ onClose }) => (
-                <MenuGroup>
-                  <MenuItem
-                    icon={box}
-                    onClick={() => {
-                      onClose();
-                      onAdd({ kind: 'product' });
-                    }}
-                  >
-                    {__('New product', '@@text_domain')}
-                  </MenuItem>
-                  <MenuItem
-                    icon={share}
-                    onClick={() => {
-                      onClose();
-                      onAdd({ kind: 'shared' });
-                    }}
-                  >
-                    {__('New shared article', '@@text_domain')}
-                  </MenuItem>
-                </MenuGroup>
-              )}
-            </DropdownMenu>
+            tree ? (
+              <DropdownMenu
+                icon={plus}
+                label={__('Add new', '@@text_domain')}
+                toggleProps={{ size: 'compact', className: 'docspress-manager-nav__button' }}
+                popoverProps={{ placement: 'bottom-end' }}
+              >
+                {({ onClose }) => (
+                  <MenuGroup>
+                    <MenuItem
+                      icon={box}
+                      onClick={() => {
+                        onClose();
+                        onAdd({ kind: 'product' });
+                      }}
+                    >
+                      {__('New product', '@@text_domain')}
+                    </MenuItem>
+                    <MenuItem
+                      icon={share}
+                      onClick={() => {
+                        onClose();
+                        onAdd({ kind: 'shared' });
+                      }}
+                    >
+                      {__('New shared article', '@@text_domain')}
+                    </MenuItem>
+                  </MenuGroup>
+                )}
+              </DropdownMenu>
+            ) : null
           }
         />
+        <ul aria-label={__('DocsPress', '@@text_domain')}>
+          <Item
+            icon={postList}
+            label={__('Products', '@@text_domain')}
+            destination="products"
+            selected={!isMobile && !view}
+            drill={isMobile}
+            onClick={() => onSelect({ view: null, collection: null, canvas: true })}
+          />
+          <Item
+            icon={share}
+            label={__('Shared articles', '@@text_domain')}
+            count={tree?.shared}
+            destination="shared"
+            selected={view === 'shared'}
+            drill={isMobile}
+            onClick={() => onSelect({ view: 'shared', collection: null })}
+          />
+          {config.feedbackUrl ? (
+            <Item
+              icon={comment}
+              label={__('Feedback', '@@text_domain')}
+              href={config.feedbackUrl}
+            />
+          ) : null}
+          {config.settingsUrl ? (
+            <Item
+              icon={settings}
+              label={__('Settings', '@@text_domain')}
+              href={config.settingsUrl}
+            />
+          ) : null}
+        </ul>
+        {tree?.products.length ? (
+          <div className="docspress-manager-nav__separator" aria-hidden="true" />
+        ) : null}
         <ul className="docspress-manager-nav__list" aria-label={__('Products', '@@text_domain')}>
           {groups.map((group) => {
             const products = tree.products.filter((p) => p.group === group.id);
@@ -169,26 +234,28 @@ export default function Sidebar({
                   label={title(p.title)}
                   count={p.count}
                   drill
+                  destination={`product-${p.id}`}
                   onClick={() => onSelect({ view: p.id, collection: null })}
                 />
               )),
             ];
           })}
-          <li className="docspress-manager-nav__separator" aria-hidden="true" />
+        </ul>
+        <div className="docspress-manager-nav__separator" aria-hidden="true" />
+        <ul aria-label={__('Other docs screens', '@@text_domain')}>
+          {config.categoriesUrl ? (
+            <Item
+              icon={category}
+              label={__('Categories', '@@text_domain')}
+              href={config.categoriesUrl}
+            />
+          ) : null}
           <Item
-            icon={share}
-            label={__('Shared articles', '@@text_domain')}
-            count={tree.shared}
-            selected={view === 'shared'}
-            onClick={() => onSelect({ view: 'shared', collection: null })}
+            icon={postList}
+            label={__('Classic docs list', '@@text_domain')}
+            href={config.classicUrl}
           />
         </ul>
-        <p className="docspress-manager-nav__note">
-          {__(
-            'Shared articles are written once and listed in the sidebar of any product.',
-            '@@text_domain'
-          )}
-        </p>
       </Navigator.Screen>
 
       <Navigator.Screen path="/product/:id">
@@ -196,7 +263,7 @@ export default function Sidebar({
           <>
             <Header
               title={title(product.title)}
-              onBack={() => onSelect({ view: null, collection: null })}
+              onBack={onBack}
               actions={
                 <>
                   <Button
@@ -232,8 +299,10 @@ export default function Sidebar({
                 icon={postList}
                 label={__('All articles', '@@text_domain')}
                 count={product.count}
-                selected={!collection}
-                onClick={() => onSelect({ view: product.id, collection: null })}
+                destination="all-articles"
+                selected={!isMobile && !collection}
+                drill={isMobile}
+                onClick={() => onSelect({ view: product.id, collection: null, canvas: true })}
               />
               {product.collections.map((c) => (
                 <Item
@@ -241,7 +310,9 @@ export default function Sidebar({
                   icon={category}
                   label={title(c.title)}
                   count={c.count}
+                  destination={`collection-${c.id}`}
                   selected={collection === c.id}
+                  drill={isMobile}
                   onClick={() => onSelect({ view: product.id, collection: c.id })}
                   dropProps={dropProps(c)}
                 />
