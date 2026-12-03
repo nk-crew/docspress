@@ -145,8 +145,11 @@ docspress_test( 'Abilities respect doc permissions, exact references and draft r
 } );
 
 docspress_test( 'Private password-protected articles require both read and edit access', function () {
+    global $wpdb;
+
     $post = docspress_doc( 'Restricted spindle', 0, 0, 'private' );
-    wp_update_post( array( 'ID' => $post, 'post_password' => 'fixture-only' ) );
+    $wpdb->update( $wpdb->posts, array( 'post_password' => 'fixture-only' ), array( 'ID' => $post ) );
+    clean_post_cache( $post );
     $editor = docspress_user( 'editor' );
     $user = new WP_User( $editor );
     $user->add_cap( 'read_private_docs', false );
