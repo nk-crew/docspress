@@ -1,10 +1,11 @@
 import { __ } from '@wordpress/i18n';
-import { useMemo, useState } from '@wordpress/element';
+import { useMemo, useRef, useState } from '@wordpress/element';
 import { Button } from '@wordpress/components';
 
 import { DataViews, filterSortAndPaginate } from '@wordpress/dataviews';
 import { pencil, plus, trash } from '@wordpress/icons';
 
+import { onRowClick } from './list';
 import { STATUS_LABELS, editLink, formatDate, title } from './utils';
 
 const DEFAULT_VIEW = {
@@ -20,6 +21,7 @@ const DEFAULT_VIEW = {
 
 export default function SharedView({ list, onAction, onSelectPlace }) {
   const [view, setView] = useState(DEFAULT_VIEW);
+  const wrapper = useRef();
 
   const fields = useMemo(
     () => [
@@ -30,7 +32,7 @@ export default function SharedView({ list, onAction, onSelectPlace }) {
         enableHiding: false,
         getValue: ({ item }) => title(item.title),
         render: ({ item }) => (
-          <span className="docspress-manager-shared__title">
+          <span className="docspress-manager-shared__title" data-row-id={item.id}>
             {item.caps.edit ? (
               <a href={editLink(item.edit_link, 'shared')}>{title(item.title)}</a>
             ) : (
@@ -114,18 +116,12 @@ export default function SharedView({ list, onAction, onSelectPlace }) {
   );
 
   return (
-    <div className="docspress-manager-list">
-      <div className="docspress-manager-list__head">
-        <div className="docspress-manager-list__title">
+    <div className="docspress-manager-page">
+      <div className="docspress-manager-page__header">
+        <div className="docspress-manager-page__title">
           <h2>{__('Shared articles', '@@text_domain')}</h2>
-          <p>
-            {__(
-              'Written once, listed in the sidebar of every product that needs them. Edit one and every product shows the change.',
-              '@@text_domain'
-            )}
-          </p>
         </div>
-        <div className="docspress-manager-list__actions">
+        <div className="docspress-manager-page__actions">
           <Button
             __next40pxDefaultSize
             variant="primary"
@@ -136,18 +132,38 @@ export default function SharedView({ list, onAction, onSelectPlace }) {
           </Button>
         </div>
       </div>
+      <p className="docspress-manager-page__note">
+        {__(
+          'Written once, listed in the sidebar of every product that needs them. Edit one and every product shows the change.',
+          '@@text_domain'
+        )}
+      </p>
       {list.length ? (
-        <DataViews
-          data={data}
-          fields={fields}
-          view={view}
-          onChangeView={setView}
-          actions={actions}
-          paginationInfo={paginationInfo}
-          getItemId={(item) => String(item.id)}
-          defaultLayouts={{ table: {} }}
-          searchLabel={__('Search shared articles', '@@text_domain')}
-        />
+        // eslint-disable-next-line jsx-a11y/no-static-element-interactions, jsx-a11y/click-events-have-key-events
+        <div
+          ref={wrapper}
+          className="docspress-manager-list"
+          onClickCapture={(event) =>
+            onRowClick(event, wrapper.current, (id) => {
+              const item = list.find((x) => x.id === id);
+              if (item && item.caps.edit) {
+                window.location.href = editLink(item.edit_link, 'shared');
+              }
+            })
+          }
+        >
+          <DataViews
+            data={data}
+            fields={fields}
+            view={view}
+            onChangeView={setView}
+            actions={actions}
+            paginationInfo={paginationInfo}
+            getItemId={(item) => String(item.id)}
+            defaultLayouts={{ table: {} }}
+            searchLabel={__('Search shared articles', '@@text_domain')}
+          />
+        </div>
       ) : (
         <div className="docspress-manager-empty">
           <h3>{__('No shared articles yet', '@@text_domain')}</h3>
