@@ -115,6 +115,7 @@ class DocsPress {
         add_action( 'init', array( $this, 'register_post_meta' ) );
 
         // Loads frontend scripts and styles.
+        add_action( 'init', array( $this, 'register_assets' ) );
         add_action( 'wp_enqueue_scripts', array( $this, 'enqueue_scripts' ) );
 
         register_deactivation_hook( __FILE__, array( $this, 'deactivation_hook' ) );
@@ -210,6 +211,8 @@ class DocsPress {
         include_once docspress()->plugin_path . 'includes/class-template-loader.php';
         include_once docspress()->plugin_path . 'includes/class-walker-docs.php';
         include_once docspress()->plugin_path . 'includes/class-collection-items.php';
+        include_once docspress()->plugin_path . 'includes/class-help-center.php';
+        include_once docspress()->plugin_path . 'includes/class-help-center-view.php';
         include_once docspress()->plugin_path . 'includes/rest/class-rest-manager.php';
         include_once docspress()->plugin_path . 'includes/class-suggestion.php';
         include_once docspress()->plugin_path . 'includes/class-themes-support.php';
@@ -225,63 +228,49 @@ class DocsPress {
     }
 
     /**
-     * Enqueue admin scripts
-     *
-     * Allows plugin assets to be loaded.
-     *
-     * @uses wp_enqueue_script()
-     * @uses wp_localize_script()
-     * @uses wp_enqueue_style
+     * Register front-end scripts and styles.
      */
-    public function enqueue_scripts() {
-        if ( ! ( $this->is_archive || $this->is_single ) ) {
-            return;
-        }
-
-        $css_deps = array();
-        $js_deps  = array();
-
-        $show_search = docspress()->get_option( 'sidebar_show_search', 'docspress_single', true );
-
-        if ( 'docsearch' === $show_search ) {
-            wp_register_style( 'docsearch', 'https://cdn.jsdelivr.net/npm/@docsearch/css@3', array(), '3' );
-            $css_deps[] = 'docsearch';
-
-            wp_register_script( 'docsearch', 'https://cdn.jsdelivr.net/npm/@docsearch/js@3', array(), '3', true );
-            $js_deps[] = 'docsearch';
-        }
-
-        if ( docspress()->get_option( 'show_anchor_links', 'docspress_single', true ) ) {
-            wp_register_script( 'anchor-js', docspress()->plugin_url . 'assets/vendor/anchor-js/anchor.min.js', array(), '5.0.0', true );
-            $js_deps[] = 'anchor-js';
-        }
-
+    public function register_assets() {
+        wp_register_style( 'docsearch', 'https://cdn.jsdelivr.net/npm/@docsearch/css@3', array(), '3' );
+        wp_register_script( 'docsearch', 'https://cdn.jsdelivr.net/npm/@docsearch/js@3', array(), '3', true );
+        wp_register_script( 'anchor-js', docspress()->plugin_url . 'assets/vendor/anchor-js/anchor.min.js', array(), '5.0.0', true );
         wp_register_script( 'ivent', docspress()->plugin_url . 'assets/vendor/ivent/dist/ivent.min.js', array(), '0.2.0', true );
-        $js_deps[] = 'ivent';
 
-        wp_enqueue_style( 'docspress', docspress()->plugin_url . 'assets/css/style.min.css', $css_deps, '@@plugin_version' );
-        wp_style_add_data( 'docspress', 'rtl', 'replace' );
-        wp_style_add_data( 'docspress', 'suffix', '.min' );
+        wp_register_style( 'docspress-help-center', docspress()->plugin_url . 'assets/css/help-center.min.css', array(), '@@plugin_version' );
+        wp_style_add_data( 'docspress-help-center', 'rtl', 'replace' );
+        wp_style_add_data( 'docspress-help-center', 'suffix', '.min' );
+        wp_register_script( 'docspress-help-center', docspress()->plugin_url . 'assets/js/help-center.min.js', array( 'ivent' ), '@@plugin_version', true );
+    }
 
-        wp_enqueue_script( 'docspress', docspress()->plugin_url . 'assets/js/script.min.js', $js_deps, '@@plugin_version', true );
-        wp_localize_script(
-            'docspress',
-            'docspress_vars',
-            array(
-                'ajaxurl'       => admin_url( 'admin-ajax.php' ),
-                'search_url'    => rest_url( 'docspress/v1/search' ),
-                'search_nonce'  => is_user_logged_in() ? wp_create_nonce( 'wp_rest' ) : '',
-                'nonce'         => wp_create_nonce( 'docspress-ajax' ),
-                'error_message' => __( 'Something went wrong, please reload the page.', '@@text_domain' ),
-            )
+    /**
+     * Browser data the front-end scripts read.
+     *
+     * @return array
+     */
+    public function script_vars() {
+        return array(
+            'ajaxurl'       => admin_url( 'admin-ajax.php' ),
+            'search_url'    => rest_url( 'docspress/v1/search' ),
+            'search_nonce'  => is_user_logged_in() ? wp_create_nonce( 'wp_rest' ) : '',
+            'nonce'         => wp_create_nonce( 'docspress-ajax' ),
+            'error_message' => __( 'Something went wrong, please reload the page.', '@@text_domain' ),
+            'copied'        => __( 'Copied', '@@text_domain' ),
+            'markdown'      => __( 'Page as Markdown', '@@text_domain' ),
+            'close'         => __( 'Close', '@@text_domain' ),
         );
+    }
 
-        // Custom script for AJAX.
+    /**
+     * Inline script that runs the 2.x "custom JS after AJAX loading" setting.
+     *
+     * @param string $handle Script handle.
+     */
+    public function add_ajax_custom_js( $handle ) {
         $ajax      = docspress()->get_option( 'ajax', 'docspress_single', true );
         $custom_js = docspress()->get_option( 'ajax_custom_js', 'docspress_single', '' );
         if ( $ajax && $custom_js ) {
             wp_add_inline_script(
-                'docspress',
+                $handle,
                 '
                 (function (ivent) {
                     ivent.on(document, "docspress_ajax_loaded", function (event) {
@@ -294,6 +283,44 @@ class DocsPress {
             '
             );
         }
+    }
+
+    /**
+     * Enqueue front-end scripts and styles on docs pages.
+     */
+    public function enqueue_scripts() {
+        if ( ! ( $this->is_archive || $this->is_single ) ) {
+            return;
+        }
+
+        if ( ! DocsPress_Template_Loader::uses_legacy_templates() ) {
+            DocsPress_Help_Center_View::enqueue();
+            return;
+        }
+
+        $css_deps = array();
+        $js_deps  = array();
+
+        $show_search = docspress()->get_option( 'sidebar_show_search', 'docspress_single', true );
+
+        if ( 'docsearch' === $show_search ) {
+            $css_deps[] = 'docsearch';
+            $js_deps[]  = 'docsearch';
+        }
+
+        if ( docspress()->get_option( 'show_anchor_links', 'docspress_single', true ) ) {
+            $js_deps[] = 'anchor-js';
+        }
+
+        $js_deps[] = 'ivent';
+
+        wp_enqueue_style( 'docspress', docspress()->plugin_url . 'assets/css/style.min.css', $css_deps, '@@plugin_version' );
+        wp_style_add_data( 'docspress', 'rtl', 'replace' );
+        wp_style_add_data( 'docspress', 'suffix', '.min' );
+
+        wp_enqueue_script( 'docspress', docspress()->plugin_url . 'assets/js/script.min.js', $js_deps, '@@plugin_version', true );
+        wp_localize_script( 'docspress', 'docspress_vars', $this->script_vars() );
+        $this->add_ajax_custom_js( 'docspress' );
     }
 
     /**

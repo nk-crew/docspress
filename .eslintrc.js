@@ -10,6 +10,8 @@ module.exports = {
     // WordPress loads these packages; the build turns the imports into script dependencies.
     'import/core-modules': [
       '@wordpress/api-fetch',
+      '@wordpress/block-editor',
+      '@wordpress/blocks',
       '@wordpress/components',
       '@wordpress/data',
       '@wordpress/date',
@@ -18,6 +20,7 @@ module.exports = {
       '@wordpress/html-entities',
       '@wordpress/i18n',
       '@wordpress/notices',
+      '@wordpress/server-side-render',
       '@wordpress/url',
     ],
   },
