@@ -336,17 +336,19 @@ class DocsPress_Help_Center {
 
         global $wpdb;
 
+        // Whole rows, so permalinks and titles below come from the post cache instead of one query per doc.
         // phpcs:ignore WordPress.DB.DirectDatabaseQuery
         $rows = $wpdb->get_results(
             $wpdb->prepare(
-                "SELECT ID, post_parent, post_type, post_status, post_title, post_name, post_password, menu_order, ( TRIM( post_content ) <> '' ) AS has_content
-                FROM {$wpdb->posts}
-                WHERE post_type IN ( %s, %s ) AND post_status IN ( 'publish', 'private' )
+                "SELECT * FROM {$wpdb->posts}
+                WHERE post_type IN ( %s, %s ) AND post_status NOT IN ( 'trash', 'auto-draft', 'inherit' )
                 ORDER BY menu_order ASC, post_date DESC, ID ASC",
                 'docs',
                 DocsPress_Collection_Items::POST_TYPE
             )
         );
+
+        update_post_cache( $rows );
 
         $tree = array(
             'rows'     => array(),
@@ -358,12 +360,13 @@ class DocsPress_Help_Center {
             $row->ID          = (int) $row->ID;
             $row->post_parent = (int) $row->post_parent;
             $row->menu_order  = (int) $row->menu_order;
-            $row->has_content = (bool) $row->has_content;
+            $row->has_content = '' !== trim( $row->post_content );
 
             if ( ! self::row_is_readable( $row ) ) {
                 continue;
             }
 
+            unset( $row->post_content );
             $tree['rows'][ $row->ID ]                = $row;
             $tree['children'][ $row->post_parent ][] = $row->ID;
             $ids[]                                   = $row->ID;
@@ -563,6 +566,52 @@ class DocsPress_Help_Center {
     }
 
     /**
+     * Shared articles a product shows through placements in its collections.
+     *
+     * @param int $product_id Product ID.
+     * @return int[]
+     */
+    public static function placed_ids( $product_id ) {
+        $ids = array();
+
+        foreach ( self::get_reading_order( $product_id ) as $item ) {
+            if ( 'shared' === $item['kind'] ) {
+                $ids[] = $item['id'];
+            }
+        }
+
+        return $ids;
+    }
+
+    /**
+     * Run a callback with links to the product's shared articles carrying the product.
+     *
+     * @param int      $product_id Product ID.
+     * @param callable $callback   Callback.
+     * @return mixed What the callback returns.
+     */
+    public static function with_product_links( $product_id, $callback ) {
+        $placed = $product_id ? self::placed_ids( $product_id ) : array();
+
+        if ( ! $placed ) {
+            return $callback();
+        }
+
+        $slug   = get_post_field( 'post_name', $product_id );
+        $filter = static function ( $url, $post ) use ( $placed, $slug ) {
+            return in_array( (int) $post->ID, $placed, true ) ? add_query_arg( self::PRODUCT_ARG, $slug, $url ) : $url;
+        };
+
+        add_filter( 'post_type_link', $filter, 10, 2 );
+
+        try {
+            return $callback();
+        } finally {
+            remove_filter( 'post_type_link', $filter, 10 );
+        }
+    }
+
+    /**
      * Whether an address leads off this site.
      *
      * @param string $url Address.
@@ -665,23 +714,19 @@ class DocsPress_Help_Center {
      * @return string
      */
     public static function add_heading_ids( $html ) {
-        $used = array();
+        preg_match_all( '/(?<![\w-])id\s*=\s*(["\'])(.*?)\1/i', $html, $existing );
+        $used = array_fill_keys( $existing[2], true );
 
         return preg_replace_callback(
-            '/<h([23])(\s[^>]*)?>(.*?)<\/h\1>/is',
+            '/<h([234])((?:\s[^>]*)?)>(.*?)<\/h\1>/is',
             static function ( $found ) use ( &$used ) {
-                $attrs = isset( $found[2] ) ? $found[2] : '';
-
-                if ( preg_match( '/\sid\s*=\s*(["\'])(.*?)\1/i', $attrs, $id ) ) {
-                    $used[ $id[2] ] = true;
-
+                if ( preg_match( '/(?<![\w-])id\s*=/i', $found[2] ) ) {
                     return $found[0];
                 }
 
-                $base = sanitize_title( wp_strip_all_tags( $found[3] ) );
-                $base = '' !== $base ? $base : 'section';
+                $base = self::urlify( $found[3] );
                 $slug = $base;
-                $n    = 2;
+                $n    = 1;
 
                 while ( isset( $used[ $slug ] ) ) {
                     $slug = $base . '-' . $n;
@@ -690,10 +735,27 @@ class DocsPress_Help_Center {
 
                 $used[ $slug ] = true;
 
-                return '<h' . $found[1] . ' id="' . esc_attr( $slug ) . '"' . $attrs . '>' . $found[3] . '</h' . $found[1] . '>';
+                return '<h' . $found[1] . ' id="' . esc_attr( $slug ) . '"' . $found[2] . '>' . $found[3] . '</h' . $found[1] . '>';
             },
             $html
         );
+    }
+
+    /**
+     * Heading text as an id, the way anchor-js made it in 2.x, so links shared then still land.
+     *
+     * @param string $html Heading inner HTML.
+     * @return string
+     */
+    public static function urlify( $html ) {
+        $text = html_entity_decode( wp_strip_all_tags( $html ), ENT_QUOTES | ENT_HTML5, 'UTF-8' );
+        $text = str_replace( "'", '', trim( $text ) );
+        $text = preg_replace( '/[& +$,:;=?@"#{}|^~[`%!<>\].\/()*\\\\\n\t\x08\x0B\x{00A0}]/u', '-', $text );
+        $text = preg_replace( '/-{2,}/', '-', $text );
+        $text = trim( mb_substr( $text, 0, 64 ), '-' );
+        $text = mb_strtolower( $text );
+
+        return '' !== $text ? $text : 'section';
     }
 
     /**
@@ -739,17 +801,17 @@ class DocsPress_Help_Center {
             return array();
         }
 
-        preg_match_all( '/<h([23])\s[^>]*\bid\s*=\s*(["\'])(.*?)\2[^>]*>(.*?)<\/h\1>/is', self::get_content( $post ), $matches, PREG_SET_ORDER );
+        preg_match_all( '/<h([23])((?:\s[^>]*)?)>(.*?)<\/h\1>/is', self::get_content( $post ), $matches, PREG_SET_ORDER );
 
         $headings = array();
 
-        foreach ( $matches as $match ) {
-            $text = trim( html_entity_decode( wp_strip_all_tags( $match[4] ), ENT_QUOTES, get_bloginfo( 'charset' ) ) );
+        foreach ( $matches as $found ) {
+            $text = trim( html_entity_decode( wp_strip_all_tags( $found[3] ), ENT_QUOTES, get_bloginfo( 'charset' ) ) );
 
-            if ( '' !== $text ) {
+            if ( '' !== $text && preg_match( '/(?<![\w-])id\s*=\s*(["\'])(.*?)\1/i', $found[2], $id ) ) {
                 $headings[] = array(
-                    'level' => (int) $match[1],
-                    'id'    => html_entity_decode( $match[3], ENT_QUOTES, get_bloginfo( 'charset' ) ),
+                    'level' => (int) $found[1],
+                    'id'    => html_entity_decode( $id[2], ENT_QUOTES, get_bloginfo( 'charset' ) ),
                     'text'  => $text,
                 );
             }

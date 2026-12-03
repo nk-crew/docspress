@@ -283,7 +283,7 @@ class DocsPress_Help_Center_View {
             . '<input type="search" class="docspress-search-field" name="s" value="' . esc_attr( DocsPress_Help_Center::is_docs_search() ? get_search_query( false ) : '' ) . '" placeholder="' . esc_attr( $placeholder ) . '" autocomplete="off">'
             . '</label>'
             . '<input type="hidden" name="post_type" value="docs">'
-            . ( $all ? '' : '<input type="hidden" name="child_of" value="' . esc_attr( $product->ID ) . '">' )
+            . ( $all ? '' : '<input type="hidden" name="child_of" value="' . esc_attr( apply_filters( 'docspress_current_doc_id', $product->ID ) ) . '">' )
             . '</form>'
             . '<div class="docspress-search-form-result" aria-live="polite"></div>'
             . '</div>';
@@ -386,15 +386,28 @@ class DocsPress_Help_Center_View {
                 break;
         }
 
+        $crumbs = array_map(
+            static function ( $crumb ) {
+                return array(
+                    'label' => $crumb[0],
+                    'url'   => $crumb[1],
+                );
+            },
+            $crumbs
+        );
+
+        // The 2.x filter keeps working for code that adds or changes crumbs.
+        $crumbs = (array) apply_filters( 'docspress_breadcrumbs_array', $crumbs );
+
         if ( ! $crumbs ) {
             return '';
         }
 
         $items = array();
-        foreach ( $crumbs as $i => $crumb ) {
-            $label   = '<span itemprop="name">' . esc_html( $crumb[0] ) . '</span>';
+        foreach ( array_values( $crumbs ) as $i => $crumb ) {
+            $label   = '<span itemprop="name">' . esc_html( $crumb['label'] ?? '' ) . '</span>';
             $items[] = '<li itemprop="itemListElement" itemscope itemtype="https://schema.org/ListItem">'
-                . ( $crumb[1] ? '<a itemprop="item" href="' . esc_url( $crumb[1] ) . '">' . $label . '</a>' : $label )
+                . ( ! empty( $crumb['url'] ) ? '<a itemprop="item" href="' . esc_url( $crumb['url'] ) . '">' . $label . '</a>' : $label )
                 . '<meta itemprop="position" content="' . ( $i + 1 ) . '"></li>';
         }
 
@@ -791,19 +804,28 @@ class DocsPress_Help_Center_View {
         global $wp_query;
 
         $query = get_search_query( false );
-        $items = '';
 
-        foreach ( $wp_query->posts as $post ) {
-            $post = get_post( $post );
+        $product_id = $context['product'] ? $context['product']->ID : 0;
+        $items      = DocsPress_Help_Center::with_product_links(
+            $product_id,
+            static function () use ( $wp_query ) {
+                $items = '';
 
-            if ( ! $post || ! DocsPress_Help_Center::is_readable( $post ) ) {
-                continue;
+                foreach ( $wp_query->posts as $post ) {
+                    $post = get_post( $post );
+
+                    if ( ! $post || ! DocsPress_Help_Center::is_readable( $post ) ) {
+                        continue;
+                    }
+
+                    $excerpt = post_password_required( $post ) ? '' : wp_trim_words( get_the_excerpt( $post ), 20 );
+                    $items  .= '<li><a href="' . esc_url( get_permalink( $post ) ) . '"><b>' . esc_html( get_the_title( $post ) ) . '</b>'
+                        . ( '' !== $excerpt ? '<small>' . esc_html( $excerpt ) . '</small>' : '' ) . '</a></li>';
+                }
+
+                return $items;
             }
-
-            $excerpt = post_password_required( $post ) ? '' : wp_trim_words( get_the_excerpt( $post ), 20 );
-            $items  .= '<li><a href="' . esc_url( get_permalink( $post ) ) . '"><b>' . esc_html( get_the_title( $post ) ) . '</b>'
-                . ( '' !== $excerpt ? '<small>' . esc_html( $excerpt ) . '</small>' : '' ) . '</a></li>';
-        }
+        );
 
         $title = sprintf(
             /* translators: %s: search words. */

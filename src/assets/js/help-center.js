@@ -317,10 +317,18 @@ function onVote(button) {
     _wpnonce: vars.nonce,
   }).then((resp) => {
     pendingFeedback = false;
-    button.setAttribute('aria-pressed', 'true');
     status.textContent = responseMessage(resp);
 
-    if (resp && resp.success && form) {
+    if (!resp || !resp.success) {
+      section.querySelectorAll('[data-type]').forEach((b) => {
+        b.disabled = false;
+      });
+      return;
+    }
+
+    button.setAttribute('aria-pressed', 'true');
+
+    if (form) {
       const label = form.querySelector('.docspress-field > span[data-positive]');
       if (label) {
         label.textContent = label.dataset[type === 'positive' ? 'positive' : 'negative'];
@@ -395,7 +403,7 @@ function initToc() {
         headings.find((h) => visible.has(h)) ||
         headings.filter((h) => h.getBoundingClientRect().top < 0).pop();
       links.forEach((link) => {
-        if (active && link.hash === `#${active.id}`) {
+        if (active && decodeURIComponent(link.hash.slice(1)) === active.id) {
           link.setAttribute('aria-current', 'true');
         } else {
           link.removeAttribute('aria-current');

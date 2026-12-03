@@ -72,11 +72,16 @@ class DocsPress_Template_Loader {
     public static function render_live_search( $request ) {
         $query = new WP_Query( self::get_search_args( $request['s'], $request['child_of'] ) );
 
-        ob_start();
-        docspress()->get_template_part( 'search/list', array( 'query' => $query ) );
-        wp_reset_postdata();
+        return DocsPress_Help_Center::with_product_links(
+            $request['child_of'],
+            static function () use ( $query ) {
+                ob_start();
+                docspress()->get_template_part( 'search/list', array( 'query' => $query ) );
+                wp_reset_postdata();
 
-        return ob_get_clean();
+                return ob_get_clean();
+            }
+        );
     }
 
     /**
@@ -105,7 +110,7 @@ class DocsPress_Template_Loader {
                 )
             );
 
-            $args['post__in'] = array_merge( array( $root_id ), wp_list_pluck( (array) $children, 'ID' ) );
+            $args['post__in'] = array_merge( array( $root_id ), wp_list_pluck( (array) $children, 'ID' ), DocsPress_Help_Center::placed_ids( $root_id ) );
         }
 
         return $args;
@@ -193,7 +198,6 @@ class DocsPress_Template_Loader {
         'archive/description',
         'archive/loop-title',
         'archive/loop-articles',
-        'search/list',
     );
 
     /**

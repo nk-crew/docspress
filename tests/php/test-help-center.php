@@ -140,7 +140,7 @@ docspress_test(
     function () use ( $hc ) {
         $html = docspress_hc_render( '<!-- wp:docspress/help-center /-->', $hc['a1'] );
         docspress_assert( false !== strpos( $html, '<h2 id="requirements">Requirements</h2>' ), 'first heading id' );
-        docspress_assert( false !== strpos( $html, '<h2 id="requirements-2">Requirements</h2>' ), 'duplicate heading gets its own id' );
+        docspress_assert( false !== strpos( $html, '<h2 id="requirements-1">Requirements</h2>' ), 'duplicate heading gets the 2.x anchor-js id' );
         docspress_assert( false !== strpos( $html, '<h2 id="kept">Own id</h2>' ), 'an id set in the editor stays' );
         $toc = docspress_hc_slice( $html, '<nav class="docspress-toc"', '</nav>' );
         docspress_same( 4, substr_count( $toc, '<li>' ), 'four table of contents entries' );
@@ -206,5 +206,49 @@ docspress_test(
         $cols = docspress_hc_slice( $html, '<div class="docspress-cols">', '</div>' );
         docspress_assert( false !== strpos( $cols, '<h2>HC Start</h2>' ) && false !== strpos( $cols, '>HC Changelog<' ), 'collections index with links' );
         docspress_assert( false !== strpos( $html, '<p class="docspress-lead">Alpha tagline.</p>' ), 'product summary' );
+    }
+);
+
+docspress_test(
+    'heading ids match the ids 2.x anchor links used, and never repeat',
+    function () {
+        $html = DocsPress_Help_Center::add_heading_ids( '<h2>Установка плагина</h2><h2>Intro</h2><h2 id="intro">Own</h2><h3 data-anchor-id="zzz">Alpha &amp; Beta</h3><h4>Don\'t forget: it.</h4>' );
+        docspress_assert( false !== strpos( $html, '<h2 id="установка-плагина">' ), 'Cyrillic heading keeps its letters: ' . $html );
+        docspress_assert( false !== strpos( $html, '<h2 id="intro-1">Intro</h2>' ) && false !== strpos( $html, '<h2 id="intro">Own</h2>' ), 'an id set in the editor wins and the generated one moves aside' );
+        docspress_assert( false !== strpos( $html, '<h3 id="alpha-beta" data-anchor-id="zzz">' ), 'data attributes are not ids' );
+        docspress_assert( false !== strpos( $html, '<h4 id="dont-forget-it">' ), 'h4 headings get ids as in 2.x' );
+    }
+);
+
+docspress_test(
+    'searching a product finds the shared articles it shows, linked inside that product',
+    function () use ( $hc ) {
+        DocsPress_Help_Center::forget();
+        $request = new WP_REST_Request( 'GET', '/docspress/v1/search' );
+        $request->set_query_params( array( 's' => 'HC Licenses', 'child_of' => $hc['p2'] ) );
+        $html = rest_do_request( $request )->get_data();
+        docspress_assert( false !== strpos( $html, esc_url( add_query_arg( 'docs_product', 'hc-beta', get_permalink( $hc['lic'] ) ) ) ), 'shared article found in Beta and linked with Beta: ' . $html );
+    }
+);
+
+docspress_test(
+    'an article page costs the same number of queries for 20 and 200 articles',
+    function () {
+        $counts = array();
+        foreach ( array( 20, 200 ) as $n ) {
+            $product    = docspress_doc( "HC Size $n", 0, 300 + $n );
+            $collection = docspress_doc( "HC Size $n collection", $product, 1 );
+            $first      = 0;
+            for ( $i = 0; $i < $n; $i++ ) {
+                $id    = docspress_doc( "HC Size $n article $i", $collection, $i );
+                $first = $first ? $first : $id;
+            }
+            wp_cache_flush();
+            global $wpdb;
+            $before = $wpdb->num_queries;
+            docspress_hc_render( '<!-- wp:docspress/help-center /-->', $first );
+            $counts[ $n ] = $wpdb->num_queries - $before;
+        }
+        docspress_assert( $counts[200] - $counts[20] <= 2, 'queries for 20 and 200 articles: ' . $counts[20] . ' and ' . $counts[200] );
     }
 );
