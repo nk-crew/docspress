@@ -689,12 +689,12 @@ function buildSearch() {
     searchVars.close || ''
   }</button></div>
       <div class="docspress-search-body"><div id="docspress-search-list" role="listbox"></div><div class="docspress-search-status" role="status"></div></div>
-      <div class="docspress-search-foot" aria-hidden="true"><span><kbd>↑</kbd><kbd>↓</kbd> ${
-        searchVars.move
-      }</span><span><kbd>↵</kbd> ${searchVars.open}</span><span><kbd>Esc</kbd> ${
-    searchVars.esc
-  }</span></div>
+      <div class="docspress-search-foot" aria-hidden="true"><span><kbd>↑</kbd><kbd>↓</kbd> </span><span><kbd>↵</kbd> </span><span><kbd>Esc</kbd> </span></div>
     </div>`;
+  const hints = [searchVars.move, searchVars.open, searchVars.esc];
+  root
+    .querySelectorAll('.docspress-search-foot > span')
+    .forEach((span, i) => span.append(hints[i]));
   root.querySelector('[role="dialog"]').setAttribute('aria-label', searchVars.label);
   search.input = root.querySelector('input');
   search.input.setAttribute('aria-label', searchVars.label);
