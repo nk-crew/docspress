@@ -192,9 +192,11 @@ body.docs_page_docspress-feedback {
   }
 }
 
+// DataViews sets an invalid color on a focused title, which falls back to the cell's grey.
 .docspress-feedback-comment {
   display: -webkit-box;
   overflow: hidden;
+  color: $gray-900;
   overflow-wrap: anywhere;
   white-space: pre-line;
   -webkit-line-clamp: 2;
