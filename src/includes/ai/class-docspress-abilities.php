@@ -267,8 +267,10 @@ class DocsPress_Abilities {
             'posts_per_page' => 50,
             'no_found_rows'  => true,
             'paged'          => 1,
-            'orderby'        => $search ? 'relevance' : 'date ID',
         );
+        if ( ! $search ) {
+            $args['orderby'] = 'date ID';
+        }
 
         $query        = new WP_Query();
         $stable_order = static function ( $orderby, $filtered_query ) use ( $wpdb, $query, $search ) {
@@ -305,10 +307,11 @@ class DocsPress_Abilities {
     public static function create( $input ) {
         global $wpdb;
 
-        $author = get_current_user_id();
-        $key    = hash( 'sha256', $author . ':' . $input['request_id'] );
-        $guid   = 'urn:docspress:draft:' . $key;
-        $lock   = 'docspress_draft_' . $key;
+        $author      = get_current_user_id();
+        $key         = hash( 'sha256', $author . ':' . $input['request_id'] );
+        $guid        = 'urn:docspress:draft:' . $key;
+        $shared_guid = $guid . ':shared';
+        $lock        = 'docspress_draft_' . $key;
 
         $claim = self::claim_draft_request( $lock );
         if ( ! $claim ) {
@@ -318,11 +321,11 @@ class DocsPress_Abilities {
         try {
             // The GUID is inserted with the post itself, so a retry can find it even if the request stopped before saving metadata.
             // phpcs:ignore WordPress.DB.DirectDatabaseQuery
-            $existing = $wpdb->get_var( $wpdb->prepare( "SELECT ID FROM {$wpdb->posts} WHERE guid = %s AND post_type = 'docs' LIMIT 1", $guid ) );
+            $existing = $wpdb->get_var( $wpdb->prepare( "SELECT ID FROM {$wpdb->posts} WHERE guid IN (%s, %s) AND post_type = 'docs' LIMIT 1", $guid, $shared_guid ) );
             if ( $existing ) {
                 $post = get_post( (int) $existing );
                 if ( $post && self::can_read( $post ) ) {
-                    return self::summary( $post );
+                    return self::draft_result( $post, $shared_guid );
                 }
                 return new WP_Error( 'docspress_draft_exists', __( 'A draft was already created for this request.', '@@text_domain' ), array( 'status' => 409 ) );
             }
@@ -349,17 +352,34 @@ class DocsPress_Abilities {
                         'post_content' => $input['content'],
                         'post_parent'  => $parent ? $parent->ID : 0,
                         'post_author'  => $author,
-                        'guid'         => $guid,
+                        'guid'         => $parent ? $guid : $shared_guid,
                         'meta_input'   => $parent ? array() : array( DocsPress_Collection_Items::SHARED_META => '1' ),
                     )
                 ),
                 true
             );
-            return is_wp_error( $id ) ? $id : self::summary( get_post( $id ) );
+            return is_wp_error( $id ) ? $id : self::draft_result( get_post( $id ), $shared_guid );
         } finally {
             // phpcs:ignore WordPress.DB.DirectDatabaseQuery
             $wpdb->query( $wpdb->prepare( "DELETE FROM {$wpdb->options} WHERE option_name = %s AND option_value = %s", $lock, $claim ) );
         }
+    }
+
+    /**
+     * Restore the library marker if an earlier insert stopped before WordPress saved its metadata.
+     *
+     * @param WP_Post $post Draft article.
+     * @param string  $shared_guid GUID for a draft created without a parent.
+     * @return array|WP_Error
+     */
+    private static function draft_result( $post, $shared_guid ) {
+        $meta = DocsPress_Collection_Items::SHARED_META;
+        if ( $shared_guid === $post->guid && 'draft' === $post->post_status && ! $post->post_parent
+            && ! metadata_exists( 'post', $post->ID, $meta ) && ! add_post_meta( $post->ID, $meta, '1', true ) ) {
+            return new WP_Error( 'docspress_draft_library_failed', __( 'Could not add the draft to the article library. Retry with the same request ID.', '@@text_domain' ), array( 'status' => 500 ) );
+        }
+
+        return self::summary( $post );
     }
 
     /**

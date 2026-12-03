@@ -192,6 +192,9 @@ docspress_test( 'Ability search keeps title matches ahead of newer articles that
     try {
         $result = wp_get_ability( 'docspress/search-docs' )->execute( array( 'query' => 'needlework' ) );
         docspress_same( $title_match, $result['articles'][0]['id'] ?? null, 'the title match comes first' );
+        $excluded = wp_get_ability( 'docspress/search-docs' )->execute( array( 'query' => '-needlework' ) );
+        docspress_assert( ! empty( $excluded['articles'] ), 'a query with only an exclusion returns the other articles' );
+        docspress_assert( ! in_array( $title_match, array_column( $excluded['articles'], 'id' ), true ), 'the exclusion removes the title match' );
     } finally {
         wp_set_current_user( 0 );
     }
@@ -232,6 +235,28 @@ docspress_test( 'A stale draft retry cannot replace a lease another request just
     } finally {
         remove_filter( 'query', $before_claim );
         delete_option( $key );
+        wp_set_current_user( 0 );
+    }
+} );
+
+docspress_test( 'A library draft retry repairs missing metadata without creating another article', function () {
+    wp_set_current_user( docspress_user( 'editor' ) );
+    $create = wp_get_ability( 'docspress/create-draft' );
+    $input = array( 'request_id' => 'library-marker-fixture', 'title' => 'Library recovery', 'content' => 'Draft content' );
+    $block_meta = static fn ( $check, $id, $key ) => DocsPress_Collection_Items::SHARED_META === $key ? false : $check;
+
+    try {
+        add_filter( 'add_post_metadata', $block_meta, 10, 3 );
+        $incomplete = $create->execute( $input );
+        docspress_assert( is_wp_error( $incomplete ), 'a draft missing its library marker can be retried' );
+        remove_filter( 'add_post_metadata', $block_meta );
+
+        $result = $create->execute( $input );
+        $drafts = get_posts( array( 'post_type' => 'docs', 'post_status' => 'draft', 'title' => $input['title'] ) );
+        docspress_same( array( $result['id'] ), wp_list_pluck( $drafts, 'ID' ), 'the original draft is reused' );
+        docspress_same( 'article', DocsPress_Help_Center::context_for_post( $result['id'] )['view'], 'the draft appears as a library article after retry' );
+    } finally {
+        remove_filter( 'add_post_metadata', $block_meta );
         wp_set_current_user( 0 );
     }
 } );
