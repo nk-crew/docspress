@@ -713,7 +713,7 @@ document.addEventListener('click', (e) => {
     return;
   }
 
-  const vote = target.closest('.docspress-feedback [data-type]');
+  const vote = target.closest('.docspress-feedback button[data-type]');
   if (vote) {
     onVote(vote);
     return;
