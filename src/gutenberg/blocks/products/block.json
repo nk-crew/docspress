@@ -12,6 +12,10 @@
   "textdomain": "@@text_domain",
   "attributes": {},
   "supports": {
+    "align": [
+      "wide",
+      "full"
+    ],
     "html": false,
     "reusable": false
   }

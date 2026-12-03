@@ -482,6 +482,8 @@ docspress_test(
         docspress_assert( false === strpos( $html, 'class="docspress-products"' ), 'no product list' );
         $cols = docspress_hc_slice( $html, '<div class="docspress-cols">', '</div>' );
         docspress_assert( false !== strpos( $cols, '>HC Start<' ) && false !== strpos( $cols, '>HC Install<' ), 'collections with their articles: ' . $cols );
+        $help = docspress_hc_slice( $html, '>HC Help<', '</section>' );
+        docspress_assert( false !== strpos( $help, '<span class="docspress-meta">1 article</span>' ), 'a collection card counts its articles, not its links: ' . $help );
         docspress_assert( false !== strpos( docspress_hc_slice( $legacy, '<div class="docspress-cols">', '</section>' ), '>HC Start<' ) && false === strpos( $legacy, 'class="docspress-products"' ), 'templates saved with the Help center block show the same list' );
     }
 );
