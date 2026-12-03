@@ -375,34 +375,53 @@ class DocsPress_Abilities {
         $guarded             = false;
         $prefix              = "INSERT INTO `{$wpdb->posts}` (";
         $guid                = "'" . $post['guid'] . "'";
-        $retries             = $wpdb->reconnect_retries;
-        $suppress_errors     = $wpdb->suppress_errors;
+        $database_options    = null;
         $lease               = $wpdb->prepare( "SELECT 1 FROM {$wpdb->options} WHERE option_name = %s AND option_value = %s", $lock, $claim );
         // SQLite serializes writes. MySQL must lock the lease row in the subquery.
         if ( ! defined( 'DB_ENGINE' ) || 'sqlite' !== DB_ENGINE ) {
             $lease .= ' FOR UPDATE';
         }
-        $guard_insert = static function ( $sql ) use ( $wpdb, $claim, $prefix, $guid, $lease, &$active_claim, &$guarded ) {
-            if ( $active_claim !== $claim || $guarded || ! str_starts_with( $sql, $prefix ) || ! str_contains( $sql, $guid ) ) {
+        $restore_database_options = static function () use ( $wpdb, &$database_options ) {
+            if ( null !== $database_options ) {
+                list( $wpdb->reconnect_retries, $suppress_errors ) = $database_options;
+                $wpdb->suppress_errors( $suppress_errors );
+                $database_options = null;
+            }
+        };
+        $guard_insert             = static function ( $sql ) use ( $claim, $prefix, $guid, $lease, $restore_database_options, &$active_claim, &$guarded ) {
+            if ( $active_claim !== $claim ) {
+                return $sql;
+            }
+            $restore_database_options();
+            if ( $guarded || ! str_starts_with( $sql, $prefix ) || ! str_contains( $sql, $guid ) ) {
                 return $sql;
             }
 
             // NULL generates an ID. Overflow rejects a stale write because wp_insert_post() only aborts on a DB error.
             list( $columns, $values ) = explode( ') VALUES (', substr( $sql, 0, -1 ), 2 );
             $guarded                  = true;
-            $wpdb->reconnect_retries  = 0;
-            $wpdb->suppress_errors( true );
             return "$columns, `ID`) VALUES ($values, CASE WHEN EXISTS ($lease) THEN NULL ELSE ABS(CAST('-9223372036854775808' AS SIGNED)) END)";
+        };
+        $configure_insert         = static function ( $sql ) use ( $wpdb, $claim, &$active_claim, &$guarded, &$database_options, &$configure_insert ) {
+            if ( $active_claim === $claim && $guarded && str_contains( $sql, "'" . $claim . "'" ) ) {
+                remove_filter( 'query', $configure_insert, PHP_INT_MAX );
+                // Scope logging and automatic replay to the guarded statement, outside other query filters and post hooks.
+                $database_options        = array( $wpdb->reconnect_retries, $wpdb->suppress_errors );
+                $wpdb->reconnect_retries = 0;
+                $wpdb->suppress_errors( true );
+            }
+            return $sql;
         };
 
         add_filter( 'query', $guard_insert, PHP_INT_MIN );
+        add_filter( 'query', $configure_insert, PHP_INT_MAX );
         try {
             $id = wp_insert_post( wp_slash( $post ), true );
         } finally {
             remove_filter( 'query', $guard_insert, PHP_INT_MIN );
-            $active_claim            = $outer_claim;
-            $wpdb->reconnect_retries = $retries;
-            $wpdb->suppress_errors( $suppress_errors );
+            remove_filter( 'query', $configure_insert, PHP_INT_MAX );
+            $restore_database_options();
+            $active_claim = $outer_claim;
         }
 
         if ( $guarded && is_wp_error( $id ) && 'db_insert_error' === $id->get_error_code() ) {

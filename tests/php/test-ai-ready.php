@@ -250,6 +250,8 @@ docspress_test( 'An expired draft writer returns the draft already saved by its 
     $lock = 'docspress_draft_' . $hash;
     $guid = 'urn:docspress:draft:' . $hash . ':shared';
     $retry = null;
+    $database_options = array( $wpdb->reconnect_retries, $wpdb->suppress_errors );
+    $save_options = null;
     $before_insert = static function ( $sql ) use ( $wpdb, $create, $input, $lock, $guid, &$retry ) {
         if ( null === $retry && str_starts_with( $sql, "INSERT INTO `{$wpdb->posts}`" ) && str_contains( $sql, $guid ) ) {
             $retry = false;
@@ -269,6 +271,12 @@ docspress_test( 'An expired draft writer returns the draft already saved by its 
         return $sql;
     };
     add_filter( 'query', $observe_query, 20 );
+    $observe_save = static function ( $id, $post ) use ( $wpdb, $guid, &$save_options ) {
+        if ( $guid === $post->guid ) {
+            $save_options = array( $wpdb->reconnect_retries, $wpdb->suppress_errors );
+        }
+    };
+    add_action( 'save_post_docs', $observe_save, 10, 2 );
 
     try {
         $first = $create->execute( $input );
@@ -278,9 +286,11 @@ docspress_test( 'An expired draft writer returns the draft already saved by its 
         docspress_same( $retry['id'] ?? null, $first['id'] ?? null, 'the resumed writer returns the retry draft ID' );
         docspress_same( array( $retry['id'] ?? null ), wp_list_pluck( $drafts, 'ID' ), 'the returned draft is the one stored' );
         docspress_same( $input['content'], $drafts[0]->post_content ?? null, 'the draft content is saved verbatim' );
+        docspress_same( $database_options, $save_options, 'post hooks retain the normal database settings' );
     } finally {
         remove_filter( 'query', $before_insert );
         remove_filter( 'query', $observe_query, 20 );
+        remove_action( 'save_post_docs', $observe_save );
         delete_option( $lock );
         wp_set_current_user( 0 );
     }
