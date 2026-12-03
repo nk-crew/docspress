@@ -200,7 +200,7 @@ class DocsPress_Help_Center_View {
             . '<button type="button" class="docspress-menubtn" aria-controls="docspress-side" aria-expanded="false">' . self::icon( 'menu', 18 ) . esc_html__( 'Menu', '@@text_domain' ) . '</button>'
             . '<span class="docspress-bar-sep" aria-hidden="true"></span>'
             . self::switcher( $product, 'bar' )
-            . ( $search ? '<button type="button" class="docspress-iconbtn docspress-bar-search" aria-controls="docspress-side" aria-label="' . esc_attr__( 'Search the docs', '@@text_domain' ) . '">' . self::icon( 'search', 18 ) . '</button>' : '' )
+            . ( $search ? '<button type="button" class="docspress-iconbtn docspress-bar-search" aria-controls="docspress-side" aria-label="' . esc_attr__( 'Search the docs', '@@text_domain' ) . '"' . ( 'docsearch' === $search ? '' : ' data-docspress-search="' . esc_attr( $product->ID ) . '"' ) . '>' . self::icon( 'search', 18 ) . '</button>' : '' )
             . '</div>';
     }
 
@@ -252,7 +252,8 @@ class DocsPress_Help_Center_View {
     }
 
     /**
-     * Search field: live results in the product (2.x behavior), or the DocSearch container.
+     * Search field: a button that opens the search dialog, with the 2.x form for browsers without
+     * JavaScript, or the DocSearch container.
      *
      * @param WP_Post|null $product Product to search in, or null for all docs.
      * @param string       $size    small or large.
@@ -275,17 +276,22 @@ class DocsPress_Help_Center_View {
 
         $all         = ! $product || docspress()->get_option( 'sidebar_show_nav_parents', 'docspress_single', false );
         $placeholder = $product && ! $all ? __( 'Search', '@@text_domain' ) : __( 'Search all docs', '@@text_domain' );
+        $query       = DocsPress_Help_Center::is_docs_search() ? get_search_query( false ) : '';
+        $icon        = self::icon( 'search', 'large' === $size ? 18 : 16 );
 
         return '<div class="docspress-search' . ( 'large' === $size ? ' is-large' : '' ) . '">'
+            . '<button type="button" class="docspress-search-open" data-docspress-search="' . esc_attr( $product ? $product->ID : 0 ) . '" data-query="' . esc_attr( $query ) . '" aria-haspopup="dialog" aria-keyshortcuts="Meta+K Control+K">'
+            . $icon . '<span>' . esc_html( '' !== $query ? $query : $placeholder ) . '</span>'
+            . '<kbd class="docspress-kbd" aria-hidden="true"><span class="docspress-kbd-ctrl">Ctrl</span><span class="docspress-kbd-cmd">⌘</span> K</kbd>'
+            . '</button>'
             . '<form role="search" method="get" class="docspress-search-form" action="' . esc_url( home_url( '/' ) ) . '">'
-            . '<label>' . self::icon( 'search', 'large' === $size ? 18 : 16 )
+            . '<label>' . $icon
             . '<span class="screen-reader-text">' . esc_html__( 'Search the docs', '@@text_domain' ) . '</span>'
-            . '<input type="search" class="docspress-search-field" name="s" value="' . esc_attr( DocsPress_Help_Center::is_docs_search() ? get_search_query( false ) : '' ) . '" placeholder="' . esc_attr( $placeholder ) . '" autocomplete="off">'
+            . '<input type="search" class="docspress-search-field" name="s" value="' . esc_attr( $query ) . '" placeholder="' . esc_attr( $placeholder ) . '" autocomplete="off">'
             . '</label>'
             . '<input type="hidden" name="post_type" value="docs">'
             . ( $all ? '' : '<input type="hidden" name="child_of" value="' . esc_attr( apply_filters( 'docspress_current_doc_id', $product->ID ) ) . '">' )
             . '</form>'
-            . '<div class="docspress-search-form-result" aria-live="polite"></div>'
             . '</div>';
     }
 

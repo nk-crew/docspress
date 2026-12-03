@@ -48,7 +48,7 @@ class DocsPress_Search {
      * @return bool|null
      */
     public static function has_password_arg() {
-        return current_user_can( 'edit_others_docs' ) ? null : false;
+        return current_user_can( get_post_type_object( 'docs' )->cap->edit_others_posts ) ? null : false;
     }
 
     /**
