@@ -375,27 +375,26 @@ class DocsPress_Abilities {
         $guarded_at          = null;
         $prefix              = "INSERT INTO `{$wpdb->posts}` (";
         $guid                = "'" . $post['guid'] . "'";
-        $database_options    = null;
+        $suppress_errors     = null;
         $lease               = $wpdb->prepare( "SELECT 1 FROM {$wpdb->options} WHERE option_name = %s AND option_value = %s", $lock, $claim );
         // SQLite serializes writes. MySQL must lock the lease row in the subquery.
         if ( ! defined( 'DB_ENGINE' ) || 'sqlite' !== DB_ENGINE ) {
             $lease .= ' FOR UPDATE';
         }
-        $restore_database_options = static function () use ( $wpdb, &$database_options ) {
-            if ( null !== $database_options ) {
-                list( $wpdb->reconnect_retries, $suppress_errors ) = $database_options;
+        $restore_error_reporting = static function () use ( $wpdb, &$suppress_errors ) {
+            if ( null !== $suppress_errors ) {
                 $wpdb->suppress_errors( $suppress_errors );
-                $database_options = null;
+                $suppress_errors = null;
             }
         };
-        $query_depth              = static fn () => count( array_keys( $GLOBALS['wp_current_filter'], 'query', true ) );
-        $guard_insert             = static function ( $sql ) use ( $claim, $prefix, $guid, $lease, $query_depth, $restore_database_options, &$active_claim, &$guarded_at ) {
+        $query_depth             = static fn () => count( array_keys( $GLOBALS['wp_current_filter'], 'query', true ) );
+        $guard_insert            = static function ( $sql ) use ( $claim, $prefix, $guid, $lease, $query_depth, $restore_error_reporting, &$active_claim, &$guarded_at ) {
             if ( $active_claim !== $claim ) {
                 return $sql;
             }
             $depth = $query_depth();
             if ( $guarded_at === $depth ) {
-                $restore_database_options();
+                $restore_error_reporting();
             }
             if ( null !== $guarded_at || ! str_starts_with( $sql, $prefix ) || ! str_contains( $sql, $guid ) ) {
                 return $sql;
@@ -417,13 +416,11 @@ class DocsPress_Abilities {
             $guarded_at = $depth;
             return "$columns, `ID`) VALUES ($values, CASE WHEN EXISTS ($lease) THEN NULL ELSE ABS(CAST('-9223372036854775808' AS SIGNED)) END)";
         };
-        $configure_insert         = static function ( $sql ) use ( $wpdb, $claim, $query_depth, &$active_claim, &$guarded_at, &$database_options, &$configure_insert ) {
+        $configure_insert        = static function ( $sql ) use ( $wpdb, $claim, $query_depth, &$active_claim, &$guarded_at, &$suppress_errors, &$configure_insert ) {
             if ( $active_claim === $claim && $guarded_at === $query_depth() && str_contains( $sql, "'" . $claim . "'" ) ) {
                 remove_filter( 'query', $configure_insert, PHP_INT_MAX );
-                // Scope logging and automatic replay to the guarded statement, outside other query filters and post hooks.
-                $database_options        = array( $wpdb->reconnect_retries, $wpdb->suppress_errors );
-                $wpdb->reconnect_retries = 0;
-                $wpdb->suppress_errors( true );
+                // A stale request is expected, so only suppress error reporting for its guarded INSERT.
+                $suppress_errors = $wpdb->suppress_errors( true );
             }
             return $sql;
         };
@@ -435,7 +432,7 @@ class DocsPress_Abilities {
         } finally {
             remove_filter( 'query', $guard_insert, PHP_INT_MIN );
             remove_filter( 'query', $configure_insert, PHP_INT_MAX );
-            $restore_database_options();
+            $restore_error_reporting();
             $active_claim = $outer_claim;
         }
 
