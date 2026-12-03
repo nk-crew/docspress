@@ -308,7 +308,7 @@ class DocsPress_Help_Center_View {
 
         foreach ( $groups as $group ) {
             $html .= '<div class="docspress-nav-group">'
-                . ( '' !== $group['title'] ? '<h2>' . esc_html( $group['title'] ) . '</h2>' : '' )
+                . self::group_heading( $group )
                 . '<ul>' . self::item_links( $group['items'], $current ) . '</ul>'
                 . '</div>';
         }
@@ -317,6 +317,22 @@ class DocsPress_Help_Center_View {
             /* translators: %s: product name. */
             sprintf( __( '%s docs', '@@text_domain' ), get_the_title( $product_id ) )
         ) . '">' . $html . '</nav>';
+    }
+
+    /**
+     * Collection heading; a collection with its own text links to it, as the 2.x sidebar did.
+     *
+     * @param array $group Navigation group.
+     * @return string
+     */
+    private static function group_heading( $group ) {
+        if ( '' === $group['title'] ) {
+            return '';
+        }
+
+        $title = esc_html( $group['title'] );
+
+        return '<h2>' . ( $group['url'] ? '<a href="' . esc_url( $group['url'] ) . '">' . $title . '</a>' : $title ) . '</h2>';
     }
 
     /**
@@ -560,7 +576,7 @@ class DocsPress_Help_Center_View {
         $html = '';
         foreach ( $groups as $group ) {
             $html .= '<section>'
-                . ( '' !== $group['title'] ? '<h2>' . esc_html( $group['title'] ) . '</h2>' : '' )
+                . self::group_heading( $group )
                 . '<ul>' . self::item_links( $group['items'] ) . '</ul>'
                 . '</section>';
         }
@@ -706,7 +722,7 @@ class DocsPress_Help_Center_View {
             . ( $attributes['showBreadcrumbs'] ? self::breadcrumbs( $context ) : '' )
             . '<h1 class="docspress-title">' . esc_html( get_the_title( $product ) ) . '</h1>'
             . $lead
-            . ( '' !== trim( wp_strip_all_tags( $content ) ) ? '<div class="docspress-content entry-content">' . $content . '</div>' : '' )
+            . ( '' !== trim( $content ) ? '<div class="docspress-content entry-content">' . $content . '</div>' : '' )
             . self::collections_index( $product )
             . self::comments( $product )
             . '</div>';

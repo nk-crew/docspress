@@ -235,13 +235,15 @@ function blockMarkdown(node, depth = 0) {
 
 function pageMarkdown(button) {
   const article = button.closest(ROOT)?.querySelector('.docspress-article') || document;
-  const title = article.querySelector('.docspress-title')?.textContent.trim() || document.title;
-  const lead = article.querySelector('.docspress-lead')?.textContent.trim();
-  const content = article.querySelector('.docspress-content');
+  const title =
+    article.querySelector('.docspress-title, .wp-block-post-title')?.textContent.trim() ||
+    document.title;
+  const lead = article.querySelector('.docspress-lead, .wp-block-post-excerpt')?.textContent.trim();
+  const content = article.querySelector('.docspress-content, .wp-block-post-content');
   return `# ${title}\n\n${lead ? `${lead}\n\n` : ''}${content ? blockMarkdown(content) : ''}\n`;
 }
 
-function showMarkdown(text) {
+function showMarkdown(text, returnFocus) {
   const dialog = document.createElement('dialog');
   dialog.className = 'docspress-md';
   dialog.setAttribute('aria-label', vars.markdown || 'Markdown');
@@ -251,7 +253,10 @@ function showMarkdown(text) {
   dialog.querySelector('button').textContent = vars.close || 'Close';
   dialog.querySelector('pre').textContent = text;
   dialog.querySelector('button').addEventListener('click', () => dialog.close());
-  dialog.addEventListener('close', () => dialog.remove());
+  dialog.addEventListener('close', () => {
+    dialog.remove();
+    returnFocus?.focus();
+  });
   (document.querySelector(ROOT) || document.body).appendChild(dialog);
   dialog.showModal();
 }
@@ -278,19 +283,14 @@ function onCopy(button) {
     ?.querySelector(':scope > .docspress-textbtn');
   closeDetails();
 
-  if (button.dataset.docspressCopy === 'view') {
-    showMarkdown(text);
-    return;
-  }
-
-  if (!navigator.clipboard) {
-    showMarkdown(text);
+  if (button.dataset.docspressCopy === 'view' || !navigator.clipboard) {
+    showMarkdown(text, mainButton);
     return;
   }
 
   navigator.clipboard.writeText(text).then(
     () => mainButton && flashLabel(mainButton, vars.copied || 'Copied'),
-    () => showMarkdown(text)
+    () => showMarkdown(text, mainButton)
   );
 }
 
@@ -557,7 +557,12 @@ async function render(href, entry, push) {
   }
   currentPath = window.location.pathname + window.location.search;
 
-  if (next.getBoundingClientRect().top < 0) {
+  const target =
+    window.location.hash &&
+    document.getElementById(decodeURIComponent(window.location.hash.slice(1)));
+  if (target) {
+    target.scrollIntoView();
+  } else if (next.getBoundingClientRect().top < 0) {
     next.scrollIntoView();
   }
   const title = next.querySelector('.docspress-title');
@@ -611,7 +616,9 @@ function load(href) {
       render(href, entry, true);
     })
     .catch(() => {
-      window.location = href;
+      if (navigation === token) {
+        window.location = href;
+      }
     });
 }
 

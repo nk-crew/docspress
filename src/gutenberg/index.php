@@ -236,7 +236,7 @@ class DocsPress_Gutenberg {
             // phpcs:enable WordPress.Security.NonceVerification.Recommended
 
             DocsPress_Help_Center::set_context(
-                $post_id && 'docs' === get_post_type( $post_id ) && 'article' === $view
+                $post_id && 'docs' === get_post_type( $post_id ) && 'article' === $view && current_user_can( 'edit_post', $post_id )
                     ? DocsPress_Help_Center::context_for_post( $post_id )
                     : DocsPress_Help_Center::preview_context( $view )
             );

@@ -221,8 +221,14 @@ class DocsPress_Help_Center {
         }
 
         if ( $ancestors ) {
-            $context['product']    = get_post( $ancestors[0] );
-            $context['collection'] = isset( $ancestors[1] ) ? get_post( $ancestors[1] ) : $post;
+            $product    = get_post( $ancestors[0] );
+            $collection = isset( $ancestors[1] ) ? get_post( $ancestors[1] ) : $post;
+
+            // A published article under a draft or private parent must not reveal that parent.
+            if ( $product && self::is_readable( $product ) && $collection && self::is_readable( $collection ) ) {
+                $context['product']    = $product;
+                $context['collection'] = $collection;
+            }
 
             return $context;
         }
@@ -447,7 +453,8 @@ class DocsPress_Help_Center {
 
                 $groups[] = array(
                     'collection' => $id,
-                    'title'      => get_the_title( $id ),
+                    'title'      => self::nav_title( $id ),
+                    'url'        => $row->has_content ? get_permalink( $id ) : '',
                     'items'      => $items,
                 );
             } elseif ( $row->has_content ) {
@@ -455,6 +462,7 @@ class DocsPress_Help_Center {
                     $loose = array(
                         'collection' => 0,
                         'title'      => '',
+                        'url'        => '',
                         'items'      => array(),
                     );
                 }
@@ -632,15 +640,16 @@ class DocsPress_Help_Center {
     public static function get_reading_order( $product_id ) {
         $order = array();
 
+        // One article placed in two collections is read once, at its first place.
         foreach ( self::get_nav( $product_id ) as $group ) {
             foreach ( $group['items'] as $item ) {
-                if ( 'link' !== $item['kind'] ) {
-                    $order[] = $item;
+                if ( 'link' !== $item['kind'] && ! isset( $order[ $item['id'] ] ) ) {
+                    $order[ $item['id'] ] = $item;
                 }
             }
         }
 
-        return $order;
+        return array_values( $order );
     }
 
     /**

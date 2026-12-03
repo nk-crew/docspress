@@ -58,7 +58,7 @@
   flex: 1 1 100%;
   width: 100%;
   min-width: 0;
-  padding: var(--wp--preset--spacing--40, 32px) 0;
+  padding: 32px 20px;
 }
 
 .docspress-classic .docspress-help-center {
@@ -210,6 +210,15 @@
   }
 }
 
+.docspress-nav h2 a,
+.docspress-cols h2 a {
+  display: inline;
+  padding: 0;
+  font-size: inherit;
+  font-weight: inherit;
+  color: inherit;
+}
+
 .docspress-ext {
   display: inline-block;
   margin-left: 6px;
@@ -318,11 +327,16 @@
   }
 }
 
-// Inside the scrolling sidebar a wider menu would be cut off.
+// The scrolling sidebar would cut off a floating menu, so there it opens in place.
+.docspress-side .docspress-switcher {
+  flex: 1;
+}
+
 .docspress-side .docspress-pop {
-  right: 0;
-  left: 0;
+  position: static;
   width: auto;
+  margin-top: 6px;
+  box-shadow: none;
 }
 
 :is(.docspress-help-center, .docspress-part) .docspress-search {
@@ -487,6 +501,11 @@
 
 .docspress-breadcrumbs-sep {
   opacity: 0.6;
+}
+
+// Script focuses the title after an in-place load; mouse users get no ring.
+.docspress-help-center .docspress-title:focus:not(:focus-visible) {
+  outline: none;
 }
 
 .docspress-help-center .docspress-title {

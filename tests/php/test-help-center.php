@@ -252,3 +252,45 @@ docspress_test(
         docspress_assert( $counts[200] - $counts[20] <= 2, 'queries for 20 and 200 articles: ' . $counts[20] . ' and ' . $counts[200] );
     }
 );
+
+docspress_test(
+    'a published article under a draft product shows neither the product nor its sidebar',
+    function () {
+        $product    = docspress_doc( 'HC Hidden product', 0, 400, 'draft' );
+        $collection = docspress_doc( 'HC Hidden collection', $product, 1 );
+        $article    = docspress_doc( 'HC Visible article', $collection, 1 );
+        $html       = docspress_hc_render( '<!-- wp:docspress/help-center /-->', $article );
+        docspress_assert( false !== strpos( $html, 'HC Visible article' ), 'the article renders' );
+        docspress_assert( false === strpos( $html, 'HC Hidden product' ) && false === strpos( $html, 'HC Hidden collection' ), 'no draft parent in breadcrumbs or sidebar' );
+    }
+);
+
+docspress_test(
+    'collection headings use the short sidebar title and link to collections with their own text',
+    function () use ( $hc ) {
+        update_post_meta( $hc['c1'], 'nav_title', 'HC Short start' );
+        wp_update_post( array( 'ID' => $hc['c1'], 'post_content' => 'Start here.' ) );
+        wp_update_post( array( 'ID' => $hc['c2'], 'post_content' => '' ) );
+        DocsPress_Help_Center::forget();
+        $nav = DocsPress_Help_Center::get_nav( $hc['p1'] );
+        docspress_same( 'HC Short start', $nav[0]['title'], 'short title' );
+        docspress_same( get_permalink( $hc['c1'] ), $nav[0]['url'], 'collection with text is linked' );
+        docspress_same( '', $nav[1]['url'], 'collection without text is a plain heading' );
+        delete_post_meta( $hc['c1'], 'nav_title' );
+        DocsPress_Help_Center::forget();
+    }
+);
+
+docspress_test(
+    'an article placed twice in one product is read once',
+    function () use ( $hc ) {
+        $extra = docspress_doc( 'HC More', $hc['p2'], 2 );
+        docspress_doc( 'HC After more', $extra, 2 );
+        $item = docspress_hc_item( 'shared', $extra, 1, array( 'docspress_article' => $hc['lic'] ) );
+        DocsPress_Help_Center::forget();
+        $order = wp_list_pluck( DocsPress_Help_Center::get_reading_order( $hc['p2'] ), 'title' );
+        docspress_same( array( 'HC First block', 'HC Licenses', 'HC After more' ), $order, 'reading order' );
+        wp_delete_post( $item, true );
+        DocsPress_Help_Center::forget();
+    }
+);
