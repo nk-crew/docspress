@@ -217,10 +217,10 @@
       display: flex;
       margin-bottom: 0;
     }
+  }
 
-    .docspress-sidebar .docspress-side {
-      display: none;
-    }
+  .docspress-help-center:not(.is-menu-open) .wp-block-columns.docspress-layout .docspress-sidebar .docspress-side {
+    display: none;
   }
 }
 
