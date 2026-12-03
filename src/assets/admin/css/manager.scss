@@ -12,7 +12,7 @@ $gray-50: #f8f8f8;
 $accent: var(--wp-admin-theme-color, #3858e9);
 $focus: 0 0 0 var(--wp-admin-border-width-focus, 2px) $accent;
 
-body.js.toplevel_page_docspress {
+body.toplevel_page_docspress:has(.docspress-manager:not(:empty)) {
   overflow: hidden;
   background: $gray-900;
 
