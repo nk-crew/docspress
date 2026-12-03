@@ -1,0 +1,404 @@
+// Feedback inbox, in the look of the docs manager.
+$gray-900: #1e1e1e;
+$gray-700: #757575;
+$gray-600: #949494;
+$gray-200: #e0e0e0;
+$gray-100: #f0f0f0;
+$accent: var(--wp-admin-theme-color, #3858e9);
+
+body.docs_page_docspress-feedback {
+  background: #fff;
+
+  #wpcontent {
+    padding-left: 0;
+  }
+
+  #wpbody-content {
+    padding-bottom: 0;
+  }
+
+  #wpfooter {
+    display: none;
+  }
+}
+
+.docspress-feedback {
+  position: relative;
+  height: calc(100vh - 32px);
+  font-size: 13px;
+  color: $gray-900;
+  background: #fff;
+
+  h1,
+  h2,
+  h3 {
+    padding: 0;
+    margin: 0;
+    color: $gray-900;
+  }
+
+  @media (max-width: 782px) {
+    height: auto;
+    min-height: calc(100vh - 46px);
+  }
+}
+
+.docspress-feedback-muted {
+  color: $gray-700;
+}
+
+.docspress-feedback-loading {
+  display: grid;
+  place-items: center;
+  padding: 72px 24px;
+}
+
+.docspress-feedback-inbox {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  height: 100%;
+
+  &[data-open="true"] {
+    grid-template-columns: minmax(0, 1fr) 380px;
+  }
+
+  > * {
+    min-height: 0;
+    overflow-y: auto;
+  }
+
+  @media (max-width: 960px) {
+    &[data-open="true"] {
+      grid-template-columns: minmax(0, 1fr);
+
+      .docspress-feedback-list {
+        display: none;
+      }
+    }
+
+    > * {
+      overflow: visible;
+    }
+  }
+}
+
+.docspress-feedback-list {
+  display: flex;
+  flex-direction: column;
+  container-type: inline-size;
+}
+
+.docspress-feedback-list__head {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+  align-items: flex-start;
+  justify-content: space-between;
+  padding: 20px 24px 12px;
+
+  > div {
+    flex: 1;
+    min-width: 200px;
+  }
+
+  h1 {
+    font-size: 20px;
+    font-weight: 600;
+    line-height: 1.3;
+  }
+
+  p {
+    margin: 4px 0 0;
+    color: $gray-700;
+  }
+}
+
+.docspress-feedback-tabs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+  padding: 0 24px;
+  border-bottom: 1px solid $gray-200;
+
+  button {
+    position: relative;
+    display: flex;
+    gap: 6px;
+    align-items: center;
+    height: 48px;
+    padding: 0 12px;
+    font-size: 13px;
+    font-weight: 500;
+    color: $gray-700;
+    cursor: pointer;
+    background: none;
+    border: 0;
+    border-radius: 2px;
+
+    &:hover,
+    &[aria-selected="true"] {
+      color: $gray-900;
+    }
+
+    &[aria-selected="true"]::after {
+      position: absolute;
+      right: 12px;
+      bottom: -1px;
+      left: 12px;
+      height: 1.5px;
+      content: "";
+      background: $accent;
+    }
+
+    &:focus-visible {
+      outline: 2px solid $accent;
+      outline-offset: -2px;
+    }
+  }
+
+  small {
+    display: inline-grid;
+    place-items: center;
+    min-width: 20px;
+    height: 18px;
+    padding: 0 5px;
+    font-size: 11px;
+    color: $gray-900;
+    background: $gray-100;
+    border-radius: 9px;
+  }
+}
+
+.docspress-feedback-vote {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 28px;
+  height: 28px;
+  border-radius: 50%;
+
+  &[data-vote="negative"] {
+    color: #a4171b;
+    background: #fce9e9;
+  }
+
+  &[data-vote="positive"] {
+    color: #146c2e;
+    background: #e6f4ea;
+  }
+
+  svg {
+    fill: currentcolor;
+  }
+}
+
+.docspress-feedback-comment {
+  display: -webkit-box;
+  overflow: hidden;
+  overflow-wrap: anywhere;
+  white-space: pre-line;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+}
+
+// The answer icon is the row's media: a round mark, not an image frame.
+.docspress-feedback-list .dataviews-column-primary__media {
+  align-self: flex-start;
+  overflow: visible;
+  background: none;
+
+  &::after {
+    display: none;
+  }
+}
+
+.docspress-feedback-list .dataviews-view-table__primary-column-content .docspress-feedback-comment {
+  font-weight: 400;
+}
+
+.docspress-feedback-list .dataviews-view-table tr:has([data-open]) {
+  background: color-mix(in srgb, $accent 6%, #fff);
+}
+
+.docspress-feedback-status {
+  display: inline-flex;
+  align-items: center;
+  height: 24px;
+  padding: 0 8px;
+  font-size: 12px;
+  white-space: nowrap;
+  border-radius: 2px;
+
+  &[data-status="new"] {
+    color: #1d35b4;
+    background: #eff2fe;
+  }
+
+  &[data-status="in-progress"] {
+    color: #7a5200;
+    background: #fcf4e3;
+  }
+
+  &[data-status="resolved"] {
+    color: #146c2e;
+    background: #e6f4ea;
+  }
+}
+
+.docspress-feedback-date {
+  white-space: nowrap;
+}
+
+.docspress-feedback-empty {
+  padding: 72px 24px;
+  color: $gray-700;
+  text-align: center;
+
+  h3 {
+    margin-bottom: 6px;
+    font-size: 16px;
+  }
+
+  p {
+    max-width: 420px;
+    margin: 0 auto 16px;
+    line-height: 1.5;
+  }
+
+  &.is-start > svg {
+    margin-bottom: 16px;
+    fill: $gray-600;
+  }
+}
+
+// Details.
+.docspress-feedback-detail {
+  background: #fff;
+  border-left: 1px solid $gray-200;
+
+  @media (max-width: 960px) {
+    border-left: 0;
+  }
+}
+
+.docspress-feedback-detail__head {
+  position: sticky;
+  top: 0;
+  z-index: 1;
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  height: 56px;
+  padding: 0 8px 0 20px;
+  background: #fff;
+  border-bottom: 1px solid $gray-200;
+
+  h2 {
+    flex: 1;
+    font-size: 14px;
+    font-weight: 600;
+
+    &:focus {
+      outline: none;
+    }
+  }
+}
+
+.docspress-feedback-detail__body {
+  display: grid;
+  gap: 20px;
+  padding: 20px;
+}
+
+.docspress-feedback-detail__quote {
+  padding: 16px 20px;
+  margin: 0;
+  font-size: 14px;
+  line-height: 1.55;
+  overflow-wrap: anywhere;
+  white-space: pre-line;
+  background: #f6f7f7;
+  border-left: 3px solid $gray-200;
+}
+
+.docspress-feedback-detail__facts {
+  display: grid;
+  grid-template-columns: 96px minmax(0, 1fr);
+  gap: 10px 12px;
+  margin: 0;
+
+  dt {
+    color: $gray-700;
+  }
+
+  dd {
+    margin: 0;
+    overflow-wrap: anywhere;
+  }
+}
+
+.docspress-feedback-detail__copy.components-button.is-link {
+  margin-left: 4px;
+}
+
+.docspress-feedback-detail__row {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+}
+
+.docspress-feedback-detail__note-actions {
+  display: flex;
+  justify-content: flex-end;
+  margin-top: 8px;
+}
+
+.docspress-feedback-detail__label {
+  margin-bottom: 8px !important;
+  font-size: 11px;
+  font-weight: 500;
+  text-transform: uppercase;
+}
+
+.docspress-feedback-detail__history {
+  display: grid;
+  gap: 8px;
+  padding: 0;
+  margin: 0;
+  color: $gray-700;
+  list-style: none;
+
+  li {
+    margin: 0;
+    overflow-wrap: anywhere;
+  }
+
+  b {
+    font-weight: 600;
+    color: $gray-900;
+  }
+}
+
+.docspress-feedback-detail__edit {
+  justify-self: start;
+}
+
+.docspress-feedback-snackbars {
+  position: fixed;
+  bottom: 24px;
+  left: 184px;
+  z-index: 100000;
+
+  .folded & {
+    left: 60px;
+  }
+
+  @media (max-width: 960px) {
+    left: 60px;
+  }
+
+  @media (max-width: 782px) {
+    right: 16px;
+    left: 16px;
+  }
+}

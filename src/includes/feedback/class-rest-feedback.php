@@ -426,7 +426,7 @@ class DocsPress_REST_Feedback {
             ) : null,
             'name'     => (string) get_post_meta( $entry->ID, DocsPress_Feedback::NAME_META, true ),
             'email'    => (string) get_post_meta( $entry->ID, DocsPress_Feedback::EMAIL_META, true ),
-            'date'     => mysql_to_rfc3339( $entry->post_date_gmt ),
+            'date'     => str_replace( ' ', 'T', $entry->post_date_gmt ) . 'Z',
             'article'  => $article && 'trash' !== $article->post_status ? array(
                 'id'        => $article->ID,
                 'title'     => get_the_title( $article ),
