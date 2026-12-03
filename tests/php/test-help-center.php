@@ -427,7 +427,18 @@ docspress_test(
         preg_match( '/href="#(dynamic-\d+)"/', docspress_hc_slice( $html, '<nav class="docspress-toc"', '</nav>' ), $toc );
         docspress_assert( isset( $toc[1] ) && false !== strpos( $html, 'id="' . $toc[1] . '">Dynamic' ), 'the table of contents links to the heading the article shows' );
         docspress_assert( false !== strpos( $html, 'class="page-links"' ), 'a paginated article keeps its page links' );
+
+        $count = 0;
+        $as_article = docspress_hc_render( '<!-- wp:docspress/table-of-contents /--><!-- wp:post-content {"tagName":"article"} /-->', $article );
+        preg_match( '/href="#(dynamic-\d+)"/', $as_article, $toc );
+        docspress_assert( isset( $toc[1] ) && false !== strpos( $as_article, 'id="' . $toc[1] . '">Dynamic' ), 'the content block keeps the shared render with another HTML element' );
         remove_shortcode( 'hc_unique_heading' );
+
+        wp_update_post( array( 'ID' => $article, 'post_content' => '<!-- wp:paragraph --><p>First page.</p><!-- /wp:paragraph --><!-- wp:nextpage --><!--nextpage--><!-- /wp:nextpage --><!-- wp:paragraph --><p>Second page.</p><!-- /wp:paragraph -->' ) );
+        docspress_assert( false !== strpos( docspress_hc_page( $article ), 'class="page-links"' ), 'an article split with the Page Break block keeps its page links' );
+
+        wp_update_post( array( 'ID' => $article, 'post_content' => '<!-- wp:paragraph --><p>Outer text.</p><!-- /wp:paragraph --><!-- wp:post-content /-->' ) );
+        docspress_assert( 1 === substr_count( docspress_hc_page( $article ), 'Outer text.' ), 'a doc holding a Post Content block renders once' );
 
         docspress_hc_render( '', $hc['a2'] );
         $plain  = docspress_hc_render( '<!-- wp:post-excerpt /-->', $hc['a2'] );

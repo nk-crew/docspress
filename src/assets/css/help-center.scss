@@ -944,6 +944,15 @@ body.docspress-search-open {
   margin-top: var(--dp-s60);
 }
 
+.docspress-end > .wp-block-group__inner-container {
+  display: grid;
+  gap: var(--dp-s50);
+}
+
+.docspress-help-center .docspress-end :is(> *, > .wp-block-group__inner-container > *) {
+  margin-block: 0;
+}
+
 .docspress-feedback {
   padding-top: var(--dp-s40);
   border-top: 1px solid var(--dp-line);

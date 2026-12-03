@@ -83,9 +83,9 @@ class DocsPress_Block_Template_Controller {
     }
 
     /**
-     * Block template a product page renders: `docs-product`, or `single-docs` where the site's
-     * own `single-docs` still holds a 2.x-era block that lays out products itself and the site
-     * has no `docs-product` of its own. Empty outside product pages and for themes with 2.x PHP templates.
+     * Block template a product page renders: `docs-product`, or `single-docs` where the site has
+     * no `docs-product` of its own and its theme ships `single-docs` or its saved `single-docs`
+     * still holds a 2.x-era block that lays out products itself. Empty outside product pages and for themes with 2.x PHP templates.
      *
      * @return string
      */
@@ -100,13 +100,17 @@ class DocsPress_Block_Template_Controller {
             return '';
         }
 
-        $article = self::site_template_content( 'single-docs' );
-
-        if ( null === $article || null !== self::site_template_content( 'docs-product' ) ) {
+        if ( null !== self::site_template_content( 'docs-product' ) ) {
             return 'docs-product';
         }
 
-        return has_block( 'docspress/help-center', $article ) || has_block( 'docspress/single', $article ) ? 'single-docs' : 'docs-product';
+        if ( DocsPress_Block_Template_Utils::theme_has_template( 'single-docs' ) ) {
+            return 'single-docs';
+        }
+
+        $article = self::site_template_content( 'single-docs' );
+
+        return null !== $article && ( has_block( 'docspress/help-center', $article ) || has_block( 'docspress/single', $article ) ) ? 'single-docs' : 'docs-product';
     }
 
     /**

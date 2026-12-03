@@ -513,18 +513,19 @@ class DocsPress_Gutenberg {
     public function docs_post_content( $content, $block, $instance ) {
         $post_id = isset( $instance->context['postId'] ) ? (int) $instance->context['postId'] : 0;
 
-        if ( ! $post_id || ! is_singular( 'docs' ) || get_queried_object_id() !== $post_id || ! preg_match( '/^(\s*<[^>]+>)(.*)(<\/div>\s*)$/s', $content, $parts ) ) {
+        // A doc's content holding a Post Content block for itself renders it empty, as core does.
+        if ( $post_id && DocsPress_Help_Center::is_rendering( $post_id ) ) {
+            return '';
+        }
+
+        if ( ! $post_id || ! is_singular( 'docs' ) || get_queried_object_id() !== $post_id || ! preg_match( '/^(\s*<([a-z][a-z0-9]*)\b[^>]*>)(.*)(<\/\2>\s*)$/is', $content, $parts ) ) {
             return $content;
         }
 
         $post  = get_post( $post_id );
-        $inner = DocsPress_Help_Center::get_content( $post );
+        $inner = DocsPress_Help_Center::get_content( $post ) . DocsPress_Help_Center_View::page_links( $post );
 
-        if ( ! has_block( 'core/nextpage', $post ) ) {
-            $inner .= DocsPress_Help_Center_View::page_links( $post );
-        }
-
-        return $parts[1] . $inner . $parts[3];
+        return $parts[1] . $inner . $parts[4];
     }
 
     /**
