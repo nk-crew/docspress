@@ -944,12 +944,18 @@ body.docspress-search-open {
   margin-top: var(--dp-s60);
 }
 
+.docspress-help-center .docspress-end {
+  margin-top: var(--dp-s60);
+}
+
 .docspress-end > .wp-block-group__inner-container {
   display: grid;
   gap: var(--dp-s50);
+  width: 100%;
 }
 
-.docspress-help-center .docspress-end :is(> *, > .wp-block-group__inner-container > *) {
+.docspress-help-center .docspress-end > *,
+.docspress-help-center .docspress-end > .wp-block-group__inner-container > * {
   margin-block: 0;
 }
 

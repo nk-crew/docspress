@@ -405,6 +405,19 @@ docspress_test(
         wp_delete_post( $single, true );
         wp_delete_post( $product, true );
 
+        $dir  = get_stylesheet_directory() . '/templates';
+        $file = $dir . '/single-docs.html';
+        wp_mkdir_p( $dir );
+        file_put_contents( $file, file_get_contents( docspress()->template_path . 'block-templates/single-docs.html' ) );
+        docspress_hc_render( '', $hc['p1'] );
+        $composed = DocsPress_Block_Template_Controller::product_template_slug();
+        file_put_contents( $file, '<!-- wp:docspress/single /-->' );
+        docspress_hc_render( '', $hc['p1'] );
+        $legacy = DocsPress_Block_Template_Controller::product_template_slug();
+        unlink( $file );
+        docspress_same( 'docs-product', $composed, 'a theme shipping a composed article template keeps products on the product template' );
+        docspress_same( 'single-docs', $legacy, 'a theme shipping an article template with the 2.x block keeps serving products' );
+
         docspress_hc_render( '', $hc['a1'] );
         docspress_same( array( 'single-docs.php' ), apply_filters( 'single_template_hierarchy', array( 'single-docs.php' ) ), 'articles keep the article template' );
     }
