@@ -119,7 +119,8 @@ class DocsPress_Markdown {
             $link      = $attribute ? $html->get_attribute( $attribute ) : null;
             if ( is_string( $link ) && '' !== $link ) {
                 $absolute = str_starts_with( $link, '#' ) ? explode( '#', $base, 2 )[0] . $link : WP_Http::make_absolute_url( $link, $base );
-                $html->set_attribute( $attribute, $absolute );
+                // WordPress preserves existing entities when escaping URL attributes.
+                $html->set_attribute( $attribute, str_replace( '&', '&amp;', $absolute ) );
             }
         }
 
