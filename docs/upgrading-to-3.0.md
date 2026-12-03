@@ -17,4 +17,4 @@ DocsPress 3.0 requires WordPress 6.9 or later and PHP 8.3 or later. Update WordP
 
 ## Roll back
 
-Reinstall the 2.x version you backed up. It will read the original settings. Settings changes made in 3.0 stay in the 3.0 options, and any new feedback stored in the 3.0 inbox is accessible after returning to 3.0.
+Reinstall the 2.x version you backed up. It will read the original settings. When you return to 3.0, DocsPress uses the settings it saved in 3.0 before the rollback. If you changed settings while back on 2.x, reapply those changes in 3.0. Any feedback stored in the 3.0 inbox is accessible again after you return to 3.0.

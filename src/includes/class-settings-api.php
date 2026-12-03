@@ -518,7 +518,7 @@ if ( ! class_exists( 'DocsPress_Settings_API' ) ) :
             }
 
             foreach ( $this->settings_sections as $tab ) {
-                $html .= sprintf( '<a href="#%1$s" class="nav-tab" id="%1$s-tab">%2$s</a>', $tab['id'], $tab['title'] );
+                $html .= sprintf( '<a href="#%1$s" class="nav-tab" id="%1$s-tab">%2$s</a>', esc_attr( $tab['tab'] ?? $tab['id'] ), $tab['title'] );
             }
 
             $html .= '</h2>';
@@ -535,7 +535,7 @@ if ( ! class_exists( 'DocsPress_Settings_API' ) ) :
             ?>
             <div class="metabox-holder">
             <?php foreach ( $this->settings_sections as $form ) { ?>
-                <div id="<?php echo $form['id']; ?>" class="group" style="display: none;">
+                <div id="<?php echo esc_attr( $form['tab'] ?? $form['id'] ); ?>" class="group" style="display: none;">
                     <form method="post" action="options.php">
                         <?php
                         do_action( 'wsa_form_top_' . $form['id'], $form );

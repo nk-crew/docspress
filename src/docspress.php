@@ -19,7 +19,7 @@ if ( ! defined( 'ABSPATH' ) ) {
 
 if ( version_compare( get_bloginfo( 'version' ), '6.9', '<' ) ) {
     add_action(
-        'admin_notices',
+        'all_admin_notices',
         static function () {
             echo '<div class="notice notice-error"><p>' . esc_html__( 'DocsPress 3.0 requires WordPress 6.9 or later. Update WordPress to use DocsPress.', '@@text_domain' ) . '</p></div>';
         }

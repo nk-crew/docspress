@@ -102,3 +102,37 @@ docspress_test(
         }
     }
 );
+
+docspress_test(
+    'the settings migration keeps a new value written just before it copies the old value',
+    static function () {
+        $current = 'docspress_v3_export';
+        $name    = 'docspress_export';
+        $saved   = get_option( $current );
+        delete_option( $current );
+        delete_option( 'docspress_db_version' );
+        update_option( $name, array( 'custom_css' => '.legacy {}' ) );
+        $new      = array( 'custom_css' => '.edited {}' );
+        $listener = static function ( $sql ) use ( $current, $new, &$listener ) {
+            if ( preg_match( '/^INSERT(?: IGNORE)? INTO /i', $sql ) && str_contains( $sql, "'$current'" ) ) {
+                remove_filter( 'query', $listener );
+                update_option( $current, $new );
+            }
+            return $sql;
+        };
+        add_filter( 'query', $listener );
+
+        try {
+            DocsPress_Settings_Upgrade::migrate();
+            docspress_same( $new, get_option( $current ), 'the concurrent 3.0 write wins' );
+        } finally {
+            remove_filter( 'query', $listener );
+            delete_option( $name );
+            if ( false === $saved ) {
+                delete_option( $current );
+            } else {
+                update_option( $current, $saved );
+            }
+        }
+    }
+);

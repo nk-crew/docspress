@@ -62,18 +62,22 @@ class DocsPress_Settings {
         $sections = array(
             array(
                 'id'    => 'docspress_v3_settings',
+                'tab'   => 'docspress_settings',
                 'title' => __( 'General', '@@text_domain' ),
             ),
             array(
                 'id'    => 'docspress_v3_single',
+                'tab'   => 'docspress_single',
                 'title' => __( 'Single Document', '@@text_domain' ),
             ),
             array(
                 'id'    => 'docspress_v3_archive',
+                'tab'   => 'docspress_archive',
                 'title' => __( 'Archive', '@@text_domain' ),
             ),
             array(
                 'id'    => 'docspress_v3_export',
+                'tab'   => 'docspress_export',
                 'title' => __( 'Export', '@@text_domain' ),
             ),
         );

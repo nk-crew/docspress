@@ -30,6 +30,8 @@ class DocsPress_Settings_Upgrade {
      * Copy 2.x settings once, keeping the original values available to 2.x.
      */
     public static function migrate() {
+        global $wpdb;
+
         if ( (int) get_option( 'docspress_db_version', 0 ) >= 1 ) {
             return;
         }
@@ -40,9 +42,17 @@ class DocsPress_Settings_Upgrade {
                 continue;
             }
 
-            if ( ! add_option( $current, $settings ) && false === get_option( $current ) ) {
+            $serialized = maybe_serialize( $settings );
+            $autoload   = wp_determine_option_autoload_value( $current, $settings, $serialized, null );
+            // phpcs:ignore WordPress.DB.DirectDatabaseQuery -- add_option() updates rows that appear between its read and insert.
+            $inserted = $wpdb->query( $wpdb->prepare( "INSERT IGNORE INTO {$wpdb->options} (option_name, option_value, autoload) VALUES (%s, %s, %s)", $current, $serialized, $autoload ) );
+            if ( false === $inserted ) {
                 return;
             }
+
+            wp_cache_delete( $current, 'options' );
+            wp_cache_delete( 'alloptions', 'options' );
+            wp_cache_delete( 'notoptions', 'options' );
         }
 
         update_option( 'docspress_db_version', 1 );

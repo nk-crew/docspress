@@ -24,7 +24,7 @@ function esc_html__( $message ) {
 require __DIR__ . '/../../src/docspress.php';
 
 ob_start();
-foreach ( $GLOBALS['docspress_test_hooks']['admin_notices'] ?? array() as $notice ) {
+foreach ( $GLOBALS['docspress_test_hooks']['all_admin_notices'] ?? array() as $notice ) {
     $notice();
 }
 $output = ob_get_clean();
