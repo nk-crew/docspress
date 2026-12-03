@@ -4,13 +4,18 @@
   "name": "docspress/table-of-contents",
   "category": "docspress",
   "title": "Table of contents",
-  "description": "Headings of the article, as links.",
+  "description": "Headings of the article, as links. Collapsible: a closed list for narrow screens, hidden when a table of contents shows beside the article.",
   "keywords": [
     "docspress",
     "docs"
   ],
   "textdomain": "@@text_domain",
-  "attributes": {},
+  "attributes": {
+    "collapsible": {
+      "type": "boolean",
+      "default": false
+    }
+  },
   "supports": {
     "html": false,
     "reusable": false

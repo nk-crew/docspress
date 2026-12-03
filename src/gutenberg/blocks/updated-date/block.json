@@ -1,0 +1,18 @@
+{
+  "$schema": "https://schemas.wp.org/trunk/block.json",
+  "apiVersion": 3,
+  "name": "docspress/updated-date",
+  "category": "docspress",
+  "title": "Updated date",
+  "description": "When the article was last changed.",
+  "keywords": [
+    "docspress",
+    "docs"
+  ],
+  "textdomain": "@@text_domain",
+  "attributes": {},
+  "supports": {
+    "html": false,
+    "reusable": false
+  }
+}

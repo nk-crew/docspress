@@ -1,0 +1,18 @@
+{
+  "$schema": "https://schemas.wp.org/trunk/block.json",
+  "apiVersion": 3,
+  "name": "docspress/child-articles",
+  "category": "docspress",
+  "title": "Articles inside",
+  "description": "The articles of the open collection, or the child articles of a 2.x article.",
+  "keywords": [
+    "docspress",
+    "docs"
+  ],
+  "textdomain": "@@text_domain",
+  "attributes": {},
+  "supports": {
+    "html": false,
+    "reusable": false
+  }
+}

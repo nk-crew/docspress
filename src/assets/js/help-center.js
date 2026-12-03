@@ -6,6 +6,8 @@ const { trigger } = window.ivent;
 const vars = window.docspress_vars || {};
 
 const ROOT = '.docspress-help-center';
+const MENU_OPEN = ':is(.docspress-help-center, .docspress-sidebar).is-menu-open';
+const menuRoot = (el) => el.closest(ROOT) || el.closest('.docspress-sidebar');
 const NAV_LINKS = [
   '.docspress-nav a',
   '.docspress-breadcrumbs a',
@@ -30,6 +32,22 @@ const post = (data) =>
 const responseMessage = (resp) => (resp && resp.data ? resp.data : vars.error_message);
 
 let menuOpener = null;
+let inertNodes = [];
+
+function setOutsideInert(root, side) {
+  inertNodes.forEach((node) => node.removeAttribute('inert'));
+  inertNodes = [];
+  if (!side) {
+    return;
+  }
+  const outside = [];
+  for (let node = side; node && node !== root && node.parentElement; node = node.parentElement) {
+    const kept = node;
+    outside.push(...Array.from(node.parentElement.children).filter((sibling) => sibling !== kept));
+  }
+  inertNodes = outside.filter((node) => !node.hasAttribute('inert'));
+  inertNodes.forEach((node) => node.setAttribute('inert', ''));
+}
 
 // Scroll the sidebar, not the page, so the open article shows.
 function revealCurrent(side) {
@@ -50,7 +68,7 @@ function focusables(el) {
 }
 
 function closeMenu(restoreFocus = true) {
-  const root = document.querySelector(`${ROOT}.is-menu-open`);
+  const root = document.querySelector(MENU_OPEN);
   if (!root) {
     return;
   }
@@ -59,8 +77,7 @@ function closeMenu(restoreFocus = true) {
   root.querySelectorAll('[aria-controls="docspress-side"]').forEach((btn) => {
     btn.setAttribute('aria-expanded', 'false');
   });
-  root.querySelector('.docspress-main')?.removeAttribute('inert');
-  root.querySelector('.docspress-toc')?.removeAttribute('inert');
+  setOutsideInert(root, null);
   if (restoreFocus && menuOpener && menuOpener.isConnected) {
     menuOpener.focus();
   }
@@ -68,7 +85,7 @@ function closeMenu(restoreFocus = true) {
 }
 
 function openMenu(opener, focusSearch) {
-  const root = opener.closest(ROOT);
+  const root = menuRoot(opener);
   const side = root?.querySelector('.docspress-side');
   if (!side) {
     return;
@@ -79,8 +96,7 @@ function openMenu(opener, focusSearch) {
   root.querySelectorAll('[aria-controls="docspress-side"]').forEach((btn) => {
     btn.setAttribute('aria-expanded', 'true');
   });
-  root.querySelector('.docspress-main')?.setAttribute('inert', '');
-  root.querySelector('.docspress-toc')?.setAttribute('inert', '');
+  setOutsideInert(root, side);
 
   const search = side.querySelector('.docspress-search-field');
   if (focusSearch && search) {
@@ -92,7 +108,7 @@ function openMenu(opener, focusSearch) {
 }
 
 function trapFocus(e) {
-  const side = document.querySelector(`${ROOT}.is-menu-open .docspress-side`);
+  const side = document.querySelector(`${MENU_OPEN} .docspress-side`);
   if (!side || e.key !== 'Tab') {
     return;
   }
@@ -434,7 +450,7 @@ async function render(href, entry, push) {
   } else if (next.getBoundingClientRect().top < 0) {
     next.scrollIntoView();
   }
-  const title = next.querySelector('.docspress-title');
+  const title = next.querySelector('.docspress-title, h1');
   if (title) {
     title.setAttribute('tabindex', '-1');
     title.focus({ preventScroll: true });
@@ -795,7 +811,7 @@ function openSearch(opener) {
     buildSearch();
   }
   const source = opener || document.querySelector('[data-docspress-search]');
-  if (document.querySelector(`${ROOT}.is-menu-open`)) {
+  if (document.querySelector(MENU_OPEN)) {
     closeMenu();
     search.opener = document.activeElement;
   } else {
@@ -934,7 +950,7 @@ document.addEventListener('click', (e) => {
 
   const opener = target.closest('.docspress-menubtn, .docspress-bar-search');
   if (opener) {
-    if (opener.closest(ROOT)?.classList.contains('is-menu-open')) {
+    if (menuRoot(opener)?.classList.contains('is-menu-open')) {
       closeMenu();
     } else {
       openMenu(opener, opener.classList.contains('docspress-bar-search'));
@@ -946,7 +962,7 @@ document.addEventListener('click', (e) => {
     return;
   }
 
-  const openRoot = document.querySelector(`${ROOT}.is-menu-open`);
+  const openRoot = document.querySelector(MENU_OPEN);
   if (openRoot && !target.closest('.docspress-side')) {
     closeMenu();
   }
@@ -992,7 +1008,7 @@ document.addEventListener('keydown', (e) => {
       open.querySelector('summary').focus();
       return;
     }
-    if (document.querySelector(`${ROOT}.is-menu-open`)) {
+    if (document.querySelector(MENU_OPEN)) {
       closeMenu();
     }
     return;

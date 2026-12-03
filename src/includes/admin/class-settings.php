@@ -59,6 +59,7 @@ class DocsPress_Settings {
      * @return array
      */
     public function get_settings_sections() {
+        $legacy   = DocsPress_Template_Loader::uses_legacy_templates();
         $sections = array(
             array(
                 'id'    => 'docspress_v3_settings',
@@ -71,16 +72,26 @@ class DocsPress_Settings {
                 'title' => __( 'Single Document', '@@text_domain' ),
             ),
             array(
-                'id'    => 'docspress_v3_archive',
-                'tab'   => 'docspress_archive',
-                'title' => __( 'Archive', '@@text_domain' ),
-            ),
-            array(
                 'id'    => 'docspress_v3_export',
                 'tab'   => 'docspress_export',
                 'title' => __( 'Export', '@@text_domain' ),
             ),
         );
+
+        if ( $legacy ) {
+            array_splice(
+                $sections,
+                2,
+                0,
+                array(
+                    array(
+                        'id'    => 'docspress_v3_archive',
+                        'tab'   => 'docspress_archive',
+                        'title' => __( 'Archive', '@@text_domain' ),
+                    ),
+                )
+            );
+        }
 
         return $sections;
     }
@@ -93,6 +104,10 @@ class DocsPress_Settings {
     public function get_settings_fields() {
         include_once __DIR__ . '/../class-export.php';
         $export_class = new DocsPress_Export();
+
+        // Navigation settings change only the 2.x PHP templates a theme overrides. Elsewhere their rows
+        // stay hidden in the form, so saving the screen keeps their values for such a theme.
+        $legacy_only = DocsPress_Template_Loader::uses_legacy_templates() ? array() : array( 'class' => 'hidden' );
 
         $settings_fields = array(
             'docspress_v3_settings' => array(
@@ -183,24 +198,24 @@ class DocsPress_Settings {
                 array(
                     'name'    => 'sidebar_show_nav_parents',
                     'label'   => __( 'Display Parent Links', '@@text_domain' ),
-                    'desc'    => __( 'Deprecated for navigation. This still controls the basic search scope and parent links in legacy PHP templates.', '@@text_domain' ),
+                    'desc'    => __( 'Deprecated. Show parent links and search all docs in legacy PHP templates.', '@@text_domain' ),
                     'type'    => 'checkbox',
                     'default' => 'off',
-                ),
+                ) + $legacy_only,
                 array(
                     'name'    => 'sidebar_show_nav_childs',
                     'label'   => __( 'Display Child Links', '@@text_domain' ),
                     'desc'    => __( 'Deprecated. Always show child links in legacy PHP templates.', '@@text_domain' ),
                     'type'    => 'checkbox',
                     'default' => 'off',
-                ),
+                ) + $legacy_only,
                 array(
                     'name'    => 'sidebar_show_nav_number_of_childs',
                     'label'   => __( 'Display Number of Childs', '@@text_domain' ),
-                    'desc'    => __( 'Display in the title of parent link the number of childs', '@@text_domain' ),
+                    'desc'    => __( 'Deprecated. Display in the title of parent link the number of childs in legacy PHP templates.', '@@text_domain' ),
                     'type'    => 'checkbox',
                     'default' => 'on',
-                ),
+                ) + $legacy_only,
 
                 array(
                     'name'    => 'ajax',
@@ -216,22 +231,6 @@ class DocsPress_Settings {
                     'size'            => 'large',
                     'default'         => "/*\n * New page content loaded via ajax you can get in variable 'new_page'\n * Example: console.log(new_page);\n */",
                     'unfiltered_html' => true,
-                ),
-            ),
-            'docspress_v3_archive' => array(
-                array(
-                    'name'    => 'show_articles',
-                    'label'   => __( 'Display Articles', '@@text_domain' ),
-                    'desc'    => __( 'Deprecated. Show top-level articles in legacy PHP templates.', '@@text_domain' ),
-                    'type'    => 'checkbox',
-                    'default' => 'on',
-                ),
-                array(
-                    'name'    => 'articles_number',
-                    'label'   => __( 'Number of Articles', '@@text_domain' ),
-                    'desc'    => __( 'Deprecated. Enter -1 to show all articles in legacy PHP templates.', '@@text_domain' ),
-                    'type'    => 'number',
-                    'default' => 3,
                 ),
             ),
             'docspress_v3_export' => array(
@@ -263,6 +262,25 @@ class DocsPress_Settings {
                 ),
             ),
         );
+
+        if ( DocsPress_Template_Loader::uses_legacy_templates() ) {
+            $settings_fields['docspress_v3_archive'] = array(
+                array(
+                    'name'    => 'show_articles',
+                    'label'   => __( 'Display Articles', '@@text_domain' ),
+                    'desc'    => __( 'Deprecated. Show top-level articles in legacy PHP templates.', '@@text_domain' ),
+                    'type'    => 'checkbox',
+                    'default' => 'on',
+                ),
+                array(
+                    'name'    => 'articles_number',
+                    'label'   => __( 'Number of Articles', '@@text_domain' ),
+                    'desc'    => __( 'Deprecated. Enter -1 to show all articles in legacy PHP templates.', '@@text_domain' ),
+                    'type'    => 'number',
+                    'default' => 3,
+                ),
+            );
+        }
 
         return $settings_fields;
     }

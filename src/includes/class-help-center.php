@@ -56,6 +56,13 @@ class DocsPress_Help_Center {
     private static $content = array();
 
     /**
+     * Docs whose content is being rendered, by post ID.
+     *
+     * @var array
+     */
+    private static $rendering = array();
+
+    /**
      * Hook in.
      */
     public static function init() {
@@ -817,11 +824,14 @@ class DocsPress_Help_Center {
         $GLOBALS['post'] = $post; // phpcs:ignore WordPress.WP.GlobalVariablesOverride.Prohibited
         setup_postdata( $post );
 
+        self::$rendering[ $post->ID ] = true;
+
         try {
             $content = get_the_content( null, false, $post );
             $content = apply_filters( 'the_content', $content ); // phpcs:ignore WordPress.NamingConventions.PrefixAllGlobals.NonPrefixedHooknameFound
             $content = str_replace( ']]>', ']]&gt;', $content );
         } finally {
+            unset( self::$rendering[ $post->ID ] );
             $GLOBALS['post'] = $previous; // phpcs:ignore WordPress.WP.GlobalVariablesOverride.Prohibited
 
             if ( $previous instanceof WP_Post ) {
@@ -832,6 +842,16 @@ class DocsPress_Help_Center {
         self::$content[ $post->ID ] = $content;
 
         return $content;
+    }
+
+    /**
+     * Whether a doc's content is being rendered right now.
+     *
+     * @param int $post_id Doc ID.
+     * @return bool
+     */
+    public static function is_rendering( $post_id ) {
+        return isset( self::$rendering[ (int) $post_id ] );
     }
 
     /**
