@@ -152,14 +152,42 @@
   display: block;
 }
 
+@media (min-width: 1081px) {
+  .docspress-help-center:has(.docspress-toc):not(:has(.docspress-col-toc .docspress-toc)) .docspress-otp {
+    display: none;
+  }
+}
+
 @media (min-width: 1201px) {
-  .docspress-help-center:has(.docspress-toc) .docspress-otp {
+  .docspress-help-center:has(.docspress-col-toc .docspress-toc) .docspress-otp {
+    display: none;
+  }
+}
+
+@media (max-width: 1080px) {
+  .docspress-help-center .wp-block-column:has(> .wp-block-docspress-table-of-contents .docspress-toc):not(:has(> :not(.wp-block-docspress-table-of-contents))) {
     display: none;
   }
 }
 
 @media (max-width: 1200px) {
-  .docspress-help-center .wp-block-column:has(> .wp-block-docspress-table-of-contents .docspress-toc):not(:has(> :not(.wp-block-docspress-table-of-contents))) {
+  .docspress-help-center .wp-block-columns.docspress-layout > .docspress-col-toc {
+    display: none;
+  }
+}
+
+// Templates saved before the full-width layout keep the phone row below core's column breakpoint.
+@media (max-width: 781px) {
+  .docspress-help-center .wp-block-column > .wp-block-docspress-product-sidebar {
+    position: static;
+  }
+
+  .docspress-sidebar .docspress-bar {
+    display: flex;
+    margin-bottom: 0;
+  }
+
+  .docspress-sidebar .docspress-side {
     display: none;
   }
 }
@@ -180,19 +208,19 @@
       padding-top: 32px;
       padding-bottom: 64px;
     }
-  }
 
-  .docspress-help-center .wp-block-column > .wp-block-docspress-product-sidebar {
-    position: static;
-  }
+    .wp-block-docspress-product-sidebar {
+      position: static;
+    }
 
-  .docspress-sidebar .docspress-bar {
-    display: flex;
-    margin-bottom: 0;
-  }
+    .docspress-sidebar .docspress-bar {
+      display: flex;
+      margin-bottom: 0;
+    }
 
-  .docspress-sidebar .docspress-side {
-    display: none;
+    .docspress-sidebar .docspress-side {
+      display: none;
+    }
   }
 }
 
@@ -207,6 +235,11 @@
   width: 100%;
   max-width: none;
   margin: 0;
+}
+
+// Classic themes cap `.entry-content` children (the post content block carries it) through long :not() chains.
+.docspress-classic .docspress-help-center .docspress-content > :not(.alignleft, .alignright) {
+  max-width: 100% !important;
 }
 
 // Classic themes put a group's children in an inner container and give it the theme's width.
@@ -953,6 +986,10 @@ body.docspress-search-open {
   opacity: 0.5;
 }
 
+[dir="rtl"] :is(.docspress-breadcrumbs-sep, .docspress-pager) .docspress-icon {
+  transform: scaleX(-1);
+}
+
 // Script focuses the title after an in-place load; mouse users get no ring.
 .docspress-help-center :is(.docspress-title, h1):focus:not(:focus-visible) {
   outline: none;
@@ -1073,9 +1110,7 @@ body.docspress-search-open {
   line-height: 1.75;
   color: var(--dp-body);
 
-  // Classic themes cap `.entry-content` children (the post content block carries it) through long :not() chains.
   > * {
-    max-width: none !important;
     margin-block: 0;
   }
 
@@ -1212,7 +1247,7 @@ body.docspress-search-open {
     }
   }
 
-  blockquote {
+  :not(.wp-block-pullquote) > blockquote {
     padding: 16px 20px;
     margin-inline: 0;
     font-size: 1rem;
@@ -1783,6 +1818,8 @@ textarea.docspress-input {
 
 // Docs home: a quiet band with the title and search, then the cards.
 .docspress-help-center .docspress-hero {
+  width: auto;
+  max-width: none;
   padding: clamp(48px, 7vw, 88px) var(--dp-gutter) clamp(40px, 5vw, 64px);
   margin: 0;
   text-align: center;
@@ -1889,7 +1926,7 @@ textarea.docspress-input {
   }
 }
 
-@container docspress (max-width: 1200px) {
+@container docspress (max-width: 1080px) {
   .docspress-body[data-cols="side-main-toc"] {
     grid-template-columns: var(--dp-side) minmax(0, 1fr);
   }
@@ -1908,7 +1945,7 @@ textarea.docspress-input {
   }
 }
 
-@container docspress (max-width: 1023px) {
+@container docspress (max-width: 900px) {
   .docspress-body[data-cols] {
     grid-template-columns: minmax(0, 1fr);
     gap: 0;

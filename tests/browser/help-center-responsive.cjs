@@ -69,7 +69,13 @@ test('the article template pins the navigation to the left edge and the contents
     assert.equal(Math.round(toc.x + toc.width), 1440, `The contents column ends ${toc.x + toc.width}px from the left`);
     assert.ok(Math.abs(text.x + text.width / 2 - 720) <= 4, `The text column is centered: ${text.x}..${text.x + text.width}`);
 
-    await page.evaluate(() => scrollTo({ top: 1200, behavior: 'instant' }));
+    const room = await page.evaluate(() => {
+        const layout = document.querySelector('.docspress-layout').getBoundingClientRect();
+        const pinned = layout.top + scrollY + 300;
+        scrollTo({ top: pinned, behavior: 'instant' });
+        return layout.bottom + scrollY - pinned - innerHeight;
+    });
+    assert.ok(room > 0, `The article is too short to show the columns pinned (${room}px of room)`);
     const nav = await page.locator('.docspress-col-side .docspress-side').boundingBox();
     const contents = await page.locator('.docspress-col-toc .docspress-toc').boundingBox();
     assert.ok(nav.y >= 0 && nav.y <= 1, `The navigation stays at the top while the article scrolls (y=${nav.y})`);
