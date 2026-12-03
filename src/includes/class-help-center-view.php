@@ -277,6 +277,11 @@ class DocsPress_Help_Center_View {
      * @return string
      */
     public static function docs_home_url() {
+        $selected = DocsPress_Single_Documentation::id();
+        if ( $selected && ! get_option( 'permalink_structure' ) ) {
+            return get_permalink( $selected );
+        }
+
         $page_id = (int) docspress()->get_option( 'docs_page_id', 'docspress_settings', 0 );
         $link    = get_post_type_archive_link( 'docs' );
 
@@ -800,7 +805,7 @@ class DocsPress_Help_Center_View {
             . ( $attributes['showBreadcrumbs'] ? self::breadcrumbs( $context ) : '' )
             . '<h1 class="docspress-title">' . esc_html( get_the_title( $documentation ) ) . '</h1>'
             . $lead
-            . ( '' !== trim( $content ) ? '<div class="docspress-content entry-content">' . $content . '</div>' : '' )
+            . ( '' !== trim( $content ) ? '<div class="docspress-content entry-content">' . $content . self::page_links( $documentation ) . '</div>' : '' )
             . self::collections_index( $documentation )
             . self::comments( $documentation )
             . '</div>';
@@ -828,16 +833,6 @@ class DocsPress_Help_Center_View {
     }
 
     /**
-     * The selected documentation's published introduction.
-     *
-     * @return string
-     */
-    public static function documentation_introduction() {
-        $single = DocsPress_Single_Documentation::id();
-        return $single && ! doing_filter( 'the_content' ) ? DocsPress_Help_Center::get_content( get_post( $single ) ) : '';
-    }
-
-    /**
      * The docs grouped by category, or the collections and articles if there is only one set of docs.
      *
      * @return string
@@ -845,8 +840,7 @@ class DocsPress_Help_Center_View {
     public static function documentation_index() {
         $single = DocsPress_Single_Documentation::id();
         if ( $single ) {
-            $intro = self::documentation_introduction();
-            return ( $intro ? '<div class="docspress-home-description">' . $intro . '</div>' : '' ) . self::collections_index( get_post( $single ) );
+            return self::collections_index( get_post( $single ) );
         }
 
         $docs = DocsPress_Help_Center::get_documentation_ids();

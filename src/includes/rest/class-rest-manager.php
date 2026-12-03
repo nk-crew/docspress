@@ -1369,7 +1369,7 @@ class DocsPress_REST_Manager {
             return $copy;
         }
 
-        $skip = array( 'positive', 'negative', '_edit_lock', '_edit_last', '_wp_old_slug', '_wp_trash_meta_status', '_wp_trash_meta_time', '_wp_desired_post_slug', DocsPress_Collection_Items::REQUEST_META );
+        $skip = array( 'positive', 'negative', '_edit_lock', '_edit_last', '_wp_old_slug', '_wp_trash_meta_status', '_wp_trash_meta_time', '_wp_desired_post_slug', DocsPress_Collection_Items::REQUEST_META, DocsPress_Single_Documentation::RESERVED_PATH );
 
         foreach ( get_post_custom( $source->ID ) as $key => $values ) {
             if ( in_array( $key, $skip, true ) ) {

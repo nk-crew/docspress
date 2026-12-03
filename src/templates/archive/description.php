@@ -13,7 +13,7 @@ if ( ! defined( 'ABSPATH' ) ) {
     exit;
 }
 
-$docspress_description = docspress()->get_docs_page_content() . DocsPress_Help_Center_View::documentation_introduction();
+$docspress_description = docspress()->get_docs_page_content();
 
 if ( $docspress_description ) : ?>
     <div class="docspress-archive-description">

@@ -233,9 +233,11 @@ docspress_with_single_routes(
         wp_update_post( array( 'ID' => $root, 'post_content' => '<!-- wp:paragraph --><p>Introduction fixture.</p><!-- /wp:paragraph -->' ) );
         update_option( 'docspress_v3_settings', array_merge( $options, array( 'single_documentation_id' => $root ) ) );
 
-        $home  = DocsPress_Help_Center_View::home();
+        $GLOBALS['wp_query'] = docspress_query_route( home_url( '/docs/' ) );
+        $home  = DocsPress_Template_Loader::render_classic_help_center();
         $intro = strpos( $home, '<p>Introduction fixture.</p>' );
-        $link  = strpos( $home, esc_url( get_permalink( $collection ) ) );
+        $cards = strpos( $home, 'class="docspress-cols"' );
+        $link  = false === $cards ? false : strpos( $home, esc_url( get_permalink( $collection ) ), $cards );
         docspress_assert( false !== $intro && false !== $link && $intro < $link, 'rendered introduction appears before the collection link' );
         docspress_same( get_post_type_archive_link( 'docs' ), get_permalink( $root ), 'links to the introduction use the docs home' );
 
@@ -244,14 +246,12 @@ docspress_with_single_routes(
         $mode     = docspress()->is_archive;
         try {
             update_option( 'docspress_v3_archive', array_merge( $archive, array( 'show_articles' => false ) ) );
-            $GLOBALS['wp_query'] = new WP_Query( array( 'post_type' => 'docs' ) );
-            DocsPress_Template_Loader::template_loader( '' );
             ob_start();
-            docspress()->get_template_part( 'archive/page' );
+            docspress()->get_template_part( 'single/page' );
             $legacy = ob_get_clean();
-            docspress_assert( str_contains( $legacy, '<p>Introduction fixture.</p>' ), 'legacy archive renders the same introduction' );
-            docspress_assert( str_contains( $legacy, 'href="' . esc_url( get_permalink( $collection ) ) . '"' ), 'legacy archive links to collections with articles hidden' );
-            docspress_assert( ! str_contains( $legacy, 'href="' . esc_url( home_url( '/docs/intro-manual/' ) ) . '"' ), 'legacy archive has no link to the former introduction URL' );
+            docspress_assert( str_contains( $legacy, '<p>Introduction fixture.</p>' ), 'legacy PHP template renders the same introduction' );
+            docspress_assert( str_contains( $legacy, 'href="' . esc_url( get_permalink( $collection ) ) . '"' ), 'legacy PHP template links to collections with articles hidden' );
+            docspress_assert( ! str_contains( $legacy, 'href="' . esc_url( home_url( '/docs/intro-manual/' ) ) . '"' ), 'legacy PHP template has no link to the former introduction URL' );
         } finally {
             $GLOBALS['post'] = $previous;
             docspress()->is_archive = $mode;
@@ -275,3 +275,229 @@ docspress_with_single_routes(
         docspress_same( 200, rest_do_request( $request )->get_status(), 'REST oEmbed accepts the short link' );
     }
 );
+
+function docspress_query_route( $url ) {
+    $old_server = $_SERVER;
+    $old_get    = $_GET;
+    try {
+        $_SERVER['REQUEST_URI'] = wp_parse_url( $url, PHP_URL_PATH );
+        parse_str( wp_parse_url( $url, PHP_URL_QUERY ) ?? '', $_GET );
+        if ( $_GET ) {
+            $_SERVER['REQUEST_URI'] .= '?' . wp_parse_url( $url, PHP_URL_QUERY );
+        }
+        $wp = clone $GLOBALS['wp'];
+        $wp->parse_request();
+        return new WP_Query( $wp->query_vars );
+    } finally {
+        $_SERVER = $old_server;
+        $_GET    = $old_get;
+    }
+}
+
+docspress_with_single_routes(
+    'a formerly public owner keeps its path when restored or republished',
+    function ( $options ) {
+        $root  = docspress_doc( 'Stable Manual' );
+        $short = docspress_doc( 'Stable Start', $root );
+        $other = docspress_doc( 'Stable Start' );
+        $url   = get_permalink( $other );
+        update_option( 'docspress_v3_settings', array_merge( $options, array( 'single_documentation_id' => $root ) ) );
+
+        wp_trash_post( $other );
+        docspress_same( 0, docspress_query_route( $url )->get_queried_object_id(), 'trashed owner does not give the collection its address' );
+        docspress_same( home_url( '/docs/stable-manual/stable-start/' ), get_permalink( $short ), 'collection retains its original link during trash' );
+        add_filter( 'wp_untrash_post_status', 'wp_untrash_post_set_previous_status', 10, 3 );
+        try {
+            wp_untrash_post( $other );
+        } finally {
+            remove_filter( 'wp_untrash_post_status', 'wp_untrash_post_set_previous_status', 10 );
+        }
+        docspress_same( $other, docspress_query_route( $url )->get_queried_object_id(), 'restoring a public documentation restores its URL' );
+
+        wp_update_post( array( 'ID' => $other, 'post_status' => 'private' ) );
+        wp_update_post( array( 'ID' => $other, 'post_content' => 'A private edit.' ) );
+        docspress_same( 'stable-start', get_post_field( 'post_name', $other ), 'saving private content keeps the slug' );
+        docspress_same( 0, docspress_query_route( $url )->get_queried_object_id(), 'the public short link is not reassigned while the owner is private' );
+        wp_update_post( array( 'ID' => $other, 'post_status' => 'publish' ) );
+        docspress_same( $other, docspress_query_route( $url )->get_queried_object_id(), 'publishing the same slug returns it to its original owner' );
+    }
+);
+
+docspress_with_single_routes(
+    'an unattached file cannot take a collection URL outside the file permalink',
+    function ( $options ) {
+        $root       = docspress_doc( 'Orphan Media Manual' );
+        $attachment = wp_insert_attachment( array( 'post_title' => 'Orphan Diagram', 'post_status' => 'inherit' ) );
+        $collection = docspress_doc( 'Orphan Diagram', $root );
+        $url        = home_url( '/docs/orphan-diagram/' );
+        update_option( 'docspress_v3_settings', array_merge( $options, array( 'single_documentation_id' => $root ) ) );
+
+        docspress_same( home_url( '/orphan-diagram/' ), get_attachment_link( $attachment ), 'the file has its own address outside docs' );
+        docspress_same( $url, get_permalink( $collection ), 'the collection keeps its short link' );
+        docspress_same( $collection, docspress_query_route( $url )->get_queried_object_id(), 'the short request opens the collection' );
+        docspress_same( $collection, url_to_postid( $url ), 'URL lookup also opens the collection' );
+    }
+);
+
+docspress_with_single_routes(
+    'a never-published draft with an explicit slug cannot take a collection URL',
+    function ( $options ) {
+        $root       = docspress_doc( 'Draft Collision Manual' );
+        $collection = docspress_doc( 'Draft Collision Start', $root );
+        $url        = home_url( '/docs/draft-collision-start/' );
+        update_option( 'docspress_v3_settings', array_merge( $options, array( 'single_documentation_id' => $root ) ) );
+        wp_insert_post( array(
+            'post_type' => 'docs', 'post_status' => 'draft',
+            'post_title' => 'Unpublished draft', 'post_name' => 'draft-collision-start',
+        ) );
+
+        docspress_same( $url, get_permalink( $collection ), 'the draft does not hide the short link' );
+        docspress_same( $collection, docspress_query_route( $url )->get_queried_object_id(), 'the short URL still serves a published collection' );
+        docspress_same( $collection, url_to_postid( $url ), 'URL lookup ignores the draft' );
+    }
+);
+
+docspress_with_single_routes(
+    'a nested publish or rename in another documentation cannot take an existing short URL',
+    function ( $options ) {
+        $other  = docspress_doc( 'Full Path Reference' );
+        $branch = docspress_doc( 'Nested', $other );
+        $root   = docspress_doc( 'Full Path Manual' );
+        $inside = docspress_doc( 'Full Path Reference', $root );
+        $parent = docspress_doc( 'Nested', $inside );
+        $first  = docspress_doc( 'Leaf', $parent );
+        $second = docspress_doc( 'Rename Leaf', $parent );
+        $third  = docspress_doc( 'Branch Leaf', docspress_doc( 'Renamed Branch', $inside ) );
+        $moving = docspress_doc( 'Old Branch', $other );
+        docspress_doc( 'Branch Leaf', $moving );
+        update_option( 'docspress_v3_settings', array_merge( $options, array( 'single_documentation_id' => $root ) ) );
+        $first_url  = get_permalink( $first );
+        $second_url = get_permalink( $second );
+        $third_url  = get_permalink( $third );
+
+        docspress_doc( 'Leaf', $branch );
+        wp_update_post( array( 'ID' => docspress_doc( 'Other Leaf', $branch ), 'post_name' => 'rename-leaf' ) );
+        wp_update_post( array( 'ID' => $moving, 'post_name' => 'renamed-branch' ) );
+
+        docspress_same( home_url( '/docs/full-path-reference/nested/leaf/' ), $first_url, 'fixture begins with a short nested URL' );
+        docspress_same( $first_url, get_permalink( $first ), 'the article keeps its short URL after publish' );
+        docspress_same( $first, docspress_query_route( $first_url )->get_queried_object_id(), 'publication cannot retarget the URL' );
+        docspress_same( $second, url_to_postid( $second_url ), 'rename cannot retarget the URL' );
+        docspress_same( $third, url_to_postid( $third_url ), 'renaming a parent cannot retarget a descendant URL' );
+    }
+);
+
+docspress_with_single_routes(
+    'paginated short articles keep their post in URL lookup and oEmbed',
+    function ( $options ) {
+        $root    = docspress_doc( 'Paged Embed Manual' );
+        $article = docspress_doc( 'Paged Embed Article', docspress_doc( 'Paged Embed Start', $root ) );
+        wp_update_post( array( 'ID' => $article, 'post_content' => 'First page.<!--nextpage-->Second page.' ) );
+        update_option( 'docspress_v3_settings', array_merge( $options, array( 'single_documentation_id' => $root ) ) );
+        $url = get_permalink( $article ) . '2/';
+
+        docspress_same( $article, docspress_query_route( $url )->get_queried_object_id(), 'the paginated route opens the article' );
+        docspress_same( $article, url_to_postid( $url ), 'URL lookup resolves the paginated article' );
+        $request = new WP_REST_Request( 'GET', '/oembed/1.0/embed' );
+        $request->set_query_params( array( 'url' => $url ) );
+        docspress_same( 200, rest_do_request( $request )->get_status(), 'REST oEmbed accepts the paginated link' );
+    }
+);
+
+docspress_with_single_routes(
+    'the documentation home displays the full More section and the requested content page',
+    function ( $options ) {
+        $root = docspress_doc( 'Paged Home Manual' );
+        wp_update_post( array( 'ID' => $root, 'post_content' => 'Home lead.<!--more-->Home continuation.<!--nextpage-->Home second page.' ) );
+        update_option( 'docspress_v3_settings', array_merge( $options, array( 'single_documentation_id' => $root ) ) );
+        $url = home_url( '/docs/' );
+        foreach ( array( $url => 'Home continuation.', $url . '2/' => 'Home second page.' ) as $address => $text ) {
+            $GLOBALS['wp_query'] = docspress_query_route( $address );
+            DocsPress_Help_Center::forget();
+            docspress_same( $root, get_queried_object_id(), 'the home serves the documentation post' );
+            docspress_assert( str_contains( DocsPress_Help_Center_View::render(), $text ), 'the requested home content is visible' );
+        }
+    }
+);
+
+docspress_with_single_routes(
+    'a signed editor preview at the docs home shows the autosaved introduction',
+    function ( $options ) {
+        $root = docspress_doc( 'Preview Home Manual' );
+        update_option( 'docspress_v3_settings', array_merge( $options, array( 'single_documentation_id' => $root ) ) );
+        $old_get = $_GET;
+        $old_uid = get_current_user_id();
+        wp_set_current_user( docspress_user( 'administrator' ) );
+        try {
+            $revision = _wp_post_revision_data( get_post( $root, ARRAY_A ), true );
+            $revision['post_content'] = 'Autosaved introduction fixture.';
+            wp_insert_post( $revision );
+            $_GET = array( 'preview_id' => $root, 'preview_nonce' => wp_create_nonce( 'post_preview_' . $root ) );
+            _show_post_preview();
+            $url = get_preview_post_link( $root, $_GET );
+            $query = docspress_query_route( $url );
+            docspress_assert( $query->is_preview(), 'the URL enters WordPress preview mode' );
+            docspress_same( 'Autosaved introduction fixture.', $query->post->post_content ?? null, 'the main query uses the editor autosave' );
+            $GLOBALS['wp_query'] = $query;
+            DocsPress_Help_Center::forget();
+            docspress_assert( str_contains( DocsPress_Template_Loader::render_classic_help_center(), 'Autosaved introduction fixture.' ), 'the template renders the autosaved introduction' );
+        } finally {
+            remove_filter( 'the_preview', '_set_preview' );
+            remove_filter( 'get_the_terms', '_wp_preview_terms_filter', 10 );
+            remove_filter( 'get_post_metadata', '_wp_preview_post_thumbnail_filter', 10 );
+            remove_filter( 'get_post_metadata', '_wp_preview_meta_filter', 10 );
+            $_GET = $old_get;
+            wp_set_current_user( $old_uid );
+        }
+    }
+);
+
+docspress_with_single_routes(
+    'plain permalink Markdown addresses still identify the documentation post',
+    function ( $options ) {
+        $root = docspress_doc( 'Plain Markdown Manual' );
+        update_option( 'permalink_structure', '' );
+        $GLOBALS['wp_rewrite']->init();
+        docspress()->register_post_type();
+        update_option( 'docspress_v3_settings', array_merge( $options, array( 'single_documentation_id' => $root ) ) );
+        $url = DocsPress_Markdown::url( get_post( $root ) );
+        docspress_same( home_url( '/?docs=plain-markdown-manual&docspress_format=markdown' ), $url, 'Markdown points to the post instead of the archive' );
+        docspress_same( $root, docspress_query_route( $url )->get_queried_object_id(), 'the Markdown URL resolves the post' );
+    }
+);
+
+docspress_with_single_routes(
+    'the documentation home preserves the requested comments page',
+    function ( $options ) {
+        $root = docspress_doc( 'Comment Home Manual' );
+        wp_update_post( array( 'ID' => $root, 'comment_status' => 'open' ) );
+        update_option( 'docspress_v3_settings', array_merge( $options, array( 'single_documentation_id' => $root ) ) );
+        $GLOBALS['wp_query'] = docspress_query_route( home_url( '/docs/?cpage=2' ) );
+
+        docspress_same( $root, get_queried_object_id(), 'comments belong to the documentation post' );
+        docspress_same( 2, (int) get_query_var( 'cpage' ), 'the comments page survives route resolution' );
+        docspress_assert( DocsPress_Help_Center_View::shows_comments( get_queried_object() ), 'the documentation post exposes its comment section' );
+    }
+);
+
+if ( function_exists( 'wp_truncate_slug' ) ) {
+    docspress_with_single_routes(
+        'reserving a slug does not call the deprecated truncation function',
+        function ( $options ) {
+            $root = docspress_doc( 'New Core Slug Manual' );
+            docspress_doc( 'New Core Slug Clash', $root );
+            update_option( 'docspress_v3_settings', array_merge( $options, array( 'single_documentation_id' => $root ) ) );
+            $notice  = false;
+            $capture = static function ( $function ) use ( &$notice ) {
+                $notice = $notice || '_truncate_post_slug' === $function;
+            };
+            add_action( 'deprecated_function_run', $capture );
+            try {
+                docspress_doc( 'New Core Slug Clash' );
+                docspress_same( false, $notice, 'slug reservation uses the current WordPress function' );
+            } finally {
+                remove_action( 'deprecated_function_run', $capture );
+            }
+        }
+    );
+}

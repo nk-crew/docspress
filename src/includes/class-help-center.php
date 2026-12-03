@@ -118,7 +118,7 @@ class DocsPress_Help_Center {
         $none = self::empty_context( 'none' );
 
         if ( is_singular( 'docs' ) ) {
-            return self::context_for_post( get_queried_object_id(), self::requested_documentation_slug() );
+            return self::context_for_post( get_queried_object(), self::requested_documentation_slug() );
         }
 
         if ( self::is_docs_search() ) {
@@ -199,8 +199,8 @@ class DocsPress_Help_Center {
     /**
      * Context for reading one doc.
      *
-     * @param int    $post_id      Doc ID.
-     * @param string $documentation_slug Documentation the reader came from, if any.
+     * @param int|WP_Post $post_id Doc ID or queried post.
+     * @param string      $documentation_slug Documentation the reader came from, if any.
      * @return array
      */
     public static function context_for_post( $post_id, $documentation_slug = '' ) {
