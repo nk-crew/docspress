@@ -70,10 +70,9 @@ test('the article template pins the navigation to the left edge and the contents
     assert.ok(Math.abs(text.x + text.width / 2 - 720) <= 4, `The text column is centered: ${text.x}..${text.x + text.width}`);
 
     const room = await page.evaluate(() => {
-        const layout = document.querySelector('.docspress-layout').getBoundingClientRect();
-        const pinned = layout.top + scrollY + 300;
-        scrollTo({ top: pinned, behavior: 'instant' });
-        return layout.bottom + scrollY - pinned - innerHeight;
+        const layout = document.querySelector('.docspress-layout');
+        scrollTo({ top: layout.getBoundingClientRect().top + scrollY + 300, behavior: 'instant' });
+        return layout.getBoundingClientRect().bottom - innerHeight;
     });
     assert.ok(room > 0, `The article is too short to show the columns pinned (${room}px of room)`);
     const nav = await page.locator('.docspress-col-side .docspress-side').boundingBox();

@@ -153,7 +153,7 @@
 }
 
 @media (min-width: 1081px) {
-  .docspress-help-center:has(.docspress-toc):not(:has(.docspress-col-toc .docspress-toc)) .docspress-otp {
+  .docspress-help-center:has(.docspress-toc):not(:has(.docspress-col-toc .docspress-toc, .docspress-body)) .docspress-otp {
     display: none;
   }
 }
@@ -172,7 +172,13 @@
 
 @media (max-width: 1200px) {
   .docspress-help-center .wp-block-columns.docspress-layout > .docspress-col-toc {
-    display: none;
+    > .wp-block-docspress-table-of-contents {
+      display: none;
+    }
+
+    &:not(:has(> :not(.wp-block-docspress-table-of-contents))) {
+      display: none;
+    }
   }
 }
 
