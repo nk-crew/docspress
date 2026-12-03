@@ -38,6 +38,15 @@ class DocsPress_Block_Template_Utils {
     const PLUGIN_SLUG = 'docspress/docspress';
 
     /**
+     * Docs template for themes that override the 2.x PHP templates.
+     *
+     * @var string
+     */
+    const LEGACY_TEMPLATE = '<!-- wp:template-part {"slug":"header","tagName":"header"} /-->'
+        . '<!-- wp:group {"tagName":"main","layout":{"type":"constrained"}} --><main class="wp-block-group"><!-- wp:docspress/help-center {"align":"wide"} /--></main><!-- /wp:group -->'
+        . '<!-- wp:template-part {"slug":"footer","tagName":"footer"} /-->';
+
+    /**
      * Returns an array containing the references of
      * the passed blocks and their inner blocks.
      *
@@ -186,8 +195,10 @@ class DocsPress_Block_Template_Utils {
         $template_is_from_theme = 'theme' === $template_file->source;
         $theme_name             = wp_get_theme()->get( 'TextDomain' );
 
-        // phpcs:ignore WordPress.WP.AlternativeFunctions.file_get_contents_file_get_contents
-        $template_content  = file_get_contents( $template_file->path );
+        // A theme that overrides the 2.x PHP templates keeps them: the Help center block renders them.
+        $template_content  = ! $template_is_from_theme && DocsPress_Template_Loader::uses_legacy_templates()
+            ? self::LEGACY_TEMPLATE
+            : file_get_contents( $template_file->path ); // phpcs:ignore WordPress.WP.AlternativeFunctions.file_get_contents_file_get_contents
         $template          = new \WP_Block_Template();
         $template->id      = $template_is_from_theme ? $theme_name . '//' . $template_file->slug : self::PLUGIN_SLUG . '//' . $template_file->slug;
         $template->theme   = $template_is_from_theme ? $theme_name : self::PLUGIN_SLUG;

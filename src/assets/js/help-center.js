@@ -6,6 +6,8 @@ const { trigger } = window.ivent;
 const vars = window.docspress_vars || {};
 
 const ROOT = '.docspress-help-center';
+const MENU_OPEN = ':is(.docspress-help-center, .docspress-sidebar).is-menu-open';
+const menuRoot = (el) => el.closest(ROOT) || el.closest('.docspress-sidebar');
 const NAV_LINKS = [
   '.docspress-nav a',
   '.docspress-breadcrumbs a',
@@ -66,7 +68,7 @@ function focusables(el) {
 }
 
 function closeMenu(restoreFocus = true) {
-  const root = document.querySelector(`${ROOT}.is-menu-open`);
+  const root = document.querySelector(MENU_OPEN);
   if (!root) {
     return;
   }
@@ -83,7 +85,7 @@ function closeMenu(restoreFocus = true) {
 }
 
 function openMenu(opener, focusSearch) {
-  const root = opener.closest(ROOT);
+  const root = menuRoot(opener);
   const side = root?.querySelector('.docspress-side');
   if (!side) {
     return;
@@ -106,7 +108,7 @@ function openMenu(opener, focusSearch) {
 }
 
 function trapFocus(e) {
-  const side = document.querySelector(`${ROOT}.is-menu-open .docspress-side`);
+  const side = document.querySelector(`${MENU_OPEN} .docspress-side`);
   if (!side || e.key !== 'Tab') {
     return;
   }
@@ -809,7 +811,7 @@ function openSearch(opener) {
     buildSearch();
   }
   const source = opener || document.querySelector('[data-docspress-search]');
-  if (document.querySelector(`${ROOT}.is-menu-open`)) {
+  if (document.querySelector(MENU_OPEN)) {
     closeMenu();
     search.opener = document.activeElement;
   } else {
@@ -948,7 +950,7 @@ document.addEventListener('click', (e) => {
 
   const opener = target.closest('.docspress-menubtn, .docspress-bar-search');
   if (opener) {
-    if (opener.closest(ROOT)?.classList.contains('is-menu-open')) {
+    if (menuRoot(opener)?.classList.contains('is-menu-open')) {
       closeMenu();
     } else {
       openMenu(opener, opener.classList.contains('docspress-bar-search'));
@@ -960,7 +962,7 @@ document.addEventListener('click', (e) => {
     return;
   }
 
-  const openRoot = document.querySelector(`${ROOT}.is-menu-open`);
+  const openRoot = document.querySelector(MENU_OPEN);
   if (openRoot && !target.closest('.docspress-side')) {
     closeMenu();
   }
@@ -1006,7 +1008,7 @@ document.addEventListener('keydown', (e) => {
       open.querySelector('summary').focus();
       return;
     }
-    if (document.querySelector(`${ROOT}.is-menu-open`)) {
+    if (document.querySelector(MENU_OPEN)) {
       closeMenu();
     }
     return;

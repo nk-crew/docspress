@@ -240,9 +240,10 @@ class DocsPress_Template_Loader {
      * @return string
      */
     public static function render_classic_help_center() {
+        $context = DocsPress_Help_Center::get_context();
+
         if ( is_singular( 'docs' ) ) {
-            $slug = DocsPress_Block_Template_Controller::product_template_slug();
-            $slug = $slug ? $slug : 'single-docs';
+            $slug = 'product' === $context['view'] ? 'docs-product' : 'single-docs';
         } elseif ( DocsPress_Help_Center::is_docs_search() ) {
             $slug = 'search-docs';
         } else {
@@ -256,15 +257,24 @@ class DocsPress_Template_Loader {
                 return $block['blockName'] && 'core/template-part' !== $block['blockName'];
             }
         );
+        $render = static function () use ( $blocks ) {
+            $html = '';
+            foreach ( $blocks as $block ) {
+                $html .= render_block( $block );
+            }
 
-        // Post blocks read the post the way a block theme's template does: inside the main loop.
-        if ( is_singular( 'docs' ) && have_posts() ) {
-            the_post();
+            return $html;
+        };
+
+        // Post blocks read the post inside the main loop, as in a block theme's template.
+        if ( ! is_singular( 'docs' ) || ! have_posts() ) {
+            return $render();
         }
 
         $html = '';
-        foreach ( $blocks as $block ) {
-            $html .= render_block( $block );
+        while ( have_posts() ) {
+            the_post();
+            $html = $render();
         }
 
         return $html;

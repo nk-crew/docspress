@@ -328,6 +328,14 @@ function docspress_hc_page( $post_id = 0, $product = '' ) {
     return $html;
 }
 
+/**
+ * Template file the classic render picks for a doc.
+ */
+function docspress_hc_page_slug( $post_id ) {
+    $html = docspress_hc_page( $post_id );
+    return false !== strpos( $html, 'wp-block-docspress-collections-index' ) ? 'docs-product' : 'single-docs';
+}
+
 docspress_test(
     'the article template is built from separate blocks inside core columns, each rendering its part',
     function () use ( $hc ) {
@@ -365,33 +373,67 @@ docspress_test(
 );
 
 docspress_test(
-    'a product page uses the product template unless the site customized only the article template',
+    'a product page uses the product template unless the site saved an article template that lays out products itself',
     function () use ( $hc ) {
         docspress_hc_render( '', $hc['p1'] );
         $templates = apply_filters( 'single_template_hierarchy', array( 'single-docs-hc-alpha.php', 'single-docs.php', 'single.php' ) );
-        docspress_same( 'docs-product.php', $templates[0], 'product template first' );
+        docspress_same( array( 'single-docs-hc-alpha.php', 'docs-product.php', 'single-docs.php', 'single.php' ), $templates, 'product template after the one-product template, before the article template' );
 
         $html = docspress_hc_page( $hc['p1'] );
         docspress_assert( false !== strpos( $html, 'data-view="product"' ), 'product view' );
         docspress_assert( false !== strpos( docspress_hc_slice( $html, '<div class="docspress-cols">', '</section>' ), '>HC Start<' ), 'collections index' );
         docspress_assert( false === strpos( $html, 'class="docspress-toc"' ) && false === strpos( $html, 'docspress-pager' ), 'no article parts on the product home' );
+        docspress_assert( ! in_the_loop(), 'the classic render ends the loop it starts' );
 
-        $insert = static function ( $slug ) {
-            $id = wp_insert_post( array( 'post_type' => 'wp_template', 'post_status' => 'publish', 'post_name' => $slug, 'post_title' => $slug, 'post_content' => '<!-- wp:docspress/help-center /-->' ) );
+        $insert = static function ( $slug, $content ) {
+            $id = wp_insert_post( array( 'post_type' => 'wp_template', 'post_status' => 'publish', 'post_name' => $slug, 'post_title' => $slug, 'post_content' => $content ) );
             wp_set_post_terms( $id, array( get_stylesheet() ), 'wp_theme' );
             return $id;
         };
-        $single = $insert( 'single-docs' );
+        $edited = $insert( 'single-docs', file_get_contents( docspress()->template_path . 'block-templates/single-docs.html' ) );
         docspress_hc_render( '', $hc['p1'] );
-        docspress_same( 'single-docs', DocsPress_Block_Template_Controller::product_template_slug(), 'a customized article template keeps serving products' );
-        $product = $insert( 'docs-product' );
+        docspress_same( 'docs-product', DocsPress_Block_Template_Controller::product_template_slug(), 'an edited composed article template does not take over products' );
+        wp_delete_post( $edited, true );
+
+        $single = $insert( 'single-docs', '<!-- wp:docspress/help-center /-->' );
         docspress_hc_render( '', $hc['p1'] );
-        docspress_same( 'docs-product', DocsPress_Block_Template_Controller::product_template_slug(), 'a customized product template wins' );
+        docspress_same( 'single-docs', DocsPress_Block_Template_Controller::product_template_slug(), 'an article template saved with the Help center block keeps serving products' );
+        docspress_same( 'docs-product', docspress_hc_page_slug( $hc['p1'] ), 'classic themes render the product template file' );
+        $product = $insert( 'docs-product', '<!-- wp:docspress/collections-index /-->' );
+        docspress_hc_render( '', $hc['p1'] );
+        docspress_same( 'docs-product', DocsPress_Block_Template_Controller::product_template_slug(), 'a saved product template wins' );
         wp_delete_post( $single, true );
         wp_delete_post( $product, true );
 
         docspress_hc_render( '', $hc['a1'] );
-        docspress_same( 'single-docs.php', apply_filters( 'single_template_hierarchy', array( 'single-docs.php' ) )[0], 'articles keep the article template' );
+        docspress_same( array( 'single-docs.php' ), apply_filters( 'single_template_hierarchy', array( 'single-docs.php' ) ), 'articles keep the article template' );
+    }
+);
+
+docspress_test(
+    'the article content matches the table of contents and keeps page links, and only the marked summary drops cut-off text',
+    function () use ( $hc ) {
+        $count = 0;
+        add_shortcode(
+            'hc_unique_heading',
+            static function () use ( &$count ) {
+                ++$count;
+                return '<h2 id="dynamic-' . $count . '">Dynamic</h2>';
+            }
+        );
+        $article = docspress_doc( 'HC Dynamic', $hc['c1'], 20 );
+        wp_update_post( array( 'ID' => $article, 'post_content' => '<h2>Intro</h2>[hc_unique_heading]<p>Page one.</p><!--nextpage--><p>Page two.</p>' ) );
+        $html = docspress_hc_page( $article );
+        preg_match( '/href="#(dynamic-\d+)"/', docspress_hc_slice( $html, '<nav class="docspress-toc"', '</nav>' ), $toc );
+        docspress_assert( isset( $toc[1] ) && false !== strpos( $html, 'id="' . $toc[1] . '">Dynamic' ), 'the table of contents links to the heading the article shows' );
+        docspress_assert( false !== strpos( $html, 'class="page-links"' ), 'a paginated article keeps its page links' );
+        remove_shortcode( 'hc_unique_heading' );
+
+        docspress_hc_render( '', $hc['a2'] );
+        $plain  = docspress_hc_render( '<!-- wp:post-excerpt /-->', $hc['a2'] );
+        $marked = docspress_hc_render( '<!-- wp:post-excerpt {"className":"docspress-lead"} /-->', $hc['a2'] );
+        docspress_assert( false !== strpos( $plain, 'wp-block-post-excerpt' ), 'an unmarked excerpt block keeps the automatic excerpt' );
+        docspress_same( '', trim( $marked ), 'the help center summary shows only a written excerpt' );
     }
 );
 

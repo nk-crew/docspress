@@ -27,6 +27,7 @@ class DocsPress_Gutenberg {
         add_filter( 'render_block_core/group', array( $this, 'mark_help_center_root' ), 10, 2 );
         add_filter( 'render_block_core/post-excerpt', array( $this, 'docs_excerpt_only_written' ), 10, 3 );
         add_filter( 'render_block_core/comments', array( $this, 'docs_comments' ), 10, 3 );
+        add_filter( 'render_block_core/post-content', array( $this, 'docs_post_content' ), 10, 3 );
     }
 
     /**
@@ -481,8 +482,8 @@ class DocsPress_Gutenberg {
     }
 
     /**
-     * A doc's summary block shows only a summary written for it, as the help center did, never
-     * the start of the article cut short.
+     * The help center's summary, an excerpt block marked `docspress-lead`, shows only a summary
+     * written for the doc, never the start of the article cut short.
      *
      * @param string   $content  Rendered excerpt.
      * @param array    $block    Parsed block.
@@ -490,9 +491,40 @@ class DocsPress_Gutenberg {
      * @return string
      */
     public function docs_excerpt_only_written( $content, $block, $instance ) {
+        $classes = isset( $block['attrs']['className'] ) ? preg_split( '/\s+/', (string) $block['attrs']['className'] ) : array();
         $post_id = isset( $instance->context['postId'] ) ? (int) $instance->context['postId'] : 0;
 
-        return $post_id && 'docs' === get_post_type( $post_id ) && ! has_excerpt( $post_id ) ? '' : $content;
+        if ( ! in_array( 'docspress-lead', $classes, true ) || ! $post_id || 'docs' !== get_post_type( $post_id ) ) {
+            return $content;
+        }
+
+        return has_excerpt( $post_id ) ? $content : '';
+    }
+
+    /**
+     * The open doc's content block shows the same render the table of contents reads its
+     * headings from, so every entry finds its heading, with the page links of a paginated article.
+     *
+     * @param string   $content  Rendered content block.
+     * @param array    $block    Parsed block.
+     * @param WP_Block $instance Block instance.
+     * @return string
+     */
+    public function docs_post_content( $content, $block, $instance ) {
+        $post_id = isset( $instance->context['postId'] ) ? (int) $instance->context['postId'] : 0;
+
+        if ( ! $post_id || ! is_singular( 'docs' ) || get_queried_object_id() !== $post_id || ! preg_match( '/^(\s*<[^>]+>)(.*)(<\/div>\s*)$/s', $content, $parts ) ) {
+            return $content;
+        }
+
+        $post  = get_post( $post_id );
+        $inner = DocsPress_Help_Center::get_content( $post );
+
+        if ( ! has_block( 'core/nextpage', $post ) ) {
+            $inner .= DocsPress_Help_Center_View::page_links( $post );
+        }
+
+        return $parts[1] . $inner . $parts[3];
     }
 
     /**

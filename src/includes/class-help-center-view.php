@@ -699,7 +699,7 @@ class DocsPress_Help_Center_View {
      * @param WP_Post $post Article.
      * @return string
      */
-    private static function page_links( $post ) {
+    public static function page_links( $post ) {
         $previous        = $GLOBALS['post'] ?? null;
         $GLOBALS['post'] = $post; // phpcs:ignore WordPress.WP.GlobalVariablesOverride.Prohibited
         setup_postdata( $post );

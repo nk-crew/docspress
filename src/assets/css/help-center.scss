@@ -78,7 +78,7 @@
 }
 
 @media (max-width: 1080px) {
-  .docspress-help-center .wp-block-column:has(> .wp-block-docspress-table-of-contents .docspress-toc) {
+  .docspress-help-center .wp-block-column:has(> .wp-block-docspress-table-of-contents .docspress-toc):not(:has(> :not(.wp-block-docspress-table-of-contents))) {
     display: none;
   }
 }
@@ -210,7 +210,7 @@
   margin-bottom: var(--dp-s30);
 }
 
-.docspress-help-center .docspress-side .docspress-side-close {
+:is(.docspress-help-center, .docspress-sidebar) .docspress-side .docspress-side-close {
   display: none;
 }
 
@@ -1410,7 +1410,7 @@ textarea.docspress-input {
   }
 }
 
-@container docspress (max-width: 600px) {
+@mixin docspress-narrow {
   .docspress-cols,
   .docspress-fields,
   .docspress-pager {
@@ -1432,7 +1432,17 @@ textarea.docspress-input {
   }
 }
 
-.docspress-help-center.is-menu-open {
+@container docspress (max-width: 600px) {
+  @include docspress-narrow;
+}
+
+@media (max-width: 600px) {
+  .docspress-part {
+    @include docspress-narrow;
+  }
+}
+
+:is(.docspress-help-center, .docspress-sidebar).is-menu-open {
   .docspress-side {
     position: fixed;
     inset: 0 auto 0 0;

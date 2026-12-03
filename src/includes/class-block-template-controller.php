@@ -65,8 +65,8 @@ class DocsPress_Block_Template_Controller {
     }
 
     /**
-     * A product page looks for the `docs-product` template first. A site that customized
-     * `single-docs` and not `docs-product` keeps its own template for products too.
+     * A product page looks for the `docs-product` template before `single-docs`, after the
+     * templates for that one product.
      *
      * @param string[] $templates Template candidates.
      * @return string[]
@@ -76,14 +76,16 @@ class DocsPress_Block_Template_Controller {
             return $templates;
         }
 
-        array_unshift( $templates, 'docs-product.php' );
+        $at = array_search( 'single-docs.php', $templates, true );
+        array_splice( $templates, false === $at ? 0 : $at, 0, array( 'docs-product.php' ) );
 
         return $templates;
     }
 
     /**
-     * Block template a product page renders: `docs-product`, or `single-docs` where the site
-     * customized only that one. Empty outside product pages and for themes with 2.x PHP templates.
+     * Block template a product page renders: `docs-product`, or `single-docs` where the site's
+     * own `single-docs` still holds a 2.x-era block that lays out products itself and the site
+     * has no `docs-product` of its own. Empty outside product pages and for themes with 2.x PHP templates.
      *
      * @return string
      */
@@ -98,33 +100,46 @@ class DocsPress_Block_Template_Controller {
             return '';
         }
 
-        $customized = static function ( $slug ) {
-            if ( DocsPress_Block_Template_Utils::theme_has_template( $slug ) ) {
-                return true;
-            }
+        $article = self::site_template_content( 'single-docs' );
 
-            $saved = get_posts(
-                array(
-                    'post_type'      => 'wp_template',
-                    'post_status'    => 'publish',
-                    'name'           => $slug,
-                    'posts_per_page' => 1,
-                    'no_found_rows'  => true,
-                    'fields'         => 'ids',
-                    'tax_query'      => array( // phpcs:ignore WordPress.DB.SlowDBQuery.slow_db_query_tax_query
-                        array(
-                            'taxonomy' => 'wp_theme',
-                            'field'    => 'name',
-                            'terms'    => array( 'docspress', DocsPress_Block_Template_Utils::PLUGIN_SLUG, get_stylesheet() ),
-                        ),
+        if ( null === $article || null !== self::site_template_content( 'docs-product' ) ) {
+            return 'docs-product';
+        }
+
+        return has_block( 'docspress/help-center', $article ) || has_block( 'docspress/single', $article ) ? 'single-docs' : 'docs-product';
+    }
+
+    /**
+     * Content of a template the site saved in the Site Editor or its theme ships, or null.
+     *
+     * @param string $slug Template slug.
+     * @return string|null
+     */
+    private static function site_template_content( $slug ) {
+        $saved = get_posts(
+            array(
+                'post_type'      => 'wp_template',
+                'post_status'    => 'publish',
+                'name'           => $slug,
+                'posts_per_page' => 1,
+                'no_found_rows'  => true,
+                'tax_query'      => array( // phpcs:ignore WordPress.DB.SlowDBQuery.slow_db_query_tax_query
+                    array(
+                        'taxonomy' => 'wp_theme',
+                        'field'    => 'name',
+                        'terms'    => array( 'docspress', DocsPress_Block_Template_Utils::PLUGIN_SLUG, get_stylesheet() ),
                     ),
-                )
-            );
+                ),
+            )
+        );
 
-            return ! empty( $saved );
-        };
+        if ( $saved ) {
+            return $saved[0]->post_content;
+        }
 
-        return $customized( 'docs-product' ) || ! $customized( 'single-docs' ) ? 'docs-product' : 'single-docs';
+        $file = DocsPress_Block_Template_Utils::theme_has_template( $slug ) ? DocsPress_Block_Template_Utils::get_theme_template_path( $slug ) : '';
+
+        return $file ? (string) file_get_contents( $file ) : null; // phpcs:ignore WordPress.WP.AlternativeFunctions.file_get_contents_file_get_contents
     }
 
     /**
