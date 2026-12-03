@@ -1,7 +1,6 @@
 /**
  * DocsPress help center: phone menu, product and copy menus, copy page, feedback,
- * table of contents, search dialog, heading anchors and AJAX page loading. The root is the
- * 2.x-era Help center block, or the group a docs template wraps its blocks in.
+ * table of contents, search dialog, heading anchors and AJAX page loading.
  */
 const { trigger } = window.ivent;
 const vars = window.docspress_vars || {};
@@ -33,7 +32,6 @@ const responseMessage = (resp) => (resp && resp.data ? resp.data : vars.error_me
 let menuOpener = null;
 let inertNodes = [];
 
-// While the menu is open, everything around it on the way up to the help center root is inert.
 function setOutsideInert(root, side) {
   inertNodes.forEach((node) => node.removeAttribute('inert'));
   inertNodes = [];

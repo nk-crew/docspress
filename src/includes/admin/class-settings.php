@@ -78,7 +78,6 @@ class DocsPress_Settings {
             ),
         );
 
-        // The archive settings change only the 2.x PHP templates a theme overrides.
         if ( $legacy ) {
             array_splice(
                 $sections,
@@ -264,7 +263,6 @@ class DocsPress_Settings {
             ),
         );
 
-        // The archive settings change only the 2.x PHP templates a theme overrides.
         if ( DocsPress_Template_Loader::uses_legacy_templates() ) {
             $settings_fields['docspress_v3_archive'] = array(
                 array(

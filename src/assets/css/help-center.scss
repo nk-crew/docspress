@@ -39,7 +39,6 @@
   outline-offset: 3px;
 }
 
-// The 2.x-era Help center block lays out its own columns.
 .wp-block-docspress-help-center {
   container: docspress / inline-size;
   position: relative;
@@ -57,8 +56,6 @@
   }
 }
 
-// Docs templates built from blocks: the sidebar and the table of contents stay in view while the
-// article scrolls; on phones the sidebar turns into a menu and the table of contents folds above the text.
 .docspress-help-center .wp-block-column {
   &:not(:has(*)) {
     display: none;
