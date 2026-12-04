@@ -394,22 +394,31 @@ body {
             return $result;
         }
 
-        $i = 1;
-        foreach ( $docs as $key => $doc ) {
-            if ( (int) $doc->post_parent === (int) $parent_id && current_user_can( 'read_post', $doc->ID ) ) {
-                $name_pre_cur = $name_pre . ( $i++ ) . '.';
+        $children = array();
+        foreach ( $docs as $doc ) {
+            $children[ (int) $doc->post_parent ][] = $doc;
+        }
 
-                unset( $docs[ $key ] );
-                $result[] = array(
+        $user_id = get_current_user_id();
+        $walk    = static function ( $parent_id, $prefix, &$number ) use ( $children, $user_id, &$walk, &$result ) {
+            foreach ( $children[ $parent_id ] ?? array() as $doc ) {
+                if ( 'publish' !== $doc->post_status && (int) $doc->post_author !== $user_id && ! current_user_can( 'read_post', $doc->ID ) ) {
+                    $walk( $doc->ID, $prefix, $number );
+                    continue;
+                }
+
+                $child_prefix = $prefix . ( $number++ ) . '.';
+                $result[]     = array(
                     'id'        => $doc->ID,
-                    'file_name' => $name_pre_cur . $doc->post_name . '.html',
+                    'file_name' => $child_prefix . $doc->post_name . '.html',
                     'permalink' => get_permalink( $doc->ID ),
                 );
-
-                // get childs.
-                $result = array_merge( $result, $this->build_tree( $docs, $doc->ID, $name_pre_cur ) );
+                $child_number = 1;
+                $walk( $doc->ID, $child_prefix, $child_number );
             }
-        }
+        };
+        $number  = 1;
+        $walk( (int) $parent_id, $name_pre, $number );
 
         return $result;
     }

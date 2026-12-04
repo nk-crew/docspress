@@ -174,8 +174,7 @@ foreach ( $matrix as $role => list( $docs, $feedback, $settings, $categories, $r
     );
 }
 
-// Before #132 (369ad2930): own draft, another author's draft, published child under another author's draft.
-$export_access = array(
+$export_access_before_132 = array(
     'administrator'   => array( 'started', 'started', true ),
     'editor'          => array( 'started', 'started', true ),
     'author'          => array( 'denied',  'denied',  false ),
@@ -184,7 +183,7 @@ $export_access = array(
     'docs-categories'  => array( 'started', 'denied',  true ),
     'settings-only'   => array( 'denied',  'denied',  false ),
 );
-foreach ( $export_access as $role => list( $own_access, $other_access, $published_access ) ) {
+foreach ( $export_access_before_132 as $role => list( $own_access, $other_access, $published_access ) ) {
     docspress_test(
         "$role retains its HTML export access from before PR #132",
         function () use ( $role, $own_access, $other_access, $published_access ) {
