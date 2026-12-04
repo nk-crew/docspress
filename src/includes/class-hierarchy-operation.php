@@ -32,11 +32,18 @@ class DocsPress_Hierarchy_Operation {
     private array $changes = array();
 
     /**
-     * Posts visited in write order.
+     * Whether each visited post needs a row rollback, in write order.
      *
-     * @var int[]
+     * @var array<int, bool>
      */
     private array $applied = array();
+
+    /**
+     * Restore metadata to clear after WordPress commits deactivation.
+     *
+     * @var array<int, array>
+     */
+    private array $pending_metadata = array();
 
     /**
      * Whether another hierarchy change is already applying its writes on this site.
@@ -172,6 +179,7 @@ class DocsPress_Hierarchy_Operation {
             ),
             'parent'        => (int) $post->post_parent,
             'slug'          => $post->post_name,
+            'status'        => $post->post_status,
             'unique_slug'   => false,
             'metadata'      => $metadata,
             'original_meta' => $metadata,
@@ -212,10 +220,12 @@ class DocsPress_Hierarchy_Operation {
      * Validate the complete hierarchy and apply its changes in order.
      *
      * @param bool $report_rollback_failure Whether this operation reports a failed rollback itself.
+     * @param bool $defer_restore_metadata Keep restore records until deactivation is committed.
+     * @param bool $compare_parent Guard a deferred promotion against concurrent editor writes.
      * @return bool
      * @throws Throwable If an update hook aborts the change.
      */
-    public function apply( $report_rollback_failure = true ) {
+    public function apply( $report_rollback_failure = true, $defer_restore_metadata = false, $compare_parent = false ) {
         if ( self::busy() ) {
             return false;
         }
@@ -231,8 +241,8 @@ class DocsPress_Hierarchy_Operation {
         wp_suspend_cache_addition( true );
         try {
             foreach ( $this->changes as $id => $change ) {
-                $this->applied[] = $id;
-                if ( ! $this->write( $change ) ) {
+                $this->applied[ $id ] = ! $compare_parent;
+                if ( ! $this->write( $change, $defer_restore_metadata, $compare_parent ) ) {
                     $this->finish( false, $report_rollback_failure );
                     return false;
                 }
@@ -251,9 +261,13 @@ class DocsPress_Hierarchy_Operation {
      * Write one validated change and check that WordPress accepted it.
      *
      * @param array $change Planned change and original data.
+     * @param bool  $defer_restore_metadata Keep restore records until deactivation is committed.
+     * @param bool  $compare_parent Guard a deferred promotion against concurrent editor writes.
      * @return bool
      */
-    private function write( $change ) {
+    private function write( $change, $defer_restore_metadata, $compare_parent ) {
+        global $wpdb;
+
         $post = $change['original_post'];
         $id   = $change['id'];
         $slug = $change['slug'];
@@ -271,6 +285,35 @@ class DocsPress_Hierarchy_Operation {
         }
 
         if ( $change['parent'] !== $post['post_parent'] || $slug !== $post['post_name'] ) {
+            if ( $compare_parent ) {
+                // WordPress post updates match only the ID, so a preceding read cannot guard the write.
+                // phpcs:ignore WordPress.DB.DirectDatabaseQuery
+                $updated = $wpdb->update(
+                    $wpdb->posts,
+                    array(
+                        'post_parent'       => $change['parent'],
+                        'post_name'         => $slug,
+                        'post_modified'     => current_time( 'mysql' ),
+                        'post_modified_gmt' => current_time( 'mysql', true ),
+                    ),
+                    array(
+                        'ID'          => $id,
+                        'post_type'   => 'docs',
+                        'post_status' => $change['status'],
+                        'post_parent' => $post['post_parent'],
+                        'post_name'   => $post['post_name'],
+                    )
+                );
+                if ( 1 !== $updated ) {
+                    return false;
+                }
+                $this->applied[ $id ] = true;
+                clean_post_cache( $id );
+                DocsPress_Collection_Items::forget_shared_roots();
+                DocsPress_Help_Center::forget();
+                return true;
+            }
+
             $result = wp_update_post(
                 array(
                     'ID'          => $id,
@@ -283,6 +326,11 @@ class DocsPress_Hierarchy_Operation {
             if ( ! $result || is_wp_error( $result ) || ! $saved || (int) $saved->post_parent !== $change['parent'] ) {
                 return false;
             }
+        }
+
+        if ( $defer_restore_metadata ) {
+            $this->pending_metadata[ $id ] = $meta;
+            return true;
         }
 
         return $change['unique_slug'] || $this->write_meta( $id, $meta );
@@ -332,31 +380,39 @@ class DocsPress_Hierarchy_Operation {
     /**
      * Commit the operation or restore the snapshots in reverse write order.
      *
-     * @param bool $committed Whether the enclosing action succeeded.
-     * @param bool $report_failure Whether to stop immediately if a rollback fails.
+     * @param bool|null $committed Whether the enclosing action succeeded, or null if the lock was lost.
+     * @param bool      $report_failure Whether to stop immediately if a rollback fails.
      * @return bool Whether the operation finished successfully.
      */
     public function finish( $committed, $report_failure = true ) {
         global $wpdb;
 
         $restored = true;
-        if ( ! $committed ) {
-            foreach ( array_reverse( $this->applied ) as $id ) {
+        if ( true === $committed ) {
+            foreach ( $this->pending_metadata as $id => $meta ) {
+                $restored = $this->write_meta( $id, $meta ) && $restored;
+            }
+        } elseif ( false === $committed ) {
+            foreach ( array_reverse( $this->applied, true ) as $id => $restore_post ) {
                 $change = $this->changes[ $id ];
                 $fields = $change['original_post'];
 
-                // Rollback must not run the filters that rejected the original write.
-                // phpcs:ignore WordPress.DB.DirectDatabaseQuery
-                if ( false === $wpdb->update( $wpdb->posts, $fields, array( 'ID' => $id ) ) ) {
-                    $restored = false;
+                if ( $restore_post ) {
+                    // Rollback must not run the filters that rejected the original write.
+                    // phpcs:ignore WordPress.DB.DirectDatabaseQuery
+                    if ( false === $wpdb->update( $wpdb->posts, $fields, array( 'ID' => $id ) ) ) {
+                        $restored = false;
+                        continue;
+                    }
+                    clean_post_cache( $id );
                 }
-                clean_post_cache( $id );
                 foreach ( $change['original_meta'] as $key => $values ) {
                     $restored = $this->set_meta( $id, $key, $values ) && $restored;
                 }
             }
         }
-        $this->applied = array();
+        $this->pending_metadata = array();
+        $this->applied          = array();
         unset( self::$running[ get_current_blog_id() ] );
         if ( ! $restored && $report_failure ) {
             wp_die( esc_html__( 'The documentation could not be restored after a failed change.', '@@text_domain' ) );

@@ -929,31 +929,144 @@ docspress_test_single(
     }
 );
 
+function docspress_collection_cron_events( $collection ) {
+    $events = array();
+    foreach ( _get_cron_array() as $timestamp => $hooks ) {
+        foreach ( $hooks[ DocsPress_Single_Documentation::RETRY_COLLECTION ] ?? array() as $event ) {
+            if ( array_slice( $event['args'], 0, 2 ) === array( get_current_blog_id(), $collection ) ) {
+                $events[ $timestamp ][] = $event['args'];
+            }
+        }
+    }
+    return $events;
+}
+
+function docspress_run_collection_cron( $collection ) {
+    $events = docspress_collection_cron_events( $collection );
+    docspress_same( 1, array_sum( array_map( 'count', $events ) ), 'there is exactly one pending event for the collection' );
+    foreach ( $events as $timestamp => $queued ) {
+        foreach ( $queued as $args ) {
+            wp_unschedule_event( $timestamp, DocsPress_Single_Documentation::RETRY_COLLECTION, $args );
+            do_action( DocsPress_Single_Documentation::RETRY_COLLECTION, ...$args );
+        }
+    }
+    return array_key_first( $events );
+}
+
 docspress_test_single(
-    'a busy cron retry does not schedule another collection event',
+    'busy collection retries back off, succeed when the lock clears, and stop after four attempts',
     function () {
-        global $wpdb;
-
         $root = docspress_doc( 'Busy Cron Manual' );
-        $collection = docspress_doc( 'Busy Cron Collection', $root );
         docspress_single_setting( $root );
-        $wpdb->update( $wpdb->posts, array( 'post_parent' => $root ), array( 'ID' => $collection ) );
-        delete_post_meta( $collection, DocsPress_Single_Documentation::PREVIOUS_PARENT );
-        clean_post_cache( $collection );
-
-        $hook = DocsPress_Single_Documentation::RETRY_COLLECTION;
-        $args = array( get_current_blog_id(), $collection );
         $lock = DocsPress_Lock::DOCS_WRITE_OPTION;
         $token = DocsPress_Lock::acquire( $lock );
         try {
+            $later = docspress_doc( 'Later Cron Collection', $root );
+            $exhausted = docspress_doc( 'Exhausted Cron Collection', $root );
             docspress_assert( (bool) $token, 'another writer holds the lock' );
-            do_action( $hook, ...$args );
-            docspress_same( $root, wp_get_post_parent_id( $collection ), 'the busy retry leaves the collection alone' );
-            docspress_same( false, wp_next_scheduled( $hook, $args ), 'executing the event leaves no new retry in the queue' );
+            docspress_run_collection_cron( $later );
+            docspress_same( $root, wp_get_post_parent_id( $later ), 'a busy attempt leaves the collection nested' );
+            wp_update_post( array( 'ID' => $later, 'post_title' => 'Updated Pending Collection' ) );
+
+            $previous = 0;
+            for ( $attempt = 0; $attempt < 4; ++$attempt ) {
+                $timestamp = docspress_run_collection_cron( $exhausted );
+                docspress_assert( $timestamp > $previous, 'each busy attempt schedules a longer delay' );
+                $previous = $timestamp;
+            }
+            docspress_same( array(), docspress_collection_cron_events( $exhausted ), 'the final attempt leaves no event in the queue' );
+            docspress_same( $root, wp_get_post_parent_id( $exhausted ), 'exhaustion leaves the collection under its original parent' );
         } finally {
-            wp_clear_scheduled_hook( $hook, $args );
             DocsPress_Lock::release( $lock, '% ' . $token );
         }
+        docspress_run_collection_cron( $later );
+        docspress_same( array(), docspress_collection_cron_events( $later ), 'successful promotion leaves no retry queued' );
+        docspress_same( 0, wp_get_post_parent_id( $later ), 'a later attempt promotes the collection' );
+        docspress_same( (string) $root, get_post_meta( $later, DocsPress_Single_Documentation::PREVIOUS_PARENT, true ), 'the original parent is recorded' );
+    }
+);
+
+docspress_test_single(
+    'a concurrent editor can change the parent at the moment cron writes',
+    function () {
+        global $wpdb;
+
+        $root = docspress_doc( 'Concurrent Cron Manual' );
+        $other = docspress_doc( 'Concurrent Editor Manual' );
+        docspress_single_setting( $root );
+        $lock = DocsPress_Lock::DOCS_WRITE_OPTION;
+        $token = DocsPress_Lock::acquire( $lock );
+        try {
+            $collection = docspress_doc( 'Concurrent Cron Collection', $root );
+        } finally {
+            DocsPress_Lock::release( $lock, '% ' . $token );
+        }
+
+        $moved = false;
+        $edit = static function ( $sql ) use ( $wpdb, $collection, $other, &$moved ) {
+            if ( ! $moved && str_starts_with( $sql, "UPDATE `{$wpdb->posts}`" ) && str_contains( $sql, "`ID` = $collection" ) ) {
+                $moved = true;
+                $wpdb->update( $wpdb->posts, array( 'post_parent' => $other, 'post_name' => 'editor-owned-slug' ), array( 'ID' => $collection ) );
+                clean_post_cache( $collection );
+            }
+            return $sql;
+        };
+        add_filter( 'query', $edit );
+        try {
+            docspress_run_collection_cron( $collection );
+        } finally {
+            remove_filter( 'query', $edit );
+        }
+
+        docspress_assert( $moved, 'the editor changed the collection just before cron wrote' );
+        docspress_same( $other, wp_get_post_parent_id( $collection ), 'the editor keeps the new parent' );
+        docspress_same( 'editor-owned-slug', get_post_field( 'post_name', $collection ), 'the editor keeps the new slug' );
+        docspress_same( '', get_post_meta( $collection, DocsPress_Single_Documentation::PREVIOUS_PARENT, true ), 'the lost race leaves no tentative restore record' );
+        docspress_run_collection_cron( $collection );
+        docspress_same( array(), docspress_collection_cron_events( $collection ), 'rechecking the edited collection settles the retry' );
+    }
+);
+
+docspress_test_single(
+    'a failed shutdown lookup cannot confirm deletion of the selected documentation',
+    function () {
+        global $wpdb;
+
+        $root = docspress_doc( 'Unconfirmed Deletion Manual' );
+        $collection = docspress_doc( 'Unconfirmed Deletion Collection', $root );
+        docspress_single_setting( $root );
+        $table = $wpdb->posts;
+        $reject_delete = static fn ( $sql ) => str_starts_with( $sql, "DELETE FROM `$table`" ) && str_contains( $sql, "`ID` = $root" )
+            ? "DELETE FROM $table WHERE 1 = 0"
+            : $sql;
+        add_filter( 'query', $reject_delete );
+        try {
+            docspress_same( false, wp_delete_post( $root, true ), 'the database rejects the delete' );
+        } finally {
+            remove_filter( 'query', $reject_delete );
+        }
+
+        $lookups = 0;
+        $reject_lookup = static function ( $sql ) use ( $table, $root, &$lookups ) {
+            if ( preg_match( "/^SELECT (?:\\*|ID) FROM $table WHERE ID = $root(?: |$)/i", $sql ) ) {
+                ++$lookups;
+                return 'SELECT ID FROM missing_docs_deletion_table';
+            }
+            return $sql;
+        };
+        $suppressed = $wpdb->suppress_errors();
+        add_filter( 'query', $reject_lookup );
+        try {
+            do_action( 'shutdown' );
+        } finally {
+            remove_filter( 'query', $reject_lookup );
+            $wpdb->suppress_errors( $suppressed );
+        }
+        docspress_assert( $lookups > 0, 'the database rejected the deletion confirmation query' );
+        docspress_same( 'publish', get_post_status( $root ), 'the selected documentation still exists' );
+        docspress_same( $root, DocsPress_Single_Documentation::id(), 'the selection stays enabled' );
+        docspress_same( 0, wp_get_post_parent_id( $collection ), 'the collection keeps its flat URL' );
+        docspress_same( (string) $root, get_post_meta( $collection, DocsPress_Single_Documentation::PREVIOUS_PARENT, true ), 'the original parent remains recorded' );
     }
 );
 

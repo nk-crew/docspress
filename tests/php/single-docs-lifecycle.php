@@ -385,3 +385,54 @@ docspress_test(
         }
     }
 );
+
+docspress_test(
+    'network rollback keeps the original parent when the database rejects recreating the record',
+    function () {
+        global $wpdb;
+
+        $plugin = 'docspress/docspress.php';
+        list( $site, $root, $collection ) = docspress_network_layout_fixture( 'network-restore-record' );
+        update_site_option( 'active_sitewide_plugins', array( $plugin => time() ) );
+        $activation = $wpdb->sitemeta;
+        $postmeta = $wpdb->get_blog_prefix( $site ) . 'postmeta';
+        $reject = static function ( $sql ) use ( $activation, $postmeta ) {
+            if ( str_starts_with( $sql, "UPDATE `$activation`" ) && str_contains( $sql, "'active_sitewide_plugins'" ) ) {
+                return "UPDATE $activation SET meta_value = meta_value WHERE 1 = 0";
+            }
+            if ( str_starts_with( $sql, "INSERT INTO `$postmeta`" ) && str_contains( $sql, DocsPress_Single_Documentation::PREVIOUS_PARENT ) ) {
+                return '';
+            }
+            return $sql;
+        };
+        $die = static fn () => static function ( $message ) {
+            throw new RuntimeException( $message );
+        };
+        add_filter( 'query', $reject );
+        add_filter( 'wp_die_handler', $die );
+        try {
+            deactivate_plugins( $plugin, false, true );
+            do_action( 'shutdown' );
+        } catch ( RuntimeException $error ) {
+            docspress_assert( false, $error->getMessage() );
+        } finally {
+            remove_filter( 'query', $reject );
+            remove_filter( 'wp_die_handler', $die );
+        }
+
+        try {
+            docspress_assert( is_plugin_active_for_network( $plugin ), 'DocsPress stays active when the activation list write fails' );
+            switch_to_blog( $site );
+            try {
+                docspress_same( 0, wp_get_post_parent_id( $collection ), 'rollback restores the flat layout' );
+                docspress_same( (string) $root, get_post_meta( $collection, DocsPress_Single_Documentation::PREVIOUS_PARENT, true ), 'rollback retains the original parent without recreating the record' );
+                docspress_single_setting( 0 );
+                docspress_same( $root, wp_get_post_parent_id( $collection ), 'turning off the mode restores the original parent' );
+            } finally {
+                restore_current_blog();
+            }
+        } finally {
+            deactivate_plugins( $plugin, false, true );
+        }
+    }
+);
