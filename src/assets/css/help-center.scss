@@ -4,11 +4,6 @@
  * help center's own (see DESIGN.md). Lines and quiet text mix the text color, so any theme fits.
  */
 
-$legacy-side-width: 15rem;
-$legacy-article-min-width: 28rem;
-$wide-gap: 64px;
-$legacy-article-breakpoint: calc(2 * #{$legacy-side-width} + #{$legacy-article-min-width} + 2 * #{$wide-gap});
-
 .docspress-help-center,
 .docspress-part,
 .docspress-dialog {
@@ -28,7 +23,7 @@ $legacy-article-breakpoint: calc(2 * #{$legacy-side-width} + #{$legacy-article-m
   --dp-s30: 16px;
   --dp-s40: 24px;
   --dp-s50: 40px;
-  --dp-s60: #{$wide-gap};
+  --dp-s60: 64px;
   --dp-radius: 10px;
   --dp-radius-l: 14px;
   --dp-shadow: 0 1px 2px rgba(0, 0, 0, 4%), 0 8px 24px -12px rgba(0, 0, 0, 16%);
@@ -66,7 +61,7 @@ $legacy-article-breakpoint: calc(2 * #{$legacy-side-width} + #{$legacy-article-m
   }
 
   &[data-width] {
-    --dp-side: #{$legacy-side-width};
+    --dp-side: 15rem;
     --dp-toc: 13rem;
   }
 
@@ -2069,63 +2064,6 @@ textarea.docspress-input {
 
   [data-toc="on"] .docspress-otp {
     display: block;
-  }
-}
-
-@container docspress (width >= #{$legacy-article-breakpoint}) {
-  [data-view="article"] .docspress-body[data-cols^="side-main"] {
-    grid-template-columns: var(--dp-side) minmax(0, 1fr) var(--dp-side);
-
-    > .docspress-main {
-      grid-row: 1;
-      grid-column: 2;
-    }
-
-    > .docspress-toc {
-      grid-row: 1;
-      grid-column: 3;
-    }
-  }
-}
-
-@container docspress (width < #{$legacy-article-breakpoint}) {
-  [data-view="article"] .docspress-body[data-cols^="side-main"] {
-    grid-template-columns: minmax(0, 1fr);
-    gap: 0;
-
-    > .docspress-toc {
-      display: none;
-    }
-
-    .docspress-bar {
-      display: flex;
-      margin-bottom: var(--dp-s40);
-    }
-  }
-
-  :where([data-view="article"] .docspress-body[data-cols^="side-main"]) > .docspress-side {
-    display: none;
-  }
-
-  [data-view="article"][data-toc="on"] .docspress-body[data-cols="side-main-toc"] .docspress-otp {
-    display: block;
-  }
-}
-
-@container docspress (width > 900px) {
-  [data-view="article"] .docspress-body[data-cols="main-toc"] {
-    grid-template-columns: var(--dp-toc) minmax(0, 1fr) var(--dp-toc);
-    max-width: calc(var(--dp-text) + 2 * (var(--dp-toc) + var(--dp-s60)));
-
-    > .docspress-main {
-      grid-row: 1;
-      grid-column: 2;
-    }
-
-    > .docspress-toc {
-      grid-row: 1;
-      grid-column: 3;
-    }
   }
 }
 

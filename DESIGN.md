@@ -53,8 +53,8 @@ Muted text never goes below 72%, because some themes already use a translucent t
 
 - Docs templates are full width. Columns: navigation `--dp-side` (19rem) on the left edge with a
   line on its right, the text column centered with a maximum of `--dp-text` (44rem) and
-  `--dp-gutter` (20 to 64px) on each side, contents on the right edge. Article templates reserve
-  equal space on both sides of the text column, including when there is no table of contents.
+  `--dp-gutter` (20 to 64px) on each side, contents on the right edge. Granular article
+  templates reserve equal space on both sides of the text, including without a table of contents.
   A line above and below the columns separates them from the theme's header and footer.
 - Both side columns are sticky, start at the top of the screen (below the admin bar) and scroll
   on their own.

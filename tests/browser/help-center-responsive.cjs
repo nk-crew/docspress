@@ -3,8 +3,6 @@ const { after, before, test } = require('node:test');
 const { chromium } = require('playwright');
 
 const legacyUrl = process.env.DOCSPRESS_LEGACY_ARTICLE_URL;
-const legacyWithTocUrl = process.env.DOCSPRESS_LEGACY_WITH_TOC_URL;
-const legacyWithoutTocUrl = process.env.DOCSPRESS_LEGACY_WITHOUT_TOC_URL;
 const composedUrl = process.env.DOCSPRESS_COMPOSED_ARTICLE_URL;
 
 let browser;
@@ -17,50 +15,86 @@ after(async () => {
     await browser?.close();
 });
 
-test('a saved Single block keeps its article readable at normal and enlarged font sizes', async (t) => {
-    assert.ok(legacyWithTocUrl && legacyWithoutTocUrl, 'Set the saved Single article URLs with and without a table of contents');
-    const page = await browser.newPage({ viewport: { width: 1440, height: 900 } });
-    t.after(() => page.close());
-    const cases = [
-        {width: 920, fontSize: 28, withToc: 436, withoutToc: 436},
-        {width: 920, fontSize: 16, withToc: 616, withoutToc: 616},
-        {width: 1024, fontSize: 16, withToc: 704, withoutToc: 704},
-        {width: 1440, fontSize: 16, withToc: 704, withoutToc: 704},
-        {width: 1024, fontSize: 28, withToc: 540, withoutToc: 540},
-        {width: 1440, fontSize: 28, withToc: 528, withoutToc: 956},
-    ];
+test('saved Single and Help Center article widths match master', async (t) => {
+    const referenceUrl = process.env.DOCSPRESS_LAYOUT_REFERENCE_URL;
+    const candidateUrl = process.env.DOCSPRESS_LAYOUT_URL;
+    assert.ok(referenceUrl && candidateUrl, 'Set the reference and candidate URLs for the reader-polish blueprint');
+    const viewport = { width: 1920, height: 900 };
+    const reference = await browser.newPage({ viewport });
+    const candidate = await browser.newPage({ viewport });
+    t.after(() => Promise.all([reference.close(), candidate.close()]));
 
-    for (const [url, tocCount] of [[legacyWithTocUrl, 1], [legacyWithoutTocUrl, 0]]) {
-        await page.goto(url, { waitUntil: 'load' });
-        const layout = page.locator('.docspress-body[data-cols^="side-main"]');
-        assert.equal(await layout.locator('.docspress-toc').count(), tocCount);
+    const widths = [600, 900, 920, 1024, 1056, 1440, 1752, 1800];
+    const articles = {
+        true: '/docs/acme-widget/getting-started/install-the-widget/',
+        false: '/docs/acme-widget/getting-started/configure-the-widget/',
+    };
+    const mismatches = [];
+    let points = 0;
+    let maxDifference = 0;
 
-        for (const {width, fontSize, withToc, withoutToc} of cases) {
-            const container = page.locator('.docspress-help-center[data-view="article"][data-width]');
-            const style = await page.addStyleTag({ content: `
-                html { font-size: ${fontSize}px !important; }
-                .docspress-help-center[data-view="article"][data-width] { width: ${width}px !important; max-width: none !important; }
-            ` });
-            const frame = await container.boundingBox();
-            const article = await layout.locator('.docspress-main .docspress-content').boundingBox();
-            const label = `${width}px, ${fontSize}px base font, ${tocCount ? 'with' : 'without'} contents`;
-            const masterWidth = tocCount ? withToc : withoutToc;
-            assert.equal(frame.width, width, label);
-            assert.ok(article.width >= masterWidth, `${label}: article is ${article.width}px wide, master was ${masterWidth}px`);
-            if (!tocCount) {
-                assert.ok(Math.abs((article.x + article.width / 2) - (frame.x + frame.width / 2)) <= 2, `${label}: article is centered`);
+    for (const block of ['single', 'help-center']) {
+        for (const sidebar of [true, false]) {
+            for (const toc of [true, false]) {
+                const route = articles[toc] + (block === 'single'
+                    ? '?reader_polish_legacy_single=1'
+                    : `?reader_polish_legacy_help_center=1&sidebar=${Number(sidebar)}&toc=${Number(toc)}`);
+
+                await Promise.all([[reference, referenceUrl], [candidate, candidateUrl]].map(async ([page, url]) => {
+                    await page.goto(new URL(route, url).href);
+                    const container = page.locator('.docspress-help-center[data-view="article"][data-width]');
+                    const layout = container.locator('.docspress-body');
+                    assert.equal(await layout.locator('.docspress-toc').count(), Number(toc));
+                    if (block === 'single' && !sidebar) {
+                        // Single has no sidebar attribute. Exercise the shared legacy layout with the rail disabled.
+                        await container.evaluate((el) => {
+                            el.dataset.sidebar = 'off';
+                            const body = el.querySelector('.docspress-body');
+                            body.dataset.cols = body.dataset.cols.replace(/^side-/, '');
+                        });
+                    }
+                    assert.equal(await container.getAttribute('data-sidebar'), sidebar ? 'on' : 'off');
+                    assert.equal(await layout.getAttribute('data-cols'), `${sidebar ? 'side-' : ''}main${toc ? '-toc' : ''}`);
+                    await page.addStyleTag({ content: `
+                        html { font-size: var(--reader-font-size) !important; }
+                        .docspress-help-center[data-width] { width: var(--reader-width) !important; max-width: none !important; }
+                    ` });
+                }));
+
+                for (const fontSize of [16, 28]) {
+                    for (const width of widths) {
+                        const [master, actual] = await Promise.all([reference, candidate].map(async (page) => page.evaluate(
+                            ({ width, fontSize }) => {
+                                document.documentElement.style.setProperty('--reader-font-size', `${fontSize}px`);
+                                document.documentElement.style.setProperty('--reader-width', `${width}px`);
+                                const container = document.querySelector('.docspress-help-center[data-width]');
+                                return {
+                                    containerWidth: container.getBoundingClientRect().width,
+                                    fontSize: getComputedStyle(document.documentElement).fontSize,
+                                    articleWidth: container.querySelector('.docspress-main .docspress-content').getBoundingClientRect().width,
+                                };
+                            },
+                            { width, fontSize }
+                        )));
+                        const label = `${block}, sidebar ${sidebar}, TOC ${toc}, ${width}px container, ${fontSize}px font`;
+                        for (const measured of [master, actual]) {
+                            assert.equal(measured.containerWidth, width, label);
+                            assert.equal(measured.fontSize, `${fontSize}px`, label);
+                        }
+                        points++;
+                        const difference = Math.abs(master.articleWidth - actual.articleWidth);
+                        maxDifference = Math.max(maxDifference, difference);
+                        if (difference > 1) {
+                            mismatches.push(`${label}: master ${master.articleWidth}px, candidate ${actual.articleWidth}px`);
+                        }
+                    }
+                }
             }
-            if (width === 920 && fontSize === 28) {
-                const menu = layout.getByRole('button', { name: 'Menu' });
-                await menu.click();
-                assert.ok(await layout.getByRole('button', { name: 'Close navigation' }).isVisible(), `${label}: navigation opens`);
-                await page.keyboard.press('Escape');
-                assert.equal(await menu.getAttribute('aria-expanded'), 'false', `${label}: Escape closes navigation`);
-                assert.equal(await layout.locator('.docspress-otp').isVisible(), Boolean(tocCount), `${label}: inline table of contents`);
-            }
-            await style.evaluate((node) => node.remove());
         }
     }
+
+    t.diagnostic(`${points} points checked, maximum difference from master ${maxDifference}px`);
+    assert.deepEqual(mismatches, []);
 });
 
 test('a saved Single block shows the phone menu and gives the title room', async (t) => {
