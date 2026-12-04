@@ -8,6 +8,7 @@ const vars = getConfig(namespace) || {};
 let router;
 let controller;
 let pendingNavigation;
+let activeCommit;
 
 function refresh(readerState, url) {
   if (url && url !== readerState.currentURL) {
@@ -107,12 +108,21 @@ controller = initializeReader({
             );
           });
           const loaded = await Promise.race([preparation, timeout]);
+          // WordPress can await script module execution after its last cancellation check.
+          if (activeCommit) {
+            await Promise.race([activeCommit.catch(() => {}), timeout]);
+          }
           if (!ready()) {
             return;
           }
           clearTimeout(announceTimer);
           announcement.textContent = '';
-          await loaded.actions.navigate(href);
+          activeCommit = loaded.actions.navigate(href);
+          try {
+            await activeCommit;
+          } finally {
+            activeCommit = undefined;
+          }
           if (pendingNavigation === navigation) {
             refresh(state, loaded.state.url);
             controller?.scrollToReader();

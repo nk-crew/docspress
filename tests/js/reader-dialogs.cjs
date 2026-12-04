@@ -354,3 +354,42 @@ test('native navigation commits the latest page, reopens cached pages and stops 
     await flush();
     assert.deepEqual(prepared, []);
 });
+
+test('the latest article remains visible when an earlier router commit is delayed', async () => {
+    const source = fs.readFileSync(path.join(__dirname, '../../src/gutenberg/blocks/help-center/view.js'), 'utf8')
+        .replace(/^import .*?;\n/gm, '')
+        .replace("import('@wordpress/interactivity-router')", 'Promise.resolve(routerModule)')
+        .replace('import.meta.url', "'https://example.test/blocks/help-center/view.js'");
+    const routerModule = {
+        state: { url: 'https://example.test/docs' },
+        actions: {
+            prefetch: async () => {},
+            async navigate(href) {
+                if (href.endsWith('/first')) await firstCommit;
+                routerModule.state.url = href;
+            },
+        },
+    };
+    let finishFirst;
+    const firstCommit = new Promise(resolve => { finishFirst = resolve; });
+    let navigate;
+    vm.runInNewContext(source, {
+        document: { createElement: () => ({ setAttribute() {} }), body: { append() {} } },
+        window: { location: { href: routerModule.state.url } },
+        routerModule,
+        getConfig: () => ({ router: true }),
+        store: (_, definition) => definition,
+        initializeReader(config) { navigate = config.navigate; },
+        withSyncEvent: fn => fn,
+        setTimeout, clearTimeout, URL,
+    });
+
+    const deadline = Date.now() + 2000;
+    const first = navigate('https://example.test/first', '', deadline, () => true);
+    await flush();
+    const second = navigate('https://example.test/second', '', deadline, () => true);
+    await flush();
+    finishFirst();
+    await Promise.all([first, second]);
+    assert.equal(routerModule.state.url, 'https://example.test/second');
+});
