@@ -3,6 +3,7 @@ import { dismissOnBackdrop } from '../copy-page/view-dialog.js';
 
 export function initializeReader({ vars, emit, moduleBase, state, navigate, loadDocSearch }) {
   const ROOT = '.docspress-help-center';
+  const navigationTimeout = 10000;
   const MENU_OPEN = ':is(.docspress-help-center, .docspress-sidebar).is-menu-open';
   const menuRoot = (el) =>
     el.closest('.docspress-sidebar-composed') ||
@@ -198,7 +199,7 @@ export function initializeReader({ vars, emit, moduleBase, state, navigate, load
   let navigation = null;
   let currentPath = window.location.pathname + window.location.search;
   let pendingSidebar;
-  let nativeNavigationPending = false;
+  let nativeNavigation;
 
   function loadAssets(html, base) {
     const selector = 'link[rel="stylesheet"][href], style[id]';
@@ -337,20 +338,53 @@ export function initializeReader({ vars, emit, moduleBase, state, navigate, load
     });
   }
 
+  function renderNative(href, entry, token, deadline) {
+    const side = document.querySelector(`${ROOT} .docspress-side`);
+    pendingSidebar = side?.getClientRects().length
+      ? { id: side.dataset.docspressSidebar, scrollTop: side.scrollTop }
+      : undefined;
+    document.querySelector('.docspress-md[open]')?.close();
+    closeMenu(false);
+    navigate(href, entry.html, deadline, () => {
+      if (navigation !== token) {
+        return false;
+      }
+      nativeNavigation = token;
+      return true;
+    })
+      .catch(() => {
+        if (navigation === token) {
+          window.location = href;
+        }
+      })
+      .finally(() => {
+        if (nativeNavigation === token) {
+          nativeNavigation = undefined;
+        }
+      });
+  }
+
   function load(href) {
     const root = document.querySelector(ROOT);
     const native = navigate && root?.hasAttribute('data-wp-router-region');
-    const cached = !native && cache.get(href);
+    const key = native ? stripHash(href) : href;
+    const token = Symbol(href);
+    const deadline = Date.now() + navigationTimeout;
+    navigation = token;
+    const cached = cache.get(key);
     if (cached) {
-      render(href, cached, true);
+      if (native) {
+        renderNative(href, cached, token, deadline);
+      } else {
+        render(href, cached, true);
+      }
       return;
     }
 
-    const token = Symbol(href);
-    navigation = token;
     root?.setAttribute('aria-busy', 'true');
-
-    fetch(href, { credentials: 'same-origin' })
+    const request = new AbortController();
+    const timeout = setTimeout(() => request.abort(), navigationTimeout);
+    fetch(href, { credentials: 'same-origin', signal: request.signal })
       .then((response) =>
         response.ok ? response.text().then((html) => ({ html, url: response.url })) : null
       )
@@ -360,55 +394,37 @@ export function initializeReader({ vars, emit, moduleBase, state, navigate, load
         }
         const page = result && new DOMParser().parseFromString(result.html, 'text/html');
         const next = page && page.querySelector(`${ROOT}[data-docspress-ajax]`);
-        if (!next) {
+        if (
+          !next ||
+          (native &&
+            next.getAttribute('data-wp-router-region') !==
+              root.getAttribute('data-wp-router-region'))
+        ) {
           window.location = href;
           return;
         }
-        if (native) {
-          if (
-            next.getAttribute('data-wp-router-region') !==
-            root.getAttribute('data-wp-router-region')
-          ) {
-            window.location = href;
-            return;
-          }
-
-          const side = root.querySelector('.docspress-side');
-          pendingSidebar = side?.getClientRects().length
-            ? { id: side.dataset.docspressSidebar, scrollTop: side.scrollTop }
-            : undefined;
-          document.querySelector('.docspress-md[open]')?.close();
-          closeMenu(false);
-          nativeNavigationPending = true;
-          navigate(href, result.html)
-            .catch(() => {
-              if (navigation === token) {
-                window.location = href;
-              }
-            })
-            .finally(() => {
-              if (navigation === token) {
-                nativeNavigationPending = false;
-              }
-            });
-          return;
-        }
-
+        const edit = page.querySelector('#wp-admin-bar-edit .ab-item');
         const entry = {
           html: result.html,
           url: result.url,
           root: next.outerHTML,
           title: page.querySelector('title')?.textContent || document.title,
-          editHref: page.querySelector('#wp-admin-bar-edit .ab-item')?.getAttribute('href'),
+          editHref: edit?.getAttribute('href'),
+          editText: edit?.textContent,
         };
-        cache.set(href, entry);
-        render(href, entry, true);
+        cache.set(key, entry);
+        if (native) {
+          renderNative(href, entry, token, deadline);
+        } else {
+          render(href, entry, true);
+        }
       })
       .catch(() => {
         if (navigation === token) {
           window.location = href;
         }
-      });
+      })
+      .finally(() => clearTimeout(timeout));
   }
 
   function onNavClick(e, link) {
@@ -437,10 +453,23 @@ export function initializeReader({ vars, emit, moduleBase, state, navigate, load
     if (!root) {
       return;
     }
+    window.addEventListener('pagehide', () => {
+      navigation = null;
+    });
+    const edit = document.querySelector('#wp-admin-bar-edit .ab-item');
+    const native = navigate && root.hasAttribute('data-wp-router-region');
+    cache.set(native ? stripHash(window.location.href) : window.location.href, {
+      html: document.documentElement.outerHTML,
+      url: window.location.href,
+      root: root.outerHTML,
+      title: document.title,
+      editHref: edit?.getAttribute('href'),
+      editText: edit?.textContent,
+    });
     if (navigate && root.hasAttribute('data-wp-router-region')) {
       window.addEventListener('popstate', () => {
         navigation = null;
-        if (nativeNavigationPending) {
+        if (nativeNavigation) {
           window.location.reload();
         } else {
           document.querySelector(ROOT)?.removeAttribute('aria-busy');
@@ -448,14 +477,6 @@ export function initializeReader({ vars, emit, moduleBase, state, navigate, load
       });
       return;
     }
-    cache.set(window.location.href, {
-      html: document.documentElement.outerHTML,
-      url: window.location.href,
-      root: root.outerHTML,
-      title: document.title,
-      editHref: document.querySelector('#wp-admin-bar-edit .ab-item')?.getAttribute('href'),
-    });
-
     // Back and Forward fire popstate for hash changes too; only a new page re-renders.
     window.addEventListener('popstate', () => {
       if (window.location.pathname + window.location.search === currentPath) {
@@ -942,6 +963,31 @@ export function initializeReader({ vars, emit, moduleBase, state, navigate, load
     init();
   }
 
+  function syncEditLink() {
+    const toolbar = document.querySelector('#wp-admin-bar-root-default');
+    const entry = cache.get(stripHash(window.location.href));
+    if (!toolbar || !entry) {
+      return;
+    }
+    const item = toolbar.querySelector('#wp-admin-bar-edit');
+    if (!entry.editHref) {
+      item?.remove();
+      return;
+    }
+    const link = item?.querySelector('.ab-item') || document.createElement('a');
+    link.className = 'ab-item';
+    link.href = entry.editHref;
+    link.textContent = entry.editText;
+    if (!item) {
+      const field = document.createElement('li');
+      field.id = 'wp-admin-bar-edit';
+      field.setAttribute('role', 'group');
+      link.setAttribute('role', 'menuitem');
+      field.append(link);
+      toolbar.append(field);
+    }
+  }
+
   return {
     openSearch,
     closeMenu,
@@ -967,6 +1013,7 @@ export function initializeReader({ vars, emit, moduleBase, state, navigate, load
       currentPath = window.location.pathname + window.location.search;
       closeMenu(false);
       closeSearch(false);
+      syncEditLink();
       const heading = root.querySelector('.docspress-title, h1');
       heading?.setAttribute('tabindex', '-1');
       heading?.focus({ preventScroll: true });

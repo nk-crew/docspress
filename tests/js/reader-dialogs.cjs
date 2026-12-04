@@ -287,3 +287,70 @@ test('Markdown loads immediately, and old responses cannot update a reopened dia
 test('clipboard failure opens Markdown only if the reader has not opened another dialog', async t => {
     t.diagnostic(`${await explore(() => markdownWorld(true), 4)} state visits to depth 4`);
 });
+
+test('native navigation commits the latest page, reopens cached pages and stops on page hide', async () => {
+    const region = 'docspress/reader';
+    const root = {
+        hasAttribute: name => name === 'data-wp-router-region',
+        getAttribute: () => region,
+        querySelector: () => null,
+        setAttribute() {},
+    };
+    const document = {
+        readyState: 'loading',
+        body: { classList: { remove() {} } },
+        documentElement: { outerHTML: 'Starting page' },
+        addEventListener() {},
+        querySelector(selector) {
+            return ['.docspress-help-center', '.docspress-help-center[data-docspress-ajax]'].includes(selector) ? root : null;
+        },
+    };
+    const { reader } = runReader(document, {}, { set: () => 1, clear() {} });
+    const browserHandlers = new Map();
+    reader.window.location.href = 'https://example.test/docs';
+    reader.window.addEventListener = (name, handler) => browserHandlers.set(name, handler);
+    const fetched = [];
+    const prepared = [];
+    const shown = [];
+    reader.fetch = href => new Promise(resolve => fetched.push({ href, resolve }));
+    reader.DOMParser = class {
+        parseFromString(html) {
+            return {
+                querySelector(selector) {
+                    if (selector === '.docspress-help-center[data-docspress-ajax]') {
+                        return { outerHTML: html, getAttribute: () => region };
+                    }
+                    return selector === 'title' ? { textContent: html } : null;
+                },
+            };
+        }
+    };
+    reader.navigate = (_, html, _deadline, ready) => new Promise(resolve => {
+        prepared.push(() => {
+            if (ready()) shown.push(html);
+            resolve();
+        });
+    });
+
+    vm.runInContext('initAjax()', reader);
+    vm.runInContext('load("/first")', reader);
+    fetched.shift().resolve({ ok: true, url: '/first', text: async () => 'First article' });
+    await flush();
+    vm.runInContext('load("/second")', reader);
+    prepared.shift()();
+    fetched.shift().resolve({ ok: true, url: '/second', text: async () => 'Second article' });
+    await flush();
+    prepared.shift()();
+    assert.deepEqual(shown, ['Second article']);
+
+    vm.runInContext('load("/first")', reader);
+    assert.deepEqual(fetched, []);
+    prepared.shift()();
+    assert.deepEqual(shown, ['Second article', 'First article']);
+
+    vm.runInContext('load("/leaving")', reader);
+    browserHandlers.get('pagehide')();
+    fetched.shift().resolve({ ok: true, url: '/leaving', text: async () => 'Abandoned article' });
+    await flush();
+    assert.deepEqual(prepared, []);
+});

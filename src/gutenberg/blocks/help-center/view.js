@@ -73,17 +73,46 @@ const routerReady = vars.router
     })
   : null;
 
+const announcement = document.createElement('span');
+if (routerReady) {
+  announcement.className = 'screen-reader-text';
+  announcement.setAttribute('role', 'status');
+  document.body.append(announcement);
+}
+
 controller = initializeReader({
   vars,
   loadDocSearch: () => import('docspress/docsearch-provider').then((module) => module.default),
   navigate: routerReady
-    ? async (href, html) => {
+    ? async (href, html, deadline, ready) => {
         const navigation = Symbol(href);
         pendingNavigation = navigation;
         state.navigating = true;
+        let timer;
+        announcement.textContent = '';
+        const announceTimer = setTimeout(() => {
+          if (pendingNavigation === navigation) {
+            announcement.textContent = vars.navigationLoading;
+          }
+        }, 400);
         try {
-          const loaded = await routerReady;
-          await loaded.actions.navigate(href, { html, force: true });
+          const preparation = routerReady.then(async (loaded) => {
+            await loaded.actions.prefetch(href, { html });
+            return loaded;
+          });
+          const timeout = new Promise((_, reject) => {
+            timer = setTimeout(
+              () => reject(new Error('DocsPress navigation timed out.')),
+              Math.max(0, deadline - Date.now())
+            );
+          });
+          const loaded = await Promise.race([preparation, timeout]);
+          if (!ready()) {
+            return;
+          }
+          clearTimeout(announceTimer);
+          announcement.textContent = '';
+          await loaded.actions.navigate(href);
           if (pendingNavigation === navigation) {
             refresh(state, loaded.state.url);
             controller?.scrollToReader();
@@ -93,7 +122,10 @@ controller = initializeReader({
             throw error;
           }
         } finally {
+          clearTimeout(timer);
+          clearTimeout(announceTimer);
           if (pendingNavigation === navigation) {
+            announcement.textContent = '';
             state.navigating = false;
           }
         }

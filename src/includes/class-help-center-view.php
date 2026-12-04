@@ -115,9 +115,10 @@ class DocsPress_Help_Center_View {
             array_merge(
                 docspress()->script_vars(),
                 array(
-                    'router'      => self::uses_reader_router(),
-                    'anchorLinks' => (bool) docspress()->get_option( 'show_anchor_links', 'docspress_single', true ),
-                    'anchorLabel' => __( 'Anchor', '@@text_domain' ),
+                    'router'            => self::uses_reader_router(),
+                    'anchorLinks'       => (bool) docspress()->get_option( 'show_anchor_links', 'docspress_single', true ),
+                    'anchorLabel'       => __( 'Anchor', '@@text_domain' ),
+                    'navigationLoading' => __( 'Loading page, please wait.', '@@text_domain' ),
                 )
             )
         );
@@ -135,8 +136,7 @@ class DocsPress_Help_Center_View {
      * @return bool
      */
     public static function uses_reader_router() {
-        return wp_is_block_theme() && ! is_admin_bar_showing()
-            && docspress()->get_option( 'ajax', 'docspress_single', true )
+        return wp_is_block_theme() && docspress()->get_option( 'ajax', 'docspress_single', true )
             && ! docspress()->get_option( 'ajax_custom_js', 'docspress_single', '' );
     }
 

@@ -183,13 +183,14 @@ docspress_test(
             $html = docspress_hc_render( $markup, $hc['a1'] );
             docspress_assert( str_contains( $html, 'data-wp-router-region="docspress/reader"' ), 'default article navigation has a WordPress region' );
 
+            $show_admin_bar_before = $GLOBALS['show_admin_bar'] ?? null;
             add_filter( 'show_admin_bar', '__return_true' );
             try {
                 $html = docspress_hc_render( $markup, $hc['a1'], '', 1 );
-                docspress_assert( ! str_contains( $html, 'data-wp-router-region="docspress/reader"' ), 'editor toolbar links use the compatibility navigation' );
-                docspress_assert( str_contains( $html, 'data-docspress-ajax="1"' ), 'the editor still gets AJAX navigation' );
+                docspress_assert( str_contains( $html, 'data-wp-router-region="docspress/reader"' ), 'the toolbar does not prevent interactive navigation' );
             } finally {
                 remove_filter( 'show_admin_bar', '__return_true' );
+                $GLOBALS['show_admin_bar'] = $show_admin_bar_before;
             }
 
             update_option( $key, array( 'ajax' => 'off' ) );
