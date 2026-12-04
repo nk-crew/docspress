@@ -16,6 +16,7 @@
   "editorScript": "docspress-help-center-editor",
   "style": "docspress-help-center",
   "supports": {
+    "interactivity": { "clientNavigation": true },
     "color": {
       "background": true,
       "text": true,

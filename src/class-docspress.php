@@ -116,6 +116,8 @@ class DocsPress {
         // Loads frontend scripts and styles.
         add_action( 'init', array( $this, 'register_assets' ) );
         add_action( 'wp_enqueue_scripts', array( $this, 'enqueue_scripts' ) );
+        add_action( 'wp_ajax_docspress_ajax_custom_script', array( $this, 'output_ajax_custom_script' ) );
+        add_action( 'wp_ajax_nopriv_docspress_ajax_custom_script', array( $this, 'output_ajax_custom_script' ) );
 
         register_deactivation_hook( __DIR__ . '/docspress.php', array( $this, 'deactivation_hook' ) );
         register_activation_hook( __DIR__ . '/docspress.php', array( $this, 'activation_hook' ) );
@@ -266,13 +268,29 @@ class DocsPress {
     public function register_assets() {
         wp_register_style( 'docsearch', 'https://cdn.jsdelivr.net/npm/@docsearch/css@3', array(), '3' );
         wp_register_script( 'docsearch', 'https://cdn.jsdelivr.net/npm/@docsearch/js@3', array(), '3', true );
+        wp_register_script_module( 'docspress/docsearch-provider', 'https://cdn.jsdelivr.net/npm/@docsearch/js@3/+esm', array(), null );
         wp_register_script( 'anchor-js', docspress()->plugin_url . 'assets/vendor/anchor-js/anchor.min.js', array(), '5.0.0', true );
         wp_register_script( 'ivent', docspress()->plugin_url . 'assets/vendor/ivent/dist/ivent.min.js', array(), '0.2.0', true );
 
         wp_register_style( 'docspress-help-center', docspress()->plugin_url . 'assets/css/help-center.min.css', array(), '@@plugin_version' );
         wp_style_add_data( 'docspress-help-center', 'rtl', 'replace' );
         wp_style_add_data( 'docspress-help-center', 'suffix', '.min' );
-        wp_register_script( 'docspress-help-center', docspress()->plugin_url . 'assets/js/help-center.min.js', array( 'ivent' ), '@@plugin_version', true );
+        wp_register_script_module(
+            'docspress/reader',
+            docspress()->plugin_url . 'gutenberg/blocks/help-center/view.js',
+            array(
+                '@wordpress/interactivity',
+                array(
+                    'id'     => '@wordpress/interactivity-router',
+                    'import' => 'dynamic',
+                ),
+                array(
+                    'id'     => 'docspress/docsearch-provider',
+                    'import' => 'dynamic',
+                ),
+            ),
+            '@@plugin_version'
+        );
     }
 
     /**
@@ -317,28 +335,40 @@ class DocsPress {
     }
 
     /**
-     * Inline script that runs the 2.x "custom JS after AJAX loading" setting.
-     *
-     * @param string $handle Script handle.
+     * Load the optional legacy JavaScript after the reader's AJAX navigation.
      */
-    public function add_ajax_custom_js( $handle ) {
-        $ajax      = docspress()->get_option( 'ajax', 'docspress_single', true );
-        $custom_js = docspress()->get_option( 'ajax_custom_js', 'docspress_single', '' );
-        if ( $ajax && $custom_js ) {
-            wp_add_inline_script(
-                $handle,
-                '
-                (function (ivent) {
-                    ivent.on(document, "docspress_ajax_loaded", function (event) {
-                        // Fallback.
-                        const new_page = event?.data;
-
-                        ' . $custom_js . '
-                    });
-                }(ivent));
-            '
+    public function enqueue_ajax_custom_js() {
+        $script = docspress()->get_option( 'ajax_custom_js', 'docspress_single', '' );
+        if ( $script && docspress()->get_option( 'ajax', 'docspress_single', true ) ) {
+            wp_enqueue_script(
+                'docspress-ajax-custom',
+                add_query_arg( 'action', 'docspress_ajax_custom_script', admin_url( 'admin-ajax.php' ) ),
+                array( 'ivent' ),
+                hash( 'sha256', $script ),
+                true
             );
         }
+    }
+
+    /**
+     * Serve the same public, administrator-authored code previously included in docs pages.
+     */
+    public function output_ajax_custom_script() {
+        $script = docspress()->get_option( 'ajax_custom_js', 'docspress_single', '' );
+        if ( ! $script || ! docspress()->get_option( 'ajax', 'docspress_single', true ) ) {
+            status_header( 404 );
+            exit;
+        }
+
+        header( 'Content-Type: application/javascript; charset=UTF-8' );
+        echo 'window.docspress_vars = window.docspress_vars || ' . wp_json_encode( $this->script_vars() ) . ';';
+        echo '(function (ivent) { ivent.on(document, "docspress_ajax_loaded", function (event) { const new_page = event?.data;
+';
+        // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- This administrator setting contains executable JavaScript.
+        echo $script;
+        echo '
+}); }(window.ivent));';
+        exit;
     }
 
     /**
@@ -350,7 +380,6 @@ class DocsPress {
         }
 
         if ( ! DocsPress_Template_Loader::uses_legacy_templates() ) {
-            DocsPress_Help_Center_View::enqueue();
             return;
         }
 
@@ -376,7 +405,7 @@ class DocsPress {
 
         wp_enqueue_script( 'docspress', docspress()->plugin_url . 'assets/js/script.min.js', $js_deps, '@@plugin_version', true );
         wp_localize_script( 'docspress', 'docspress_vars', $this->script_vars() );
-        $this->add_ajax_custom_js( 'docspress' );
+        $this->enqueue_ajax_custom_js();
     }
 
     /**

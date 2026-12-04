@@ -1,3 +1,5 @@
+import { getElement, store, withSyncEvent } from '@wordpress/interactivity';
+
 function post(section, data) {
   return fetch(section.dataset.endpoint, { method: 'POST', body: new URLSearchParams(data) })
     .then((response) => response.json())
@@ -8,7 +10,7 @@ function responseMessage(section, response) {
   return response?.data || section.dataset.errorMessage;
 }
 
-let pendingFeedback = false;
+const { state } = store('docspress/feedback', { state: { pending: false } });
 
 function onVote(button) {
   const section = button.closest('.docspress-feedback');
@@ -16,10 +18,10 @@ function onVote(button) {
   const form = section.querySelector('.docspress-feedback-form');
   const { type } = button.dataset;
 
-  if (pendingFeedback) {
+  if (state.pending) {
     return;
   }
-  pendingFeedback = true;
+  state.pending = true;
   section.querySelectorAll('[data-type]').forEach((b) => {
     b.disabled = true;
   });
@@ -30,7 +32,7 @@ function onVote(button) {
     action: 'docspress_ajax_feedback',
     _wpnonce: section.dataset.nonce,
   }).then((resp) => {
-    pendingFeedback = false;
+    state.pending = false;
     status.textContent = responseMessage(section, resp);
 
     if (!resp || !resp.success) {
@@ -63,14 +65,14 @@ function onSuggestion(form) {
   const email = (data.get('email') || '').trim();
   const button = form.querySelector('[type="submit"]');
 
-  if (pendingFeedback) {
+  if (state.pending) {
     return;
   }
   if (!(data.get('suggestion') || '').trim()) {
     form.hidden = true;
     return;
   }
-  pendingFeedback = true;
+  state.pending = true;
   button.disabled = true;
 
   post(section, {
@@ -83,7 +85,7 @@ function onSuggestion(form) {
     action: 'docspress_ajax_feedback_suggestion',
     _wpnonce: section.dataset.nonce,
   }).then((resp) => {
-    pendingFeedback = false;
+    state.pending = false;
     button.disabled = false;
     status.textContent = responseMessage(section, resp);
     if (resp && resp.success) {
@@ -92,10 +94,26 @@ function onSuggestion(form) {
   });
 }
 
+function cancelSuggestion(form) {
+  form.hidden = true;
+  form.closest('.docspress-feedback')?.querySelector('[aria-pressed="true"]')?.focus();
+}
+
+store('docspress/feedback', {
+  actions: {
+    vote: () => onVote(getElement().ref),
+    send: withSyncEvent((event) => {
+      event.preventDefault();
+      onSuggestion(getElement().ref);
+    }),
+    cancel: () => cancelSuggestion(getElement().ref.closest('.docspress-feedback-form')),
+  },
+});
+
 document.addEventListener('click', (event) => {
   const target = event.target instanceof Element ? event.target : null;
   const vote = target?.closest('.docspress-feedback button[data-type]');
-  if (vote) {
+  if (vote && !vote.closest('[data-wp-interactive="docspress/feedback"]')) {
     onVote(vote);
     return;
   }
@@ -103,15 +121,17 @@ document.addEventListener('click', (event) => {
   const form = target
     ?.closest('[data-docspress-feedback-cancel]')
     ?.closest('.docspress-feedback-form');
-  if (form) {
-    form.hidden = true;
-    form.closest('.docspress-feedback')?.querySelector('[aria-pressed="true"]')?.focus();
+  if (form && !form.closest('[data-wp-interactive="docspress/feedback"]')) {
+    cancelSuggestion(form);
   }
 });
 
 document.addEventListener('submit', (event) => {
   const form = event.target;
-  if (form.classList?.contains('docspress-feedback-form')) {
+  if (
+    form.classList?.contains('docspress-feedback-form') &&
+    !form.closest('[data-wp-interactive="docspress/feedback"]')
+  ) {
     event.preventDefault();
     onSuggestion(form);
   }

@@ -1,0 +1,7 @@
+{
+  "tag": "div",
+  "className": "docspress-copy",
+  "menuTag": "details",
+  "menuClassName": "docspress-copy-menu",
+  "buttonClassName": "docspress-textbtn"
+}

@@ -5,8 +5,9 @@ const { test } = require('node:test');
 const vm = require('node:vm');
 
 const dialogSource = fs.readFileSync(path.join(__dirname, '../../src/gutenberg/blocks/copy-page/view-dialog.js'), 'utf8').replace('export function ', 'function ');
-const searchSource = fs.readFileSync(path.join(__dirname, '../../src/assets/js/help-center.js'), 'utf8').replace(/^import .*?;\n/m, '');
-const markdownSource = fs.readFileSync(path.join(__dirname, '../../src/gutenberg/blocks/copy-page/view.js'), 'utf8').replace(/^import .*?;\n/m, '');
+const readerSource = fs.readFileSync(path.join(__dirname, '../../src/gutenberg/blocks/help-center/view-reader.js'), 'utf8');
+const searchSource = readerSource.slice(readerSource.indexOf('  const ROOT'), readerSource.lastIndexOf('  return {'));
+const markdownSource = fs.readFileSync(path.join(__dirname, '../../src/gutenberg/blocks/copy-page/view.js'), 'utf8').replace(/^import .*?;\n/gm, '');
 const flush = () => new Promise(resolve => setImmediate(resolve));
 
 function runReader(document, vars, clock = {}, source = searchSource) {
@@ -17,6 +18,14 @@ function runReader(document, vars, clock = {}, source = searchSource) {
         navigator: {},
         AbortController,
         Event,
+        vars,
+        state: {},
+        emit() {},
+        moduleBase: null,
+        store: (_, definition) => definition,
+        withSyncEvent: fn => fn,
+        getElement: () => ({}),
+        navigate: null,
         URL,
         fetch: (url, { signal }) => new Promise(resolve => requests.push({ url: String(url), signal, resolve })),
         clearTimeout: clock.clear,
@@ -277,4 +286,110 @@ test('Markdown loads immediately, and old responses cannot update a reopened dia
 
 test('clipboard failure opens Markdown only if the reader has not opened another dialog', async t => {
     t.diagnostic(`${await explore(() => markdownWorld(true), 4)} state visits to depth 4`);
+});
+
+test('native navigation commits the latest page, reopens cached pages and stops on page hide', async () => {
+    const region = 'docspress/reader';
+    const root = {
+        hasAttribute: name => name === 'data-wp-router-region',
+        getAttribute: () => region,
+        querySelector: () => null,
+        setAttribute() {},
+    };
+    const document = {
+        readyState: 'loading',
+        body: { classList: { remove() {} } },
+        documentElement: { outerHTML: 'Starting page' },
+        addEventListener() {},
+        querySelector(selector) {
+            return ['.docspress-help-center', '.docspress-help-center[data-docspress-ajax]'].includes(selector) ? root : null;
+        },
+    };
+    const { reader } = runReader(document, {}, { set: () => 1, clear() {} });
+    const browserHandlers = new Map();
+    reader.window.location.href = 'https://example.test/docs';
+    reader.window.addEventListener = (name, handler) => browserHandlers.set(name, handler);
+    const fetched = [];
+    const prepared = [];
+    const shown = [];
+    reader.fetch = href => new Promise(resolve => fetched.push({ href, resolve }));
+    reader.DOMParser = class {
+        parseFromString(html) {
+            return {
+                querySelector(selector) {
+                    if (selector === '.docspress-help-center[data-docspress-ajax]') {
+                        return { outerHTML: html, getAttribute: () => region };
+                    }
+                    return selector === 'title' ? { textContent: html } : null;
+                },
+            };
+        }
+    };
+    reader.navigate = (_, html, _deadline, ready) => new Promise(resolve => {
+        prepared.push(() => {
+            if (ready()) shown.push(html);
+            resolve();
+        });
+    });
+
+    vm.runInContext('initAjax()', reader);
+    vm.runInContext('load("/first")', reader);
+    fetched.shift().resolve({ ok: true, url: '/first', text: async () => 'First article' });
+    await flush();
+    vm.runInContext('load("/second")', reader);
+    prepared.shift()();
+    fetched.shift().resolve({ ok: true, url: '/second', text: async () => 'Second article' });
+    await flush();
+    prepared.shift()();
+    assert.deepEqual(shown, ['Second article']);
+
+    vm.runInContext('load("/first")', reader);
+    assert.deepEqual(fetched, []);
+    prepared.shift()();
+    assert.deepEqual(shown, ['Second article', 'First article']);
+
+    vm.runInContext('load("/leaving")', reader);
+    browserHandlers.get('pagehide')();
+    fetched.shift().resolve({ ok: true, url: '/leaving', text: async () => 'Abandoned article' });
+    await flush();
+    assert.deepEqual(prepared, []);
+});
+
+test('the latest article remains visible when an earlier router commit is delayed', async () => {
+    const source = fs.readFileSync(path.join(__dirname, '../../src/gutenberg/blocks/help-center/view.js'), 'utf8')
+        .replace(/^import .*?;\n/gm, '')
+        .replace("import('@wordpress/interactivity-router')", 'Promise.resolve(routerModule)')
+        .replace('import.meta.url', "'https://example.test/blocks/help-center/view.js'");
+    const routerModule = {
+        state: { url: 'https://example.test/docs' },
+        actions: {
+            prefetch: async () => {},
+            async navigate(href) {
+                if (href.endsWith('/first')) await firstCommit;
+                routerModule.state.url = href;
+            },
+        },
+    };
+    let finishFirst;
+    const firstCommit = new Promise(resolve => { finishFirst = resolve; });
+    let navigate;
+    vm.runInNewContext(source, {
+        document: { createElement: () => ({ setAttribute() {} }), body: { append() {} } },
+        window: { location: { href: routerModule.state.url } },
+        routerModule,
+        getConfig: () => ({ router: true }),
+        store: (_, definition) => definition,
+        initializeReader(config) { navigate = config.navigate; },
+        withSyncEvent: fn => fn,
+        setTimeout, clearTimeout, URL,
+    });
+
+    const deadline = Date.now() + 2000;
+    const first = navigate('https://example.test/first', '', deadline, () => true);
+    await flush();
+    const second = navigate('https://example.test/second', '', deadline, () => true);
+    await flush();
+    finishFirst();
+    await Promise.all([first, second]);
+    assert.equal(routerModule.state.url, 'https://example.test/second');
 });

@@ -25,7 +25,9 @@
   "render": "file:./render.php",
   "editorScript": "docspress-help-center-editor",
   "style": "docspress-help-center",
+  "viewScriptModule": "docspress/reader",
   "supports": {
+    "interactivity": true,
     "color": {
       "background": true,
       "text": true,

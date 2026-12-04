@@ -9,6 +9,11 @@ import { useSelect } from '@wordpress/data';
 import { useId } from '@wordpress/element';
 import { __, sprintf } from '@wordpress/i18n';
 
+import articleNavigationView from '../blocks/article-navigation/view.json';
+import documentationSidebarView from '../blocks/documentation-sidebar/view.json';
+import sidebarView from '../blocks/sidebar/view.json';
+import switcherView from '../blocks/documentation-switcher/view.json';
+import helpCenterView from '../blocks/help-center/view.json';
 import helpCenter from '../blocks/help-center/block.json';
 
 import {
@@ -30,7 +35,15 @@ import {
   plainText,
   usePreviewDoc,
 } from './data';
-import { Part, PreviewContent, PreviewIcon, PreviewLink, Sample, Setting } from './elements';
+import {
+  Part,
+  PreviewContent,
+  PreviewIcon,
+  PreviewLink,
+  Sample,
+  Setting,
+  ViewElement,
+} from './elements';
 import {
   CollectionsIndexEdit,
   DocsTitleEdit,
@@ -47,6 +60,13 @@ const sidebarTemplate = [
 
 function Switcher({ preview, where = 'side' }) {
   const { documentation, loading, roots } = preview;
+  const {
+    tag: Tag,
+    singleTag: SingleTag,
+    className,
+    currentClassName,
+    menuClassName,
+  } = switcherView;
 
   if (documentation && documentation.id === editorSettings.singleDocumentationId) {
     return null;
@@ -57,16 +77,16 @@ function Switcher({ preview, where = 'side' }) {
 
   if (roots.length < 2) {
     return (
-      <div className="docspress-switcher">
-        <PreviewLink className="docspress-switcher-current" href={documentation?.link}>
+      <SingleTag className={className}>
+        <PreviewLink className={currentClassName} href={documentation?.link}>
           {label}
         </PreviewLink>
-      </div>
+      </SingleTag>
     );
   }
 
   return (
-    <details className="docspress-switcher" data-where={where}>
+    <Tag className={className} data-where={where}>
       <summary
         // translators: %s: documentation name.
         aria-label={sprintf(__('%s, switch documentation', '@@text_domain'), title)}
@@ -77,7 +97,7 @@ function Switcher({ preview, where = 'side' }) {
         {label}
         <PreviewIcon name="updown" size={14} />
       </summary>
-      <div className="docspress-pop">
+      <div className={menuClassName}>
         {roots.map((root) => {
           const current = root.id === documentation?.id;
           const excerpt = docExcerpt(root);
@@ -94,7 +114,7 @@ function Switcher({ preview, where = 'side' }) {
           {__('All documentation', '@@text_domain')}
         </PreviewLink>
       </div>
-    </details>
+    </Tag>
   );
 }
 
@@ -144,7 +164,7 @@ function ArticleNavigation({ preview, linkCollections = true }) {
       : __('Documentation', '@@text_domain');
 
   return (
-    <nav className="docspress-nav" aria-label={label}>
+    <ViewElement view={articleNavigationView} aria-label={label}>
       {!groups.length && <span>{__('No articles yet.', '@@text_domain')}</span>}
       {groups.map((group, index) => {
         const heading = <Sample loading={loading}>{plainText(group.title)}</Sample>;
@@ -184,7 +204,7 @@ function ArticleNavigation({ preview, linkCollections = true }) {
           </div>
         );
       })}
-    </nav>
+    </ViewElement>
   );
 }
 
@@ -288,10 +308,10 @@ export function DocumentationSidebarEdit({ context }) {
   const id = useId();
   return (
     <Part>
-      <div className="docspress-sidebar">
+      <ViewElement view={documentationSidebarView}>
         <SidebarBar preview={preview} id={id} />
         <DocumentationSide context={context} preview={preview} id={id} />
-      </div>
+      </ViewElement>
     </Part>
   );
 }
@@ -323,7 +343,7 @@ export function SidebarEdit({ clientId, context }) {
 
   return (
     <div {...blockProps}>
-      <div className="docspress-sidebar docspress-sidebar-composed">
+      <ViewElement view={sidebarView}>
         <SidebarBar preview={preview} id={id} hasSwitcher={hasSwitcher} hasSearch={hasSearch} />
         <div {...innerProps}>
           <div className="docspress-side-head is-titleless">
@@ -331,7 +351,7 @@ export function SidebarEdit({ clientId, context }) {
           </div>
           {children}
         </div>
-      </div>
+      </ViewElement>
     </div>
   );
 }
@@ -463,10 +483,11 @@ function HelpCenterLayout({ attributes = layoutDefaults, context, controls, forc
   const hasSidebar =
     view !== 'home' && (!preview.docId || preview.loading || Boolean(preview.documentation));
   const columns = `${hasSidebar && attributes.sidebar ? 'side-' : ''}main${showToc ? '-toc' : ''}`;
-  const blockProps = useBlockProps({ className: 'docspress-help-center' });
+  const { tag: Tag, className, bodyClassName, mainClassName } = helpCenterView;
+  const blockProps = useBlockProps({ className });
 
   return (
-    <div
+    <Tag
       {...blockProps}
       data-view={view}
       data-sidebar={attributes.sidebar ? 'on' : 'off'}
@@ -474,9 +495,9 @@ function HelpCenterLayout({ attributes = layoutDefaults, context, controls, forc
       data-width={attributes.contentWidth}
     >
       {controls}
-      <div className="docspress-body" data-cols={columns}>
+      <div className={bodyClassName} data-cols={columns}>
         {hasSidebar && <DocumentationSide context={context} preview={preview} id={id} />}
-        <div className="docspress-main">
+        <div className={mainClassName}>
           {hasSidebar && <SidebarBar preview={preview} id={id} />}
           <HelpCenterMain view={view} context={context} preview={preview} attributes={attributes} />
         </div>
@@ -484,7 +505,7 @@ function HelpCenterLayout({ attributes = layoutDefaults, context, controls, forc
           <TableOfContentsEdit attributes={{ collapsible: false }} context={context} bare />
         )}
       </div>
-    </div>
+    </Tag>
   );
 }
 

@@ -3,14 +3,23 @@ import { PanelBody, ToggleControl } from '@wordpress/components';
 import { createElement, Fragment, useMemo } from '@wordpress/element';
 import { __ } from '@wordpress/i18n';
 
+import partView from '../blocks/help-center/part-view.json';
+
 import { editorSettings } from './data';
 
+export function ViewElement({ view, ...props }) {
+  const { tag: Tag, className } = view;
+  return <Tag className={className} {...props} />;
+}
+
 export function Part({ children, controls }) {
+  const { tag: Tag, className } = partView;
+
   return (
-    <div {...useBlockProps({ className: 'docspress-part' })}>
+    <Tag {...useBlockProps({ className })}>
       {controls}
       {children}
-    </div>
+    </Tag>
   );
 }
 

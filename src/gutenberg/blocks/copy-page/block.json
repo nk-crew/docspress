@@ -19,6 +19,7 @@
   "viewScriptModule": "file:./view.js",
   "version": "@@plugin_version",
   "supports": {
+    "interactivity": true,
     "color": {
       "background": true,
       "text": true,
