@@ -54,9 +54,48 @@ docspress_test( 'Article HTML varies on Accept when Markdown Alternate handles n
     $GLOBALS['wp_query'] = new WP_Query( $GLOBALS['wp']->query_vars );
     docspress_same( $article, get_queried_object_id(), 'WordPress resolves the HTML article' );
 
-    $headers = apply_filters( 'wp_headers', array( 'Vary' => 'Accept-Encoding' ), $GLOBALS['wp'] );
-    docspress_same( 'Accept-Encoding, Accept', $headers['Vary'], 'The HTML response varies on both headers' );
+    $cases = array(
+        array( array( 'Vary' => 'Accept-Encoding' ), 'Accept-Encoding, Accept' ),
+        array( array( 'vary' => 'Origin' ), 'Origin, Accept' ),
+        array( array( 'vary' => 'Origin, accept', 'Vary' => 'origin, Accept-Encoding' ), 'Origin, accept, Accept-Encoding' ),
+    );
+    foreach ( $cases as list( $existing, $expected ) ) {
+        $headers = apply_filters( 'wp_headers', $existing, $GLOBALS['wp'] );
+        docspress_same( array( 'Vary' => $expected ), $headers, 'The HTML response preserves each Vary token once' );
+    }
     unset( $_SERVER['HTTP_ACCEPT'] );
+} );
+
+docspress_test( 'Plain permalink negotiation skips articles excluded by Markdown Alternate', function () {
+    global $wp_rewrite;
+
+    $article = docspress_doc( 'Alternate plain article', docspress_doc( 'Alternate plain manual' ) );
+    update_post_meta( $article, '_yoast_wpseo_meta-robots-noindex', '1' );
+    $permalink_structure = $wp_rewrite->permalink_structure;
+    $query = $GLOBALS['wp_query'];
+    $server = $_SERVER;
+    $redirect = null;
+    $capture = static function ( $url, $status ) use ( &$redirect ) {
+        $redirect = array( $status, $url );
+        return false;
+    };
+
+    $wp_rewrite->permalink_structure = '';
+    $GLOBALS['wp_query'] = new WP_Query( array( 'post_type' => 'docs', 'p' => $article ) );
+    $_SERVER['REQUEST_METHOD'] = 'GET';
+    $_SERVER['HTTP_ACCEPT'] = 'text/markdown';
+    add_filter( 'markdown_alternate_skip_noindexed', '__return_true' );
+    add_filter( 'wp_redirect', $capture, 10, 2 );
+    try {
+        do_action( 'template_redirect' );
+        docspress_same( null, $redirect, 'No Markdown redirect is sent for the excluded article' );
+    } finally {
+        remove_filter( 'wp_redirect', $capture );
+        remove_filter( 'markdown_alternate_skip_noindexed', '__return_true' );
+        $_SERVER = $server;
+        $GLOBALS['wp_query'] = $query;
+        $wp_rewrite->permalink_structure = $permalink_structure;
+    }
 } );
 
 docspress_test( 'The reader omits Markdown actions for an article excluded by Markdown Alternate', function () {

@@ -66,7 +66,21 @@ class DocsPress_Markdown {
     public static function vary_on_accept( $headers ) {
         if ( in_array( self::request_method(), array( 'get', 'head' ), true ) && is_singular( 'docs' ) && ! is_feed() && ! is_embed() && ! is_trackback()
             && ! is_preview() && self::is_public( get_queried_object() ) ) {
-            $headers['Vary'] = empty( $headers['Vary'] ) ? 'Accept' : $headers['Vary'] . ', Accept';
+            $vary = array();
+            foreach ( $headers as $name => $value ) {
+                if ( 'vary' !== strtolower( $name ) ) {
+                    continue;
+                }
+
+                foreach ( array_map( 'trim', explode( ',', $value ) ) as $token ) {
+                    if ( '' !== $token ) {
+                        $vary[ strtolower( $token ) ] ??= $token;
+                    }
+                }
+                unset( $headers[ $name ] );
+            }
+            $vary['accept'] ??= 'Accept';
+            $headers['Vary'] = implode( ', ', $vary );
         }
 
         return $headers;
@@ -377,7 +391,7 @@ class DocsPress_Markdown {
         }
 
         $accept = sanitize_text_field( wp_unslash( $_SERVER['HTTP_ACCEPT'] ?? '' ) );
-        if ( ! $explicit && ! self::accepts_markdown( $accept ) ) {
+        if ( ! $explicit && ( ! self::accepts_markdown( $accept ) || ( defined( 'MARKDOWN_ALTERNATE_FILE' ) && ! self::is_available( $post ) ) ) ) {
             return;
         }
 
