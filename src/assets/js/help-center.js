@@ -1008,6 +1008,10 @@ document.addEventListener('click', (e) => {
     return;
   }
 
+  if (target.closest('.docspress-md')) {
+    return;
+  }
+
   const searchOpener = searchVars.mode === 'dialog' && target.closest('[data-docspress-search]');
   if (searchOpener) {
     openSearch(searchOpener);
@@ -1067,6 +1071,9 @@ document.addEventListener('click', (e) => {
 });
 
 document.addEventListener('keydown', (e) => {
+  if (e.target.closest?.('.docspress-dialog[open]')) {
+    return;
+  }
   if (e.key === 'Escape') {
     const open = document.querySelector('.docspress-switcher[open], .docspress-copy-menu[open]');
     if (open) {

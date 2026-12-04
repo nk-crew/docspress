@@ -730,7 +730,7 @@
     background: rgba(0, 0, 0, 18%);
   }
 
-  :focus-visible {
+  :where(:focus-visible) {
     outline: 2px solid var(--dp-strong);
     outline-offset: -2px;
   }
@@ -883,6 +883,7 @@
   padding: var(--dp-s30) 10px;
   font-size: var(--dp-fs-s);
   color: var(--dp-muted);
+  overflow-wrap: anywhere;
 
   p {
     margin: 0;
