@@ -15,7 +15,7 @@ $free     = 'docspress/docspress.php';
 $pro      = 'docspress-pro/docspress-pro.php';
 
 $active_plugins = 'activate-free' === $scenario ? array( $pro ) : array( $free );
-if ( in_array( $scenario, array( 'free-first', 'pro-first', 'missing-pro' ), true ) ) {
+if ( in_array( $scenario, array( 'free-first', 'pro-first', 'missing-pro', 'paused-pro' ), true ) ) {
     $active_plugins[] = $pro;
 }
 
@@ -33,6 +33,14 @@ function get_site_option( $option, $default = false ) {
 
 function is_multisite() {
     return 'network-pro' === $GLOBALS['scenario'];
+}
+
+function wp_is_recovery_mode() {
+    return 'paused-pro' === $GLOBALS['scenario'];
+}
+
+function is_plugin_paused( $plugin ) {
+    return $GLOBALS['pro'] === $plugin && 'paused-pro' === $GLOBALS['scenario'];
 }
 
 function get_bloginfo( $option ) {

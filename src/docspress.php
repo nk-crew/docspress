@@ -36,7 +36,8 @@ if ( ! defined( 'DOCSPRESS_PRO' ) || ! str_starts_with( $docspress_plugin, 'docs
 
     $docspress_step_aside = in_array( $docspress_plugin, $docspress_active_plugins, true ) &&
         in_array( 'docspress-pro/docspress-pro.php', $docspress_active_plugins, true ) &&
-        file_exists( WP_PLUGIN_DIR . '/docspress-pro/docspress-pro.php' );
+        file_exists( WP_PLUGIN_DIR . '/docspress-pro/docspress-pro.php' ) &&
+        ( ! wp_is_recovery_mode() || ! is_plugin_paused( 'docspress-pro/docspress-pro.php' ) );
 
     unset( $docspress_active_plugins );
 

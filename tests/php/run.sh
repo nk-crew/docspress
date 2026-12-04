@@ -14,7 +14,7 @@ php "$ROOT/tests/php/minimum-wordpress.php"
 define( 'DOCSPRESS_PRO', true );
 require __DIR__ . '/core-plugin/docspress.php';
 PHP
-  for scenario in inactive-pro free-first pro-first network-pro activate-free activate-pro; do
+  for scenario in inactive-pro free-first pro-first network-pro activate-free activate-pro paused-pro; do
     php "$ROOT/tests/php/pro-bootstrap.php" "$fixture" "$scenario"
   done
   rm "$fixture/docspress-pro/docspress-pro.php"
