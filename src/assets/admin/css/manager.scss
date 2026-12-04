@@ -10,7 +10,46 @@ $gray-200: #e0e0e0;
 $gray-100: #f0f0f0;
 $gray-50: #f8f8f8;
 $accent: var(--wp-admin-theme-color, #3858e9);
-$focus: 0 0 0 var(--wp-admin-border-width-focus, 2px) $accent;
+$sidebar-focus: 0 0 0 var(--wp-admin-border-width-focus, 2px) #8eb0ff;
+
+@mixin quiet-scrollbar($thumb) {
+  scrollbar-width: thin;
+  scrollbar-color: transparent transparent;
+
+  &::-webkit-scrollbar {
+    width: 12px;
+    height: 12px;
+  }
+
+  &::-webkit-scrollbar-track {
+    background-color: transparent;
+  }
+
+  &::-webkit-scrollbar-thumb {
+    background-color: transparent;
+    background-clip: padding-box;
+    border: 3px solid transparent;
+    border-radius: 8px;
+  }
+
+  &:focus,
+  &:focus-within,
+  &:hover {
+    scrollbar-color: $thumb transparent;
+
+    &::-webkit-scrollbar-thumb {
+      background-color: $thumb;
+    }
+  }
+
+  @media (hover: none) {
+    scrollbar-color: $thumb transparent;
+  }
+
+  @media (forced-colors: active) {
+    scrollbar-color: auto;
+  }
+}
 
 body.toplevel_page_docspress:has(.docspress-manager:not(:empty)) {
   overflow: hidden;
@@ -55,10 +94,14 @@ body.toplevel_page_docspress:has(.docspress-manager:not(:empty)) {
 
 // Sidebar.
 .docspress-manager-sidebar {
+  display: flex;
+  flex-direction: column;
   min-width: 0;
   min-height: 0;
-  overflow-y: auto;
-  scroll-padding-top: 64px;
+
+  &[hidden] {
+    display: none;
+  }
 
   .docspress-manager-empty {
     padding-block: 24px;
@@ -71,11 +114,18 @@ body.toplevel_page_docspress:has(.docspress-manager:not(:empty)) {
   }
 }
 
+.docspress-manager-sidebar__content {
+  @include quiet-scrollbar($gray-700);
+
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  scrollbar-gutter: stable;
+}
+
 .docspress-manager-site-hub {
-  position: sticky;
-  top: 0;
-  z-index: 1;
   display: flex;
+  flex: none;
   gap: 8px;
   align-items: center;
   height: 64px;
@@ -142,7 +192,8 @@ body.toplevel_page_docspress:has(.docspress-manager:not(:empty)) {
   display: flex;
   gap: 12px;
   align-items: flex-start;
-  padding: 4px 4px 12px 16px;
+  padding: 48px 4px 8px 16px;
+  margin-bottom: 8px;
 }
 
 .docspress-manager-nav__title {
@@ -172,7 +223,7 @@ body.toplevel_page_docspress:has(.docspress-manager:not(:empty)) {
   }
 
   &:focus-visible {
-    box-shadow: $focus;
+    box-shadow: $sidebar-focus;
   }
 }
 
@@ -185,7 +236,7 @@ body.toplevel_page_docspress:has(.docspress-manager:not(:empty)) {
   min-height: 40px;
   padding: 8px 6px 8px 16px;
   font-size: 13px;
-  color: $gray-300;
+  color: $gray-600;
   text-align: start;
   text-decoration: none;
   cursor: pointer;
@@ -194,17 +245,22 @@ body.toplevel_page_docspress:has(.docspress-manager:not(:empty)) {
   border-radius: 2px;
 
   &:hover,
-  &:focus {
+  &:focus,
+  &:active {
     color: $gray-100;
   }
 
   &:focus-visible {
-    outline: none;
-    box-shadow: $focus;
+    outline: 2px solid transparent;
+    box-shadow: $sidebar-focus;
+  }
+
+  &.has-count:not(:has(.docspress-manager-nav__suffix)) {
+    padding-inline-end: 16px;
   }
 
   &[aria-current="true"] {
-    font-weight: 600;
+    font-weight: 500;
     color: $gray-100;
     background: $gray-800;
   }
@@ -227,10 +283,7 @@ body.toplevel_page_docspress:has(.docspress-manager:not(:empty)) {
 
 .docspress-manager-nav__count {
   flex: none;
-  padding-inline-end: 4px;
-  font-size: 12px;
-  font-weight: 400;
-  color: $gray-600;
+  font-variant-numeric: tabular-nums;
 }
 
 .docspress-manager-nav__group {
@@ -248,6 +301,8 @@ body.toplevel_page_docspress:has(.docspress-manager:not(:empty)) {
 
 // Content frame.
 .docspress-manager-frame {
+  @include quiet-scrollbar($gray-300);
+
   min-width: 0;
   min-height: 0;
   margin: 16px 16px 16px 0;
@@ -255,6 +310,11 @@ body.toplevel_page_docspress:has(.docspress-manager:not(:empty)) {
   color: $gray-900;
   background: #fff;
   border-radius: 12px;
+  container-type: inline-size;
+
+  &:focus {
+    outline: none;
+  }
 
   h2,
   h3 {
@@ -286,22 +346,17 @@ body.toplevel_page_docspress:has(.docspress-manager:not(:empty)) {
 }
 
 .docspress-manager-page__header {
+  box-sizing: border-box;
   display: flex;
   flex-wrap: wrap;
   gap: 8px 16px;
   align-items: center;
   justify-content: space-between;
   min-height: 64px;
-  padding: 12px 24px 0;
-}
-
-.docspress-manager-page__title {
-  display: flex;
-  gap: 8px;
-  align-items: center;
-  min-width: 0;
+  padding: 16px 48px;
 
   h2 {
+    min-width: 0;
     padding: 0;
     font-size: 15px;
     font-weight: 600;
@@ -310,18 +365,74 @@ body.toplevel_page_docspress:has(.docspress-manager:not(:empty)) {
   }
 }
 
+.docspress-manager-page__title,
 .docspress-manager-page__actions {
   display: flex;
-  flex-wrap: wrap;
   gap: 8px;
   align-items: center;
+  min-width: 0;
+}
+
+.docspress-manager-page__actions {
+  flex-wrap: wrap;
 }
 
 .docspress-manager-page__note {
   max-width: 720px;
-  padding: 0 24px;
+  padding: 0 48px 8px;
   margin: 0;
   color: $gray-700;
+}
+
+.docspress-manager-settings {
+  max-width: 680px;
+  padding: 0 48px 24px;
+}
+
+.docspress-manager-settings__section {
+  padding-block: 24px;
+  border-top: 1px solid $gray-200;
+
+  fieldset {
+    display: grid;
+    gap: 20px;
+    min-width: 0;
+    padding: 0;
+    margin: 16px 0;
+  }
+
+  .components-notice {
+    margin: 16px 0;
+  }
+}
+
+.docspress-manager-settings__actions {
+  display: flex;
+  gap: 12px;
+  align-items: center;
+}
+
+@container (max-width: 430px) {
+  .docspress-manager-page__header,
+  .docspress-manager-page__note,
+  .docspress-manager-settings {
+    padding-inline: 24px;
+  }
+}
+
+.docspress-manager-categories .dataviews-view-table tbody {
+  .dataviews-view-table__primary-column-content,
+  .dataviews-view-table__cell-content-wrapper,
+  .dataviews-title-field button.components-button.is-link {
+    min-width: 0;
+    overflow-wrap: anywhere;
+    white-space: normal;
+  }
+}
+
+.docspress-feedback-tabs,
+.docspress-feedback-inbox > * {
+  @include quiet-scrollbar($gray-300);
 }
 
 .docspress-manager-muted {

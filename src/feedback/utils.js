@@ -3,8 +3,6 @@ import { dateI18n, getSettings } from '@wordpress/date';
 
 import { Icon, thumbsDown, thumbsUp } from '@wordpress/icons';
 
-export const config = window.docspressFeedback || {};
-
 export const STATUSES = {
   new: __('New', '@@text_domain'),
   'in-progress': __('In progress', '@@text_domain'),

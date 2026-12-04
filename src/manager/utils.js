@@ -34,46 +34,6 @@ export function errorMessage(error) {
   );
 }
 
-// The address holds the open documentation (or the shared library) and collection, so Back, reload
-// and the editor's back button return to the same panel. See DocsPress_Admin::return_to_manager().
-export function readLocation() {
-  const params = new URLSearchParams(window.location.search);
-  const view = params.get('view');
-  const documentation = view === 'shared' ? 'shared' : parseInt(view, 10) || null;
-  const collection =
-    typeof documentation === 'number' ? parseInt(params.get('collection'), 10) || null : null;
-  const focus = parseInt(params.get('focus'), 10) || null;
-
-  return {
-    view: documentation,
-    collection,
-    canvas: !!(
-      collection ||
-      documentation === 'shared' ||
-      focus ||
-      params.get('canvas') === 'list'
-    ),
-    focus,
-  };
-}
-
-export function writeLocation({ view, collection, canvas }, push) {
-  const url = new URL(window.location.href);
-  ['view', 'collection', 'canvas', 'focus'].forEach((key) => url.searchParams.delete(key));
-  if (view) {
-    url.searchParams.set('view', view);
-  }
-  if (view && collection) {
-    url.searchParams.set('collection', collection);
-  }
-  if (canvas && !collection && view !== 'shared') {
-    url.searchParams.set('canvas', 'list');
-  }
-  if (url.toString() !== window.location.href) {
-    window.history[push ? 'pushState' : 'replaceState'](null, '', url.toString());
-  }
-}
-
 export function fromView({ view, collection }) {
   if (view === 'shared') {
     return 'shared';

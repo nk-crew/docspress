@@ -17,6 +17,7 @@
     "js-lint-fix": "eslint --ext .js --fix src/",
     "lint": "npm run php-lint && npm run css-lint && npm run js-lint",
     "lint-fix": "npm run php-lint-fix && npm run css-lint-fix && npm run js-lint-fix",
+    "test": "node --test tests/js/*.cjs",
     "test:php": "bash tests/php/run.sh",
     "make-pot": "composer wp -- i18n make-pot ./src ./src/languages/docspress.pot --skip-audit --exclude=vendor,vendors,node_modules --headers='{\"Last-Translator\":\"nK\",\"Report-Msgid-Bugs-To\":\"https://github.com/nk-o/docspress/issues\"}'",
     "make-json": "po2json ./src/languages/docspress.pot ./src/languages/docspress.json --format=jed1.x --pretty --domain=@@text_domain",

@@ -8,6 +8,8 @@ import { Button, Modal, SnackbarList, Spinner, TextControl } from '@wordpress/co
 import { useViewportMatch } from '@wordpress/compose';
 import { Icon, plus, postList } from '@wordpress/icons';
 
+import Feedback from '../feedback/app';
+
 import { rowActions } from './actions';
 import { api } from './api';
 import {
@@ -19,20 +21,15 @@ import {
   LinkDialog,
   MoveDialog,
 } from './dialogs';
+import Categories from './categories';
 import Layout from './layout';
+import { isUtilityView, opensCanvas, readLocation, writeLocation } from './location';
+import Settings from './settings';
 import DocumentationView from './documentation-view';
 import DocsView from './docs-view';
 import SharedView from './shared-view';
 import Sidebar from './sidebar';
-import {
-  config,
-  editLink,
-  errorMessage,
-  fromView,
-  readLocation,
-  title,
-  writeLocation,
-} from './utils';
+import { config, editLink, errorMessage, fromView, title } from './utils';
 
 // One undo notice at a time: a newer one replaces the older, and Ctrl+Z works while it shows.
 const UNDO_NOTICE = 'docspress-manager-undo';
@@ -85,7 +82,7 @@ function TitleDialog({ row, onClose, onDone }) {
 }
 
 export default function App() {
-  const initial = useRef(readLocation()).current;
+  const initial = useRef(readLocation(window.location.search)).current;
   const [tree, setTree] = useState(null);
   const [loadError, setLoadError] = useState('');
   const [viewError, setViewError] = useState(null);
@@ -94,6 +91,10 @@ export default function App() {
   const [documentationData, setDocumentationData] = useState(null);
   const [sharedList, setSharedList] = useState(null);
   const [dialog, setDialog] = useState(null);
+  const [feedback, setFeedback] = useState(config.feedback);
+  const updateFeedbackCount = useCallback((newCount) => {
+    setFeedback((previous) => ({ ...previous, newCount }));
+  }, []);
   const [dragging, setDragging] = useState(null);
   const { collection, canvas } = place;
   const single = tree?.docs.find((doc) => doc.id === tree.single_documentation);
@@ -179,7 +180,7 @@ export default function App() {
 
   useEffect(() => {
     const onPop = () => {
-      const next = readLocation();
+      const next = readLocation(window.location.search);
       setDialog(null);
       setFocus(null);
       setPlace(next);
@@ -230,19 +231,20 @@ export default function App() {
   const clearFocus = useCallback(() => setFocus(null), []);
 
   // A new panel is a new history entry, as in Appearance → Editor.
-  const select = ({ view: nextView, collection: nextCollection, canvas: openList }) => {
+  const select = ({ view: nextView, collection: nextCollection, canvas: openList, setting }) => {
     setFocus(null);
     if (nextView !== view) {
       setDocumentationData(null);
       setSharedList(null);
     }
-    const nextCanvas = !!(nextCollection || nextView === 'shared' || openList);
+    const nextCanvas = !!(nextCollection || opensCanvas(nextView) || openList);
     if (
       (nextView ?? single?.id ?? null) !== view ||
       nextCollection !== collection ||
-      nextCanvas !== canvas
+      nextCanvas !== canvas ||
+      setting !== place.setting
     ) {
-      const next = { view: nextView, collection: nextCollection, canvas: nextCanvas };
+      const next = { view: nextView, collection: nextCollection, canvas: nextCanvas, setting };
       writeLocation(next, true);
       setPlace(next);
     }
@@ -250,7 +252,7 @@ export default function App() {
 
   const goBack = () =>
     select({
-      view: isMobile && canvas && view !== 'shared' ? view : null,
+      view: isMobile && canvas && !opensCanvas(view) ? view : null,
       collection: null,
     });
 
@@ -598,7 +600,44 @@ export default function App() {
   const current = typeof view === 'number' ? tree?.docs.find((p) => p.id === view) : null;
   let content = null;
 
-  if (!tree || loadMessage) {
+  if (isUtilityView(view)) {
+    const screens = {
+      feedback: config.canFeedback && (
+        <Feedback
+          config={feedback}
+          onCountChange={updateFeedbackCount}
+          onSettings={
+            config.canSettings
+              ? () => select({ view: 'settings', collection: null, setting: 'feedback' })
+              : null
+          }
+        />
+      ),
+      categories: config.canCategories && <Categories onChange={refresh} />,
+      settings: config.canSettings && (
+        <Settings
+          setting={place.setting}
+          onSave={(section, values) => {
+            if (section === 'articles' && feedback) {
+              setFeedback((previous) => ({
+                ...previous,
+                buttonsOn: values.show_feedback_buttons,
+                suggestionsOn: values.show_feedback_suggestion,
+              }));
+            }
+            if (section === 'documentation') {
+              refresh();
+            }
+          }}
+        />
+      ),
+    };
+    content = screens[view] || (
+      <div className="docspress-manager-empty" role="status">
+        <h2>{__('You cannot access this screen.', '@@text_domain')}</h2>
+      </div>
+    );
+  } else if (!tree || loadMessage) {
     content = fallback;
   } else if (!tree.docs.length && !tree.shared && view !== 'shared') {
     content = (
@@ -686,7 +725,8 @@ export default function App() {
           <Sidebar
             tree={tree}
             single={single}
-            view={loadError ? null : view}
+            view={loadError && typeof view === 'number' ? null : view}
+            feedbackCount={feedback?.newCount}
             collection={collection}
             isMobile={isMobile}
             hidden={isMobile && canvas}

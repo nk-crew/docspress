@@ -1,0 +1,124 @@
+<?php
+/**
+ * Settings routes used by the full-screen manager.
+ *
+ * @package docspress
+ */
+
+// phpcs:disable
+
+docspress_test(
+    'the manager exposes current settings and keeps saved legacy values on save and retry',
+    function () {
+        $admin  = docspress_user( 'administrator' );
+        $option = 'docspress_v3_single';
+        $before = get_option( $option );
+        update_option( $option, array( 'show_comments' => 'off', 'sidebar_show_nav_parents' => 'on', 'show_anchor_links' => 'on' ) );
+        try {
+            list( $status, $sections ) = docspress_rest( 'GET', '/settings', array(), $admin );
+            docspress_same( 200, $status, 'administrator reads settings' );
+            $fields = array_column( $sections['articles']['fields'], 'value', 'name' );
+            docspress_same( false, $fields['show_comments'], 'saved toggle value is decoded' );
+            docspress_same( true, $fields['show_anchor_links'], 'current setting is editable' );
+            docspress_assert( ! array_key_exists( 'sidebar_show_nav_parents', $fields ), 'legacy navigation toggle is absent' );
+            docspress_assert( ! array_key_exists( 'archive', $sections ), 'legacy archive controls are absent' );
+
+            $values = array( 'values' => array( 'show_anchor_links' => false ) );
+            for ( $attempt = 0; $attempt < 2; ++$attempt ) {
+                list( $status, $saved ) = docspress_rest( 'PATCH', '/settings/articles', $values, $admin );
+                docspress_same( 200, $status, 'saving the same value again succeeds' );
+                docspress_same( false, array_column( $saved['fields'], 'value', 'name' )['show_anchor_links'], 'response shows the saved value' );
+            }
+            docspress_same(
+                array( 'show_comments' => 'off', 'sidebar_show_nav_parents' => 'on', 'show_anchor_links' => 'off' ),
+                get_option( $option ),
+                'only the edited setting changes'
+            );
+        } finally {
+            if ( false === $before ) {
+                delete_option( $option );
+            } else {
+                update_option( $option, $before );
+            }
+        }
+    }
+);
+
+docspress_test(
+    'settings reject edits from Editors and reject invalid or hidden fields before any write',
+    function () {
+        $admin  = docspress_user( 'administrator' );
+        $editor = docspress_user( 'editor' );
+        $option = 'docspress_v3_single';
+        $before = get_option( $option );
+        $valid  = array( 'values' => array( 'show_anchor_links' => false ) );
+
+        docspress_same( 403, docspress_rest( 'GET', '/settings', array(), $editor )[0], 'editor cannot read settings' );
+        docspress_same( 403, docspress_rest( 'PATCH', '/settings/articles', $valid, $editor )[0], 'editor cannot save settings' );
+        docspress_same( 401, docspress_rest( 'GET', '/settings', array(), 0 )[0], 'anonymous cannot read settings' );
+
+        foreach ( array( 'sidebar_show_nav_parents' => true, 'show_feedback_suggestion_email' => 'invalid email' ) as $key => $value ) {
+            $input = $valid;
+            $input['values'][ $key ] = $value;
+            docspress_same( 400, docspress_rest( 'PATCH', '/settings/articles', $input, $admin )[0], "$key is rejected" );
+        }
+        docspress_same( $before, get_option( $option ), 'rejected requests write no values' );
+    }
+);
+
+docspress_test(
+    'saving single documentation through the manager moves and restores the existing collection',
+    function () {
+        $admin = docspress_user( 'administrator' );
+        $doc   = docspress_doc( 'Admin settings fixture' );
+        $group = docspress_doc( 'Collection for settings fixture', $doc );
+
+        try {
+            $on = array( 'values' => array( DocsPress_Single_Documentation::SETTING => $doc ) );
+            docspress_same( 200, docspress_rest( 'PATCH', '/settings/documentation', $on, $admin )[0], 'layout saves' );
+            docspress_same( 0, (int) get_post( $group )->post_parent, 'collection moves to the root' );
+            docspress_same( 200, docspress_rest( 'PATCH', '/settings/documentation', $on, $admin )[0], 'layout save can be repeated' );
+            docspress_same( 0, (int) get_post( $group )->post_parent, 'repeating the request keeps the collection at root' );
+
+            $off = array( 'values' => array( DocsPress_Single_Documentation::SETTING => 0 ) );
+            docspress_same( 200, docspress_rest( 'PATCH', '/settings/documentation', $off, $admin )[0], 'layout can be turned off' );
+            docspress_same( $doc, (int) get_post( $group )->post_parent, 'the collection regains its parent' );
+        } finally {
+            docspress_single_setting( 0 );
+            wp_delete_post( $group, true );
+            wp_delete_post( $doc, true );
+        }
+    }
+);
+
+docspress_test(
+    'administrators without unfiltered HTML can read saved JavaScript without editing it',
+    function () {
+        $admin  = docspress_user( 'administrator' );
+        $option = 'docspress_v3_export';
+        $before = get_option( $option );
+        $saved  = array( 'custom_js' => 'console.log("Export fixture");' );
+        update_option( $option, $saved );
+        $restrict = static fn ( $caps, $cap ) => 'unfiltered_html' === $cap ? array( 'do_not_allow' ) : $caps;
+        add_filter( 'map_meta_cap', $restrict, 10, 2 );
+
+        try {
+            list( $status, $sections ) = docspress_rest( 'GET', '/settings', array(), $admin );
+            docspress_same( 200, $status, 'administrator reads settings' );
+            $javascript = array_column( $sections['export']['fields'], null, 'name' )['custom_js'];
+            docspress_same( $saved['custom_js'], $javascript['value'], 'the existing value is visible' );
+            docspress_same( true, $javascript['readOnly'], 'the editor receives a read-only control' );
+
+            $changes = array( 'values' => array( 'custom_js' => 'console.log("Changed");' ) );
+            docspress_same( 403, docspress_rest( 'PATCH', '/settings/export', $changes, $admin )[0], 'cannot write raw JavaScript' );
+            docspress_same( $saved, get_option( $option ), 'rejected edit keeps the previously saved script' );
+        } finally {
+            remove_filter( 'map_meta_cap', $restrict, 10 );
+            if ( false === $before ) {
+                delete_option( $option );
+            } else {
+                update_option( $option, $before );
+            }
+        }
+    }
+);
