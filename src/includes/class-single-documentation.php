@@ -298,6 +298,7 @@ class DocsPress_Single_Documentation {
      * @return array|false
      */
     private static function save_error( $previous, $message ) {
+        do_action( 'docspress_layout_save_error', $message );
         if ( function_exists( 'add_settings_error' ) ) {
             add_settings_error( self::SETTING, self::SETTING, $message );
         }
@@ -310,7 +311,7 @@ class DocsPress_Single_Documentation {
      *
      * @return bool
      */
-    private static function has_restore_records() {
+    public static function has_restore_records() {
         global $wpdb;
 
         // phpcs:ignore WordPress.DB.DirectDatabaseQuery

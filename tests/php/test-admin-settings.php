@@ -100,12 +100,53 @@ docspress_test(
         add_post_meta( $group, DocsPress_Single_Documentation::PREVIOUS_PARENT, $doc );
 
         try {
+            list( , $sections ) = docspress_rest( 'GET', '/settings', array(), $admin );
+            $fields = array_column( $sections['documentation']['fields'], null, 'name' );
+            $layout = $fields[ DocsPress_Single_Documentation::SETTING ];
+            docspress_same( 0, $layout['value'], 'the interrupted layout still reads as off' );
+            docspress_same( true, $layout['needsSave'] ?? false, 'the form can submit the unchanged layout' );
+
             $off = array( 'values' => array( DocsPress_Single_Documentation::SETTING => 0 ) );
             for ( $attempt = 0; $attempt < 2; ++$attempt ) {
-                docspress_same( 200, docspress_rest( 'PATCH', '/settings/documentation', $off, $admin )[0], 'saving the off setting succeeds' );
+                list( $status, $saved ) = docspress_rest( 'PATCH', '/settings/documentation', $off, $admin );
+                docspress_same( 200, $status, 'saving the off setting succeeds' );
                 docspress_same( $doc, wp_get_post_parent_id( $group ), 'the original parent is restored and stays restored' );
                 docspress_same( '', get_post_meta( $group, DocsPress_Single_Documentation::PREVIOUS_PARENT, true ), 'the restore record is cleared' );
+                $fields = array_column( $saved['fields'], null, 'name' );
+                docspress_same( false, $fields[ DocsPress_Single_Documentation::SETTING ]['needsSave'] ?? false, 'the form no longer needs to retry' );
             }
+        } finally {
+            wp_delete_post( $group, true );
+            wp_delete_post( $doc, true );
+        }
+    }
+);
+
+docspress_test(
+    'saving the unchanged off setting reports a busy hierarchy and can be retried',
+    function () {
+        $admin = docspress_user( 'administrator' );
+        $doc   = docspress_doc( 'Busy layout fixture' );
+        $group = docspress_doc( 'Busy collection fixture' );
+        add_post_meta( $group, DocsPress_Single_Documentation::PREVIOUS_PARENT, $doc );
+        $off   = array( 'values' => array( DocsPress_Single_Documentation::SETTING => 0 ) );
+        $lock  = DocsPress_Lock::DOCS_WRITE_OPTION;
+        $token = DocsPress_Lock::acquire( $lock, 0 );
+
+        try {
+            docspress_assert( (bool) $token, 'the docs lock is held before the REST request' );
+            try {
+                list( $status, $error ) = docspress_rest( 'PATCH', '/settings/documentation', $off, $admin );
+                docspress_same( 409, $status, 'saving a blocked layout returns a conflict' );
+                docspress_same( 'Another request is changing these docs. Save again to retry.', $error['message'] ?? '', 'the conflict explains how to retry' );
+                docspress_same( 0, wp_get_post_parent_id( $group ), 'the blocked collection is still at the root' );
+            } finally {
+                if ( $token ) {
+                    DocsPress_Lock::release( $lock, '% ' . $token );
+                }
+            }
+            docspress_same( 200, docspress_rest( 'PATCH', '/settings/documentation', $off, $admin )[0], 'the retry saves after the lock is released' );
+            docspress_same( $doc, wp_get_post_parent_id( $group ), 'the retry restores the original parent' );
         } finally {
             wp_delete_post( $group, true );
             wp_delete_post( $doc, true );

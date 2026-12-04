@@ -81,12 +81,15 @@ function SettingsSection({ name, initial, onSave }) {
   const pending = useRef(false);
 
   const changes = Object.fromEntries(
-    Object.entries(draft).filter(([key, value]) => value !== saved[key])
+    section.fields
+      .filter(({ name: key, needsSave }) => needsSave || draft[key] !== saved[key])
+      .map(({ name: key }) => [key, draft[key]])
   );
+  const canSave = Object.keys(changes).length > 0;
 
   const submit = (event) => {
     event.preventDefault();
-    if (pending.current || !Object.keys(changes).length) {
+    if (pending.current || !canSave) {
       return;
     }
     pending.current = true;
@@ -143,7 +146,7 @@ function SettingsSection({ name, initial, onSave }) {
           type="submit"
           isBusy={status === 'saving'}
           accessibleWhenDisabled
-          disabled={status === 'saving' || !Object.keys(changes).length}
+          disabled={status === 'saving' || !canSave}
         >
           {__('Save changes', '@@text_domain')}
         </Button>

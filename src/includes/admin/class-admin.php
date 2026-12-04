@@ -259,8 +259,8 @@ class DocsPress_Admin {
         );
         // phpcs:enable WordPress.Security.NonceVerification.Recommended
 
-        if ( current_user_can( get_taxonomy( 'docs_category' )->cap->manage_terms ) ) {
-            $this->redirect_manager_view( 'categories', array_filter( $args ) );
+        if ( current_user_can( get_post_type_object( 'docs' )->cap->edit_posts ) && current_user_can( get_taxonomy( 'docs_category' )->cap->manage_terms ) ) {
+            $this->redirect_manager_view( 'categories', array_filter( $args, static fn ( $value ) => '' !== $value && 0 !== $value ) );
         }
     }
 

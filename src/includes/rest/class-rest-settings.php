@@ -98,8 +98,25 @@ class DocsPress_REST_Settings {
             $settings[ $layout ] = (int) $values[ $layout ];
         }
 
-        if ( ( $changes || $save_layout ) && ! update_option( $option, $settings ) && $changes ) {
-            return new WP_Error( 'docspress_settings_not_saved', __( 'Settings could not be saved. Check your changes and try again.', '@@text_domain' ), array( 'status' => 409 ) );
+        if ( $changes || $save_layout ) {
+            $message       = null;
+            $capture_error = static function ( $reason ) use ( &$message ) {
+                $message = $reason;
+            };
+            add_action( 'docspress_layout_save_error', $capture_error );
+            try {
+                $updated = update_option( $option, $settings );
+            } finally {
+                remove_action( 'docspress_layout_save_error', $capture_error );
+            }
+
+            if ( null !== $message || ( ! $updated && $changes ) ) {
+                return new WP_Error(
+                    'docspress_settings_not_saved',
+                    $message ?? __( 'Settings could not be saved. Check your changes and try again.', '@@text_domain' ),
+                    array( 'status' => 409 )
+                );
+            }
         }
 
         return self::describe( $section );
@@ -155,6 +172,10 @@ class DocsPress_REST_Settings {
             $field['value'] = self::value( $stored[ $name ] ?? null, $field );
             $field['name']  = $name;
             unset( $field['default'] );
+
+            if ( DocsPress_Single_Documentation::SETTING === $name && 0 === $field['value'] && DocsPress_Single_Documentation::has_restore_records() ) {
+                $field['needsSave'] = true;
+            }
 
             if ( isset( $field['options'] ) ) {
                 $options = array();
