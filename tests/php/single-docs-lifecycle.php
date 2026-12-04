@@ -8,6 +8,44 @@
 // phpcs:disable
 
 docspress_test(
+    'network-activated 2.6.0 keeps comments on upgraded subsites only',
+    function () {
+        global $wp_version;
+
+        $plugins = get_site_option( 'active_sitewide_plugins' );
+        update_site_option( 'active_sitewide_plugins', array( 'docspress/docspress.php' => time() ) );
+
+        try {
+            foreach ( array( 'upgraded' => true, 'fresh' => false ) as $fixture => $upgraded ) {
+                $site = wpmu_create_blog( 'example.com', "/reader-polish-$fixture/", $fixture, 1 );
+                if ( is_wp_error( $site ) ) {
+                    throw new RuntimeException( $site->get_error_message() );
+                }
+
+                switch_to_blog( $site );
+                try {
+                    $article = docspress_doc( 'Comments Fixture Article' );
+                    wp_update_post( array( 'ID' => $article, 'comment_status' => 'open' ) );
+                    if ( $upgraded ) {
+                        update_option( 'docspress_updated_caps', "Plugin: 2.6.0 WP: $wp_version" );
+                    }
+                    docspress_same( false, get_option( 'docspress_settings' ), 'the activation settings are absent on the subsite' );
+
+                    DocsPress_Settings_Upgrade::migrate();
+                    docspress()->add_role_caps();
+                    docspress_same( $upgraded, DocsPress_Help_Center_View::shows_comments( get_post( $article ) ), "$fixture subsite comments" );
+                    docspress_same( false, get_option( 'docspress_v3_single' ), 'no display preference is written' );
+                } finally {
+                    restore_current_blog();
+                }
+            }
+        } finally {
+            update_site_option( 'active_sitewide_plugins', $plugins );
+        }
+    }
+);
+
+docspress_test(
     'the manager permanently deletes selected documentation and its descendants without deadlocking',
     function () {
         docspress_same( 0, EMPTY_TRASH_DAYS, 'WordPress permanently deletes trashed posts in this fixture' );

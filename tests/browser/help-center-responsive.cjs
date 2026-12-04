@@ -3,6 +3,8 @@ const { after, before, test } = require('node:test');
 const { chromium } = require('playwright');
 
 const legacyUrl = process.env.DOCSPRESS_LEGACY_ARTICLE_URL;
+const legacyWithTocUrl = process.env.DOCSPRESS_LEGACY_WITH_TOC_URL;
+const legacyWithoutTocUrl = process.env.DOCSPRESS_LEGACY_WITHOUT_TOC_URL;
 const composedUrl = process.env.DOCSPRESS_COMPOSED_ARTICLE_URL;
 
 let browser;
@@ -13,6 +15,52 @@ before(async () => {
 
 after(async () => {
     await browser?.close();
+});
+
+test('a saved Single block keeps its article readable at normal and enlarged font sizes', async (t) => {
+    assert.ok(legacyWithTocUrl && legacyWithoutTocUrl, 'Set the saved Single article URLs with and without a table of contents');
+    const page = await browser.newPage({ viewport: { width: 1440, height: 900 } });
+    t.after(() => page.close());
+    const cases = [
+        {width: 920, fontSize: 28, withToc: 436, withoutToc: 436},
+        {width: 920, fontSize: 16, withToc: 616, withoutToc: 616},
+        {width: 1024, fontSize: 16, withToc: 704, withoutToc: 704},
+        {width: 1440, fontSize: 16, withToc: 704, withoutToc: 704},
+        {width: 1024, fontSize: 28, withToc: 540, withoutToc: 540},
+        {width: 1440, fontSize: 28, withToc: 528, withoutToc: 956},
+    ];
+
+    for (const [url, tocCount] of [[legacyWithTocUrl, 1], [legacyWithoutTocUrl, 0]]) {
+        await page.goto(url, { waitUntil: 'load' });
+        const layout = page.locator('.docspress-body[data-cols^="side-main"]');
+        assert.equal(await layout.locator('.docspress-toc').count(), tocCount);
+
+        for (const {width, fontSize, withToc, withoutToc} of cases) {
+            const container = page.locator('.docspress-help-center[data-view="article"][data-width]');
+            const style = await page.addStyleTag({ content: `
+                html { font-size: ${fontSize}px !important; }
+                .docspress-help-center[data-view="article"][data-width] { width: ${width}px !important; max-width: none !important; }
+            ` });
+            const frame = await container.boundingBox();
+            const article = await layout.locator('.docspress-main .docspress-content').boundingBox();
+            const label = `${width}px, ${fontSize}px base font, ${tocCount ? 'with' : 'without'} contents`;
+            const masterWidth = tocCount ? withToc : withoutToc;
+            assert.equal(frame.width, width, label);
+            assert.ok(article.width >= masterWidth, `${label}: article is ${article.width}px wide, master was ${masterWidth}px`);
+            if (!tocCount) {
+                assert.ok(Math.abs((article.x + article.width / 2) - (frame.x + frame.width / 2)) <= 2, `${label}: article is centered`);
+            }
+            if (width === 920 && fontSize === 28) {
+                const menu = layout.getByRole('button', { name: 'Menu' });
+                await menu.click();
+                assert.ok(await layout.getByRole('button', { name: 'Close navigation' }).isVisible(), `${label}: navigation opens`);
+                await page.keyboard.press('Escape');
+                assert.equal(await menu.getAttribute('aria-expanded'), 'false', `${label}: Escape closes navigation`);
+                assert.equal(await layout.locator('.docspress-otp').isVisible(), Boolean(tocCount), `${label}: inline table of contents`);
+            }
+            await style.evaluate((node) => node.remove());
+        }
+    }
 });
 
 test('a saved Single block shows the phone menu and gives the title room', async (t) => {

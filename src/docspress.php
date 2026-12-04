@@ -403,7 +403,7 @@ class DocsPress {
 
         $check_string = 'Plugin: @@plugin_version WP: ' . $wp_version . ' Caps: 2';
 
-        if ( get_option( 'docspress_updated_caps' ) === $check_string ) {
+        if ( get_option( 'docspress_v3_updated_caps' ) === $check_string ) {
             return;
         }
 
@@ -441,7 +441,7 @@ class DocsPress {
             $wp_roles->add_cap( 'editor', $cap );
         }
 
-        update_option( 'docspress_updated_caps', $check_string );
+        update_option( 'docspress_v3_updated_caps', $check_string );
     }
 
     /**
