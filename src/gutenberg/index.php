@@ -24,6 +24,7 @@ class DocsPress_Gutenberg {
         add_filter( 'block_categories_all', array( $this, 'block_categories_all' ), 11 );
         add_filter( 'block_type_metadata_settings', array( $this, 'block_style_supports' ) );
         add_action( 'init', array( $this, 'gutenberg_register_blocks' ) );
+        add_filter( 'rest_prepare_docs', array( $this, 'prepare_doc_structure' ), 10, 3 );
         add_action( 'enqueue_block_editor_assets', array( $this, 'enqueue_block_editor_assets' ) );
         add_filter( 'render_block_core/group', array( $this, 'mark_help_center_root' ), 10, 2 );
         add_filter( 'render_block_core/post-excerpt', array( $this, 'docs_excerpt_only_written' ), 10, 3 );
@@ -74,33 +75,21 @@ class DocsPress_Gutenberg {
     public function gutenberg_register_blocks() {
         $this->register_help_center_blocks();
 
-        wp_register_script(
-            'docspress-archive-block',
-            docspress()->plugin_url . 'gutenberg/blocks/archive/script.min.js',
-            array( 'wp-blocks', 'wp-element', 'wp-components', 'wp-editor', 'wp-block-editor', 'wp-primitives' ),
-            '@@plugin_version',
-            false
-        );
-        wp_register_script(
-            'docspress-single-block',
-            docspress()->plugin_url . 'gutenberg/blocks/single/script.min.js',
-            array( 'wp-blocks', 'wp-element', 'wp-components', 'wp-editor', 'wp-block-editor', 'wp-primitives' ),
-            '@@plugin_version',
-            false
-        );
-
         register_block_type_from_metadata(
             docspress()->plugin_path . 'gutenberg/blocks/archive',
             array(
                 'render_callback' => array( $this, 'gutenberg_archive_block_render_callback' ),
-                'editor_script'   => 'docspress-archive-block',
+                'editor_script'   => 'docspress-help-center-editor',
+                'editor_style'    => 'docspress-help-center',
             )
         );
+
         register_block_type_from_metadata(
             docspress()->plugin_path . 'gutenberg/blocks/single',
             array(
                 'render_callback' => array( $this, 'gutenberg_single_block_render_callback' ),
-                'editor_script'   => 'docspress-single-block',
+                'editor_script'   => 'docspress-help-center-editor',
+                'editor_style'    => 'docspress-help-center',
             )
         );
     }
@@ -244,28 +233,6 @@ class DocsPress_Gutenberg {
     }
 
     /**
-     * Context for the block being rendered: the page's own, or a sample doc in an editor preview.
-     *
-     * @return array
-     */
-    private function block_context() {
-        // phpcs:disable WordPress.Security.NonceVerification.Recommended
-        if ( wp_is_serving_rest_request() && isset( $_GET['docspress_preview'] ) && current_user_can( 'edit_posts' ) ) {
-            $view    = sanitize_key( wp_unslash( $_GET['docspress_preview'] ) );
-            $post_id = isset( $_GET['post_id'] ) ? absint( $_GET['post_id'] ) : 0;
-            // phpcs:enable WordPress.Security.NonceVerification.Recommended
-
-            DocsPress_Help_Center::set_context(
-                $post_id && 'docs' === get_post_type( $post_id ) && 'article' === $view && current_user_can( 'edit_post', $post_id )
-                    ? DocsPress_Help_Center::context_for_post( $post_id )
-                    : DocsPress_Help_Center::preview_context( $view )
-            );
-        }
-
-        return DocsPress_Help_Center::get_context();
-    }
-
-    /**
      * Wrap a part's markup in its block wrapper and load the help center assets.
      *
      * @param string $html Markup.
@@ -292,7 +259,7 @@ class DocsPress_Gutenberg {
             return '';
         }
 
-        $context = $this->block_context();
+        $context = DocsPress_Help_Center::get_context();
 
         // A theme that overrides the 2.x PHP templates keeps them in its block templates too.
         if ( DocsPress_Template_Loader::uses_legacy_templates() && ! wp_is_serving_rest_request() ) {
@@ -314,7 +281,7 @@ class DocsPress_Gutenberg {
      * @return string
      */
     public function render_documentation_sidebar() {
-        $context = $this->block_context();
+        $context = DocsPress_Help_Center::get_context();
 
         if ( ! $context['documentation'] ) {
             return '';
@@ -331,7 +298,7 @@ class DocsPress_Gutenberg {
      * @return string
      */
     public function render_sidebar( $attributes, $content ) {
-        $context = $this->block_context();
+        $context = DocsPress_Help_Center::get_context();
 
         return 'none' !== $context['view'] && '' !== trim( $content )
             ? $this->part( DocsPress_Help_Center_View::composed_sidebar( $context['documentation'], $content ) )
@@ -345,7 +312,7 @@ class DocsPress_Gutenberg {
      * @return string
      */
     public function render_article_navigation( $attributes ) {
-        $context = $this->block_context();
+        $context = DocsPress_Help_Center::get_context();
 
         return $context['documentation']
             ? $this->part( DocsPress_Help_Center_View::nav( $context['documentation']->ID, $context, $attributes['linkCollections'] ) )
@@ -358,7 +325,7 @@ class DocsPress_Gutenberg {
      * @return string
      */
     public function render_documentation_title() {
-        $documentation = $this->block_context()['documentation'];
+        $documentation = DocsPress_Help_Center::get_context()['documentation'];
 
         if ( ! $documentation || DocsPress_Single_Documentation::id() === (int) $documentation->ID ) {
             return '';
@@ -373,7 +340,7 @@ class DocsPress_Gutenberg {
      * @return string
      */
     public function render_documentation_switcher() {
-        $context = $this->block_context();
+        $context = DocsPress_Help_Center::get_context();
 
         return $context['documentation'] ? $this->part( DocsPress_Help_Center_View::switcher( $context['documentation'] ) ) : '';
     }
@@ -384,7 +351,7 @@ class DocsPress_Gutenberg {
      * @return string
      */
     public function render_breadcrumbs() {
-        return $this->part( DocsPress_Help_Center_View::breadcrumbs( $this->block_context() ) );
+        return $this->part( DocsPress_Help_Center_View::breadcrumbs( DocsPress_Help_Center::get_context() ) );
     }
 
     /**
@@ -394,7 +361,7 @@ class DocsPress_Gutenberg {
      * @return string
      */
     public function render_table_of_contents( $attributes ) {
-        $context = $this->block_context();
+        $context = DocsPress_Help_Center::get_context();
 
         if ( 'article' !== $context['view'] || doing_filter( 'the_content' ) ) {
             return '';
@@ -409,7 +376,7 @@ class DocsPress_Gutenberg {
      * @return string
      */
     public function render_copy_page() {
-        $context = $this->block_context();
+        $context = DocsPress_Help_Center::get_context();
 
         return 'article' === $context['view'] ? $this->part( DocsPress_Help_Center_View::copy_page( $context['post'] ) ) : '';
     }
@@ -420,7 +387,7 @@ class DocsPress_Gutenberg {
      * @return string
      */
     public function render_feedback() {
-        $context = $this->block_context();
+        $context = DocsPress_Help_Center::get_context();
 
         return 'article' === $context['view'] ? $this->part( DocsPress_Help_Center_View::feedback( $context['post'] ) ) : '';
     }
@@ -431,7 +398,7 @@ class DocsPress_Gutenberg {
      * @return string
      */
     public function render_prev_next() {
-        $context = $this->block_context();
+        $context = DocsPress_Help_Center::get_context();
 
         return 'article' === $context['view'] ? $this->part( DocsPress_Help_Center_View::prev_next( $context ) ) : '';
     }
@@ -442,7 +409,7 @@ class DocsPress_Gutenberg {
      * @return string
      */
     public function render_collections_index() {
-        $context = $this->block_context();
+        $context = DocsPress_Help_Center::get_context();
 
         return $context['documentation'] ? $this->part( DocsPress_Help_Center_View::collections_index( $context['documentation'] ) ) : '';
     }
@@ -454,7 +421,7 @@ class DocsPress_Gutenberg {
      * @return string
      */
     public function render_search( $attributes ) {
-        $context = $this->block_context();
+        $context = DocsPress_Help_Center::get_context();
 
         if ( 'none' === $context['view'] || ( $attributes['requireDocumentation'] && ! $context['documentation'] ) ) {
             return '';
@@ -487,7 +454,7 @@ class DocsPress_Gutenberg {
      * @return string
      */
     public function render_updated_date() {
-        $context = $this->block_context();
+        $context = DocsPress_Help_Center::get_context();
 
         return 'article' === $context['view'] ? $this->part( DocsPress_Help_Center_View::updated( $context['post'] ) ) : '';
     }
@@ -498,7 +465,7 @@ class DocsPress_Gutenberg {
      * @return string
      */
     public function render_child_articles() {
-        $context = $this->block_context();
+        $context = DocsPress_Help_Center::get_context();
 
         return 'article' === $context['view'] ? $this->part( DocsPress_Help_Center_View::children( $context ) ) : '';
     }
@@ -509,7 +476,7 @@ class DocsPress_Gutenberg {
      * @return string
      */
     public function render_search_results() {
-        $context = $this->block_context();
+        $context = DocsPress_Help_Center::get_context();
 
         return 'search' === $context['view'] ? $this->part( DocsPress_Help_Center_View::search_results( $context ) ) : '';
     }
@@ -621,9 +588,51 @@ class DocsPress_Gutenberg {
     }
 
     /**
+     * Supply the editor with the logical tree, including placed articles and custom links.
+     *
+     * @param WP_REST_Response $response REST post representation.
+     * @param WP_Post          $post     Docs post.
+     * @param WP_REST_Request  $request  REST request.
+     * @return WP_REST_Response
+     */
+    public function prepare_doc_structure( $response, $post, $request ) {
+        $fields = wp_parse_list( $request->get_param( '_fields' ) ?? array() );
+        if ( ! in_array( 'docspress_structure', $fields, true )
+            || ! current_user_can( get_post_type_object( 'docs' )->cap->edit_posts )
+            || ! DocsPress_Help_Center::is_readable( $post ) ) {
+            return $response;
+        }
+
+        $response->data['docspress_structure'] = array(
+            'parent'     => DocsPress_Single_Documentation::parent_id( $post ),
+            'shared'     => DocsPress_Collection_Items::is_shared( $post->ID ),
+            'hasExcerpt' => has_excerpt( $post ),
+            'groups'     => DocsPress_Help_Center::is_documentation( $post ) ? DocsPress_Help_Center::get_nav( $post->ID ) : null,
+        );
+
+        return $response;
+    }
+
+    /**
      * Enqueue block editor assets.
      */
     public function enqueue_block_editor_assets() {
+        wp_add_inline_script(
+            'docspress-help-center-editor',
+            'window.docspressBlockEditor = ' . wp_json_encode(
+                array(
+                    'docsPageId'            => (int) docspress()->get_option( 'docs_page_id', 'docspress_settings', 0 ),
+                    'docsTitle'             => wp_strip_all_tags( docspress()->get_docs_page_title() ),
+                    'singleDocumentationId' => DocsPress_Single_Documentation::public_id(),
+                    'searchEnabled'         => (bool) docspress()->get_option( 'sidebar_show_search', 'docspress_single', true ),
+                    'showFeedback'          => (bool) docspress()->get_option( 'show_feedback_buttons', 'docspress_single', true ),
+                    'icons'                 => DocsPress_Help_Center_View::ICONS,
+                ),
+                JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT
+            ) . ';',
+            'before'
+        );
+
         if ( 'docs' !== get_post_type() ) {
             return;
         }

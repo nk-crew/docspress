@@ -910,47 +910,6 @@ class DocsPress_Help_Center {
 
         return $headings;
     }
-
-    /**
-     * Context for a block preview in the editor, from a sample doc.
-     *
-     * @param string $view Preview view: article, documentation, home or search.
-     * @return array
-     */
-    public static function preview_context( $view ) {
-        if ( 'home' === $view ) {
-            return self::empty_context( 'home' );
-        }
-
-        $docs = self::get_documentation_ids();
-
-        if ( ! $docs ) {
-            return self::empty_context( 'home' );
-        }
-
-        if ( 'documentation' === $view ) {
-            return self::context_for_post( $docs[0] );
-        }
-
-        if ( 'search' === $view ) {
-            $context                  = self::empty_context( 'search' );
-            $context['documentation'] = get_post( $docs[0] );
-
-            return $context;
-        }
-
-        foreach ( $docs as $documentation_id ) {
-            foreach ( self::get_reading_order( $documentation_id ) as $item ) {
-                $context = self::context_for_post( $item['id'], get_post_field( 'post_name', $documentation_id ) );
-
-                if ( 'article' === $context['view'] ) {
-                    return $context;
-                }
-            }
-        }
-
-        return self::context_for_post( $docs[0] );
-    }
 }
 
 DocsPress_Help_Center::init();

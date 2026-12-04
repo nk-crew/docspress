@@ -17,6 +17,7 @@
       "default": true
     }
   },
+  "usesContext": ["postId", "postType", "query"],
   "supports": {
     "html": false,
     "reusable": false

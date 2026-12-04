@@ -1,0 +1,386 @@
+import { useEntityRecord, useEntityRecords } from '@wordpress/core-data';
+import { Fragment } from '@wordpress/element';
+import { __, _n, sprintf } from '@wordpress/i18n';
+
+import {
+  docExcerpt,
+  docTitle,
+  editorSettings,
+  isDocumentation,
+  plainText,
+  useDocCategories,
+  useDocs,
+  usePreviewDoc,
+} from './data';
+import { Part, PreviewIcon, PreviewLink, Sample, Setting } from './elements';
+import { BreadcrumbsEdit } from './article';
+
+function formatArticleCount(count) {
+  // translators: %s: number of articles.
+  return sprintf(_n('%s article', '%s articles', count, '@@text_domain'), count.toLocaleString());
+}
+
+function writtenExcerpt(post) {
+  return post?.docspress_structure?.hasExcerpt ? docExcerpt(post) : '';
+}
+
+function slugClass({ slug, id }) {
+  return slug?.replace(/%[\da-f]{2}/gi, '').replace(/[^\w-]/g, '') || id;
+}
+
+function CollectionSample({ loading }) {
+  return (
+    <div className="docspress-cols">
+      <section>
+        <h2>
+          <PreviewLink className="docspress-collection-link" href="#">
+            <Sample loading={loading}>{__('Collection', '@@text_domain')}</Sample>
+          </PreviewLink>
+        </h2>
+        <ul>
+          <li>
+            <PreviewLink href="#">
+              <Sample loading={loading}>{__('Article title', '@@text_domain')}</Sample>
+            </PreviewLink>
+          </li>
+        </ul>
+      </section>
+    </div>
+  );
+}
+
+function CollectionCards({ documentation, docs, loading }) {
+  if (loading || !documentation) {
+    return <CollectionSample loading={loading} />;
+  }
+
+  const groups = documentation.docspress_structure?.groups || [];
+
+  if (!groups.length) {
+    return <p className="docspress-empty">{__('No articles yet.', '@@text_domain')}</p>;
+  }
+
+  const byId = new Map(docs.map((doc) => [doc.id, doc]));
+
+  return (
+    <div className="docspress-cols">
+      {groups.map(({ collection, title, url, items }) => {
+        const collectionDoc = byId.get(collection);
+        const excerpt = writtenExcerpt(collectionDoc);
+        const count = items.filter(({ kind }) => kind !== 'link').length;
+
+        return (
+          <section key={collection || items[0]?.id}>
+            {!!collection && (
+              <h2>
+                <PreviewLink
+                  className="docspress-collection-link"
+                  href={collectionDoc?.link || url}
+                >
+                  {plainText(title) || __('Untitled collection', '@@text_domain')}
+                </PreviewLink>
+              </h2>
+            )}
+            {excerpt && <p>{excerpt}</p>}
+            {count > 0 && <span className="docspress-meta">{formatArticleCount(count)}</span>}
+            {items.length > 0 && (
+              <ul>
+                {items.map((item) => (
+                  <li key={`${item.kind}-${item.id}`}>
+                    <PreviewLink href={item.url}>
+                      {plainText(item.title)}
+                      {item.external && (
+                        <span className="docspress-ext">
+                          <PreviewIcon name="external" size={12} />
+                        </span>
+                      )}
+                    </PreviewLink>
+                  </li>
+                ))}
+              </ul>
+            )}
+          </section>
+        );
+      })}
+    </div>
+  );
+}
+
+export function CollectionsIndexEdit({ context, documentation, bare = false }) {
+  const preview = usePreviewDoc(context);
+  const cards = (
+    <CollectionCards
+      documentation={documentation || preview.documentation}
+      docs={preview.docs}
+      loading={preview.loading}
+    />
+  );
+  return bare ? cards : <Part>{cards}</Part>;
+}
+
+function DocumentationCard({ doc, loading }) {
+  const groups = doc?.docspress_structure?.groups || [];
+  const count = new Set(
+    groups.flatMap(({ items }) => items.filter(({ kind }) => kind !== 'link').map(({ id }) => id))
+  ).size;
+  const excerpt = writtenExcerpt(doc);
+
+  return (
+    <li className={`docspress-docs-item${doc ? ` docspress-docs-item-${slugClass(doc)}` : ''}`}>
+      <PreviewLink href={doc?.link || '#'}>
+        <b>
+          {doc ? (
+            docTitle(doc)
+          ) : (
+            <Sample loading={loading}>{__('Documentation title', '@@text_domain')}</Sample>
+          )}
+        </b>
+        {excerpt && <p>{excerpt}</p>}
+        <span className="docspress-meta">
+          {doc ? (
+            formatArticleCount(count)
+          ) : (
+            <Sample loading={loading}>{formatArticleCount(2)}</Sample>
+          )}
+        </span>
+        <PreviewIcon name="arrowRight" size={20} />
+      </PreviewLink>
+    </li>
+  );
+}
+
+function DocumentationDirectory({ roots, categories }) {
+  const byId = new Map(categories.map((term) => [term.id, { term, docs: [] }]));
+  const ungrouped = { docs: [] };
+
+  roots.forEach((doc) => {
+    const group = byId.get(doc.docs_category?.[0]) || ungrouped;
+    group.docs.push(doc);
+  });
+
+  return [ungrouped, ...byId.values()]
+    .filter(({ docs }) => docs.length > 0)
+    .map(({ term, docs }) => (
+      <Fragment key={term?.id || 0}>
+        {term && (
+          <h2 className={`docspress-docs-group docspress-docs-group-${slugClass(term)}`}>
+            {plainText(term.name)}
+          </h2>
+        )}
+        <ul className="docspress-docs">
+          {docs.map((doc) => (
+            <DocumentationCard key={doc.id} doc={doc} />
+          ))}
+        </ul>
+      </Fragment>
+    ));
+}
+
+function DocumentationIndex() {
+  const { docs, loading } = useDocs();
+  const { categories, loading: categoriesLoading } = useDocCategories();
+  const singleId = editorSettings.singleDocumentationId;
+  const { record: single } = useEntityRecord('postType', 'docs', singleId, {
+    enabled: Boolean(singleId),
+  });
+  const roots = docs.filter(isDocumentation);
+  const singleDoc =
+    roots.find(({ id }) => id === singleId) || (roots.length === 1 ? roots[0] : null);
+
+  if (singleDoc) {
+    const content = plainText(single?.content);
+    return (
+      <>
+        {content && (
+          <div className="docspress-content entry-content">
+            <p>{content}</p>
+          </div>
+        )}
+        <CollectionCards documentation={singleDoc} docs={docs} loading={loading} />
+      </>
+    );
+  }
+
+  if (loading || categoriesLoading || !roots.length) {
+    return (
+      <ul className="docspress-docs">
+        <DocumentationCard loading={loading || categoriesLoading} />
+      </ul>
+    );
+  }
+
+  return <DocumentationDirectory roots={roots} categories={categories} />;
+}
+
+export function DocumentationIndexEdit({ bare = false }) {
+  return bare ? (
+    <DocumentationIndex />
+  ) : (
+    <Part>
+      <DocumentationIndex />
+    </Part>
+  );
+}
+
+function DocsTitle() {
+  const pageId = editorSettings.docsPageId;
+  const { record: page } = useEntityRecord('postType', 'page', pageId, {
+    enabled: Boolean(pageId),
+  });
+  const title =
+    plainText(editorSettings.docsTitle) ||
+    (page ? docTitle(page) : __('Documentation', '@@text_domain'));
+  const description = plainText(page?.content);
+
+  return (
+    <>
+      <h1 className="docspress-title">{title}</h1>
+      {description && (
+        <div className="docspress-home-description">
+          <p>{description}</p>
+        </div>
+      )}
+    </>
+  );
+}
+
+export function DocsTitleEdit({ bare = false }) {
+  return bare ? (
+    <DocsTitle />
+  ) : (
+    <Part>
+      <DocsTitle />
+    </Part>
+  );
+}
+
+function SearchField({ compact, scoped, term }) {
+  const label = scoped ? __('Search', '@@text_domain') : __('Search all docs', '@@text_domain');
+
+  return (
+    <div className={`docspress-search${compact ? '' : ' is-large'}`}>
+      <button type="button" className="docspress-search-open" disabled>
+        <PreviewIcon name="search" size={compact ? 16 : 18} />
+        <span>{term || label}</span>
+        <kbd className="docspress-kbd" aria-hidden="true">
+          <span className="docspress-kbd-ctrl">Ctrl</span>
+          <span className="docspress-kbd-cmd">⌘</span>K
+        </kbd>
+      </button>
+    </div>
+  );
+}
+
+export function SearchEdit({ context, attributes = {}, setAttributes, bare = false }) {
+  const { docId, documentation, view, query } = usePreviewDoc(context);
+  const { compact, requireDocumentation } = attributes;
+  const scoped = Boolean(
+    documentation ||
+      editorSettings.singleDocumentationId ||
+      (requireDocumentation && !docId && view !== 'home')
+  );
+  const field =
+    requireDocumentation && !scoped ? (
+      <p className="docspress-empty">{__('Shows on documentation pages.', '@@text_domain')}</p>
+    ) : (
+      <SearchField compact={compact} scoped={scoped} term={query.search} />
+    );
+
+  return bare ? (
+    field
+  ) : (
+    <Part
+      controls={
+        <Setting
+          label={__('Compact search', '@@text_domain')}
+          checked={compact}
+          onChange={(value) => setAttributes({ compact: value })}
+        />
+      }
+    >
+      {field}
+    </Part>
+  );
+}
+
+function SearchResultSample({ loading }) {
+  return (
+    <ul className="docspress-results">
+      <li>
+        <PreviewLink href="#">
+          <b>
+            <Sample loading={loading}>{__('Article title', '@@text_domain')}</Sample>
+          </b>
+          <small>
+            <Sample loading={loading}>{__('Article excerpt', '@@text_domain')}</Sample>
+          </small>
+        </PreviewLink>
+      </li>
+    </ul>
+  );
+}
+
+function SearchResults({ context }) {
+  const { documentation, query } = usePreviewDoc(context);
+  const search = typeof query.search === 'string' ? query.search.trim() : '';
+  const term = search || __('Getting started', '@@text_domain');
+  const { records, hasResolved } = useEntityRecords(
+    'postType',
+    'docs',
+    {
+      search,
+      per_page: 10,
+      _fields: 'id,title,excerpt,link',
+    },
+    { enabled: Boolean(search) }
+  );
+
+  let results = <SearchResultSample loading={Boolean(search) && !hasResolved} />;
+
+  if (search && hasResolved) {
+    results = records?.length ? (
+      <ul className="docspress-results">
+        {records.map((post) => {
+          const excerpt = docExcerpt(post).split(/\s+/).slice(0, 20).join(' ');
+          return (
+            <li key={post.id}>
+              <PreviewLink href={post.link}>
+                <b>{docTitle(post)}</b>
+                {excerpt && <small>{excerpt}</small>}
+              </PreviewLink>
+            </li>
+          );
+        })}
+      </ul>
+    ) : (
+      <p className="docspress-empty">
+        {
+          // translators: %s: search words.
+          sprintf(
+            __('No articles match “%s”. Try fewer or different words.', '@@text_domain'),
+            term
+          )
+        }
+      </p>
+    );
+  }
+
+  return (
+    <div className="docspress-search-page">
+      <BreadcrumbsEdit context={context} bare />
+      <h1 className="docspress-title">
+        {
+          // translators: %s: search words.
+          sprintf(__('Search results for “%s”', '@@text_domain'), term)
+        }
+      </h1>
+      {!documentation && <SearchField term={search} />}
+      {results}
+    </div>
+  );
+}
+
+export function SearchResultsEdit({ context, bare = false }) {
+  const results = <SearchResults context={context} />;
+  return bare ? results : <Part>{results}</Part>;
+}

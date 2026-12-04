@@ -1,0 +1,401 @@
+import { dateI18n, getDate, getSettings } from '@wordpress/date';
+import { createInterpolateElement, Fragment, useId, useMemo } from '@wordpress/element';
+import { __ } from '@wordpress/i18n';
+
+import {
+  docParent,
+  docTitle,
+  editorSettings,
+  navigationTitle,
+  plainText,
+  usePreviewDoc,
+} from './data';
+import { Part, PreviewIcon, PreviewLink, Sample, Setting } from './elements';
+
+function ArticlePart({ bare, controls, empty, children }) {
+  if (bare) {
+    return children;
+  }
+
+  return <Part controls={controls}>{children || <p className="docspress-empty">{empty}</p>}</Part>;
+}
+
+function useBreadcrumbs(context) {
+  const { docId, view, documentation, docs, collection, post, loading } = usePreviewDoc(context);
+  const documentationLabel = __('Documentation', '@@text_domain');
+  const home = { key: 'home', label: editorSettings.docsTitle || documentationLabel, href: '#' };
+  const doc = {
+    key: 'documentation',
+    label: docTitle(documentation),
+    href: documentation?.link || '#',
+  };
+  const single = documentation?.id && documentation.id === editorSettings.singleDocumentationId;
+
+  if (view === 'home') {
+    return [];
+  }
+  if (view === 'documentation') {
+    return [
+      home,
+      {
+        key: doc.key,
+        label: documentation ? doc.label : <Sample loading={loading}>{documentationLabel}</Sample>,
+      },
+    ];
+  }
+  if (view === 'search') {
+    return [
+      home,
+      ...(documentation && !single ? [doc] : []),
+      { key: 'search', label: __('Search', '@@text_domain') },
+    ];
+  }
+
+  const crumbs = [home];
+  if (!documentation && !post) {
+    crumbs.push({
+      key: 'collection',
+      label: <Sample loading={loading}>{__('Collection', '@@text_domain')}</Sample>,
+      href: '#',
+    });
+    return crumbs;
+  }
+  if (documentation && !single) {
+    crumbs.push(doc);
+  }
+
+  if (collection && collection.id !== docId) {
+    const ancestors = new Map(docs.map((entry) => [entry.id, entry]));
+    const nested = [];
+    const seen = new Set([docId]);
+    let parent = ancestors.get(docParent(post));
+
+    while (parent && parent.id !== collection.id && !seen.has(parent.id)) {
+      nested.unshift({ key: parent.id, label: docTitle(parent), href: parent.link });
+      seen.add(parent.id);
+      parent = ancestors.get(docParent(parent));
+    }
+
+    crumbs.push(
+      { key: collection.id, label: docTitle(collection), href: collection.link },
+      ...nested
+    );
+  } else if (!docId && documentation) {
+    crumbs.push({
+      key: 'collection',
+      label: <Sample loading={loading}>{__('Collection', '@@text_domain')}</Sample>,
+      href: '#',
+    });
+  }
+  return crumbs;
+}
+
+export function BreadcrumbsEdit({ context, bare }) {
+  const crumbs = useBreadcrumbs(context);
+
+  return (
+    <ArticlePart bare={bare} empty={__('Breadcrumbs', '@@text_domain')}>
+      {crumbs.length > 0 && (
+        <nav className="docspress-breadcrumbs" aria-label={__('Breadcrumbs', '@@text_domain')}>
+          <ol>
+            {crumbs.map(({ key, label, href }, index) => (
+              <Fragment key={key}>
+                {index > 0 && (
+                  <li className="docspress-breadcrumbs-sep" aria-hidden="true">
+                    <PreviewIcon name="next" size={12} />
+                  </li>
+                )}
+                <li>
+                  {href ? <PreviewLink href={href}>{label}</PreviewLink> : <span>{label}</span>}
+                </li>
+              </Fragment>
+            ))}
+          </ol>
+        </nav>
+      )}
+    </ArticlePart>
+  );
+}
+
+export function DocumentationTitleEdit({ context, bare }) {
+  const { documentation, loading } = usePreviewDoc(context);
+
+  return (
+    <ArticlePart bare={bare} empty={__('Documentation title', '@@text_domain')}>
+      {(!documentation || documentation.id !== editorSettings.singleDocumentationId) && (
+        <p className="docspress-documentation-title">
+          {documentation ? (
+            docTitle(documentation)
+          ) : (
+            <Sample loading={loading}>{__('Title', '@@text_domain')}</Sample>
+          )}
+        </p>
+      )}
+    </ArticlePart>
+  );
+}
+
+function contentHeadings(content) {
+  const html = typeof content === 'string' ? content : content?.raw ?? content?.rendered;
+  if (!html) {
+    return [];
+  }
+
+  const template = document.createElement('template');
+  template.innerHTML = html;
+  return Array.from(template.content.querySelectorAll('h2, h3'), (heading, position) => ({
+    id: `${heading.id}-${position}`,
+    level: heading.tagName === 'H3' ? 3 : 2,
+    text: heading.textContent.trim(),
+  })).filter((heading) => heading.text);
+}
+
+export function TableOfContentsEdit({ context, attributes = {}, setAttributes, bare }) {
+  const { docId, view, content, loading } = usePreviewDoc(context);
+  const { collapsible = false } = attributes;
+  const actual = useMemo(() => contentHeadings(content), [content]);
+  const headings =
+    !docId || (loading && !actual.length)
+      ? [
+          {
+            id: 'overview',
+            level: 2,
+            text: <Sample loading={loading}>{__('Overview', '@@text_domain')}</Sample>,
+          },
+          {
+            id: 'getting-started',
+            level: 3,
+            text: <Sample loading={loading}>{__('Getting started', '@@text_domain')}</Sample>,
+          },
+        ]
+      : actual;
+  const title = __('On this page', '@@text_domain');
+  const list = (
+    <ul>
+      {headings.map(({ id, level, text }) => (
+        <li key={id}>
+          <PreviewLink className={`is-h${level}`} href="#">
+            {text}
+          </PreviewLink>
+        </li>
+      ))}
+    </ul>
+  );
+  const controls = !bare && (
+    <Setting
+      label={__('Collapsible', '@@text_domain')}
+      help={__(
+        'A closed “On this page” list for narrow screens. It hides where a table of contents shows beside the article.',
+        '@@text_domain'
+      )}
+      checked={collapsible}
+      onChange={(value) => setAttributes({ collapsible: value })}
+    />
+  );
+
+  return (
+    <ArticlePart bare={bare} controls={controls} empty={title}>
+      {view === 'article' &&
+        headings.length >= 2 &&
+        (collapsible ? (
+          <details className="docspress-otp">
+            <summary tabIndex={-1} aria-disabled="true" onClick={(event) => event.preventDefault()}>
+              {title}
+              <PreviewIcon name="down" />
+            </summary>
+            {list}
+          </details>
+        ) : (
+          <nav className="docspress-toc" aria-label={title}>
+            <h2>
+              <PreviewIcon name="lines" size={14} />
+              {title}
+            </h2>
+            {list}
+          </nav>
+        ))}
+    </ArticlePart>
+  );
+}
+
+export function CopyPageEdit({ context, bare }) {
+  const { view } = usePreviewDoc(context);
+  const label = __('Copy page', '@@text_domain');
+
+  return (
+    <ArticlePart bare={bare} empty={label}>
+      {view === 'article' && (
+        <div className="docspress-copy">
+          <button type="button" className="docspress-textbtn" disabled>
+            <PreviewIcon name="copy" size={14} />
+            <span>{label}</span>
+          </button>
+          <details className="docspress-copy-menu">
+            <summary
+              className="docspress-textbtn"
+              aria-label={__('More ways to use this page', '@@text_domain')}
+              tabIndex={-1}
+              aria-disabled="true"
+              onClick={(event) => event.preventDefault()}
+            >
+              <PreviewIcon name="down" size={14} />
+            </summary>
+          </details>
+        </div>
+      )}
+    </ArticlePart>
+  );
+}
+
+export function FeedbackEdit({ context, bare }) {
+  const { view, docId } = usePreviewDoc(context);
+  const id = useId();
+  const label = __('Was this page helpful?', '@@text_domain');
+
+  return (
+    <ArticlePart bare={bare} empty={label}>
+      {view === 'article' && (!docId || editorSettings.showFeedback !== false) && (
+        <section className="docspress-feedback">
+          <div className="docspress-feedback-row">
+            <h2 className="docspress-meta" id={id}>
+              {label}
+            </h2>
+            <div className="docspress-actions" role="group" aria-labelledby={id}>
+              <button type="button" className="docspress-textbtn" aria-pressed={false} disabled>
+                <PreviewIcon name="thumbsUp" />
+                <span>{__('Yes', '@@text_domain')}</span>
+              </button>
+              <button type="button" className="docspress-textbtn" aria-pressed={false} disabled>
+                <PreviewIcon name="thumbsDown" />
+                <span>{__('No', '@@text_domain')}</span>
+              </button>
+            </div>
+          </div>
+        </section>
+      )}
+    </ArticlePart>
+  );
+}
+
+function PagerLink({ direction, item }) {
+  const previous = direction === 'prev';
+  return (
+    <PreviewLink href={item.url} className={`is-${direction}`}>
+      <span className="docspress-meta">
+        {previous && <PreviewIcon name="prev" size={14} />}
+        {previous ? __('Previous', '@@text_domain') : __('Next', '@@text_domain')}
+        {!previous && <PreviewIcon name="next" size={14} />}
+      </span>
+      <b>{typeof item.title === 'string' ? plainText(item.title) : item.title}</b>
+    </PreviewLink>
+  );
+}
+
+export function PrevNextEdit({ context, bare }) {
+  const { docId, view, groups, loading } = usePreviewDoc(context);
+  const readingOrder = new Map();
+  groups?.forEach(({ items }) => {
+    items.forEach((item) => {
+      if (item.kind !== 'link' && !readingOrder.has(item.id)) {
+        readingOrder.set(item.id, item);
+      }
+    });
+  });
+  const items = [...readingOrder.values()];
+  const index = items.findIndex((item) => item.id === docId);
+  let previous = index > 0 ? items[index - 1] : null;
+  let next = index >= 0 ? items[index + 1] : null;
+  if (!docId || (loading && index === -1)) {
+    previous = {
+      url: '#',
+      title: <Sample loading={loading}>{__('Previous article', '@@text_domain')}</Sample>,
+    };
+    next = {
+      url: '#',
+      title: <Sample loading={loading}>{__('Next article', '@@text_domain')}</Sample>,
+    };
+  }
+  const label = __('Previous and next', '@@text_domain');
+
+  return (
+    <ArticlePart bare={bare} empty={label}>
+      {view === 'article' && (previous || next) && (
+        <nav className="docspress-pager" aria-label={label}>
+          {previous && <PagerLink direction="prev" item={previous} />}
+          {next && <PagerLink direction="next" item={next} />}
+        </nav>
+      )}
+    </ArticlePart>
+  );
+}
+
+export function UpdatedDateEdit({ context, bare }) {
+  const { view, post, loading } = usePreviewDoc(context);
+  const label = __('Updated date', '@@text_domain');
+  const value = post?.modified;
+  const date = value ? (
+    <time dateTime={value}>{dateI18n(getSettings().formats.date, getDate(value))}</time>
+  ) : (
+    <Sample loading={loading}>{__('Date', '@@text_domain')}</Sample>
+  );
+  /* translators: %s: date the article was last changed. */
+  const formatted = __('Updated %s', '@@text_domain').replace('%s', '<date />');
+
+  return (
+    <ArticlePart bare={bare} empty={label}>
+      {view === 'article' && (
+        <span className="docspress-meta docspress-updated">
+          {createInterpolateElement(formatted, { date })}
+        </span>
+      )}
+    </ArticlePart>
+  );
+}
+
+export function ChildArticlesEdit({ context, bare }) {
+  const { docId, view, collection, groups, docs, loading } = usePreviewDoc(context);
+  const label = __('Articles inside', '@@text_domain');
+  const group =
+    docId === collection?.id ? groups?.find((entry) => entry.collection === docId) : undefined;
+  let children =
+    group?.items ??
+    docs
+      .filter((entry) => docParent(entry) === docId)
+      .map((entry) => ({
+        id: entry.id,
+        kind: 'article',
+        title: navigationTitle(entry),
+        url: entry.link,
+      }));
+
+  if (!docId || (loading && !children.length)) {
+    children = [
+      {
+        id: 'article-title',
+        title: <Sample loading={loading}>{__('Article title', '@@text_domain')}</Sample>,
+        url: '#',
+      },
+    ];
+  }
+
+  return (
+    <ArticlePart bare={bare} empty={label}>
+      {view === 'article' && children.length > 0 && (
+        <ul className="docspress-children">
+          {children.map(({ id, kind, title, url, external }) => (
+            <li key={`${kind}-${id}`}>
+              <PreviewLink href={url}>
+                {typeof title === 'string' ? plainText(title) : title}
+                {external && (
+                  <span className="docspress-ext">
+                    <PreviewIcon name="external" size={12} />
+                  </span>
+                )}
+              </PreviewLink>
+            </li>
+          ))}
+        </ul>
+      )}
+    </ArticlePart>
+  );
+}

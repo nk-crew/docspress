@@ -12,6 +12,7 @@
   ],
   "textdomain": "@@text_domain",
   "attributes": {},
+  "usesContext": ["postId", "postType", "query"],
   "supports": {
     "html": false,
     "reusable": false,

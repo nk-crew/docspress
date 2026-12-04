@@ -84,6 +84,36 @@ docspress_hc_item( 'shared', $hc['c3'], 3, array( 'docspress_article' => $hc['hi
 docspress_hc_item( 'shared', $hc['c3'], 4, array( 'docspress_article' => $hc['a2'] ) );
 
 docspress_test(
+    'the block editor reads ordered navigation through docs REST records without exposing it in ordinary responses',
+    function () use ( $hc ) {
+        $request = new WP_REST_Request( 'GET', '/wp/v2/docs/' . $hc['p2'] );
+
+        try {
+            update_post_meta( $hc['a2'], 'docspress_shared', '1' );
+            wp_set_current_user( 1 );
+            DocsPress_Help_Center::forget();
+            $response = rest_do_request( $request );
+            docspress_assert( ! array_key_exists( 'docspress_structure', $response->get_data() ), 'ordinary docs responses keep their original shape' );
+
+            $request->set_param( '_fields', 'id,docspress_structure' );
+            $response = rest_do_request( $request );
+            $group    = $response->get_data()['docspress_structure']['groups'][0];
+            docspress_same( 'HC Basics', $group['title'], 'the navigation keeps the collection heading' );
+            docspress_same( array( $hc['b1'], $hc['lic'], $hc['a2'] ), wp_list_pluck( $group['items'], 'id' ), 'shared articles appear in reading order and drafts are excluded' );
+
+            wp_set_current_user( 0 );
+            DocsPress_Help_Center::forget();
+            $response = rest_do_request( $request );
+            docspress_assert( ! array_key_exists( 'docspress_structure', $response->get_data() ), 'readers cannot request editor navigation data' );
+        } finally {
+            delete_post_meta( $hc['a2'], 'docspress_shared' );
+            wp_set_current_user( 0 );
+            DocsPress_Help_Center::forget();
+        }
+    }
+);
+
+docspress_test(
     'the sidebar lists two levels, nested 2.x articles flat, links, and never drafts or private articles for readers',
     function () use ( $hc ) {
         DocsPress_Help_Center::forget();

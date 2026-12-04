@@ -2200,3 +2200,29 @@ body.docspress-menu-open {
     animation: none;
   }
 }
+
+.editor-styles-wrapper {
+  .docspress-editor-sample[data-loading] {
+    color: transparent;
+    background: var(--dp-surface-strong);
+    border-radius: 0.25em;
+  }
+
+  :is(.docspress-part, .docspress-help-center) .docspress-search .docspress-search-open {
+    display: flex;
+  }
+
+  .docspress-sidebar {
+    .docspress-side[data-docspress-editor-sidebar] {
+      display: block;
+    }
+
+    &:has(> [data-docspress-editor-sidebar]) > .docspress-bar {
+      display: none;
+    }
+  }
+
+  .docspress-help-center:not(.is-menu-open) .wp-block-columns.docspress-layout .docspress-sidebar:not(.is-menu-open) .docspress-side[data-docspress-editor-sidebar] {
+    display: block;
+  }
+}
