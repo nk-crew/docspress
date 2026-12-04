@@ -24,6 +24,7 @@ cfg.template_files_variables = {
 // Copy files.
 cfg.copy_files_src = [
   '{src}/**/!(*.js|*.scss)',
+  '{src}/**/gutenberg/blocks/*/view*.js',
   '{src}/**/vendor/**/*.{js,scss}',
   './node_modules/@wordpress/*dataviews/build-style/*.css',
   './node_modules/*anchor-js/anchor.min.js',
@@ -51,6 +52,7 @@ cfg.compile_js_files_src = [
   '{src}/*assets/**/*.js',
   '{src}/*gutenberg/blocks/**/*.js',
   '{src}/*gutenberg/page-options/**/*.js',
+  '!{src}/gutenberg/blocks/**/view*.js',
   '!{src}/**/vendor/**/*',
 ];
 
@@ -69,7 +71,7 @@ cfg.zip_files = [
 ];
 
 // Watch files.
-cfg.watch_files = ['{src}/**/*', '!{src}/**/*.{js,scss}'];
+cfg.watch_files = ['{src}/**/*', '!{src}/**/*.{js,scss}', '{src}/gutenberg/blocks/**/view*.js'];
 
 cfg.watch_js_files = ['{src}/**/*.js', '!{src}/*vendor/**/*'];
 

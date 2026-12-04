@@ -3,6 +3,7 @@ import { createInterpolateElement, Fragment, useId, useMemo } from '@wordpress/e
 import { __ } from '@wordpress/i18n';
 
 import documentationTitleView from '../blocks/documentation-title/view.json';
+import contentsViews from '../blocks/table-of-contents/view.json';
 
 import {
   docParent,
@@ -178,16 +179,24 @@ export function TableOfContentsEdit({ context, attributes = {}, setAttributes, b
   const { collapsible = false } = attributes;
   const headings = usePreviewHeadings(preview);
   const title = __('On this page', '@@text_domain');
+  const {
+    tag: Tag,
+    className,
+    headingTag: Heading,
+    icon,
+    iconSize,
+  } = contentsViews[collapsible ? 'collapsible' : 'aside'];
+  const List = contentsViews.listTag;
   const list = (
-    <ul>
+    <List>
       {headings.map(({ id, level, text }) => (
         <li key={id}>
-          <PreviewLink className={`is-h${level}`} href="#">
+          <PreviewLink className={contentsViews.headingClassPrefix + level} href="#">
             {text}
           </PreviewLink>
         </li>
       ))}
-    </ul>
+    </List>
   );
   const controls = !bare && (
     <Setting
@@ -203,25 +212,22 @@ export function TableOfContentsEdit({ context, attributes = {}, setAttributes, b
 
   return (
     <ArticlePart bare={bare} controls={controls} empty={title}>
-      {view === 'article' &&
-        headings.length >= 2 &&
-        (collapsible ? (
-          <details className="docspress-otp">
-            <summary tabIndex={-1} aria-disabled="true" onClick={(event) => event.preventDefault()}>
+      {view === 'article' && headings.length >= 2 && (
+        <Tag className={className} aria-label={collapsible ? undefined : title}>
+          {collapsible ? (
+            <Heading tabIndex={-1} aria-disabled="true" onClick={(event) => event.preventDefault()}>
               {title}
-              <PreviewIcon name="down" />
-            </summary>
-            {list}
-          </details>
-        ) : (
-          <nav className="docspress-toc" aria-label={title}>
-            <h2>
-              <PreviewIcon name="lines" size={14} />
+              <PreviewIcon name={icon} size={iconSize} />
+            </Heading>
+          ) : (
+            <Heading>
+              <PreviewIcon name={icon} size={iconSize} />
               {title}
-            </h2>
-            {list}
-          </nav>
-        ))}
+            </Heading>
+          )}
+          {list}
+        </Tag>
+      )}
     </ArticlePart>
   );
 }
