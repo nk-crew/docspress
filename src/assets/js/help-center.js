@@ -243,7 +243,11 @@ async function render(href, entry, push) {
     await loadAssets(entry.html, entry.url);
   } catch {
     if (navigation === token) {
-      window.location.href = href;
+      if (window.location.href === href) {
+        window.location.reload();
+      } else {
+        window.location.href = href;
+      }
     }
     return;
   }
