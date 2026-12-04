@@ -9,6 +9,18 @@
 
 define( 'ABSPATH', __DIR__ );
 
+function plugin_basename( $file ) {
+    return 'docspress/docspress.php';
+}
+
+function get_option( $option, $default ) {
+    return $default;
+}
+
+function is_multisite() {
+    return false;
+}
+
 function get_bloginfo( $option ) {
     return 'version' === $option ? '6.8.9' : '';
 }
