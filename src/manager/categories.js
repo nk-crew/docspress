@@ -25,13 +25,27 @@ const fields = [
     render: ({ item }) => (item.description ? title(item.description) : null),
   },
   { id: 'slug', label: __('Slug', '@@text_domain') },
-  { id: 'count', label: __('Docs', '@@text_domain'), type: 'integer' },
+  {
+    id: 'count',
+    label: __('Docs', '@@text_domain'),
+    type: 'integer',
+    render: ({ item }) => (
+      <a href={addQueryArgs(config.classicUrl, { docs_category: item.slug })}>
+        {item.count.toLocaleString()}
+      </a>
+    ),
+  },
 ];
 
 function CategoryDialog({ item, deleting, onClose, onDone }) {
-  const [name, setName] = useState(item.name ? title(item.name) : '');
-  const [slug, setSlug] = useState(item.slug || '');
-  const [description, setDescription] = useState(item.description ? title(item.description) : '');
+  const initial = {
+    name: item.name ? title(item.name) : '',
+    slug: item.slug || '',
+    description: item.description ? title(item.description) : '',
+  };
+  const [name, setName] = useState(initial.name);
+  const [slug, setSlug] = useState(initial.slug);
+  const [description, setDescription] = useState(initial.description);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
   const pending = useRef(false);
@@ -44,12 +58,19 @@ function CategoryDialog({ item, deleting, onClose, onDone }) {
     pending.current = true;
     setBusy(true);
     setError('');
+    const values = { name, slug, description };
+    const changes = item.id
+      ? Object.fromEntries(Object.entries(values).filter(([key, value]) => value !== initial[key]))
+      : values;
+    if ('name' in changes) {
+      changes.name = changes.name.trim();
+    }
     const request = deleting
       ? { path: `${path}/${item.id}?force=true`, method: 'DELETE' }
       : {
           path: item.id ? `${path}/${item.id}` : path,
           method: 'POST',
-          data: { name: name.trim(), slug, description },
+          data: changes,
         };
 
     apiFetch(request)

@@ -68,16 +68,17 @@ class DocsPress_REST_Settings {
         $option  = DocsPress_Settings_Upgrade::option_name( $section['option'] );
         $fields  = $section['fields'];
         $stored  = (array) get_option( $option, array() );
+        $values  = (array) $request['values'];
         $changes = array();
 
-        foreach ( (array) $request['values'] as $name => $value ) {
+        foreach ( $values as $name => $value ) {
             if ( ! isset( $fields[ $name ] ) ) {
                 return new WP_Error( 'docspress_invalid_settings', __( 'This setting is unavailable.', '@@text_domain' ), array( 'status' => 400 ) );
             }
 
             $field = $fields[ $name ];
             if ( ! empty( $field['readOnly'] ) ) {
-                return new WP_Error( 'docspress_setting_read_only', __( 'You cannot edit this setting.', '@@text_domain' ), array( 'status' => 403 ) );
+                continue;
             }
 
             $value = self::validate( $value, $field, $name );
@@ -90,7 +91,14 @@ class DocsPress_REST_Settings {
             }
         }
 
-        if ( $changes && ! update_option( $option, array_replace( $stored, $changes ) ) ) {
+        $settings    = array_replace( $stored, $changes );
+        $layout      = DocsPress_Single_Documentation::SETTING;
+        $save_layout = array_key_exists( $layout, $values );
+        if ( $save_layout ) {
+            $settings[ $layout ] = (int) $values[ $layout ];
+        }
+
+        if ( ( $changes || $save_layout ) && ! update_option( $option, $settings ) && $changes ) {
             return new WP_Error( 'docspress_settings_not_saved', __( 'Settings could not be saved. Check your changes and try again.', '@@text_domain' ), array( 'status' => 409 ) );
         }
 
@@ -328,6 +336,7 @@ class DocsPress_REST_Settings {
 
         if ( ! current_user_can( 'unfiltered_html' ) ) {
             $sections['articles']['fields']['ajax_custom_js']['readOnly'] = true;
+            $sections['export']['fields']['custom_css']['readOnly']       = true;
             $sections['export']['fields']['custom_js']['readOnly']        = true;
         }
 

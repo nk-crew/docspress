@@ -254,7 +254,7 @@ class DocsPress_Admin {
             return;
         }
         $args = array(
-            's'    => isset( $_GET['s'] ) ? sanitize_text_field( wp_unslash( $_GET['s'] ) ) : '',
+            's'    => isset( $_GET['s'] ) ? rawurlencode( sanitize_text_field( wp_unslash( $_GET['s'] ) ) ) : '',
             'term' => isset( $_GET['tag_ID'] ) ? absint( $_GET['tag_ID'] ) : 0,
         );
         // phpcs:enable WordPress.Security.NonceVerification.Recommended

@@ -92,33 +92,78 @@ docspress_test(
 );
 
 docspress_test(
-    'administrators without unfiltered HTML can read saved JavaScript without editing it',
+    'saving the unchanged off setting restores a collection after an interrupted switch',
     function () {
-        $admin  = docspress_user( 'administrator' );
-        $option = 'docspress_v3_export';
-        $before = get_option( $option );
-        $saved  = array( 'custom_js' => 'console.log("Export fixture");' );
-        update_option( $option, $saved );
+        $admin = docspress_user( 'administrator' );
+        $doc   = docspress_doc( 'Interrupted layout fixture' );
+        $group = docspress_doc( 'Interrupted collection fixture' );
+        add_post_meta( $group, DocsPress_Single_Documentation::PREVIOUS_PARENT, $doc );
+
+        try {
+            $off = array( 'values' => array( DocsPress_Single_Documentation::SETTING => 0 ) );
+            for ( $attempt = 0; $attempt < 2; ++$attempt ) {
+                docspress_same( 200, docspress_rest( 'PATCH', '/settings/documentation', $off, $admin )[0], 'saving the off setting succeeds' );
+                docspress_same( $doc, wp_get_post_parent_id( $group ), 'the original parent is restored and stays restored' );
+                docspress_same( '', get_post_meta( $group, DocsPress_Single_Documentation::PREVIOUS_PARENT, true ), 'the restore record is cleared' );
+            }
+        } finally {
+            wp_delete_post( $group, true );
+            wp_delete_post( $doc, true );
+        }
+    }
+);
+
+docspress_test(
+    'administrators without unfiltered HTML keep stored CSS and JavaScript when saving',
+    function () {
+        $admin    = docspress_user( 'administrator' );
+        $fixtures = array(
+            'export'   => array(
+                'option' => 'docspress_v3_export',
+                'values' => array( 'custom_css' => 'body { color: red; }', 'custom_js' => 'console.log("Export fixture");' ),
+                'other'  => array( 'clean_html' => 'fixture pattern' ),
+            ),
+            'articles' => array(
+                'option' => 'docspress_v3_single',
+                'values' => array( 'ajax_custom_js' => 'console.log("AJAX fixture");' ),
+                'other'  => array( 'show_anchor_links' => false ),
+            ),
+        );
         $restrict = static fn ( $caps, $cap ) => 'unfiltered_html' === $cap ? array( 'do_not_allow' ) : $caps;
         add_filter( 'map_meta_cap', $restrict, 10, 2 );
 
         try {
-            list( $status, $sections ) = docspress_rest( 'GET', '/settings', array(), $admin );
-            docspress_same( 200, $status, 'administrator reads settings' );
-            $javascript = array_column( $sections['export']['fields'], null, 'name' )['custom_js'];
-            docspress_same( $saved['custom_js'], $javascript['value'], 'the existing value is visible' );
-            docspress_same( true, $javascript['readOnly'], 'the editor receives a read-only control' );
+            foreach ( $fixtures as $section => $fixture ) {
+                $option = $fixture['option'];
+                $before = get_option( $option );
+                update_option( $option, $fixture['values'] );
+                try {
+                    list( $status, $sections ) = docspress_rest( 'GET', '/settings', array(), $admin );
+                    docspress_same( 200, $status, 'administrator reads settings' );
+                    $fields = array_column( $sections[ $section ]['fields'], null, 'name' );
+                    foreach ( $fixture['values'] as $name => $value ) {
+                        docspress_same( $value, $fields[ $name ]['value'], "$name retains the stored value" );
+                        docspress_same( true, $fields[ $name ]['readOnly'] ?? false, "$name is read-only" );
+                    }
 
-            $changes = array( 'values' => array( 'custom_js' => 'console.log("Changed");' ) );
-            docspress_same( 403, docspress_rest( 'PATCH', '/settings/export', $changes, $admin )[0], 'cannot write raw JavaScript' );
-            docspress_same( $saved, get_option( $option ), 'rejected edit keeps the previously saved script' );
+                    $changes = array_fill_keys( array_keys( $fixture['values'] ), 'changed' ) + $fixture['other'];
+                    docspress_same( 200, docspress_rest( 'PATCH', "/settings/$section", array( 'values' => $changes ), $admin )[0], 'permitted edits still save' );
+                    $after = get_option( $option );
+                    foreach ( $fixture['values'] as $name => $value ) {
+                        docspress_same( $value, $after[ $name ], "$name was not overwritten" );
+                    }
+                    $expected = 'export' === $section ? array( 'clean_html' => 'fixture pattern' ) : array( 'show_anchor_links' => 'off' );
+                    docspress_same( $fixture['values'] + $expected, $after, 'the permitted value was saved' );
+                } finally {
+                    if ( false === $before ) {
+                        delete_option( $option );
+                    } else {
+                        update_option( $option, $before );
+                    }
+                }
+            }
         } finally {
             remove_filter( 'map_meta_cap', $restrict, 10 );
-            if ( false === $before ) {
-                delete_option( $option );
-            } else {
-                update_option( $option, $before );
-            }
         }
     }
 );

@@ -85,6 +85,8 @@ export default function Feedback({ config, onCountChange, onSettings }) {
   const listRequest = useRef(0);
   const entryRequest = useRef(0);
   const opener = useRef(null);
+  const listHeading = useRef(null);
+  const hadDetail = useRef(!!initial.id);
   const tabsRef = useRef(null);
 
   const { createSuccessNotice, createErrorNotice } = useDispatch(noticesStore);
@@ -180,13 +182,15 @@ export default function Feedback({ config, onCountChange, onSettings }) {
 
   // On narrow screens the list is hidden while details are open, so focus returns once it shows again.
   useEffect(() => {
-    const back = opener.current;
-    if (!openId && back) {
+    if (!openId && hadDetail.current) {
+      const back = opener.current;
       opener.current = null;
-      if (back.isConnected) {
-        back.focus();
+      back?.focus();
+      if (!back || document.activeElement !== back) {
+        listHeading.current?.focus();
       }
     }
+    hadDetail.current = !!openId;
   }, [openId]);
 
   const onUpdate = (change) => {
@@ -331,7 +335,9 @@ export default function Feedback({ config, onCountChange, onSettings }) {
 
   const header = (
     <div className="docspress-manager-page__header">
-      <h2>{__('Feedback', '@@text_domain')}</h2>
+      <h2 ref={listHeading} tabIndex={-1}>
+        {__('Feedback', '@@text_domain')}
+      </h2>
       {onSettings ? (
         <Button __next40pxDefaultSize variant="tertiary" onClick={onSettings}>
           {__('Email notifications', '@@text_domain')}
