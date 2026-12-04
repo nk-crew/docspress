@@ -333,7 +333,7 @@ class DocsPress_Gutenberg {
     public function render_sidebar( $attributes, $content ) {
         $context = $this->block_context();
 
-        return $context['documentation'] && '' !== trim( $content )
+        return 'none' !== $context['view'] && '' !== trim( $content )
             ? $this->part( DocsPress_Help_Center_View::composed_sidebar( $context['documentation'], $content ) )
             : '';
     }

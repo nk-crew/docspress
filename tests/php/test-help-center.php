@@ -118,7 +118,7 @@ docspress_test(
     function () use ( $hc ) {
         $html = docspress_hc_render( '<!-- wp:docspress/help-center /-->', $hc['lic'], 'hc-beta' );
         $nav  = docspress_hc_slice( $html, '<nav class="docspress-nav"', '</nav>' );
-        docspress_assert( false !== strpos( $nav, '<h2>HC Basics</h2>' ), 'Beta sidebar shown' );
+        docspress_assert( false !== strpos( $nav, '<h2 data-docspress-nav-label>HC Basics</h2>' ), 'Beta sidebar shown' );
         docspress_assert( false === strpos( $nav, 'HC Start' ), 'Alpha sidebar not shown' );
         docspress_assert( false !== strpos( $nav, 'aria-current="page">HC Licenses<' ), 'shared article marked in the Beta sidebar' );
         $crumbs = docspress_hc_slice( $html, '<nav class="docspress-breadcrumbs"', '</nav>' );
@@ -127,11 +127,11 @@ docspress_test(
 
         foreach ( array( 'no-such-documentation', 'hc-alpha', '<script>' ) as $slug ) {
             $html = docspress_hc_render( '<!-- wp:docspress/help-center /-->', $hc['lic'], $slug );
-            docspress_assert( false !== strpos( docspress_hc_slice( $html, '<nav class="docspress-nav"', '</nav>' ), '<h2>HC Help</h2>' ), "own documentation sidebar for docs_documentation=$slug" );
+            docspress_assert( false !== strpos( docspress_hc_slice( $html, '<nav class="docspress-nav"', '</nav>' ), '<h2 data-docspress-nav-label>HC Help</h2>' ), "own documentation sidebar for docs_documentation=$slug" );
         }
 
         $html = docspress_hc_render( '<!-- wp:docspress/help-center /-->', $hc['a2'], 'hc-beta' );
-        docspress_assert( false !== strpos( $html, '<h2>HC Start</h2>' ), 'an article that is not shared ignores the documentation argument' );
+        docspress_assert( false !== strpos( $html, '<h2 data-docspress-nav-label>HC Start</h2>' ), 'an article that is not shared ignores the documentation argument' );
     }
 );
 
@@ -187,7 +187,7 @@ docspress_test(
         docspress_assert( $saved && false !== strpos( $saved->content, 'wp:docspress/single' ), 'saved template still holds its block' );
 
         $html = docspress_hc_render( $saved->content, $hc['a1'] );
-        docspress_assert( false !== strpos( $html, 'docspress-help-center' ) && false !== strpos( $html, '<h2>HC Start</h2>' ), 'the 2.x block renders the help center' );
+        docspress_assert( false !== strpos( $html, 'docspress-help-center' ) && false !== strpos( $html, '<h2 data-docspress-nav-label>HC Start</h2>' ), 'the 2.x block renders the help center' );
         docspress_assert( false === strpos( $html, 'docspress-single-sidebar' ), 'not the 2.x layout' );
         wp_delete_post( $template, true );
 
@@ -204,7 +204,7 @@ docspress_test(
         $html = DocsPress_Template_Loader::render_classic_help_center();
         docspress_assert( false !== strpos( $html, 'data-view="documentation"' ), 'documentation home view' );
         $cols = docspress_hc_slice( $html, '<div class="docspress-cols">', '</div>' );
-        docspress_assert( false !== strpos( $cols, '<h2>HC Start</h2>' ) && false !== strpos( $cols, '>HC Changelog<' ), 'collections index with links' );
+        docspress_assert( false !== strpos( $cols, '<h2 data-docspress-nav-label>HC Start</h2>' ) && false !== strpos( $cols, '>HC Changelog<' ), 'collections index with links' );
         docspress_assert( 1 === preg_match( '/class="[^"]*docspress-lead[^"]*"><p[^>]*>Alpha tagline\.\s*<\/p>/', $html ), 'documentation summary: ' . docspress_hc_slice( $html, 'docspress-lead', '</div>' ) );
     }
 );
@@ -292,7 +292,7 @@ docspress_test(
             $hc['a1']
         );
 
-        docspress_assert( str_contains( $default, '<h2><a href="' . get_permalink( $hc['c1'] ) . '">HC Start</a></h2>' ), 'a collection with text links by default' );
+        docspress_assert( str_contains( $default, '<h2 data-docspress-nav-label><a href="' . get_permalink( $hc['c1'] ) . '">HC Start</a></h2>' ), 'a collection with text links by default' );
         docspress_assert( str_contains( DocsPress_Help_Center::add_heading_ids( $styled ), '<h2 data-docspress-nav-label>HC Start</h2>' ), 'the collection stays plain text inside article content too' );
         docspress_assert( str_contains( $styled, 'href="' . get_permalink( $hc['a1'] ) . '" aria-current="page">HC Install' ), 'the current article link remains' );
         docspress_assert( ! str_contains( $styled, 'HC Draft' ), 'draft articles remain hidden' );
@@ -322,6 +322,40 @@ docspress_test(
         docspress_same( 2, substr_count( $html, 'aria-current="page">HC Install' ), 'both menus retain their article links' );
         docspress_assert( ! str_contains( $html, 'docspress-switcher' ), 'no switcher is added to the panel or the mobile bar' );
         docspress_assert( ! str_contains( $html, 'docspress-bar-search' ), 'the mobile bar omits search when the block is absent' );
+    }
+);
+
+docspress_test(
+    'a sidebar on the docs home keeps its search when there is no current documentation',
+    function () use ( $hc ) {
+        $blocks = '<!-- wp:docspress/search /--><!-- wp:docspress/article-navigation /--><!-- wp:docspress/documentation-switcher /-->';
+        $markup = '<!-- wp:docspress/sidebar -->' . $blocks . '<!-- /wp:docspress/sidebar -->';
+        $html   = docspress_hc_render( $markup );
+
+        docspress_assert( str_contains( $html, 'docspress-sidebar-composed' ), 'the docs home renders the sidebar' );
+        docspress_same( 2, substr_count( $html, 'data-docspress-search="0"' ), 'the nested search and the mobile search button search all docs' );
+        docspress_assert( ! str_contains( $html, 'docspress-nav' ) && ! str_contains( $html, 'docspress-switcher' ), 'children that need a current documentation are absent' );
+
+        $single = static fn () => array( DocsPress_Single_Documentation::SETTING => $hc['p1'] );
+        add_filter( 'pre_option_docspress_v3_settings', $single );
+        $html = docspress_hc_render( $markup );
+        remove_filter( 'pre_option_docspress_v3_settings', $single );
+        docspress_same( 2, substr_count( $html, 'data-docspress-search="' . $hc['p1'] . '"' ), 'both search buttons use the selected documentation in single-documentation mode' );
+    }
+);
+
+docspress_test(
+    'navigation inside an article keeps its collection links and contributes no headings to the table of contents',
+    function () use ( $hc ) {
+        $article = docspress_doc( 'HC Article with navigation', $hc['c1'], 20 );
+        wp_update_post( array( 'ID' => $article, 'post_content' => "<h2>First section</h2>\n\n<!-- wp:docspress/article-navigation /-->\n\n<h3>Second section</h3>" ) );
+        $html = docspress_hc_render( '<!-- wp:docspress/table-of-contents /--><!-- wp:post-content /-->', $article );
+        $nav  = docspress_hc_slice( $html, '<nav class="docspress-nav"', '</nav>' );
+        $toc  = docspress_hc_slice( $html, '<nav class="docspress-toc"', '</nav>' );
+
+        docspress_assert( str_contains( $nav, '<a href="' . get_permalink( $hc['c1'] ) . '">HC Start</a>' ), 'the embedded navigation still links to the collection' );
+        preg_match_all( '/href="(#[^"]+)"/', $toc, $links );
+        docspress_same( array( '#first-section', '#second-section' ), $links[1], 'only the article sections appear in the table of contents' );
     }
 );
 
@@ -412,7 +446,7 @@ docspress_test(
         docspress_assert( false === strpos( $html, 'wp-block-docspress-collections-index' ), 'no collections index on an article' );
 
         $html = docspress_hc_page( $hc['lic'], 'hc-beta' );
-        docspress_assert( false !== strpos( docspress_hc_slice( $html, '<nav class="docspress-nav"', '</nav>' ), '<h2>HC Basics</h2>' ), 'a shared article opened from Beta keeps the Beta sidebar in the composed template' );
+        docspress_assert( false !== strpos( docspress_hc_slice( $html, '<nav class="docspress-nav"', '</nav>' ), '<h2 data-docspress-nav-label>HC Basics</h2>' ), 'a shared article opened from Beta keeps the Beta sidebar in the composed template' );
     }
 );
 

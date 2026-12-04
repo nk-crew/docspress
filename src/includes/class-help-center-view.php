@@ -218,8 +218,8 @@ class DocsPress_Help_Center_View {
     /**
      * Sidebar whose content can be arranged in the block editor.
      *
-     * @param WP_Post $documentation Current documentation.
-     * @param string  $content       Rendered inner blocks.
+     * @param WP_Post|null $documentation Current documentation, or null on the docs home.
+     * @param string       $content       Rendered inner blocks.
      * @return string
      */
     public static function composed_sidebar( $documentation, $content ) {
@@ -247,21 +247,22 @@ class DocsPress_Help_Center_View {
     /**
      * Row with the menu button, the documentation and search, shown on narrow screens and when the sidebar is off.
      *
-     * @param WP_Post $documentation Documentation.
-     * @param string  $id            Target panel ID.
-     * @param bool    $has_switcher  Whether the sidebar contains a switcher.
-     * @param bool    $has_search    Whether the sidebar contains search.
+     * @param WP_Post|null $documentation Documentation, or null on the docs home.
+     * @param string       $id            Target panel ID.
+     * @param bool         $has_switcher  Whether the sidebar contains a switcher.
+     * @param bool         $has_search    Whether the sidebar contains search.
      * @return string
      */
     private static function bar( $documentation, $id = 'docspress-side', $has_switcher = true, $has_search = true ) {
-        $search   = $has_search ? docspress()->get_option( 'sidebar_show_search', 'docspress_single', true ) : false;
-        $switcher = $has_switcher ? self::switcher( $documentation, 'bar' ) : '';
-        $controls = ' aria-controls="' . esc_attr( $id ) . '"';
+        $search           = $has_search ? docspress()->get_option( 'sidebar_show_search', 'docspress_single', true ) : false;
+        $switcher         = $has_switcher && $documentation ? self::switcher( $documentation, 'bar' ) : '';
+        $controls         = ' aria-controls="' . esc_attr( $id ) . '"';
+        $documentation_id = $documentation->ID ?? DocsPress_Single_Documentation::public_id();
 
         return '<div class="docspress-bar">'
             . '<button type="button" class="docspress-menubtn"' . $controls . ' aria-expanded="false">' . self::icon( 'menu', 18 ) . esc_html__( 'Menu', '@@text_domain' ) . '</button>'
             . ( $switcher ? '<span class="docspress-bar-sep" aria-hidden="true"></span>' . $switcher : '' )
-            . ( $search ? '<button type="button" class="docspress-iconbtn docspress-bar-search"' . $controls . ' aria-label="' . esc_attr__( 'Search the docs', '@@text_domain' ) . '"' . ( 'docsearch' === $search ? '' : ' data-docspress-search="' . esc_attr( $documentation->ID ) . '" data-query="' . esc_attr( DocsPress_Help_Center::is_docs_search() ? get_search_query( false ) : '' ) . '"' ) . '>' . self::icon( 'search', 18 ) . '</button>' : '' )
+            . ( $search ? '<button type="button" class="docspress-iconbtn docspress-bar-search"' . $controls . ' aria-label="' . esc_attr__( 'Search the docs', '@@text_domain' ) . '"' . ( 'docsearch' === $search ? '' : ' data-docspress-search="' . esc_attr( $documentation_id ) . '" data-query="' . esc_attr( DocsPress_Help_Center::is_docs_search() ? get_search_query( false ) : '' ) . '"' ) . '>' . self::icon( 'search', 18 ) . '</button>' : '' )
             . '</div>';
     }
 
@@ -412,11 +413,7 @@ class DocsPress_Help_Center_View {
 
         $title = esc_html( $group['title'] );
 
-        if ( ! $link_collections ) {
-            return '<h2 data-docspress-nav-label>' . $title . '</h2>';
-        }
-
-        return '<h2>' . ( $group['url'] ? '<a href="' . esc_url( $group['url'] ) . '">' . $title . '</a>' : $title ) . '</h2>';
+        return '<h2 data-docspress-nav-label>' . ( $link_collections && $group['url'] ? '<a href="' . esc_url( $group['url'] ) . '">' . $title . '</a>' : $title ) . '</h2>';
     }
 
     /**
