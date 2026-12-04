@@ -108,8 +108,10 @@ export function CreateDialog({ kind, parent, parentTitle, collections, onClose, 
       submit: __('Create', '@@text_domain'),
     },
     collection: {
-      // translators: %s - documentation title.
-      heading: sprintf(__('New collection in %s', '@@text_domain'), parentTitle),
+      heading: parentTitle
+        ? // translators: %s - documentation title.
+          sprintf(__('New collection in %s', '@@text_domain'), parentTitle)
+        : __('New collection', '@@text_domain'),
       placeholder: __('For example: Get started', '@@text_domain'),
       help: __(
         'Readers see a collection as a heading in the sidebar, with its articles under it.',

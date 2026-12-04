@@ -1,0 +1,184 @@
+<?php
+/**
+ * Single documentation on multisite with permanent trash enabled.
+ *
+ * @package docspress
+ */
+
+// phpcs:disable
+
+docspress_test(
+    'the manager permanently deletes selected documentation and its descendants without deadlocking',
+    function () {
+        docspress_same( 0, EMPTY_TRASH_DAYS, 'WordPress permanently deletes trashed posts in this fixture' );
+        for ( $attempt = 0; $attempt < 2; ++$attempt ) {
+            $root = docspress_doc( 'Permanent Manager Manual' );
+            $collection = docspress_doc( 'Permanent Manager Collection', $root );
+            $article = docspress_doc( 'Permanent Manager Article', $collection );
+            docspress_single_setting( $root );
+
+            list( $status, $data ) = docspress_rest( 'POST', '/trash', array( 'ids' => array( $root ) ), 1 );
+            docspress_same( 200, $status, 'the manager can finish the delete' );
+            docspress_same( array( $article, $collection, $root ), $data['ids'] ?? null, 'the manager reports all three deletions' );
+            docspress_same( null, get_post( $root ), 'the selected documentation is deleted' );
+            docspress_same( null, get_post( $collection ), 'the collection is deleted' );
+            docspress_same( null, get_post( $article ), 'the article is deleted' );
+            docspress_same( 0, DocsPress_Single_Documentation::id(), 'the mode is disabled' );
+        }
+    }
+);
+
+docspress_test(
+    'default multisite deactivation restores opted-in sites and leaves untouched sites alone',
+    function () {
+        require_once ABSPATH . 'wp-admin/includes/plugin.php';
+        docspress_assert( is_multisite(), 'the fixture has a network' );
+        $plugin = 'docspress/docspress.php';
+        $site_id = wpmu_create_blog( 'example.com', '/legacy-fixture/', 'Legacy Fixture', 1 );
+        if ( is_wp_error( $site_id ) ) {
+            throw new RuntimeException( $site_id->get_error_message() );
+        }
+
+        switch_to_blog( $site_id );
+        try {
+            $legacy = docspress_doc( 'Untouched Multisite Manual' );
+            $legacy_collection = docspress_doc( 'Untouched Multisite Collection', $legacy );
+            $settings = get_option( 'docspress_v3_settings' );
+        } finally {
+            restore_current_blog();
+        }
+
+        $root = docspress_doc( 'Multisite Rollback Manual' );
+        $collection = docspress_doc( 'Multisite Rollback Collection', $root );
+        for ( $attempt = 0; $attempt < 2; ++$attempt ) {
+            update_option( 'active_plugins', array( $plugin ) );
+            update_site_option( 'active_sitewide_plugins', array( $plugin => time() ) );
+            docspress_single_setting( $root );
+            docspress_same( 0, wp_get_post_parent_id( $collection ), 'the selected collection is flat before deactivation' );
+
+            deactivate_plugins( $plugin );
+            deactivate_plugins( $plugin );
+            docspress_assert( ! is_plugin_active( $plugin ), 'core removes both activations' );
+            docspress_same( $root, wp_get_post_parent_id( $collection ), 'deactivation restores the selected collection' );
+            docspress_same( array(), get_post_meta( $collection, '_docspress_previous_parent' ), 'restore records are cleared' );
+            docspress_same( $root, DocsPress_Single_Documentation::id(), 'the selection is kept for reactivation' );
+
+            switch_to_blog( $site_id );
+            try {
+                docspress_same( $legacy, wp_get_post_parent_id( $legacy_collection ), 'the site with no opt-in keeps its hierarchy' );
+                docspress_same( $settings, get_option( 'docspress_v3_settings' ), 'the site with no opt-in keeps its settings' );
+            } finally {
+                restore_current_blog();
+            }
+        }
+        docspress_single_setting( 0 );
+    }
+);
+
+docspress_test(
+    'aborted network deactivation rolls back the layout of sites already restored',
+    function () {
+        $plugin = 'docspress/docspress.php';
+        $site = wpmu_create_blog( 'example.com', '/locked-fixture/', 'Locked Fixture', 1 );
+        docspress_assert( ! is_wp_error( $site ), 'the locked fixture site exists' );
+        $root = docspress_doc( 'Network Deactivation Manual' );
+        $collection = docspress_doc( 'Network Deactivation Collection', $root );
+        docspress_single_setting( $root );
+        update_site_option( 'active_sitewide_plugins', array( $plugin => time() ) );
+
+        $lock = DocsPress_Lock::DOCS_WRITE_OPTION;
+        switch_to_blog( $site );
+        try {
+            $second_root = docspress_doc( 'Locked Manual' );
+            $second_collection = docspress_doc( 'Locked Collection', $second_root );
+            docspress_single_setting( $second_root );
+            $token = DocsPress_Lock::acquire( $lock );
+        } finally {
+            restore_current_blog();
+        }
+
+        $handler = static fn () => static function ( $message ) {
+            throw new RuntimeException( $message );
+        };
+        add_filter( 'wp_die_handler', $handler );
+        try {
+            try {
+                deactivate_plugins( $plugin, false, true );
+                docspress_assert( false, 'deactivation rejects the locked site' );
+            } catch ( RuntimeException $error ) {
+                docspress_assert( str_contains( $error->getMessage(), 'Some collections could not be moved' ), 'the lock aborts deactivation' );
+            }
+
+            docspress_assert( is_plugin_active_for_network( $plugin ), 'DocsPress stays active on the network' );
+            docspress_same( 0, wp_get_post_parent_id( $collection ), 'the first site keeps its short URLs' );
+            docspress_same( (string) $root, get_post_meta( $collection, '_docspress_previous_parent', true ), 'the first site keeps its restore record' );
+        } finally {
+            remove_filter( 'wp_die_handler', $handler );
+            switch_to_blog( $site );
+            try {
+                docspress_same( 0, wp_get_post_parent_id( $second_collection ), 'the locked site stays flat' );
+                DocsPress_Lock::release( $lock, '% ' . $token );
+                docspress_single_setting( 0 );
+            } finally {
+                restore_current_blog();
+            }
+            deactivate_plugins( $plugin, false, true );
+            docspress_same( $root, wp_get_post_parent_id( $collection ), 'deactivation restores the first site when retried' );
+            docspress_single_setting( 0 );
+        }
+    }
+);
+
+docspress_test(
+    'a failed option write rolls back on the originating site at shutdown',
+    function () {
+        global $wpdb;
+
+        $legacy = wpmu_create_blog( 'example.com', '/rollback-legacy/', 'Rollback Legacy', 1 );
+        $opted_in = wpmu_create_blog( 'example.com', '/rollback-opted-in/', 'Rollback Opt In', 1 );
+        switch_to_blog( $legacy );
+        try {
+            $root = docspress_doc( 'Legacy Manual' );
+            docspress_doc( 'Legacy Other Post' );
+            $collection = docspress_doc( 'Legacy Collection', $root );
+            $slug = get_post_field( 'post_name', $collection );
+
+            switch_to_blog( $opted_in );
+            try {
+                docspress_doc( 'Other Post' );
+                $selected = docspress_doc( 'Selected Manual' );
+                $moved = docspress_doc( 'Selected Collection', $selected );
+                docspress_same( $collection, $moved, 'both sites have a post with the same ID' );
+                update_option( 'docspress_v3_settings', array( 'docs_slug' => 'docs' ) );
+                $options = $wpdb->options;
+                $reject = static fn ( $query ) => str_starts_with( $query, "UPDATE `$options`" ) && str_contains( $query, "'docspress_v3_settings'" )
+                    ? "UPDATE $options SET option_value = option_value WHERE 1 = 0"
+                    : $query;
+                add_filter( 'query', $reject );
+                try {
+                    docspress_same( false, update_option( 'docspress_v3_settings', array( 'single_documentation_id' => $selected ) ), 'the database rejects the option write' );
+                    docspress_same( 0, wp_get_post_parent_id( $moved ), 'the pending layout was applied' );
+                } finally {
+                    remove_filter( 'query', $reject );
+                }
+            } finally {
+                restore_current_blog();
+            }
+
+            do_action( 'shutdown' );
+            docspress_same( $legacy, get_current_blog_id(), 'shutdown leaves the caller on its original site' );
+            docspress_same( $root, wp_get_post_parent_id( $collection ), 'the legacy site keeps its parent' );
+            docspress_same( $slug, get_post_field( 'post_name', $collection ), 'the legacy site keeps its slug' );
+
+            switch_to_blog( $opted_in );
+            try {
+                docspress_same( $selected, wp_get_post_parent_id( $moved ), 'the moved collection goes back to its original parent' );
+                docspress_same( array(), get_post_meta( $moved, '_docspress_previous_parent' ), 'the rollback removes its restore record' );
+            } finally {
+                restore_current_blog();
+            }
+        } finally {
+            restore_current_blog();
+        }
+    }
+);

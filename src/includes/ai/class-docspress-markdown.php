@@ -63,7 +63,8 @@ class DocsPress_Markdown {
      * @return bool
      */
     public static function is_public( $post ) {
-        return $post && 'docs' === $post->post_type && 'publish' === $post->post_status && '' === $post->post_password;
+        return $post && 'docs' === $post->post_type && 'publish' === $post->post_status && '' === $post->post_password
+            && DocsPress_Single_Documentation::readable_ancestors( $post, true );
     }
 
     /**
@@ -301,7 +302,8 @@ class DocsPress_Markdown {
         }
 
         $explicit = 'markdown' === get_query_var( self::FORMAT );
-        if ( ! $explicit && ! is_singular( 'docs' ) ) {
+        $home     = DocsPress_Help_Center::is_docs_home() ? DocsPress_Single_Documentation::public_id() : 0;
+        if ( ! $explicit && ! $home && ! is_singular( 'docs' ) ) {
             return;
         }
 
@@ -311,7 +313,7 @@ class DocsPress_Markdown {
             return;
         }
 
-        $post = get_queried_object();
+        $post = $home ? get_post( $home ) : get_queried_object();
         if ( ! $post instanceof WP_Post || ! self::is_public( $post ) || is_preview() ) {
             self::send( 'text/plain', '', 404 );
         }

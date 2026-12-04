@@ -95,7 +95,9 @@ export default function App() {
   const [sharedList, setSharedList] = useState(null);
   const [dialog, setDialog] = useState(null);
   const [dragging, setDragging] = useState(null);
-  const { view, collection, canvas } = place;
+  const { collection, canvas } = place;
+  const single = tree?.docs.find((doc) => doc.id === tree.single_documentation);
+  const view = place.view ?? single?.id ?? null;
   const isMobile = useViewportMatch('medium', '<');
   const viewRef = useRef(view);
   viewRef.current = view;
@@ -235,7 +237,11 @@ export default function App() {
       setSharedList(null);
     }
     const nextCanvas = !!(nextCollection || nextView === 'shared' || openList);
-    if (nextView !== view || nextCollection !== collection || nextCanvas !== canvas) {
+    if (
+      (nextView ?? single?.id ?? null) !== view ||
+      nextCollection !== collection ||
+      nextCanvas !== canvas
+    ) {
       const next = { view: nextView, collection: nextCollection, canvas: nextCanvas };
       writeLocation(next, true);
       setPlace(next);
@@ -255,9 +261,10 @@ export default function App() {
 
   const placeOf = (collectionId) => {
     const p = tree.docs.find((x) => x.collections.some((c) => c.id === collectionId));
-    return p
-      ? `${title(p.title)} › ${title(p.collections.find((c) => c.id === collectionId).title)}`
-      : '';
+    const collectionTitle = p && title(p.collections.find((c) => c.id === collectionId).title);
+    return p && p.id !== single?.id
+      ? `${title(p.title)} › ${collectionTitle}`
+      : collectionTitle || '';
   };
 
   const undoable = (message, undo, doneMessage) => {
@@ -631,6 +638,7 @@ export default function App() {
     content = (
       <DocumentationView
         documentation={current}
+        single={current.id === single?.id}
         docs={tree.docs}
         data={
           documentationData && documentationData.documentation.id === current.id
@@ -668,7 +676,8 @@ export default function App() {
   return (
     <>
       <Layout
-        place={place}
+        place={{ ...place, view }}
+        single={view === single?.id}
         isMobile={isMobile}
         dialog={dialog}
         onBack={goBack}
@@ -676,6 +685,7 @@ export default function App() {
         sidebar={
           <Sidebar
             tree={tree}
+            single={single}
             view={loadError ? null : view}
             collection={collection}
             isMobile={isMobile}
@@ -705,7 +715,11 @@ export default function App() {
         <CreateDialog
           kind={dialog.type}
           parent={dialog.documentation ? dialog.documentation.id : dialog.parent || 0}
-          parentTitle={dialog.documentation ? title(dialog.documentation.title) : ''}
+          parentTitle={
+            dialog.documentation && dialog.documentation.id !== single?.id
+              ? title(dialog.documentation.title)
+              : ''
+          }
           collections={dialog.collections}
           onClose={closeDialog}
           onDone={(result) => {

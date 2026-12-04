@@ -159,7 +159,7 @@ class DocsPress_Abilities {
      * @return bool
      */
     private static function can_read( $post ) {
-        if ( 'docs' !== $post->post_type ) {
+        if ( 'docs' !== $post->post_type || DocsPress_Single_Documentation::id() === (int) $post->ID || ! DocsPress_Single_Documentation::readable_ancestors( $post ) ) {
             return false;
         }
 

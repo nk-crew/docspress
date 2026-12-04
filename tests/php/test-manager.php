@@ -394,7 +394,7 @@ docspress_test(
         $collection = docspress_doc( 'Wait Collection', $documentation );
         $a          = docspress_doc( 'Wait A', $collection, 1 );
         $b          = docspress_doc( 'Wait B', $collection, 2 );
-        $lock       = DocsPress_REST_Manager::LOCK_OPTION;
+        $lock       = DocsPress_Lock::DOCS_WRITE_OPTION;
 
         // Another write holds the lock and finishes while this one waits.
         $wpdb->insert( $wpdb->options, array( 'option_name' => $lock, 'option_value' => time() . ' other', 'autoload' => 'off' ) );
@@ -428,7 +428,7 @@ docspress_test(
         $collection = docspress_doc( 'Renew Collection', $documentation );
         docspress_doc( 'Renew A', $collection, 1 );
         docspress_doc( 'Renew B', $collection, 2 );
-        $lock = DocsPress_REST_Manager::LOCK_OPTION;
+        $lock = DocsPress_Lock::DOCS_WRITE_OPTION;
 
         // After the first copy, the lock looks a minute old; the next copy must renew it.
         $seen  = array();

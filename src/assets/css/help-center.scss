@@ -354,6 +354,10 @@
   justify-content: space-between;
   min-height: 32px;
   margin-bottom: 12px;
+
+  &.is-titleless {
+    display: none;
+  }
 }
 
 :is(.docspress-help-center, .docspress-sidebar) .docspress-side .docspress-side-close {
@@ -2017,6 +2021,11 @@ textarea.docspress-input {
     margin: 0 -24px 16px;
     background: var(--dp-base);
     border-bottom: 1px solid var(--dp-line);
+
+    &.is-titleless {
+      display: flex;
+      justify-content: flex-end;
+    }
   }
 
   .docspress-side .docspress-side-close {

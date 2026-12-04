@@ -118,13 +118,15 @@ class DocsPress_Help_Center {
         $none = self::empty_context( 'none' );
 
         if ( is_singular( 'docs' ) ) {
-            return self::context_for_post( get_queried_object_id(), self::requested_documentation_slug() );
+            return self::context_for_post( get_queried_object(), self::requested_documentation_slug() );
         }
 
         if ( self::is_docs_search() ) {
             $context = self::empty_context( 'search' );
             // phpcs:ignore WordPress.Security.NonceVerification.Recommended
-            $documentation = isset( $_GET['child_of'] ) && is_scalar( $_GET['child_of'] ) ? get_post( (int) $_GET['child_of'] ) : null;
+            $requested     = isset( $_GET['child_of'] ) && is_scalar( $_GET['child_of'] ) ? (int) $_GET['child_of'] : 0;
+            $id            = $requested ? $requested : DocsPress_Single_Documentation::public_id();
+            $documentation = $id ? get_post( $id ) : null;
 
             if ( $documentation && self::is_documentation( $documentation ) && self::is_readable( $documentation ) ) {
                 $context['documentation'] = $documentation;
@@ -197,8 +199,8 @@ class DocsPress_Help_Center {
     /**
      * Context for reading one doc.
      *
-     * @param int    $post_id      Doc ID.
-     * @param string $documentation_slug Documentation the reader came from, if any.
+     * @param int|WP_Post $post_id Doc ID or queried post.
+     * @param string      $documentation_slug Documentation the reader came from, if any.
      * @return array
      */
     public static function context_for_post( $post_id, $documentation_slug = '' ) {
@@ -210,7 +212,7 @@ class DocsPress_Help_Center {
         }
 
         $context['post'] = $post;
-        $ancestors       = array_reverse( array_map( 'intval', get_post_ancestors( $post ) ) );
+        $ancestors       = array_reverse( array_map( 'intval', DocsPress_Single_Documentation::ancestors( $post ) ) );
         $shared_root     = ! $ancestors && DocsPress_Collection_Items::is_shared( $post->ID );
 
         if ( ! $ancestors && ! $shared_root ) {
@@ -251,7 +253,7 @@ class DocsPress_Help_Center {
         $collection = self::find_placement( $post->ID, 0 );
 
         if ( $collection ) {
-            $context['documentation'] = get_post( $collection->post_parent );
+            $context['documentation'] = get_post( DocsPress_Single_Documentation::parent_id( $collection ) );
             $context['collection']    = $collection;
             $context['placed']        = true;
         }
@@ -317,6 +319,10 @@ class DocsPress_Help_Center {
      * @return bool
      */
     private static function row_is_readable( $row ) {
+        if ( DocsPress_Single_Documentation::id() && '' !== $row->post_password && ! current_user_can( 'edit_post', (int) $row->ID ) ) {
+            return false;
+        }
+
         if ( 'publish' === $row->post_status ) {
             return true;
         }
@@ -331,7 +337,7 @@ class DocsPress_Help_Center {
      * @return bool
      */
     public static function is_readable( $post ) {
-        return self::row_is_readable( $post );
+        return $post && self::row_is_readable( $post ) && DocsPress_Single_Documentation::readable_ancestors( $post );
     }
 
     /**
@@ -341,7 +347,7 @@ class DocsPress_Help_Center {
      * @return bool
      */
     public static function is_documentation( $post ) {
-        return 0 === (int) $post->post_parent && 'docs' === $post->post_type && ! DocsPress_Collection_Items::is_shared( (int) $post->ID );
+        return 0 === DocsPress_Single_Documentation::parent_id( $post ) && 'docs' === $post->post_type && ! DocsPress_Collection_Items::is_shared( (int) $post->ID );
     }
 
     /**
@@ -387,13 +393,16 @@ class DocsPress_Help_Center {
             }
 
             unset( $row->post_content );
-            $tree['rows'][ $row->ID ]                = $row;
-            $tree['children'][ $row->post_parent ][] = $row->ID;
-            $ids[]                                   = $row->ID;
+            $tree['rows'][ $row->ID ] = $row;
+            $ids[]                    = $row->ID;
         }
 
         if ( $ids ) {
             update_meta_cache( 'post', $ids );
+        }
+
+        foreach ( $tree['rows'] as $row ) {
+            $tree['children'][ DocsPress_Single_Documentation::parent_id( $row ) ][] = $row->ID;
         }
 
         self::$tree = $tree;
@@ -446,6 +455,11 @@ class DocsPress_Help_Center {
             return self::$nav[ $documentation_id ];
         }
 
+        $single = $documentation_id && DocsPress_Single_Documentation::id() === $documentation_id;
+        if ( $single && ! self::is_readable( get_post( $documentation_id ) ) ) {
+            return array();
+        }
+
         $tree   = self::get_tree();
         $groups = array();
         $loose  = null;
@@ -459,7 +473,7 @@ class DocsPress_Help_Center {
 
             $items = self::flatten( $id, $documentation_id );
 
-            if ( $items ) {
+            if ( $items || $single ) {
                 if ( null !== $loose ) {
                     $groups[] = $loose;
                     $loose    = null;
@@ -468,7 +482,7 @@ class DocsPress_Help_Center {
                 $groups[] = array(
                     'collection' => $id,
                     'title'      => self::nav_title( $id ),
-                    'url'        => $row->has_content ? get_permalink( $id ) : '',
+                    'url'        => $single || $row->has_content ? get_permalink( $id ) : '',
                     'items'      => $items,
                 );
             } elseif ( $row->has_content ) {
@@ -537,6 +551,10 @@ class DocsPress_Help_Center {
                     continue;
                 }
 
+                if ( ! DocsPress_Single_Documentation::readable_ancestors( get_post( $article ) ) ) {
+                    continue;
+                }
+
                 $item = self::article_item( $article, $documentation_id, true );
 
                 if ( '' !== $row->post_title ) {
@@ -577,7 +595,7 @@ class DocsPress_Help_Center {
      */
     public static function article_url( $article_id, $documentation_id ) {
         $url       = get_permalink( $article_id );
-        $ancestors = get_post_ancestors( $article_id );
+        $ancestors = DocsPress_Single_Documentation::ancestors( get_post( $article_id ) );
         $root      = $ancestors ? (int) end( $ancestors ) : 0;
 
         if ( ! $documentation_id || $root === (int) $documentation_id ) {
@@ -594,15 +612,20 @@ class DocsPress_Help_Center {
      * @return int[]
      */
     public static function placed_ids( $documentation_id ) {
-        $collections = get_posts(
-            array(
-                'post_type'      => 'docs',
-                'post_parent'    => (int) $documentation_id,
-                'post_status'    => array( 'publish', 'private' ),
-                'posts_per_page' => -1, // phpcs:ignore WordPress.WP.PostsPerPage.posts_per_page_posts_per_page
-            )
+        $query = array(
+            'post_type'      => 'docs',
+            'post_parent'    => (int) $documentation_id,
+            'post_status'    => array( 'publish', 'private' ),
+            'posts_per_page' => -1, // phpcs:ignore WordPress.WP.PostsPerPage.posts_per_page_posts_per_page
         );
-        $collections = wp_list_pluck( array_filter( $collections, array( __CLASS__, 'is_readable' ) ), 'ID' );
+
+        if ( $documentation_id && DocsPress_Single_Documentation::id() === (int) $documentation_id ) {
+            $ids               = DocsPress_Single_Documentation::collections( $documentation_id );
+            $query['post__in'] = $ids ? $ids : array( 0 );
+            unset( $query['post_parent'] );
+        }
+
+        $collections = wp_list_pluck( array_filter( get_posts( $query ), array( __CLASS__, 'is_readable' ) ), 'ID' );
 
         if ( ! $collections ) {
             return array();
@@ -813,11 +836,13 @@ class DocsPress_Help_Center {
      * Rendered content of an article, cached for the request.
      *
      * @param WP_Post $post Article.
+     * @param bool    $full Render the entire introduction on the docs home.
      * @return string
      */
-    public static function get_content( $post ) {
-        if ( isset( self::$content[ $post->ID ] ) ) {
-            return self::$content[ $post->ID ];
+    public static function get_content( $post, $full = false ) {
+        $key = $full ? 'full-' . $post->ID : $post->ID;
+        if ( isset( self::$content[ $key ] ) ) {
+            return self::$content[ $key ];
         }
 
         $previous        = $GLOBALS['post'] ?? null;
@@ -827,7 +852,9 @@ class DocsPress_Help_Center {
         self::$rendering[ $post->ID ] = true;
 
         try {
-            $content = get_the_content( null, false, $post );
+            $content = $full
+                ? preg_replace( '/<!--(?:more.*?|nextpage)-->/', "\n\n", $post->post_content )
+                : get_the_content( null, false, $post );
             $content = apply_filters( 'the_content', $content ); // phpcs:ignore WordPress.NamingConventions.PrefixAllGlobals.NonPrefixedHooknameFound
             $content = str_replace( ']]>', ']]&gt;', $content );
         } finally {
@@ -839,7 +866,7 @@ class DocsPress_Help_Center {
             }
         }
 
-        self::$content[ $post->ID ] = $content;
+        self::$content[ $key ] = $content;
 
         return $content;
     }

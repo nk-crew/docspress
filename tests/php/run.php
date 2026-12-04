@@ -93,7 +93,14 @@ function docspress_rows( $documentation_id, $collection_id, $user_id ) {
     return null;
 }
 
-foreach ( glob( __DIR__ . '/test-*.php' ) as $file ) {
+function docspress_single_setting( $id ) {
+    $settings = get_option( 'docspress_v3_settings', array() );
+    $settings['single_documentation_id'] = $id;
+    update_option( 'docspress_v3_settings', $settings );
+}
+
+$files = isset( $argv[1] ) ? array( __DIR__ . '/' . basename( $argv[1] ) ) : glob( __DIR__ . '/test-*.php' );
+foreach ( $files as $file ) {
     require $file;
 }
 

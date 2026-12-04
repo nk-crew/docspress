@@ -11,15 +11,43 @@
  * and the holder's token.
  */
 class DocsPress_Lock {
+    const DOCS_WRITE_OPTION = 'docspress_manager_lock';
+
+    /**
+     * Re-entrant locks held by this request.
+     *
+     * @var array<string, array>
+     */
+    private static array $held = array();
+
+    /**
+     * Check for an operation that already owns a re-entrant lock in this request.
+     *
+     * @param string $name Option name of the lock.
+     * @return bool
+     */
+    public static function held_here( $name ) {
+        global $wpdb;
+
+        return isset( self::$held[ $wpdb->options . ':' . $name ] );
+    }
+
     /**
      * Take a lock, waiting up to $wait seconds for its holder to release it.
      *
      * @param string $name Option name of the lock.
      * @param int    $wait Seconds to wait.
+     * @param bool   $reentrant Share a lock already held by this request.
      * @return string|false Holder token, or false when another request still holds the lock.
      */
-    public static function acquire( $name, $wait = 3 ) {
+    public static function acquire( $name, $wait = 3, $reentrant = false ) {
         global $wpdb;
+
+        $key = $wpdb->options . ':' . $name;
+        if ( $reentrant && isset( self::$held[ $key ] ) ) {
+            ++self::$held[ $key ]['depth'];
+            return self::$held[ $key ]['token'];
+        }
 
         $token    = bin2hex( random_bytes( 6 ) );
         $deadline = microtime( true ) + $wait;
@@ -27,6 +55,12 @@ class DocsPress_Lock {
         do {
             // phpcs:ignore WordPress.DB.DirectDatabaseQuery
             if ( $wpdb->query( $wpdb->prepare( "INSERT IGNORE INTO {$wpdb->options} ( option_name, option_value, autoload ) VALUES ( %s, %s, 'off' )", $name, time() . ' ' . $token ) ) ) {
+                if ( $reentrant ) {
+                    self::$held[ $key ] = array(
+                        'token' => $token,
+                        'depth' => 1,
+                    );
+                }
                 return $token;
             }
 
@@ -46,6 +80,19 @@ class DocsPress_Lock {
     }
 
     /**
+     * Keep an active lock from expiring between writes.
+     *
+     * @param string $name Option name of the lock.
+     * @param string $token Holder token.
+     */
+    public static function renew( $name, $token ) {
+        global $wpdb;
+
+        // phpcs:ignore WordPress.DB.DirectDatabaseQuery
+        $wpdb->query( $wpdb->prepare( "UPDATE {$wpdb->options} SET option_value = %s WHERE option_name = %s AND option_value LIKE %s", time() . ' ' . $token, $name, '% ' . $token ) );
+    }
+
+    /**
      * Delete a lock if its value matches.
      *
      * @param string $name  Option name of the lock.
@@ -53,6 +100,14 @@ class DocsPress_Lock {
      */
     public static function release( $name, $value ) {
         global $wpdb;
+
+        $key = $wpdb->options . ':' . $name;
+        if ( isset( self::$held[ $key ] ) && '% ' . self::$held[ $key ]['token'] === $value ) {
+            if ( --self::$held[ $key ]['depth'] ) {
+                return;
+            }
+            unset( self::$held[ $key ] );
+        }
 
         // phpcs:ignore WordPress.DB.DirectDatabaseQuery
         $wpdb->query( $wpdb->prepare( "DELETE FROM {$wpdb->options} WHERE option_name = %s AND option_value LIKE %s", $name, $value ) );
