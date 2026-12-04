@@ -536,18 +536,30 @@ class DocsPress_Help_Center_View {
             return '';
         }
 
-        $list = '';
+        wp_enqueue_script_module( generate_block_asset_handle( 'docspress/table-of-contents', 'viewScriptModule' ) );
+
+        $views = wp_json_file_decode( __DIR__ . '/../gutenberg/blocks/table-of-contents/view.json', array( 'associative' => true ) );
+        $view  = $views[ 'details' === $form ? 'collapsible' : 'aside' ];
+        $list  = '';
         foreach ( $headings as $heading ) {
-            $list .= '<li><a href="#' . esc_attr( $heading['id'] ) . '" class="is-h' . (int) $heading['level'] . '">' . esc_html( $heading['text'] ) . '</a></li>';
+            $list .= '<li><a href="#' . esc_attr( $heading['id'] ) . '" class="' . esc_attr( $views['headingClassPrefix'] . (int) $heading['level'] ) . '">' . esc_html( $heading['text'] ) . '</a></li>';
         }
 
-        $title = esc_html__( 'On this page', '@@text_domain' );
+        $title   = __( 'On this page', '@@text_domain' );
+        $icon    = self::icon( $view['icon'], $view['iconSize'] );
+        $heading = 'details' === $form ? esc_html( $title ) . $icon : $icon . esc_html( $title );
+        $label   = 'details' === $form ? '' : ' aria-label="' . esc_attr( $title ) . '"';
 
-        if ( 'details' === $form ) {
-            return '<details class="docspress-otp"><summary>' . $title . self::icon( 'down' ) . '</summary><ul>' . $list . '</ul></details>';
-        }
-
-        return '<nav class="docspress-toc" aria-label="' . esc_attr__( 'On this page', '@@text_domain' ) . '"><h2>' . self::icon( 'lines', 14 ) . $title . '</h2><ul>' . $list . '</ul></nav>';
+        return sprintf(
+            '<%1$s class="%2$s"%3$s><%4$s>%5$s</%4$s><%6$s>%7$s</%6$s></%1$s>',
+            tag_escape( $view['tag'] ),
+            esc_attr( $view['className'] ),
+            $label,
+            tag_escape( $view['headingTag'] ),
+            $heading,
+            tag_escape( $views['listTag'] ),
+            $list
+        );
     }
 
     /**
@@ -561,7 +573,14 @@ class DocsPress_Help_Center_View {
             return '';
         }
 
-        return '<div class="docspress-copy" data-markdown-url="' . esc_url( DocsPress_Markdown::url( $post ) ) . '">'
+        wp_enqueue_script_module( generate_block_asset_handle( 'docspress/copy-page', 'viewScriptModule' ) );
+
+        return '<div class="docspress-copy" data-markdown-url="' . esc_url( DocsPress_Markdown::url( $post ) )
+            . '" data-markdown-label="' . esc_attr__( 'Page as Markdown', '@@text_domain' )
+            . '" data-markdown-loading="' . esc_attr__( 'Loading Markdown…', '@@text_domain' )
+            . '" data-markdown-error="' . esc_attr__( 'Could not load the Markdown version. Try again.', '@@text_domain' )
+            . '" data-markdown-close="' . esc_attr__( 'Close', '@@text_domain' )
+            . '" data-copied="' . esc_attr__( 'Copied', '@@text_domain' ) . '">'
             . '<button type="button" class="docspress-textbtn" data-docspress-copy="markdown">' . self::icon( 'copy', 14 ) . '<span>' . esc_html__( 'Copy page', '@@text_domain' ) . '</span></button>'
             . '<details class="docspress-copy-menu"><summary class="docspress-textbtn" aria-label="' . esc_attr__( 'More ways to use this page', '@@text_domain' ) . '">' . self::icon( 'down', 14 ) . '</summary>'
             . '<div class="docspress-pop">'
@@ -617,9 +636,14 @@ class DocsPress_Help_Center_View {
                 . '</form>';
         }
 
+        wp_enqueue_script_module( generate_block_asset_handle( 'docspress/feedback', 'viewScriptModule' ) );
+
         $label_id = 'docspress-feedback-' . (int) $post->ID;
 
-        return '<section class="docspress-feedback" data-id="' . esc_attr( $post->ID ) . '">'
+        return '<section class="docspress-feedback" data-id="' . esc_attr( $post->ID )
+            . '" data-endpoint="' . esc_url( admin_url( 'admin-ajax.php' ) )
+            . '" data-nonce="' . esc_attr( wp_create_nonce( 'docspress-ajax' ) )
+            . '" data-error-message="' . esc_attr__( 'Something went wrong, please reload the page.', '@@text_domain' ) . '">'
             . '<div class="docspress-feedback-row">'
             . '<h2 class="docspress-meta" id="' . esc_attr( $label_id ) . '">' . esc_html__( 'Was this page helpful?', '@@text_domain' ) . '</h2>'
             . '<div class="docspress-actions" role="group" aria-labelledby="' . esc_attr( $label_id ) . '">'

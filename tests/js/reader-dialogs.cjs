@@ -4,22 +4,25 @@ const path = require('node:path');
 const { test } = require('node:test');
 const vm = require('node:vm');
 
-const source = fs.readFileSync(path.join(__dirname, '../../src/assets/js/help-center.js'), 'utf8');
+const dialogSource = fs.readFileSync(path.join(__dirname, '../../src/gutenberg/blocks/copy-page/view-dialog.js'), 'utf8').replace('export function ', 'function ');
+const searchSource = fs.readFileSync(path.join(__dirname, '../../src/assets/js/help-center.js'), 'utf8').replace(/^import .*?;\n/m, '');
+const markdownSource = fs.readFileSync(path.join(__dirname, '../../src/gutenberg/blocks/copy-page/view.js'), 'utf8').replace(/^import .*?;\n/m, '');
 const flush = () => new Promise(resolve => setImmediate(resolve));
 
-function runReader(document, vars, clock = {}) {
+function runReader(document, vars, clock = {}, source = searchSource) {
     const requests = [];
     const reader = vm.createContext({
         document,
         window: { ivent: {}, location: { pathname: '/', search: '' }, docspress_vars: vars, addEventListener() {} },
         navigator: {},
         AbortController,
+        Event,
         URL,
         fetch: (url, { signal }) => new Promise(resolve => requests.push({ url: String(url), signal, resolve })),
         clearTimeout: clock.clear,
         setTimeout: clock.set,
     });
-    vm.runInContext(source, reader);
+    vm.runInContext(dialogSource + source, reader);
     return { reader, requests };
 }
 
@@ -50,6 +53,7 @@ function searchWorld() {
         documentElement: { classList: { add() {} } },
         body: { classList: { add() {}, remove() {} } },
         addEventListener(name, fn) { listeners.set(name, [...(listeners.get(name) || []), fn]); },
+        dispatchEvent(event) { for (const fn of listeners.get(event.type) || []) fn(event); },
         querySelector() { return null; },
         createElement() { return {}; },
     };
@@ -115,6 +119,7 @@ function searchWorld() {
 
 function markdownWorld(withClipboard = false) {
     const dialogs = [];
+    const listeners = new Map();
     const opener = { focus() { focused = true; } };
     const attributes = new Map();
     const control = {
@@ -125,9 +130,17 @@ function markdownWorld(withClipboard = false) {
         setAttribute(name, value) { attributes.set(name, value); },
         removeAttribute(name) { attributes.delete(name); },
     };
+    const surroundingDetails = {
+        open: true,
+        querySelector() { return opener; },
+        removeAttribute(name) { if (name === 'open') this.open = false; },
+    };
     const button = {
         dataset: { docspressCopy: 'copy' },
-        closest(selector) { return selector === '.docspress-copy' ? control : null; },
+        closest(selector) {
+            if (selector === '.docspress-copy') return control;
+            return selector === 'details' ? surroundingDetails : null;
+        },
     };
     let focused = false;
     let expected = '';
@@ -158,7 +171,8 @@ function markdownWorld(withClipboard = false) {
     }
     const document = {
         readyState: 'loading',
-        addEventListener() {},
+        addEventListener(name, fn) { listeners.set(name, [...(listeners.get(name) || []), fn]); },
+        dispatchEvent(event) { for (const fn of listeners.get(event.type) || []) fn(event); },
         querySelector(selector) {
             return selector === '.docspress-dialog[open]' ? dialogs.find(dialog => dialog.open) : null;
         },
@@ -166,7 +180,7 @@ function markdownWorld(withClipboard = false) {
         createElement() { return new Dialog(); },
         body: { appendChild(dialog) { dialog.isConnected = true; dialogs.push(dialog); } },
     };
-    const { reader, requests } = runReader(document, {});
+    const { reader, requests } = runReader(document, {}, {}, markdownSource);
     Object.assign(reader, { control, opener, button });
     reader.navigator.clipboard = {
         writeText: () => new Promise((resolve, reject) => { rejectCopy = reject; }),
@@ -194,6 +208,10 @@ function markdownWorld(withClipboard = false) {
                     });
                     await flush();
                 },
+                'search dialog opens': () => {
+                    copySuperseded = true;
+                    document.dispatchEvent(new Event('docspress_search_opened'));
+                },
                 'clipboard rejects': async () => {
                     if (!rejectCopy) return;
                     if (!copySuperseded) expected = 'ready';
@@ -218,6 +236,7 @@ function markdownWorld(withClipboard = false) {
         },
         check(label) {
             const open = dialogs.filter(dialog => dialog.open && dialog.isConnected);
+            assert.equal(surroundingDetails.open, true, 'Copy preserves an enclosing Details block.');
             assert.equal(open.length, expected ? 1 : 0, label);
             if (!expected) {
                 if (dialogs.length) assert.equal(focused, true, label);

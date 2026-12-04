@@ -1,9 +1,12 @@
+import { dismissOnBackdrop } from '../../gutenberg/blocks/copy-page/view-dialog';
+
 /**
  * DocsPress help center: phone menu, documentation and copy menus, copy page, feedback,
  * table of contents, search dialog, heading anchors and AJAX page loading.
  */
 const { trigger } = window.ivent;
 const vars = window.docspress_vars || {};
+const readerAsset = document.currentScript?.src;
 
 const ROOT = '.docspress-help-center';
 const MENU_OPEN = ':is(.docspress-help-center, .docspress-sidebar).is-menu-open';
@@ -26,12 +29,6 @@ const decodeHash = (hash) => {
     return hash.slice(1);
   }
 };
-const post = (data) =>
-  fetch(vars.ajaxurl, { method: 'POST', body: new URLSearchParams(data) })
-    .then((response) => response.json())
-    .catch(() => false);
-const responseMessage = (resp) => (resp && resp.data ? resp.data : vars.error_message);
-
 let menuOpener = null;
 let inertNodes = [];
 const menuScroll = new Map();
@@ -144,268 +141,11 @@ function trapFocus(e) {
 }
 
 function closeDetails(except) {
-  document
-    .querySelectorAll('.docspress-switcher[open], .docspress-copy-menu[open]')
-    .forEach((details) => {
-      if (details !== except) {
-        details.open = false;
-      }
-    });
-}
-
-function dismissOnBackdrop(dialog, close) {
-  const outside = (e) => {
-    const box = dialog.getBoundingClientRect();
-    return (
-      e.target === dialog &&
-      (e.clientX < box.left ||
-        e.clientX >= box.right ||
-        e.clientY < box.top ||
-        e.clientY >= box.bottom)
-    );
-  };
-  let pressedOutside = false;
-  dialog.addEventListener('pointerdown', (e) => {
-    pressedOutside = outside(e);
-  });
-  dialog.addEventListener('click', (e) => {
-    if (pressedOutside && outside(e)) {
-      close();
-    }
-    pressedOutside = false;
-  });
-}
-
-function readMarkdown(control, signal) {
-  return fetch(control.dataset.markdownUrl, { signal }).then((response) => {
-    if (!response.ok || !response.headers.get('Content-Type')?.startsWith('text/markdown')) {
-      throw new Error('Markdown unavailable');
-    }
-    return response.text();
-  });
-}
-
-let readerDialogOpens = 0;
-
-function showMarkdown(control, returnFocus, markdown) {
-  const dialog = document.createElement('dialog');
-  dialog.className = 'docspress-dialog docspress-md';
-  dialog.setAttribute('aria-label', vars.markdown || 'Markdown');
-  dialog.innerHTML = `<header><strong class="docspress-meta"></strong><button type="button" class="docspress-textbtn"></button></header>
-    <div class="docspress-md-skeleton" aria-busy="true" aria-hidden="true"><span></span><span></span><span></span><span></span></div>
-    <p class="docspress-md-status screen-reader-text" role="status"></p><pre hidden tabindex="0"></pre>`;
-  const request = new AbortController();
-  const skeleton = dialog.querySelector('.docspress-md-skeleton');
-  const status = dialog.querySelector('[role="status"]');
-  const content = dialog.querySelector('pre');
-  dialog.querySelector('strong').textContent = vars.markdown || 'Markdown';
-  dialog.querySelector('button').textContent = vars.close || 'Close';
-  status.textContent = vars.markdownLoading || 'Loading Markdown…';
-  dialog.querySelector('button').addEventListener('click', () => dialog.close());
-  dismissOnBackdrop(dialog, () => dialog.close());
-  dialog.addEventListener('close', () => {
-    request.abort();
-    dialog.remove();
-    returnFocus.focus({ preventScroll: true });
-  });
-  document.body.appendChild(dialog);
-  dialog.showModal();
-  readerDialogOpens += 1;
-
-  (markdown || readMarkdown(control, request.signal)).then(
-    (text) => {
-      if (dialog.isConnected && dialog.open) {
-        skeleton.remove();
-        status.textContent = '';
-        content.hidden = false;
-        content.textContent = text;
-      }
-    },
-    () => {
-      if (dialog.isConnected && dialog.open) {
-        skeleton.remove();
-        status.classList.remove('screen-reader-text');
-        status.textContent =
-          vars.markdownError || 'Could not load the Markdown version. Try again.';
-      }
-    }
-  );
-}
-
-function flashLabel(button, label) {
-  const span = button.querySelector('span');
-  if (!span) {
-    return;
-  }
-  if (!span.dataset.label) {
-    span.dataset.label = span.textContent;
-  }
-  span.textContent = label;
-  clearTimeout(button.labelTimer);
-  button.labelTimer = setTimeout(() => {
-    span.textContent = span.dataset.label;
-  }, 2000);
-}
-
-async function onCopy(button) {
-  const control = button.closest('.docspress-copy');
-  const mainButton = control.querySelector(':scope > .docspress-textbtn');
-  const returnFocus = button.closest('details')?.querySelector('summary') || mainButton;
-  closeDetails();
-
-  if (button.dataset.docspressCopy === 'view' || !navigator.clipboard) {
-    showMarkdown(control, returnFocus);
-    return;
-  }
-
-  if (control.getAttribute('aria-busy') === 'true') {
-    return;
-  }
-  control.setAttribute('aria-busy', 'true');
-
-  const dialogOpensAtCopy = readerDialogOpens;
-  const markdown = readMarkdown(control);
-  try {
-    if (window.ClipboardItem && navigator.clipboard.write) {
-      const content = markdown.then((text) => new Blob([text], { type: 'text/plain' }));
-      await navigator.clipboard.write([new window.ClipboardItem({ 'text/plain': content })]);
-    } else {
-      await navigator.clipboard.writeText(await markdown);
-    }
-    flashLabel(mainButton, vars.copied || 'Copied');
-  } catch {
-    if (
-      dialogOpensAtCopy === readerDialogOpens &&
-      control.isConnected &&
-      !document.querySelector('.docspress-dialog[open]')
-    ) {
-      showMarkdown(control, returnFocus, markdown);
-    }
-  } finally {
-    control.removeAttribute('aria-busy');
-  }
-}
-
-let pendingFeedback = false;
-
-function onVote(button) {
-  const section = button.closest('.docspress-feedback');
-  const status = section.querySelector('.docspress-feedback-status');
-  const form = section.querySelector('.docspress-feedback-form');
-  const { type } = button.dataset;
-
-  if (pendingFeedback) {
-    return;
-  }
-  pendingFeedback = true;
-  section.querySelectorAll('[data-type]').forEach((b) => {
-    b.disabled = true;
-  });
-
-  post({
-    post_id: section.dataset.id,
-    type,
-    action: 'docspress_ajax_feedback',
-    _wpnonce: vars.nonce,
-  }).then((resp) => {
-    pendingFeedback = false;
-    status.textContent = responseMessage(resp);
-
-    if (!resp || !resp.success) {
-      section.querySelectorAll('[data-type]').forEach((b) => {
-        b.disabled = false;
-      });
-      return;
-    }
-
-    button.setAttribute('aria-pressed', 'true');
-
-    if (form) {
-      const label = form.querySelector('.docspress-field > span[data-positive]');
-      if (label) {
-        label.textContent = label.dataset[type === 'positive' ? 'positive' : 'negative'];
-      }
-      form.querySelector('textarea').required = type !== 'positive';
-      form.dataset.type = type;
-      form.hidden = false;
-      form.querySelector('textarea').focus();
+  document.querySelectorAll('.docspress-switcher[open]').forEach((details) => {
+    if (details !== except) {
+      details.open = false;
     }
   });
-}
-
-function onSuggestion(form) {
-  const section = form.closest('.docspress-feedback');
-  const status = section.querySelector('.docspress-feedback-status');
-  const data = new FormData(form);
-  const name = (data.get('name') || '').trim();
-  const email = (data.get('email') || '').trim();
-  const button = form.querySelector('[type="submit"]');
-
-  if (pendingFeedback) {
-    return;
-  }
-  if (!(data.get('suggestion') || '').trim()) {
-    form.hidden = true;
-    return;
-  }
-  pendingFeedback = true;
-  button.disabled = true;
-
-  post({
-    post_id: section.dataset.id,
-    name,
-    email,
-    suggestion: data.get('suggestion'),
-    feedback_type: form.dataset.type || 'negative',
-    docspress_website: data.get('docspress_website') || '',
-    action: 'docspress_ajax_feedback_suggestion',
-    _wpnonce: vars.nonce,
-  }).then((resp) => {
-    pendingFeedback = false;
-    button.disabled = false;
-    status.textContent = responseMessage(resp);
-    if (resp && resp.success) {
-      form.remove();
-    }
-  });
-}
-
-let tocObserver = null;
-
-function initToc() {
-  tocObserver?.disconnect();
-  const links = Array.from(document.querySelectorAll('.docspress-toc a[href^="#"]'));
-  if (!links.length || !('IntersectionObserver' in window)) {
-    return;
-  }
-  const headings = links
-    .map((link) => document.getElementById(decodeHash(link.hash)))
-    .filter(Boolean);
-  const visible = new Set();
-
-  tocObserver = new IntersectionObserver(
-    (entries) => {
-      entries.forEach((entry) => {
-        if (entry.isIntersecting) {
-          visible.add(entry.target);
-        } else {
-          visible.delete(entry.target);
-        }
-      });
-      const active =
-        headings.find((h) => visible.has(h)) ||
-        headings.filter((h) => h.getBoundingClientRect().top < 0).pop();
-      links.forEach((link) => {
-        if (active && decodeHash(link.hash) === active.id) {
-          link.setAttribute('aria-current', 'true');
-        } else {
-          link.removeAttribute('aria-current');
-        }
-      });
-    },
-    { rootMargin: '0px 0px -60% 0px' }
-  );
-  headings.forEach((h) => tocObserver.observe(h));
 }
 
 function initAnchors() {
@@ -435,11 +175,26 @@ const cache = new Map();
 let navigation = null;
 let currentPath = window.location.pathname + window.location.search;
 
-function loadStyles(html, base) {
+function loadAssets(html, base) {
   const selector = 'link[rel="stylesheet"][href], style[id]';
   const page = new DOMParser().parseFromString(html, 'text/html');
   const pending = [];
   const existing = Array.from(document.querySelectorAll(selector));
+  ['table-of-contents', 'feedback', 'copy-page'].forEach((name) => {
+    const view = page.getElementById(`docspress-${name}-view-script-module-js-module`);
+    if (view?.getAttribute('src') && !view.closest(ROOT)) {
+      const source = new URL(view.getAttribute('src'), base);
+      const expected =
+        readerAsset && new URL(`../../gutenberg/blocks/${name}/view.js`, readerAsset);
+      if (expected && source.origin === expected.origin && source.pathname === expected.pathname) {
+        pending.push(import(/* webpackIgnore: true */ source.href));
+      } else {
+        pending.push(
+          Promise.reject(new Error('DocsPress module URL did not match the reader assets.'))
+        );
+      }
+    }
+  });
 
   page.querySelectorAll(selector).forEach((asset) => {
     if (asset.closest(ROOT)) {
@@ -484,7 +239,18 @@ function loadStyles(html, base) {
 async function render(href, entry, push) {
   const token = Symbol(href);
   navigation = token;
-  await loadStyles(entry.html, entry.url);
+  try {
+    await loadAssets(entry.html, entry.url);
+  } catch {
+    if (navigation === token) {
+      if (window.location.href === href) {
+        window.location.reload();
+      } else {
+        window.location.href = href;
+      }
+    }
+    return;
+  }
   if (navigation !== token) {
     return;
   }
@@ -533,7 +299,6 @@ async function render(href, entry, push) {
     revealCurrent(nextSide);
   }
   initAnchors();
-  initToc();
   initDocSearch();
   trigger(document, 'docspress_ajax_loaded', {
     data: { href, title: entry.title, doc: entry.root, html: entry.html },
@@ -897,7 +662,7 @@ function openSearch(opener) {
   clearSearchResults();
   search.input.value = source?.getAttribute('data-query') || '';
   search.el.showModal();
-  readerDialogOpens += 1;
+  document.dispatchEvent(new Event('docspress_search_opened'));
   document.body.classList.add('docspress-search-open');
   search.input.focus();
   search.input.select();
@@ -1046,32 +811,8 @@ document.addEventListener('click', (e) => {
     closeMenu();
   }
 
-  const summary = target.closest('.docspress-switcher > summary, .docspress-copy-menu > summary');
+  const summary = target.closest('.docspress-switcher > summary');
   closeDetails(summary ? summary.parentElement : target.closest('details'));
-
-  const copy = target.closest('[data-docspress-copy]');
-  if (copy) {
-    onCopy(copy);
-    return;
-  }
-
-  const vote = target.closest('.docspress-feedback button[data-type]');
-  if (vote) {
-    onVote(vote);
-    return;
-  }
-
-  if (target.closest('[data-docspress-feedback-cancel]')) {
-    const form = target.closest('.docspress-feedback-form');
-    form.hidden = true;
-    form.closest('.docspress-feedback')?.querySelector('[aria-pressed="true"]')?.focus();
-    return;
-  }
-
-  const otpLink = target.closest('.docspress-otp a');
-  if (otpLink) {
-    otpLink.closest('details').open = false;
-  }
 
   const link = target.closest(NAV_LINKS);
   if (link) {
@@ -1084,7 +825,7 @@ document.addEventListener('keydown', (e) => {
     return;
   }
   if (e.key === 'Escape') {
-    const open = document.querySelector('.docspress-switcher[open], .docspress-copy-menu[open]');
+    const open = document.querySelector('.docspress-switcher[open]');
     if (open) {
       open.open = false;
       open.querySelector('summary').focus();
@@ -1098,17 +839,8 @@ document.addEventListener('keydown', (e) => {
   trapFocus(e);
 });
 
-document.addEventListener('submit', (e) => {
-  const form = e.target;
-  if (form.classList?.contains('docspress-feedback-form')) {
-    e.preventDefault();
-    onSuggestion(form);
-  }
-});
-
 function init() {
   initAnchors();
-  initToc();
   initDocSearch();
   initAjax();
   revealCurrent(document.querySelector('.docspress-side'));
