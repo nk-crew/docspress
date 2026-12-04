@@ -258,14 +258,19 @@ export default function Sidebar({
               onClick={() => onSelect({ view: 'feedback', collection: null })}
             />
           ) : null}
-          {config.canCategories ? (
+          {config.canCategories || config.classicCategoriesUrl ? (
             <Item
               icon={category}
               label={__('Categories', '@@text_domain')}
               destination="categories"
               selected={view === 'categories'}
-              drill={isMobile}
-              onClick={() => onSelect({ view: 'categories', collection: null })}
+              drill={isMobile && config.canCategories}
+              href={config.classicCategoriesUrl || undefined}
+              onClick={
+                config.canCategories
+                  ? () => onSelect({ view: 'categories', collection: null })
+                  : undefined
+              }
             />
           ) : null}
           {config.canSettings ? (

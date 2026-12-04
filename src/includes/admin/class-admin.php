@@ -9,6 +9,8 @@
  * Admin Class
  */
 class DocsPress_Admin {
+    private const CLASSIC_CATEGORIES = 'edit-tags.php?taxonomy=docs_category&post_type=docs';
+
     /**
      * Construct
      */
@@ -61,7 +63,10 @@ class DocsPress_Admin {
             return;
         }
 
-        $asset = include docspress()->plugin_path . 'assets/admin/js/manager.asset.min.php';
+        $asset          = include docspress()->plugin_path . 'assets/admin/js/manager.asset.min.php';
+        $can_docs       = current_user_can( get_post_type_object( 'docs' )->cap->edit_posts );
+        $can_categories = $this->can_manage_categories_in_app();
+        $categories_cap = get_taxonomy( 'docs_category' )->cap;
 
         wp_enqueue_script( 'docspress-manager', docspress()->plugin_url . 'assets/admin/js/manager.min.js', $asset['dependencies'], $asset['version'], true );
         wp_set_script_translations( 'docspress-manager', '@@text_domain', docspress()->plugin_path . 'languages' );
@@ -69,27 +74,28 @@ class DocsPress_Admin {
             'docspress-manager',
             'docspressManager',
             array(
-                'dashboardUrl'   => admin_url(),
-                'siteName'       => get_bloginfo( 'name' ),
-                'siteIconUrl'    => get_site_icon_url( 64 ),
-                'canDocs'        => current_user_can( get_post_type_object( 'docs' )->cap->edit_posts ),
-                'canFeedback'    => DocsPress_Feedback::can_manage(),
-                'feedback'       => DocsPress_Feedback::can_manage() ? array(
+                'dashboardUrl'         => admin_url(),
+                'siteName'             => get_bloginfo( 'name' ),
+                'siteIconUrl'          => get_site_icon_url( 64 ),
+                'canDocs'              => $can_docs,
+                'canFeedback'          => DocsPress_Feedback::can_manage(),
+                'feedback'             => DocsPress_Feedback::can_manage() ? array(
                     'buttonsOn'     => (bool) docspress()->get_option( 'show_feedback_buttons', 'docspress_single', true ),
                     'suggestionsOn' => (bool) docspress()->get_option( 'show_feedback_suggestion', 'docspress_single', false ),
                     'newCount'      => DocsPress_Feedback::count_new(),
                 ) : null,
-                'canSettings'    => DocsPress_REST_Settings::can_manage(),
-                'canCategories'  => current_user_can( get_taxonomy( 'docs_category' )->cap->manage_terms ),
-                'canEditTerms'   => current_user_can( get_taxonomy( 'docs_category' )->cap->edit_terms ),
-                'canDeleteTerms' => current_user_can( get_taxonomy( 'docs_category' )->cap->delete_terms ),
-                'templatesUrl'   => current_user_can( 'edit_theme_options' ) && ( wp_is_block_theme() || current_theme_supports( 'block-template-parts' ) )
+                'canSettings'          => DocsPress_REST_Settings::can_manage(),
+                'canCategories'        => $can_categories,
+                'classicCategoriesUrl' => ! $can_categories && current_user_can( $categories_cap->manage_terms ) ? admin_url( self::CLASSIC_CATEGORIES ) : '',
+                'canEditTerms'         => current_user_can( $categories_cap->edit_terms ),
+                'canDeleteTerms'       => current_user_can( $categories_cap->delete_terms ),
+                'templatesUrl'         => current_user_can( 'edit_theme_options' ) && ( wp_is_block_theme() || current_theme_supports( 'block-template-parts' ) )
                     ? admin_url( 'site-editor.php?p=%2Ftemplate&activeView=DocsPress', 'relative' )
                     : '',
-                'classicUrl'     => admin_url( 'edit.php?post_type=docs' ),
-                'exportUrl'      => admin_url( 'admin-ajax.php?action=docspress_export_doc' ),
-                'exportNonce'    => wp_create_nonce( 'docspress-admin-nonce' ),
-                'trashDays'      => EMPTY_TRASH_DAYS,
+                'classicUrl'           => admin_url( 'edit.php?post_type=docs' ),
+                'exportUrl'            => $can_docs ? admin_url( 'admin-ajax.php?action=docspress_export_doc' ) : '',
+                'exportNonce'          => $can_docs ? wp_create_nonce( 'docspress-admin-nonce' ) : '',
+                'trashDays'            => EMPTY_TRASH_DAYS,
             )
         );
 
@@ -235,13 +241,14 @@ class DocsPress_Admin {
                 '@@text_domain',
                 array( $this, 'page_index' )
             );
-        } elseif ( current_user_can( $categories_cap ) ) {
+        }
+        if ( current_user_can( $categories_cap ) && ! $this->can_manage_categories_in_app() ) {
             add_submenu_page(
                 '@@text_domain',
                 __( 'Categories', '@@text_domain' ),
                 __( 'Categories', '@@text_domain' ),
                 $categories_cap,
-                'edit-tags.php?taxonomy=docs_category&post_type=docs'
+                self::CLASSIC_CATEGORIES
             );
         }
 
@@ -262,6 +269,19 @@ class DocsPress_Admin {
     }
 
     /**
+     * Whether the categories view can offer the same term writes as the classic screen.
+     *
+     * @return bool
+     */
+    private function can_manage_categories_in_app() {
+        $taxonomy = get_taxonomy( 'docs_category' );
+        // The core REST controller requires assign_terms to create a non-hierarchical term.
+        $create_cap = $taxonomy->hierarchical ? $taxonomy->cap->edit_terms : $taxonomy->cap->assign_terms;
+        return current_user_can( get_post_type_object( 'docs' )->cap->edit_posts ) &&
+            current_user_can( $taxonomy->cap->manage_terms ) && current_user_can( $create_cap );
+    }
+
+    /**
      * Redirect the old category list while allowing WordPress to handle its term actions.
      */
     public function redirect_categories() {
@@ -278,7 +298,7 @@ class DocsPress_Admin {
         );
         // phpcs:enable WordPress.Security.NonceVerification.Recommended
 
-        if ( current_user_can( get_post_type_object( 'docs' )->cap->edit_posts ) && current_user_can( get_taxonomy( 'docs_category' )->cap->manage_terms ) ) {
+        if ( $this->can_manage_categories_in_app() ) {
             $this->redirect_manager_view( 'categories', array_filter( $args, static fn ( $value ) => '' !== $value && 0 !== $value ) );
         }
     }

@@ -35,15 +35,17 @@ class DocsPress_Ajax {
         // phpcs:ignore
         $doc_id = isset( $_GET['doc_id'] ) ? absint( $_GET['doc_id'] ) : 0;
 
-        if ( ! current_user_can( 'edit_doc', $doc_id ) ) {
+        if ( 'docs' !== get_post_type( $doc_id ) ||
+            ! current_user_can( get_post_type_object( 'docs' )->cap->edit_posts ) ||
+            ! current_user_can( 'edit_doc', $doc_id ) ||
+            ! current_user_can( 'read_post', $doc_id )
+        ) {
             wp_send_json_error( __( 'You are not allowed to export this item.', '@@text_domain' ) );
         }
 
-        if ( $doc_id ) {
-            include_once __DIR__ . '/class-export.php';
-            $export_class = new DocsPress_Export();
-            $export_class->run( $doc_id );
-        }
+        include_once __DIR__ . '/class-export.php';
+        $export_class = new DocsPress_Export();
+        $export_class->run( $doc_id );
 
         exit;
     }

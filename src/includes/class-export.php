@@ -396,7 +396,7 @@ body {
 
         $i = 1;
         foreach ( $docs as $key => $doc ) {
-            if ( (int) $doc->post_parent === (int) $parent_id ) {
+            if ( (int) $doc->post_parent === (int) $parent_id && current_user_can( 'read_post', $doc->ID ) ) {
                 $name_pre_cur = $name_pre . ( $i++ ) . '.';
 
                 unset( $docs[ $key ] );
