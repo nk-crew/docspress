@@ -7,6 +7,7 @@
   "icon": "archive",
   "description": "FullSite Editing template for DocsPress Archive",
   "keywords": ["docspress"],
+  "usesContext": ["postId", "postType", "query"],
   "supports": {
     "className": true,
     "align": true,

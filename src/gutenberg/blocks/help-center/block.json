@@ -47,6 +47,7 @@
       "default": true
     }
   },
+  "usesContext": ["postId", "postType", "query"],
   "supports": {
     "align": [
       "wide",
