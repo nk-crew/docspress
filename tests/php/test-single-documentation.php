@@ -891,3 +891,104 @@ docspress_test_single(
         docspress_same( 0, DocsPress_Single_Documentation::id(), 'the mode is disabled after the database confirms deletion' );
     }
 );
+
+docspress_test_single(
+    'the cron retry keeps a collection moved to another documentation before locking',
+    function () {
+        global $wpdb;
+
+        $root = docspress_doc( 'Retry Selected Manual' );
+        $other = docspress_doc( 'Retry Other Manual' );
+        $collection = docspress_doc( 'Retry Moved Collection', $root );
+        docspress_single_setting( $root );
+        $wpdb->update( $wpdb->posts, array( 'post_parent' => $root ), array( 'ID' => $collection ) );
+        delete_post_meta( $collection, DocsPress_Single_Documentation::PREVIOUS_PARENT );
+        clean_post_cache( $collection );
+        get_post( $collection );
+
+        $moved = false;
+        $edit = static function ( $sql ) use ( $wpdb, $collection, $other, &$moved ) {
+            if ( ! $moved && str_starts_with( $sql, 'INSERT IGNORE' ) && str_contains( $sql, DocsPress_Lock::DOCS_WRITE_OPTION ) ) {
+                $moved = true;
+                $wpdb->update( $wpdb->posts, array( 'post_parent' => $other, 'post_name' => 'edited-collection' ), array( 'ID' => $collection ) );
+            }
+            return $sql;
+        };
+        add_filter( 'query', $edit );
+        try {
+            do_action( DocsPress_Single_Documentation::RETRY_COLLECTION, get_current_blog_id(), $collection );
+        } finally {
+            remove_filter( 'query', $edit );
+            clean_post_cache( $collection );
+        }
+
+        docspress_assert( $moved, 'the edit happened before the retry acquired the lock' );
+        docspress_same( $other, wp_get_post_parent_id( $collection ), 'the editor keeps the new parent' );
+        docspress_same( 'edited-collection', get_post_field( 'post_name', $collection ), 'the editor keeps the new slug' );
+        docspress_same( '', get_post_meta( $collection, DocsPress_Single_Documentation::PREVIOUS_PARENT, true ), 'the retry leaves no restore record' );
+    }
+);
+
+docspress_test_single(
+    'a busy cron retry does not schedule another collection event',
+    function () {
+        global $wpdb;
+
+        $root = docspress_doc( 'Busy Cron Manual' );
+        $collection = docspress_doc( 'Busy Cron Collection', $root );
+        docspress_single_setting( $root );
+        $wpdb->update( $wpdb->posts, array( 'post_parent' => $root ), array( 'ID' => $collection ) );
+        delete_post_meta( $collection, DocsPress_Single_Documentation::PREVIOUS_PARENT );
+        clean_post_cache( $collection );
+
+        $hook = DocsPress_Single_Documentation::RETRY_COLLECTION;
+        $args = array( get_current_blog_id(), $collection );
+        $lock = DocsPress_Lock::DOCS_WRITE_OPTION;
+        $token = DocsPress_Lock::acquire( $lock );
+        try {
+            docspress_assert( (bool) $token, 'another writer holds the lock' );
+            do_action( $hook, ...$args );
+            docspress_same( $root, wp_get_post_parent_id( $collection ), 'the busy retry leaves the collection alone' );
+            docspress_same( false, wp_next_scheduled( $hook, $args ), 'executing the event leaves no new retry in the queue' );
+        } finally {
+            wp_clear_scheduled_hook( $hook, $args );
+            DocsPress_Lock::release( $lock, '% ' . $token );
+        }
+    }
+);
+
+docspress_test_single(
+    'rejecting the selection reset preserves the selected documentation and short URLs',
+    function () {
+        global $wpdb;
+
+        $root = docspress_doc( 'Rejected Reset Manual' );
+        $collection = docspress_doc( 'Rejected Reset Collection', $root );
+        docspress_single_setting( $root );
+
+        $table = $wpdb->options;
+        $reject = static fn ( $query ) => str_starts_with( $query, "UPDATE `$table`" ) && str_contains( $query, "'docspress_v3_settings'" )
+            ? "UPDATE $table SET option_value = option_value WHERE 1 = 0"
+            : $query;
+        $die = static fn () => static function ( $message ) {
+            throw new RuntimeException( $message );
+        };
+        add_filter( 'query', $reject );
+        add_filter( 'wp_die_handler', $die );
+        try {
+            try {
+                $deleted = wp_delete_post( $root, true );
+            } catch ( RuntimeException $error ) {
+                $deleted = false;
+            }
+            docspress_same( false, $deleted, 'the delete reports failure' );
+            docspress_same( 'publish', get_post_status( $root ), 'the selected documentation still exists' );
+            docspress_same( $root, DocsPress_Single_Documentation::id(), 'the selection still points to a live post' );
+            docspress_same( 0, wp_get_post_parent_id( $collection ), 'the collection keeps its short URL' );
+            docspress_same( (string) $root, get_post_meta( $collection, DocsPress_Single_Documentation::PREVIOUS_PARENT, true ), 'the original parent is retained' );
+        } finally {
+            remove_filter( 'query', $reject );
+            remove_filter( 'wp_die_handler', $die );
+        }
+    }
+);

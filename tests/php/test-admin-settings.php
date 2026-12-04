@@ -247,3 +247,46 @@ docspress_test(
         }
     }
 );
+
+docspress_test(
+    'restoring collections returns a conflict when the database rejects writing the missing mode key',
+    function () {
+        global $wpdb;
+
+        $admin = docspress_user( 'administrator' );
+        $option = 'docspress_v3_settings';
+        $key = DocsPress_Single_Documentation::SETTING;
+        $meta = DocsPress_Single_Documentation::PREVIOUS_PARENT;
+        $previous = (array) get_option( $option );
+        $settings = $previous;
+        unset( $settings[ $key ] );
+        $settings['docs_slug'] = 'docs';
+        update_option( $option, $settings );
+        $doc = docspress_doc( 'Restore Write Failure Manual' );
+        $group = docspress_doc( 'Restore Write Failure Collection' );
+        add_post_meta( $group, $meta, $doc );
+
+        $table = $wpdb->options;
+        $reject = static fn ( $query ) => str_starts_with( $query, "UPDATE `$table`" ) && str_contains( $query, "'$option'" )
+            ? "UPDATE $table SET option_value = option_value WHERE 1 = 0"
+            : $query;
+        $off = array( 'values' => array( $key => 0 ), 'expected_layout' => 0 );
+        add_filter( 'query', $reject );
+        try {
+            list( $status, $error ) = docspress_rest( 'PATCH', '/settings/documentation', $off, $admin );
+            docspress_same( 409, $status, 'the rejected write returns a conflict' );
+            docspress_same( 'docspress_settings_not_saved', $error['code'] ?? null, 'the manager is told the settings were not saved' );
+            docspress_same( 0, wp_get_post_parent_id( $group ), 'before returning, REST rolls the collection back to the root' );
+            docspress_same( (string) $doc, get_post_meta( $group, $meta, true ), 'the collection remains recoverable' );
+        } finally {
+            remove_filter( 'query', $reject );
+            do_action( 'shutdown' );
+        }
+
+        docspress_same( 200, docspress_rest( 'PATCH', '/settings/documentation', $off, $admin )[0], 'the next save can complete' );
+        docspress_same( $doc, wp_get_post_parent_id( $group ), 'the collection is restored once the write succeeds' );
+        wp_delete_post( $group, true );
+        wp_delete_post( $doc, true );
+        update_option( $option, $previous );
+    }
+);
