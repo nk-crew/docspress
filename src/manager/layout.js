@@ -4,6 +4,7 @@ import { Button } from '@wordpress/components';
 
 import { Icon, chevronLeft, wordpress } from '@wordpress/icons';
 
+import { isUtilityView, opensCanvas } from './location';
 import { config, title } from './utils';
 
 export default function Layout({
@@ -39,18 +40,29 @@ export default function Layout({
       return;
     }
 
-    if (!isMobile || from.canvas === place.canvas) {
+    if (from.view !== place.view || from.collection !== place.collection) {
+      list.current.scrollTop = 0;
+    }
+    const wasUtility = isUtilityView(from.view);
+    const utility = isUtilityView(place.view);
+    if (from.view !== place.view && utility) {
+      (showList ? listBack : list).current?.focus();
       return;
     }
-
+    if (!isMobile && (!wasUtility || from.view === place.view || (place.view && !single))) {
+      return;
+    }
+    if (isMobile && from.canvas === place.canvas) {
+      return;
+    }
     if (showList) {
       listBack.current?.focus();
       return;
     }
 
     let destination = 'docs';
-    if (from.view === 'shared') {
-      destination = 'shared';
+    if (opensCanvas(from.view)) {
+      destination = from.view;
     } else if (from.view === place.view && from.collection) {
       destination = `collection-${from.collection}`;
     } else if (from.view === place.view && from.view) {
@@ -66,16 +78,19 @@ export default function Layout({
   }, [isMobile, place, showList]);
 
   useEffect(() => {
-    if (dialog || (!showList && (single || typeof place.view !== 'number'))) {
+    const utility = isUtilityView(place.view);
+    if (dialog || (!showList && !utility && (single || typeof place.view !== 'number'))) {
       return undefined;
     }
 
-    const region = showList ? list : navigation;
+    const region = showList || utility ? list : navigation;
     const onEscape = (event) => {
       if (
         event.key === 'Escape' &&
         !event.repeat &&
         !event.defaultPrevented &&
+        !document.querySelector('[aria-modal="true"]') &&
+        !list.current?.querySelector('.docspress-feedback-detail') &&
         region.current?.contains(event.target) &&
         !event.target.closest(
           'input, textarea, select, [contenteditable="true"], [aria-expanded="true"]'
@@ -120,13 +135,15 @@ export default function Layout({
             <span title={title(config.siteName)}>{title(config.siteName)}</span>
           ) : null}
         </div>
-        {sidebar}
-        {isMobile && !showList ? fallback : null}
+        <div className="docspress-manager-sidebar__content">
+          {sidebar}
+          {isMobile && !showList ? fallback : null}
+        </div>
       </aside>
       <section
         ref={list}
         className="docspress-manager-frame"
-        aria-label={__('Docs list', '@@text_domain')}
+        aria-label={__('Docs workspace', '@@text_domain')}
         hidden={isMobile && !showList}
         tabIndex={-1}
       >

@@ -248,6 +248,7 @@ class DocsPress {
         DocsPress_External_References::init();
         DocsPress_Abilities::init();
         include_once docspress()->plugin_path . 'includes/rest/class-rest-manager.php';
+        include_once docspress()->plugin_path . 'includes/rest/class-rest-settings.php';
         include_once docspress()->plugin_path . 'includes/class-suggestion.php';
         include_once docspress()->plugin_path . 'includes/feedback/class-feedback.php';
         include_once docspress()->plugin_path . 'includes/feedback/class-feedback-privacy.php';

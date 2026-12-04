@@ -1,0 +1,77 @@
+const assert = require('node:assert/strict');
+const { test } = require('node:test');
+
+const source = import('../../src/manager/location.js');
+const manager = 'https://example.test/wp-admin/admin.php?page=docspress';
+
+test('utility routes restore the canvas on reload and keep the relevant query values', async () => {
+    const { readLocation, locationFor } = await source;
+    for (const [view, query] of [['feedback', '&id=19&status=resolved'], ['categories', '&term=4&s=help'], ['settings', '']]) {
+        const input = `${manager}&view=${view}${query}`;
+        const url = new URL(input);
+        const place = readLocation(url.search);
+        assert.deepEqual(place, { view, canvas: true, collection: null, focus: null });
+        const serialized = new URL(locationFor(input, place));
+        assert.deepEqual(Object.fromEntries(serialized.searchParams), Object.fromEntries(url.searchParams));
+        assert.equal(locationFor(input, { view: null, canvas: false }), manager);
+    }
+});
+
+test('docs links to a collection or article still open the existing canvas', async () => {
+    const { readLocation, locationFor } = await source;
+    const input = `${manager}&view=7&collection=2&focus=8`;
+    const place = readLocation(new URL(input).search);
+    assert.deepEqual(place, { view: 7, collection: 2, canvas: true, focus: 8 });
+    assert.equal(locationFor(input, place), `${manager}&view=7&collection=2`);
+});
+
+test('repeated navigation, reloading and browser history keep the canvas and screen parameters together', async (t) => {
+    const { readLocation, locationFor } = await source;
+    const screens = ['feedback', 'categories', 'settings'];
+    const events = [...screens, 'close', 'back', 'forward', 'reload'];
+    const initial = manager + '&view=feedback&id=19&status=resolved';
+    let visited = 0;
+
+    function explore(history, cursor, screen, sequence) {
+        const url = new URL(history[cursor]);
+        const actual = readLocation(url.search);
+        assert.equal(actual.view, screen, sequence.join(' → '));
+        assert.equal(actual.canvas, screen !== null, sequence.join(' → '));
+        assert.equal(url.searchParams.has('id'), history[cursor] === initial, sequence.join(' → '));
+        visited += 1;
+
+        if (sequence.length === 4) {
+            return;
+        }
+
+        for (const event of events) {
+            const next = [...sequence, event];
+            if (event === 'back' || event === 'forward') {
+                const index = Math.min(history.length - 1, Math.max(0, cursor + (event === 'back' ? -1 : 1)));
+                explore(history, index, new URL(history[index]).searchParams.get('view'), next);
+            } else if (event === 'reload' || event === screen || (event === 'close' && screen === null)) {
+                explore(history, cursor, screen, next);
+            } else {
+                const view = event === 'close' ? null : event;
+                const href = locationFor(history[cursor], { view, canvas: view !== null });
+                explore([...history.slice(0, cursor + 1), href], cursor + 1, view, next);
+            }
+        }
+    }
+
+    explore([initial], 0, 'feedback', []);
+    t.diagnostic(`${visited} state visits to depth 4`);
+});
+
+test('a utility-only landing opens its permitted screen and preserves explicit routes', async () => {
+    const { readLocation, locationFor } = await source;
+    for (const screen of ['feedback', 'categories', 'settings']) {
+        const place = readLocation('?page=docspress', screen);
+        assert.equal(place.view, screen);
+        assert.equal(place.canvas, true);
+        assert.equal(locationFor(manager, place), `${manager}&view=${screen}`);
+        assert.equal(readLocation('?page=docspress&view=shared', screen).view, 'shared');
+        assert.equal(readLocation('?page=docspress&view=7', screen).view, 7);
+        assert.equal(readLocation('?page=docspress').canvas, false);
+    }
+});

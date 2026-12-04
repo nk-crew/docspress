@@ -501,21 +501,3 @@ docspress_test(
         docspress_same( '', trim( $html ), 'no comments when the setting is off' );
     }
 );
-
-docspress_test(
-    'the settings screen hides the 2.x navigation and archive settings while no theme overrides the PHP templates',
-    function () {
-        require_once docspress()->plugin_path . 'includes/class-settings-api.php';
-        require_once docspress()->plugin_path . 'includes/admin/class-settings.php';
-        docspress_assert( ! DocsPress_Template_Loader::uses_legacy_templates(), 'the test theme overrides nothing' );
-        $settings = new DocsPress_Settings();
-        docspress_assert( ! in_array( 'docspress_v3_archive', wp_list_pluck( $settings->get_settings_sections(), 'id' ), true ), 'no Archive tab' );
-        $fields = $settings->get_settings_fields();
-        docspress_assert( ! isset( $fields['docspress_v3_archive'] ), 'no archive fields' );
-        $rows = array_column( $fields['docspress_v3_single'], null, 'name' );
-        foreach ( array( 'sidebar_show_nav_parents', 'sidebar_show_nav_childs', 'sidebar_show_nav_number_of_childs' ) as $name ) {
-            docspress_same( 'hidden', $rows[ $name ]['class'] ?? '', "$name row hidden, its value kept in the form" );
-        }
-        docspress_assert( ! isset( $rows['show_comments']['class'] ) && ! isset( $rows['ajax']['class'] ), 'settings that still change something stay visible' );
-    }
-);

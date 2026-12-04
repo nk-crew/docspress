@@ -9,12 +9,7 @@
  * Admin Class
  */
 class DocsPress_Admin {
-    /**
-     * Hook suffix of the feedback inbox page.
-     *
-     * @var string|false
-     */
-    private $feedback_hook = false;
+    private const CLASSIC_CATEGORIES = 'edit-tags.php?taxonomy=docs_category&post_type=docs';
 
     /**
      * Construct
@@ -29,8 +24,6 @@ class DocsPress_Admin {
      * Include dependencies.
      */
     public function include_dependencies() {
-        require_once docspress()->plugin_path . 'includes/class-settings-api.php';
-        require_once docspress()->plugin_path . 'includes/admin/class-settings.php';
         require_once docspress()->plugin_path . 'includes/admin/class-docs-list-table.php';
     }
 
@@ -43,6 +36,7 @@ class DocsPress_Admin {
         add_action( 'admin_enqueue_scripts', array( $this, 'admin_scripts' ) );
         add_action( 'load-post.php', array( $this, 'remember_manager_branch' ) );
         add_action( 'load-edit.php', array( $this, 'return_to_manager' ) );
+        add_action( 'load-edit-tags.php', array( $this, 'redirect_categories' ) );
 
         add_action( 'admin_menu', array( $this, 'admin_menu' ) );
         add_filter( 'parent_file', array( $this, 'menu_highlight' ) );
@@ -56,7 +50,6 @@ class DocsPress_Admin {
      * Initialize classes.
      */
     public function init_classes() {
-        new DocsPress_Settings();
         new DocsPress_Docs_List_Table();
     }
 
@@ -66,16 +59,14 @@ class DocsPress_Admin {
      * @param string $hook - hook name.
      */
     public function admin_scripts( $hook ) {
-        if ( $this->feedback_hook && $this->feedback_hook === $hook ) {
-            $this->feedback_scripts();
-            return;
-        }
-
         if ( 'toplevel_page_docspress' !== $hook ) {
             return;
         }
 
-        $asset = include docspress()->plugin_path . 'assets/admin/js/manager.asset.min.php';
+        $asset          = include docspress()->plugin_path . 'assets/admin/js/manager.asset.min.php';
+        $can_docs       = current_user_can( get_post_type_object( 'docs' )->cap->edit_posts );
+        $can_categories = $this->can_manage_categories_in_app();
+        $categories_cap = get_taxonomy( 'docs_category' )->cap;
 
         wp_enqueue_script( 'docspress-manager', docspress()->plugin_url . 'assets/admin/js/manager.min.js', $asset['dependencies'], $asset['version'], true );
         wp_set_script_translations( 'docspress-manager', '@@text_domain', docspress()->plugin_path . 'languages' );
@@ -83,16 +74,28 @@ class DocsPress_Admin {
             'docspress-manager',
             'docspressManager',
             array(
-                'dashboardUrl'  => admin_url(),
-                'siteName'      => get_bloginfo( 'name' ),
-                'siteIconUrl'   => get_site_icon_url( 64 ),
-                'feedbackUrl'   => DocsPress_Feedback::can_manage() ? admin_url( 'admin.php?page=docspress-feedback' ) : '',
-                'settingsUrl'   => current_user_can( 'manage_options' ) ? admin_url( 'admin.php?page=docspress-settings' ) : '',
-                'categoriesUrl' => current_user_can( get_taxonomy( 'docs_category' )->cap->manage_terms ) ? admin_url( 'edit-tags.php?taxonomy=docs_category&post_type=docs' ) : '',
-                'classicUrl'    => admin_url( 'edit.php?post_type=docs' ),
-                'exportUrl'     => admin_url( 'admin-ajax.php?action=docspress_export_doc' ),
-                'exportNonce'   => wp_create_nonce( 'docspress-admin-nonce' ),
-                'trashDays'     => EMPTY_TRASH_DAYS,
+                'dashboardUrl'         => admin_url(),
+                'siteName'             => get_bloginfo( 'name' ),
+                'siteIconUrl'          => get_site_icon_url( 64 ),
+                'canDocs'              => $can_docs,
+                'canFeedback'          => DocsPress_Feedback::can_manage(),
+                'feedback'             => DocsPress_Feedback::can_manage() ? array(
+                    'buttonsOn'     => (bool) docspress()->get_option( 'show_feedback_buttons', 'docspress_single', true ),
+                    'suggestionsOn' => (bool) docspress()->get_option( 'show_feedback_suggestion', 'docspress_single', false ),
+                    'newCount'      => DocsPress_Feedback::count_new(),
+                ) : null,
+                'canSettings'          => DocsPress_REST_Settings::can_manage(),
+                'canCategories'        => $can_categories,
+                'classicCategoriesUrl' => ! $can_categories && current_user_can( $categories_cap->manage_terms ) ? admin_url( self::CLASSIC_CATEGORIES ) : '',
+                'canEditTerms'         => current_user_can( $categories_cap->edit_terms ),
+                'canDeleteTerms'       => current_user_can( $categories_cap->delete_terms ),
+                'templatesUrl'         => current_user_can( 'edit_theme_options' ) && ( wp_is_block_theme() || current_theme_supports( 'block-template-parts' ) )
+                    ? admin_url( 'site-editor.php?p=%2Ftemplate&activeView=DocsPress', 'relative' )
+                    : '',
+                'classicUrl'           => admin_url( 'edit.php?post_type=docs' ),
+                'exportUrl'            => $can_docs ? admin_url( 'admin-ajax.php?action=docspress_export_doc' ) : '',
+                'exportNonce'          => $can_docs ? wp_create_nonce( 'docspress-admin-nonce' ) : '',
+                'trashDays'            => EMPTY_TRASH_DAYS,
             )
         );
 
@@ -102,30 +105,8 @@ class DocsPress_Admin {
         wp_enqueue_style( 'docspress-manager', docspress()->plugin_url . 'assets/admin/css/manager.min.css', array( 'wp-editor', 'docspress-dataviews' ), '@@plugin_version' );
         wp_style_add_data( 'docspress-manager', 'rtl', 'replace' );
         wp_style_add_data( 'docspress-manager', 'suffix', '.min' );
-    }
 
-    /**
-     * Load the feedback inbox app.
-     */
-    private function feedback_scripts() {
-        $asset = include docspress()->plugin_path . 'assets/admin/js/feedback.asset.min.php';
-
-        wp_enqueue_script( 'docspress-feedback', docspress()->plugin_url . 'assets/admin/js/feedback.min.js', $asset['dependencies'], $asset['version'], true );
-        wp_set_script_translations( 'docspress-feedback', '@@text_domain', docspress()->plugin_path . 'languages' );
-        wp_localize_script(
-            'docspress-feedback',
-            'docspressFeedback',
-            array(
-                'settingsUrl'   => current_user_can( 'manage_options' ) ? admin_url( 'admin.php?page=docspress-settings' ) : '',
-                'buttonsOn'     => (bool) docspress()->get_option( 'show_feedback_buttons', 'docspress_single', true ),
-                'suggestionsOn' => (bool) docspress()->get_option( 'show_feedback_suggestion', 'docspress_single', false ),
-            )
-        );
-
-        wp_enqueue_style( 'docspress-dataviews', docspress()->plugin_url . 'assets/vendor/dataviews/build-style/style.css', array( 'wp-components' ), '10.1.6' );
-        wp_style_add_data( 'docspress-dataviews', 'rtl', 'replace' );
-
-        wp_enqueue_style( 'docspress-feedback', docspress()->plugin_url . 'assets/admin/css/feedback.min.css', array( 'wp-components', 'docspress-dataviews' ), '@@plugin_version' );
+        wp_enqueue_style( 'docspress-feedback', docspress()->plugin_url . 'assets/admin/css/feedback.min.css', array( 'docspress-manager' ), '@@plugin_version' );
         wp_style_add_data( 'docspress-feedback', 'rtl', 'replace' );
         wp_style_add_data( 'docspress-feedback', 'suffix', '.min' );
     }
@@ -231,7 +212,15 @@ class DocsPress_Admin {
      * @return void
      */
     public function admin_menu() {
-        $capability = get_post_type_object( 'docs' )->cap->edit_posts;
+        $docs_cap       = get_post_type_object( 'docs' )->cap->edit_posts;
+        $categories_cap = get_taxonomy( 'docs_category' )->cap->manage_terms;
+        $capability     = $docs_cap;
+        foreach ( array( $docs_cap, DocsPress_Feedback::capability(), 'manage_options', $categories_cap ) as $candidate ) {
+            if ( current_user_can( $candidate ) ) {
+                $capability = $candidate;
+                break;
+            }
+        }
 
         $manager_hook = add_menu_page(
             __( 'Docs', '@@text_domain' ),
@@ -243,32 +232,94 @@ class DocsPress_Admin {
             $this->get_menu_position()
         );
         add_action( 'load-' . $manager_hook, array( $this, 'enable_manager_fullscreen' ) );
-        add_submenu_page(
-            '@@text_domain',
-            __( 'All docs', '@@text_domain' ),
-            __( 'All docs', '@@text_domain' ),
-            $capability,
-            '@@text_domain',
-            array( $this, 'page_index' )
-        );
+        if ( current_user_can( $docs_cap ) ) {
+            add_submenu_page(
+                '@@text_domain',
+                __( 'All docs', '@@text_domain' ),
+                __( 'All docs', '@@text_domain' ),
+                $docs_cap,
+                '@@text_domain',
+                array( $this, 'page_index' )
+            );
+        }
+        if ( current_user_can( $categories_cap ) && ! $this->can_manage_categories_in_app() ) {
+            add_submenu_page(
+                '@@text_domain',
+                __( 'Categories', '@@text_domain' ),
+                __( 'Categories', '@@text_domain' ),
+                $categories_cap,
+                self::CLASSIC_CATEGORIES
+            );
+        }
 
-        $new_feedback = DocsPress_Feedback::can_manage() ? DocsPress_Feedback::count_new() : 0;
+        global $plugin_page, $pagenow;
 
-        $this->feedback_hook = add_submenu_page(
-            '@@text_domain',
-            __( 'Feedback', '@@text_domain' ),
-            __( 'Feedback', '@@text_domain' ) . ( $new_feedback ? ' <span class="awaiting-mod count-' . absint( $new_feedback ) . '"><span class="pending-count">' . esc_html( number_format_i18n( $new_feedback ) ) . '</span></span>' : '' ),
-            DocsPress_Feedback::capability(),
-            'docspress-feedback',
-            array( $this, 'page_feedback' )
+        if ( 'admin.php' === $pagenow && 'docspress-feedback' === $plugin_page && DocsPress_Feedback::can_manage() ) {
+            // phpcs:disable WordPress.Security.NonceVerification.Recommended -- Read-only inbox location.
+            $args = array(
+                'id'     => isset( $_GET['id'] ) ? absint( $_GET['id'] ) : 0,
+                'status' => isset( $_GET['status'] ) ? sanitize_key( wp_unslash( $_GET['status'] ) ) : '',
+            );
+            // phpcs:enable WordPress.Security.NonceVerification.Recommended
+            $this->redirect_manager_view( 'feedback', array_filter( $args ) );
+        }
+        if ( 'admin.php' === $pagenow && 'docspress-settings' === $plugin_page && DocsPress_REST_Settings::can_manage() ) {
+            $this->redirect_manager_view( 'settings', array() );
+        }
+    }
+
+    /**
+     * Whether the categories view can offer the same term writes as the classic screen.
+     *
+     * @return bool
+     */
+    private function can_manage_categories_in_app() {
+        $taxonomy = get_taxonomy( 'docs_category' );
+        // The core REST controller requires assign_terms to create a non-hierarchical term.
+        $create_cap = $taxonomy->hierarchical ? $taxonomy->cap->edit_terms : $taxonomy->cap->assign_terms;
+        return current_user_can( get_post_type_object( 'docs' )->cap->edit_posts ) &&
+            current_user_can( $taxonomy->cap->manage_terms ) && current_user_can( $create_cap );
+    }
+
+    /**
+     * Redirect the old category list while allowing WordPress to handle its term actions.
+     */
+    public function redirect_categories() {
+        // phpcs:disable WordPress.Security.NonceVerification.Recommended -- Read-only list location.
+        $method   = sanitize_key( wp_unslash( $_SERVER['REQUEST_METHOD'] ?? '' ) );
+        $taxonomy = sanitize_key( wp_unslash( $_GET['taxonomy'] ?? '' ) );
+        $action   = sanitize_key( wp_unslash( $_GET['action'] ?? '' ) );
+        if ( 'get' !== $method || 'docs_category' !== $taxonomy || ! in_array( $action, array( '', '-1' ), true ) ) {
+            return;
+        }
+        $args = array(
+            's'    => isset( $_GET['s'] ) ? rawurlencode( sanitize_text_field( wp_unslash( $_GET['s'] ) ) ) : '',
+            'term' => isset( $_GET['tag_ID'] ) ? absint( $_GET['tag_ID'] ) : 0,
         );
-        add_submenu_page(
-            '@@text_domain',
-            __( 'Categories', '@@text_domain' ),
-            __( 'Categories', '@@text_domain' ),
-            get_taxonomy( 'docs_category' )->cap->manage_terms,
-            'edit-tags.php?taxonomy=docs_category&post_type=docs'
+        // phpcs:enable WordPress.Security.NonceVerification.Recommended
+
+        if ( $this->can_manage_categories_in_app() ) {
+            $this->redirect_manager_view( 'categories', array_filter( $args, static fn ( $value ) => '' !== $value && 0 !== $value ) );
+        }
+    }
+
+    /**
+     * Redirect a classic page to the corresponding manager screen.
+     *
+     * @param string $view Manager screen.
+     * @param array  $args Optional view parameters.
+     */
+    private function redirect_manager_view( $view, $args ) {
+        wp_safe_redirect(
+            add_query_arg(
+                array(
+                    'page' => 'docspress',
+                    'view' => $view,
+                ) + $args,
+                admin_url( 'admin.php' )
+            )
         );
+        exit;
     }
 
     /**
@@ -331,18 +382,13 @@ class DocsPress_Admin {
      */
     public function page_index() {
         echo '<div id="docspress-manager" class="docspress-manager"></div>';
-        printf(
-            '<p class="docspress-manager-fallback"><a href="%s">%s</a></p>',
-            esc_url( admin_url( 'edit.php?post_type=docs' ) ),
-            esc_html__( 'Open the classic docs list', '@@text_domain' )
-        );
-    }
-
-    /**
-     * Feedback inbox page handler.
-     */
-    public function page_feedback() {
-        echo '<div id="docspress-feedback" class="docspress-feedback"></div>';
+        if ( current_user_can( get_post_type_object( 'docs' )->cap->edit_posts ) ) {
+            printf(
+                '<p class="docspress-manager-fallback"><a href="%s">%s</a></p>',
+                esc_url( admin_url( 'edit.php?post_type=docs' ) ),
+                esc_html__( 'Open the classic docs list', '@@text_domain' )
+            );
+        }
     }
 
     /**
