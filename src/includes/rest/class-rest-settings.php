@@ -30,9 +30,13 @@ class DocsPress_REST_Settings {
                 'callback'            => array( __CLASS__, 'save' ),
                 'permission_callback' => array( __CLASS__, 'can_manage' ),
                 'args'                => array(
-                    'values' => array(
+                    'values'          => array(
                         'required' => true,
                         'type'     => 'object',
+                    ),
+                    'expected_layout' => array(
+                        'type'    => 'integer',
+                        'minimum' => 0,
                     ),
                 ),
             )
@@ -94,8 +98,13 @@ class DocsPress_REST_Settings {
         $settings    = array_replace( $stored, $changes );
         $layout      = DocsPress_Single_Documentation::SETTING;
         $save_layout = array_key_exists( $layout, $values );
+        $expected    = static fn () => $request['expected_layout'];
         if ( $save_layout ) {
+            if ( ! is_int( $request['expected_layout'] ) ) {
+                return new WP_Error( 'docspress_missing_layout', __( 'Reload settings before saving the documentation mode.', '@@text_domain' ), array( 'status' => 400 ) );
+            }
             $settings[ $layout ] = (int) $values[ $layout ];
+            add_filter( 'docspress_expected_layout', $expected );
         }
 
         if ( $changes || $save_layout ) {
@@ -108,6 +117,7 @@ class DocsPress_REST_Settings {
                 $updated = update_option( $option, $settings );
             } finally {
                 remove_action( 'docspress_layout_save_error', $capture_error );
+                remove_filter( 'docspress_expected_layout', $expected );
             }
 
             if ( null !== $message || ( ! $updated && $changes ) ) {

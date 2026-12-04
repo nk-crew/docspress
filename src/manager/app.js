@@ -34,6 +34,14 @@ import { config, editLink, errorMessage, fromView, title } from './utils';
 // One undo notice at a time: a newer one replaces the older, and Ctrl+Z works while it shows.
 const UNDO_NOTICE = 'docspress-manager-undo';
 
+const defaultView = config.canDocs
+  ? null
+  : [
+      config.canFeedback && 'feedback',
+      config.canCategories && 'categories',
+      config.canSettings && 'settings',
+    ].find(Boolean);
+
 function TitleDialog({ row, onClose, onDone }) {
   const [value, setValue] = useState(row.title_in_here || '');
   const [busy, setBusy] = useState(false);
@@ -82,7 +90,7 @@ function TitleDialog({ row, onClose, onDone }) {
 }
 
 export default function App() {
-  const initial = useRef(readLocation(window.location.search)).current;
+  const initial = useRef(readLocation(window.location.search, defaultView)).current;
   const [tree, setTree] = useState(null);
   const [loadError, setLoadError] = useState('');
   const [viewError, setViewError] = useState(null);
@@ -117,7 +125,7 @@ export default function App() {
 
   const loadView = useCallback((target) => {
     const shared = target === 'shared';
-    if (!shared && typeof target !== 'number') {
+    if (!config.canDocs || (!shared && typeof target !== 'number')) {
       return Promise.resolve();
     }
 
@@ -135,10 +143,12 @@ export default function App() {
 
   const fetchTree = useCallback(
     () =>
-      api.tree().then((data) => {
-        setTree(data);
-        setLoadError('');
-      }),
+      config.canDocs
+        ? api.tree().then((data) => {
+            setTree(data);
+            setLoadError('');
+          })
+        : Promise.resolve(),
     []
   );
 
@@ -600,6 +610,12 @@ export default function App() {
   const current = typeof view === 'number' ? tree?.docs.find((p) => p.id === view) : null;
   let content = null;
 
+  const inaccessible = (
+    <div className="docspress-manager-empty" role="status">
+      <h2>{__('You cannot access this screen.', '@@text_domain')}</h2>
+    </div>
+  );
+
   if (isUtilityView(view)) {
     const screens = {
       feedback: config.canFeedback && (
@@ -632,11 +648,9 @@ export default function App() {
         />
       ),
     };
-    content = screens[view] || (
-      <div className="docspress-manager-empty" role="status">
-        <h2>{__('You cannot access this screen.', '@@text_domain')}</h2>
-      </div>
-    );
+    content = screens[view] || inaccessible;
+  } else if (!config.canDocs) {
+    content = view || canvas ? inaccessible : null;
   } else if (!tree || loadMessage) {
     content = fallback;
   } else if (!tree.docs.length && !tree.shared && view !== 'shared') {
@@ -720,7 +734,7 @@ export default function App() {
         isMobile={isMobile}
         dialog={dialog}
         onBack={goBack}
-        fallback={!tree && fallback}
+        fallback={config.canDocs && !tree && fallback}
         sidebar={
           <Sidebar
             tree={tree}

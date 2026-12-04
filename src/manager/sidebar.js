@@ -222,23 +222,31 @@ export default function Sidebar({
           }
         />
         <ul aria-label={__('DocsPress', '@@text_domain')}>
-          <Item
-            icon={postList}
-            label={single ? __('All articles', '@@text_domain') : __('All docs', '@@text_domain')}
-            destination={single ? 'all-articles' : 'docs'}
-            selected={!isMobile && !collection && view === (single?.id ?? null)}
-            drill={isMobile}
-            onClick={() => onSelect({ view: single?.id ?? null, collection: null, canvas: true })}
-          />
-          <Item
-            icon={share}
-            label={__('Shared articles', '@@text_domain')}
-            count={tree?.shared}
-            destination="shared"
-            selected={view === 'shared'}
-            drill={isMobile}
-            onClick={() => onSelect({ view: 'shared', collection: null })}
-          />
+          {config.canDocs ? (
+            <>
+              <Item
+                icon={postList}
+                label={
+                  single ? __('All articles', '@@text_domain') : __('All docs', '@@text_domain')
+                }
+                destination={single ? 'all-articles' : 'docs'}
+                selected={!isMobile && !collection && view === (single?.id ?? null)}
+                drill={isMobile}
+                onClick={() =>
+                  onSelect({ view: single?.id ?? null, collection: null, canvas: true })
+                }
+              />
+              <Item
+                icon={share}
+                label={__('Shared articles', '@@text_domain')}
+                count={tree?.shared}
+                destination="shared"
+                selected={view === 'shared'}
+                drill={isMobile}
+                onClick={() => onSelect({ view: 'shared', collection: null })}
+              />
+            </>
+          ) : null}
           {config.canFeedback ? (
             <Item
               icon={comment}
@@ -309,14 +317,18 @@ export default function Sidebar({
             ];
           })}
         </ul>
-        <div className="docspress-manager-nav__separator" aria-hidden="true" />
-        <ul aria-label={__('Other docs screens', '@@text_domain')}>
-          <Item
-            icon={postList}
-            label={__('Classic docs list', '@@text_domain')}
-            href={config.classicUrl}
-          />
-        </ul>
+        {config.canDocs ? (
+          <>
+            <div className="docspress-manager-nav__separator" aria-hidden="true" />
+            <ul aria-label={__('Other docs screens', '@@text_domain')}>
+              <Item
+                icon={postList}
+                label={__('Classic docs list', '@@text_domain')}
+                href={config.classicUrl}
+              />
+            </ul>
+          </>
+        ) : null}
       </Navigator.Screen>
 
       <Navigator.Screen path="/documentation/:id">

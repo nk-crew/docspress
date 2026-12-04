@@ -223,7 +223,12 @@ class DocsPress_Single_Documentation {
             return $settings;
         }
 
-        $old = (int) ( $previous[ self::SETTING ] ?? 0 );
+        $old      = (int) ( $previous[ self::SETTING ] ?? 0 );
+        $expected = apply_filters( 'docspress_expected_layout', null );
+        if ( null !== $expected && $expected !== $old ) {
+            return self::save_error( $previous, __( 'The documentation mode changed. Reload settings and try again.', '@@text_domain' ) );
+        }
+
         $id  = filter_var( $settings[ self::SETTING ], FILTER_VALIDATE_INT, array( 'options' => array( 'min_range' => 0 ) ) );
         $doc = $id ? get_post( $id ) : null;
 
@@ -231,7 +236,7 @@ class DocsPress_Single_Documentation {
             return self::save_error( $previous, __( 'Select a published documentation.', '@@text_domain' ) );
         }
 
-        if ( ! $old && ! $id && ! self::has_restore_records() ) {
+        if ( null === $expected && ! $old && ! $id && ! self::has_restore_records() ) {
             if ( ! array_key_exists( self::SETTING, (array) $previous ) ) {
                 unset( $settings[ self::SETTING ] );
             }
@@ -244,12 +249,25 @@ class DocsPress_Single_Documentation {
             return self::save_error( $previous, __( 'Another request is changing these docs. Save again to retry.', '@@text_domain' ) );
         }
 
+        if ( self::stored_id() !== $old ) {
+            DocsPress_Lock::release( $lock, '% ' . $token );
+            return self::save_error( $previous, __( 'The documentation mode changed. Reload settings and try again.', '@@text_domain' ) );
+        }
+
+        if ( ! $old && ! $id && ! self::has_restore_records() ) {
+            DocsPress_Lock::release( $lock, '% ' . $token );
+            if ( ! array_key_exists( self::SETTING, (array) $previous ) ) {
+                unset( $settings[ self::SETTING ] );
+            }
+            return $settings;
+        }
+
         $site  = get_current_blog_id();
         $renew = static fn () => get_current_blog_id() === $site && DocsPress_Lock::renew( $lock, $token );
         add_action( 'clean_post_cache', $renew );
 
         $operation = new DocsPress_Hierarchy_Operation();
-        if ( self::stored_id() !== $old || ! $operation->layout( $id ) || ! $operation->apply() ) {
+        if ( ! $operation->layout( $id ) || ! $operation->apply() ) {
             remove_action( 'clean_post_cache', $renew );
             DocsPress_Lock::release( $lock, '% ' . $token );
             return self::save_error( $previous, __( 'Some collections could not be moved. Save again to retry.', '@@text_domain' ) );

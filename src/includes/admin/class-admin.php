@@ -72,13 +72,14 @@ class DocsPress_Admin {
                 'dashboardUrl'   => admin_url(),
                 'siteName'       => get_bloginfo( 'name' ),
                 'siteIconUrl'    => get_site_icon_url( 64 ),
+                'canDocs'        => current_user_can( get_post_type_object( 'docs' )->cap->edit_posts ),
                 'canFeedback'    => DocsPress_Feedback::can_manage(),
                 'feedback'       => DocsPress_Feedback::can_manage() ? array(
                     'buttonsOn'     => (bool) docspress()->get_option( 'show_feedback_buttons', 'docspress_single', true ),
                     'suggestionsOn' => (bool) docspress()->get_option( 'show_feedback_suggestion', 'docspress_single', false ),
                     'newCount'      => DocsPress_Feedback::count_new(),
                 ) : null,
-                'canSettings'    => current_user_can( 'manage_options' ),
+                'canSettings'    => DocsPress_REST_Settings::can_manage(),
                 'canCategories'  => current_user_can( get_taxonomy( 'docs_category' )->cap->manage_terms ),
                 'canEditTerms'   => current_user_can( get_taxonomy( 'docs_category' )->cap->edit_terms ),
                 'canDeleteTerms' => current_user_can( get_taxonomy( 'docs_category' )->cap->delete_terms ),
@@ -205,7 +206,15 @@ class DocsPress_Admin {
      * @return void
      */
     public function admin_menu() {
-        $capability = get_post_type_object( 'docs' )->cap->edit_posts;
+        $docs_cap       = get_post_type_object( 'docs' )->cap->edit_posts;
+        $categories_cap = get_taxonomy( 'docs_category' )->cap->manage_terms;
+        $capability     = $docs_cap;
+        foreach ( array( $docs_cap, DocsPress_Feedback::capability(), 'manage_options', $categories_cap ) as $candidate ) {
+            if ( current_user_can( $candidate ) ) {
+                $capability = $candidate;
+                break;
+            }
+        }
 
         $manager_hook = add_menu_page(
             __( 'Docs', '@@text_domain' ),
@@ -217,14 +226,24 @@ class DocsPress_Admin {
             $this->get_menu_position()
         );
         add_action( 'load-' . $manager_hook, array( $this, 'enable_manager_fullscreen' ) );
-        add_submenu_page(
-            '@@text_domain',
-            __( 'All docs', '@@text_domain' ),
-            __( 'All docs', '@@text_domain' ),
-            $capability,
-            '@@text_domain',
-            array( $this, 'page_index' )
-        );
+        if ( current_user_can( $docs_cap ) ) {
+            add_submenu_page(
+                '@@text_domain',
+                __( 'All docs', '@@text_domain' ),
+                __( 'All docs', '@@text_domain' ),
+                $docs_cap,
+                '@@text_domain',
+                array( $this, 'page_index' )
+            );
+        } elseif ( current_user_can( $categories_cap ) ) {
+            add_submenu_page(
+                '@@text_domain',
+                __( 'Categories', '@@text_domain' ),
+                __( 'Categories', '@@text_domain' ),
+                $categories_cap,
+                'edit-tags.php?taxonomy=docs_category&post_type=docs'
+            );
+        }
 
         global $plugin_page, $pagenow;
 
@@ -237,7 +256,7 @@ class DocsPress_Admin {
             // phpcs:enable WordPress.Security.NonceVerification.Recommended
             $this->redirect_manager_view( 'feedback', array_filter( $args ) );
         }
-        if ( 'admin.php' === $pagenow && 'docspress-settings' === $plugin_page && current_user_can( 'manage_options' ) ) {
+        if ( 'admin.php' === $pagenow && 'docspress-settings' === $plugin_page && DocsPress_REST_Settings::can_manage() ) {
             $this->redirect_manager_view( 'settings', array() );
         }
     }
@@ -343,11 +362,13 @@ class DocsPress_Admin {
      */
     public function page_index() {
         echo '<div id="docspress-manager" class="docspress-manager"></div>';
-        printf(
-            '<p class="docspress-manager-fallback"><a href="%s">%s</a></p>',
-            esc_url( admin_url( 'edit.php?post_type=docs' ) ),
-            esc_html__( 'Open the classic docs list', '@@text_domain' )
-        );
+        if ( current_user_can( get_post_type_object( 'docs' )->cap->edit_posts ) ) {
+            printf(
+                '<p class="docspress-manager-fallback"><a href="%s">%s</a></p>',
+                esc_url( admin_url( 'edit.php?post_type=docs' ) ),
+                esc_html__( 'Open the classic docs list', '@@text_domain' )
+            );
+        }
     }
 
     /**

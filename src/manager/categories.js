@@ -29,11 +29,14 @@ const fields = [
     id: 'count',
     label: __('Docs', '@@text_domain'),
     type: 'integer',
-    render: ({ item }) => (
-      <a href={addQueryArgs(config.classicUrl, { docs_category: item.slug })}>
-        {item.count.toLocaleString()}
-      </a>
-    ),
+    render: ({ item }) =>
+      config.canDocs ? (
+        <a href={addQueryArgs(config.classicUrl, { docs_category: item.slug })}>
+          {item.count.toLocaleString()}
+        </a>
+      ) : (
+        item.count.toLocaleString()
+      ),
   },
 ];
 

@@ -62,3 +62,74 @@ docspress_test(
         docspress_same( '0', $query['s'] ?? null, 'the app receives the zero search' );
     }
 );
+
+function docspress_admin_menu_for( $user ) {
+    $scope = array_fill_keys( array( 'menu', 'submenu', 'admin_page_hooks', '_registered_pages', '_parent_pages', 'plugin_page', 'pagenow' ), null );
+    foreach ( $scope as $name => $value ) {
+        $scope[ $name ] = $GLOBALS[ $name ] ?? null;
+        $GLOBALS[ $name ] = array();
+    }
+    $GLOBALS['pagenow'] = 'admin.php';
+
+    wp_set_current_user( $user );
+    try {
+        $admin = ( new ReflectionClass( DocsPress_Admin::class ) )->newInstanceWithoutConstructor();
+        $admin->admin_menu();
+        $slug = $GLOBALS['menu'][48][2];
+        $hook = get_plugin_page_hookname( $slug, '' );
+        return array(
+            false !== has_action( $hook, array( $admin, 'page_index' ) ),
+            array_column( $GLOBALS['submenu'][ $slug ] ?? array(), 2 ),
+        );
+    } finally {
+        if ( isset( $hook ) ) {
+            remove_action( $hook, array( $admin, 'page_index' ) );
+            remove_action( 'load-' . $hook, array( $admin, 'enable_manager_fullscreen' ) );
+        }
+        foreach ( $scope as $name => $value ) {
+            $GLOBALS[ $name ] = $value;
+        }
+        wp_set_current_user( 0 );
+    }
+}
+
+docspress_test(
+    'feedback and settings specialists can open their app without gaining docs access',
+    function () {
+        require_once ABSPATH . 'wp-admin/includes/plugin.php';
+        $user = new WP_User( docspress_user( 'subscriber' ) );
+        foreach ( array( 'edit_others_docs' => '/docspress/v1/feedback', 'manage_options' => '/docspress/v1/manager/settings' ) as $cap => $route ) {
+            $user->add_cap( $cap );
+            try {
+                list( $registered ) = docspress_admin_menu_for( $user->ID );
+                docspress_same( true, $registered, "$cap opens the DocsPress app" );
+                docspress_same( 403, docspress_rest( 'GET', '/tree', array(), $user->ID )[0], 'the docs tree still requires edit_docs' );
+                wp_set_current_user( $user->ID );
+                docspress_same( 200, rest_do_request( $route )->get_status(), "$cap opens its REST route" );
+                $other_route = 'manage_options' === $cap ? '/docspress/v1/feedback' : '/docspress/v1/manager/settings';
+                docspress_same( 403, rest_do_request( $other_route )->get_status(), "$cap does not grant the other REST route" );
+            } finally {
+                wp_set_current_user( 0 );
+                $user->remove_cap( $cap );
+            }
+        }
+    }
+);
+
+docspress_test(
+    'a taxonomy manager without edit_docs keeps the classic categories menu link',
+    function () {
+        require_once ABSPATH . 'wp-admin/includes/plugin.php';
+        $user = new WP_User( docspress_user( 'subscriber' ) );
+        $user->add_cap( 'manage_categories' );
+        try {
+            list( , $links ) = docspress_admin_menu_for( $user->ID );
+            docspress_assert(
+                in_array( 'edit-tags.php?taxonomy=docs_category&post_type=docs', $links, true ),
+                'the Docs menu links to the classic categories screen'
+            );
+        } finally {
+            $user->remove_cap( 'manage_categories' );
+        }
+    }
+);

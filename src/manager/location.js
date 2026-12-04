@@ -4,10 +4,10 @@ export const isUtilityView = (view) => utilityViews.includes(view);
 
 export const opensCanvas = (view) => view === 'shared' || isUtilityView(view);
 
-export function readLocation(search) {
+export function readLocation(search, defaultView = null) {
   const params = new URLSearchParams(search);
   const target = params.get('view');
-  const view = opensCanvas(target) ? target : parseInt(target, 10) || null;
+  const view = opensCanvas(target) ? target : parseInt(target, 10) || defaultView;
   const collection =
     typeof view === 'number' ? parseInt(params.get('collection'), 10) || null : null;
   const focus = opensCanvas(view) ? null : parseInt(params.get('focus'), 10) || null;

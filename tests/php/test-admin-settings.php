@@ -74,13 +74,15 @@ docspress_test(
         $group = docspress_doc( 'Collection for settings fixture', $doc );
 
         try {
-            $on = array( 'values' => array( DocsPress_Single_Documentation::SETTING => $doc ) );
+            $on = array( 'values' => array( DocsPress_Single_Documentation::SETTING => $doc ), 'expected_layout' => 0 );
             docspress_same( 200, docspress_rest( 'PATCH', '/settings/documentation', $on, $admin )[0], 'layout saves' );
             docspress_same( 0, (int) get_post( $group )->post_parent, 'collection moves to the root' );
+            $on['expected_layout'] = $doc;
             docspress_same( 200, docspress_rest( 'PATCH', '/settings/documentation', $on, $admin )[0], 'layout save can be repeated' );
             docspress_same( 0, (int) get_post( $group )->post_parent, 'repeating the request keeps the collection at root' );
 
-            $off = array( 'values' => array( DocsPress_Single_Documentation::SETTING => 0 ) );
+            $off = array( 'values' => array( DocsPress_Single_Documentation::SETTING => 0 ), 'expected_layout' => 0 );
+            $off['expected_layout'] = $doc;
             docspress_same( 200, docspress_rest( 'PATCH', '/settings/documentation', $off, $admin )[0], 'layout can be turned off' );
             docspress_same( $doc, (int) get_post( $group )->post_parent, 'the collection regains its parent' );
         } finally {
@@ -106,7 +108,7 @@ docspress_test(
             docspress_same( 0, $layout['value'], 'the interrupted layout still reads as off' );
             docspress_same( true, $layout['needsSave'] ?? false, 'the form can submit the unchanged layout' );
 
-            $off = array( 'values' => array( DocsPress_Single_Documentation::SETTING => 0 ) );
+            $off = array( 'values' => array( DocsPress_Single_Documentation::SETTING => 0 ), 'expected_layout' => 0 );
             for ( $attempt = 0; $attempt < 2; ++$attempt ) {
                 list( $status, $saved ) = docspress_rest( 'PATCH', '/settings/documentation', $off, $admin );
                 docspress_same( 200, $status, 'saving the off setting succeeds' );
@@ -123,13 +125,50 @@ docspress_test(
 );
 
 docspress_test(
+    'a stale settings retry cannot turn off a newer single documentation selection',
+    function () {
+        $admin = docspress_user( 'administrator' );
+        $other = wp_insert_user(
+            array(
+                'user_login' => 'layout-test-admin',
+                'user_pass'  => wp_generate_password(),
+                'role'       => 'administrator',
+            )
+        );
+        $doc   = docspress_doc( 'New layout fixture' );
+        $group = docspress_doc( 'Interrupted layout fixture' );
+        $key   = DocsPress_Single_Documentation::SETTING;
+        add_post_meta( $group, DocsPress_Single_Documentation::PREVIOUS_PARENT, $doc );
+
+        try {
+            list( , $sections ) = docspress_rest( 'GET', '/settings', array(), $admin );
+            $fields = array_column( $sections['documentation']['fields'], null, 'name' );
+            docspress_same( true, $fields[ $key ]['needsSave'], 'the first administrator can retry Off' );
+            $expected = $fields[ $key ]['value'];
+
+            $on = array( 'values' => array( $key => $doc ), 'expected_layout' => $expected );
+            docspress_same( 200, docspress_rest( 'PATCH', '/settings/documentation', $on, $other )[0], 'another administrator turns the mode on' );
+
+            $off = array( 'values' => array( $key => 0 ), 'expected_layout' => $expected );
+            docspress_same( 409, docspress_rest( 'PATCH', '/settings/documentation', $off, $admin )[0], 'the stale form gets a conflict' );
+            docspress_same( $doc, (int) get_option( 'docspress_v3_settings' )[ $key ], 'the newer selection is still stored' );
+            docspress_same( 0, wp_get_post_parent_id( $group ), 'the collection stays at the root' );
+        } finally {
+            docspress_single_setting( 0 );
+            wp_delete_post( $group, true );
+            wp_delete_post( $doc, true );
+        }
+    }
+);
+
+docspress_test(
     'saving the unchanged off setting reports a busy hierarchy and can be retried',
     function () {
         $admin = docspress_user( 'administrator' );
         $doc   = docspress_doc( 'Busy layout fixture' );
         $group = docspress_doc( 'Busy collection fixture' );
         add_post_meta( $group, DocsPress_Single_Documentation::PREVIOUS_PARENT, $doc );
-        $off   = array( 'values' => array( DocsPress_Single_Documentation::SETTING => 0 ) );
+        $off   = array( 'values' => array( DocsPress_Single_Documentation::SETTING => 0 ), 'expected_layout' => 0 );
         $lock  = DocsPress_Lock::DOCS_WRITE_OPTION;
         $token = DocsPress_Lock::acquire( $lock, 0 );
 

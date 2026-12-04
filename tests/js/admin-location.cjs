@@ -62,3 +62,16 @@ test('repeated navigation, reloading and browser history keep the canvas and scr
     explore([initial], 0, 'feedback', []);
     t.diagnostic(`${visited} state visits to depth 4`);
 });
+
+test('a utility-only landing opens its permitted screen and preserves explicit routes', async () => {
+    const { readLocation, locationFor } = await source;
+    for (const screen of ['feedback', 'categories', 'settings']) {
+        const place = readLocation('?page=docspress', screen);
+        assert.equal(place.view, screen);
+        assert.equal(place.canvas, true);
+        assert.equal(locationFor(manager, place), `${manager}&view=${screen}`);
+        assert.equal(readLocation('?page=docspress&view=shared', screen).view, 'shared');
+        assert.equal(readLocation('?page=docspress&view=7', screen).view, 7);
+        assert.equal(readLocation('?page=docspress').canvas, false);
+    }
+});

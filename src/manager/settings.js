@@ -95,7 +95,11 @@ function SettingsSection({ name, initial, onSave }) {
     pending.current = true;
     setStatus('saving');
     setError('');
-    apiFetch({ path: `${path}/${name}`, method: 'PATCH', data: { values: changes } })
+    const data = { values: changes };
+    if ('single_documentation_id' in changes) {
+      data.expected_layout = saved.single_documentation_id;
+    }
+    apiFetch({ path: `${path}/${name}`, method: 'PATCH', data })
       .then((result) => {
         const values = valuesOf(result.fields);
         setSection(result);
