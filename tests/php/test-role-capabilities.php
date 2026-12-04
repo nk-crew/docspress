@@ -124,6 +124,14 @@ foreach ( $matrix as $role => list( $docs, $feedback, $settings, $categories, $r
                 array( 'GET', 'docspress/v1/manager/tree', array(), $docs ),
                 array( 'GET', 'docspress/v1/manager/documentation/1', array(), $docs ),
                 array( 'GET', 'docspress/v1/manager/shared', array(), $docs ),
+                array( 'POST', 'docspress/v1/manager/docs', array( 'kind' => 'documentation', 'title' => 'New documentation' ), $docs ),
+                array( 'POST', 'docspress/v1/manager/items', array( 'kind' => 'link', 'collection' => 1 ), $docs ),
+                array( 'POST', 'docspress/v1/manager/items/1', array( 'title' => 'Renamed link' ), $docs ),
+                array( 'POST', 'docspress/v1/manager/move', array( 'id' => 1, 'parent' => 0 ), $docs ),
+                array( 'POST', 'docspress/v1/manager/share', array( 'id' => 1 ), $docs ),
+                array( 'POST', 'docspress/v1/manager/trash', array( 'ids' => array( 1 ) ), $docs ),
+                array( 'POST', 'docspress/v1/manager/restore', array( 'ids' => array( 1 ) ), $docs ),
+                array( 'POST', 'docspress/v1/manager/duplicate', array( 'id' => 1 ), $docs ),
                 array( 'GET', 'docspress/v1/feedback', array(), $feedback ),
                 array( 'GET', 'docspress/v1/feedback/1', array(), $feedback ),
                 array( 'POST', 'docspress/v1/feedback/1', array( 'status' => 'new' ), $feedback ),
@@ -131,6 +139,7 @@ foreach ( $matrix as $role => list( $docs, $feedback, $settings, $categories, $r
                 array( 'POST', 'docspress/v1/feedback', array( 'article' => 1, 'comment' => 'Feedback' ), true ),
                 array( 'GET', 'docspress/v1/manager/settings', array(), $settings ),
                 array( 'GET', 'wp/v2/docs_category', array(), true ),
+                array( 'GET', "wp/v2/docs_category/$term", array(), true ),
                 array( 'GET', 'wp/v2/docs_category', array( 'context' => 'edit' ), $categories ),
                 array( 'GET', "wp/v2/docs_category/$term", array( 'context' => 'edit' ), $categories ),
                 array( 'POST', 'wp/v2/docs_category', array( 'name' => "New category $role" ), $rest_create ),
@@ -163,27 +172,43 @@ foreach ( $matrix as $role => list( $docs, $feedback, $settings, $categories, $r
             }
         }
     );
+}
 
+// Before #132 (369ad2930): own draft, another author's draft, published child under another author's draft.
+$export_access = array(
+    'administrator'   => array( 'started', 'started', true ),
+    'editor'          => array( 'started', 'started', true ),
+    'author'          => array( 'denied',  'denied',  false ),
+    'feedback-only'   => array( 'denied',  'denied',  false ),
+    'categories-only' => array( 'denied',  'denied',  false ),
+    'docs-categories'  => array( 'started', 'denied',  true ),
+    'settings-only'   => array( 'denied',  'denied',  false ),
+);
+foreach ( $export_access as $role => list( $own_access, $other_access, $published_access ) ) {
     docspress_test(
-        "$role can start HTML export only for docs it can edit and read",
-        function () use ( $role, $docs, $feedback ) {
+        "$role retains its HTML export access from before PR #132",
+        function () use ( $role, $own_access, $other_access, $published_access ) {
             $user = docspress_user( $role );
             wp_set_current_user( $user );
             $own = docspress_doc( 'Own export draft', 0, 0, 'draft' );
-            $other = wp_insert_post(
-                array(
-                    'post_type'   => 'docs',
-                    'post_status' => 'draft',
-                    'post_title'  => 'Another author’s export draft',
-                    'post_author' => docspress_user( 'author' ) === $user ? docspress_user( 'editor' ) : docspress_user( 'author' ),
-                )
-            );
+            wp_set_current_user( docspress_user( 'docspress_manager' ) );
+            $other = docspress_doc( 'Another author’s export draft', $own, 0, 'draft' );
+            $published = docspress_doc( 'Published article', $other );
             try {
-                docspress_same( $docs && 'docs-categories' !== $role ? 'started' : 'denied', docspress_export_request( $user, $own ), 'export an own draft' );
-                docspress_same( $docs && $feedback ? 'started' : 'denied', docspress_export_request( $user, $other ), 'export another author’s draft' );
+                $own_result = docspress_export_request( $user, $own );
+                docspress_same( $own_access, $own_result, 'export an own draft' );
+                docspress_same( $other_access, docspress_export_request( $user, $other ), 'export another author’s draft' );
+                wp_set_current_user( $user );
+                $includes_published = false;
+                if ( 'started' === $own_result ) {
+                    $tree = ( new DocsPress_Export() )->build_tree( array_map( 'get_post', array( $other, $published ) ), $own );
+                    $includes_published = in_array( $published, array_column( $tree, 'id' ), true );
+                }
+                docspress_same( $published_access, $includes_published, 'export the published descendant from an own root' );
             } finally {
-                wp_delete_post( $own, true );
+                wp_delete_post( $published, true );
                 wp_delete_post( $other, true );
+                wp_delete_post( $own, true );
                 wp_set_current_user( 0 );
             }
         }
@@ -235,28 +260,35 @@ docspress_test(
 );
 
 docspress_test(
-    'HTML export includes published articles and readable drafts only',
+    'HTML export promotes descendants of unreadable drafts and keeps contiguous filenames',
     function () {
         $owner = docspress_user( 'administrator' );
-        $limited = new WP_User( docspress_user( 'docs-categories' ) );
-        $limited->add_cap( 'read' );
-        wp_set_current_user( $limited->ID );
+        $limited = docspress_user( 'docs-categories' );
+        wp_set_current_user( $limited );
         $root = docspress_doc( 'Export root', 0, 0, 'draft' );
-        $published = docspress_doc( 'Published child', $root, 1 );
-        $own = docspress_doc( 'Own draft child', $root, 2, 'draft' );
+        $collection = docspress_doc( 'Collection', $root, 0 );
+        $following = docspress_doc( 'Following article', $collection, 1 );
         wp_set_current_user( $owner );
-        $other = docspress_doc( 'Another author’s draft child', $root, 3, 'draft' );
-        $children = array_map( 'get_post', array( $published, $own, $other ) );
+        $other = docspress_doc( 'Hidden draft', $collection, 0, 'draft' );
+        $nested = docspress_doc( 'Nested hidden draft', $other, 0, 'draft' );
+        $published = docspress_doc( 'Published child', $nested, 0 );
+        wp_set_current_user( $limited );
+        $own = docspress_doc( 'Own draft child', $nested, 1, 'draft' );
+        wp_update_post( array( 'ID' => $own, 'post_name' => 'own-draft-child' ) );
+        $children = array_map( 'get_post', array( $collection, $other, $nested, $published, $own, $following ) );
         try {
             $export = new DocsPress_Export();
-            docspress_same( array( $published, $own, $other ), array_column( $export->build_tree( $children, $root ), 'id' ), 'administrator includes every readable child' );
-            docspress_same( 'started', docspress_export_request( $limited->ID, $root ), 'a docs editor with read access can export their own root' );
-            wp_set_current_user( $limited->ID );
-            docspress_same( array( $published, $own ), array_column( $export->build_tree( $children, $root ), 'id' ), 'narrow docs role excludes the other author’s draft' );
+            wp_set_current_user( $owner );
+            docspress_same( array( $collection, $other, $nested, $published, $own, $following ), array_column( $export->build_tree( $children, $root ), 'id' ), 'administrator includes every readable child in depth-first order' );
+            wp_set_current_user( $limited );
+            docspress_same(
+                array( $collection => '1.collection.html', $published => '1.1.published-child.html', $own => '1.2.own-draft-child.html', $following => '1.3.following-article.html' ),
+                array_column( $export->build_tree( $children, $root ), 'file_name', 'id' ),
+                'children of skipped drafts are numbered under the nearest exported ancestor'
+            );
         } finally {
             wp_set_current_user( 0 );
-            $limited->remove_cap( 'read' );
-            foreach ( array( $other, $own, $published, $root ) as $post ) {
+            foreach ( array( $own, $published, $nested, $other, $following, $collection, $root ) as $post ) {
                 wp_delete_post( $post, true );
             }
         }
