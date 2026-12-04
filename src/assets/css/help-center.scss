@@ -2217,7 +2217,7 @@ body.docspress-menu-open {
       display: block;
     }
 
-    &:has(> [data-docspress-editor-sidebar]) > .docspress-bar {
+    &.docspress-sidebar-composed:has(> [data-docspress-editor-sidebar]) > .docspress-bar {
       display: none;
     }
   }
