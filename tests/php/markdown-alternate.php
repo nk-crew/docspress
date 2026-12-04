@@ -7,6 +7,19 @@
 
 // phpcs:disable
 
+namespace MarkdownAlternate;
+
+class PostTypeSupport {
+    public static function should_skip_noindexed( \WP_Post $post ): bool {
+        return apply_filters( 'markdown_alternate_skip_noindexed', false, $post )
+            && '1' === get_post_meta( $post->ID, '_yoast_wpseo_meta-robots-noindex', true );
+    }
+}
+
+use \DocsPress_Help_Center_View;
+use \DocsPress_Markdown;
+use \WP_Query;
+
 define( 'MARKDOWN_ALTERNATE_FILE', '/wordpress/wp-content/plugins/markdown-alternate/markdown-alternate.php' );
 
 docspress_test( 'Markdown Alternate takes over the public docs response and HTML discovery', function () {
@@ -31,4 +44,31 @@ docspress_test( 'Markdown Alternate takes over the public docs response and HTML
 
     $GLOBALS['wp_query'] = new WP_Query( array( 'post_type' => 'docs', 'p' => $protected ) );
     docspress_same( array( 'post', 'page' ), apply_filters( 'markdown_alternate_supported_post_types', array( 'post', 'page', 'docs' ) ), 'Markdown Alternate cannot serve a password-protected doc' );
+} );
+
+docspress_test( 'Article HTML varies on Accept when Markdown Alternate handles negotiation', function () {
+    $article = docspress_doc( 'Alternate cache article', docspress_doc( 'Alternate cache manual' ) );
+    $_SERVER['REQUEST_URI'] = wp_parse_url( get_permalink( $article ), PHP_URL_PATH );
+    $_SERVER['HTTP_ACCEPT'] = 'text/html';
+    $GLOBALS['wp']->parse_request();
+    $GLOBALS['wp_query'] = new WP_Query( $GLOBALS['wp']->query_vars );
+    docspress_same( $article, get_queried_object_id(), 'WordPress resolves the HTML article' );
+
+    $headers = apply_filters( 'wp_headers', array( 'Vary' => 'Accept-Encoding' ), $GLOBALS['wp'] );
+    docspress_same( 'Accept-Encoding, Accept', $headers['Vary'], 'The HTML response varies on both headers' );
+    unset( $_SERVER['HTTP_ACCEPT'] );
+} );
+
+docspress_test( 'The reader omits Markdown actions for an article excluded by Markdown Alternate', function () {
+    $article = docspress_doc( 'Alternate noindex article', docspress_doc( 'Alternate noindex manual' ) );
+    update_post_meta( $article, '_yoast_wpseo_meta-robots-noindex', '1' );
+    $post = get_post( $article );
+    docspress_assert( str_contains( DocsPress_Help_Center_View::copy_page( $post ), 'data-markdown-url=' ), 'The Markdown actions appear with the default provider setting' );
+
+    add_filter( 'markdown_alternate_skip_noindexed', '__return_true' );
+    try {
+        docspress_same( '', DocsPress_Help_Center_View::copy_page( $post ), 'The Markdown actions disappear when the provider excludes the article' );
+    } finally {
+        remove_filter( 'markdown_alternate_skip_noindexed', '__return_true' );
+    }
 } );

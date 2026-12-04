@@ -9,6 +9,7 @@ use DocsPressVendor\HTMLToMarkdown\Converter\TableConverter;
 use DocsPressVendor\HTMLToMarkdown\Converter\TextConverter;
 use DocsPressVendor\HTMLToMarkdown\ElementInterface;
 use DocsPressVendor\HTMLToMarkdown\HtmlConverter;
+use MarkdownAlternate\PostTypeSupport;
 
 defined( 'ABSPATH' ) || exit;
 
@@ -30,8 +31,8 @@ class DocsPress_Markdown {
      */
     public static function init() {
         spl_autoload_register( array( self::class, 'load_converter' ) );
-        add_filter( 'query_vars', array( self::class, 'query_vars' ) );
         add_action( 'parse_request', array( self::class, 'parse_markdown_path' ), 9 );
+        add_filter( 'wp_headers', array( self::class, 'vary_on_accept' ) );
         add_filter( 'redirect_canonical', array( self::class, 'canonical_redirect' ) );
         add_action( 'template_redirect', array( self::class, 'serve' ), 14 );
         add_action( 'wp_head', array( self::class, 'discovery_link' ), 5 );
@@ -57,14 +58,18 @@ class DocsPress_Markdown {
     }
 
     /**
-     * Expose the explicit representation selector to WP_Query.
+     * Keep caches from reusing article HTML for Markdown requests.
      *
-     * @param string[] $vars Public query variables.
+     * @param string[] $headers Response headers.
      * @return string[]
      */
-    public static function query_vars( $vars ) {
-        $vars[] = 'format';
-        return $vars;
+    public static function vary_on_accept( $headers ) {
+        if ( in_array( self::request_method(), array( 'get', 'head' ), true ) && is_singular( 'docs' ) && ! is_feed() && ! is_embed() && ! is_trackback()
+            && ! is_preview() && self::is_public( get_queried_object() ) ) {
+            $headers['Vary'] = empty( $headers['Vary'] ) ? 'Accept' : $headers['Vary'] . ', Accept';
+        }
+
+        return $headers;
     }
 
     /**
@@ -76,6 +81,20 @@ class DocsPress_Markdown {
     public static function is_public( $post ) {
         return $post && 'docs' === $post->post_type && 'publish' === $post->post_status && '' === $post->post_password
             && DocsPress_Single_Documentation::readable_ancestors( $post, true );
+    }
+
+    /**
+     * Whether the active provider offers Markdown for this article.
+     *
+     * @param WP_Post|null $post Candidate post.
+     * @return bool
+     */
+    public static function is_available( $post ) {
+        return self::is_public( $post ) && (
+            ! defined( 'MARKDOWN_ALTERNATE_FILE' ) ||
+            ! is_callable( array( PostTypeSupport::class, 'should_skip_noindexed' ) ) ||
+            ! PostTypeSupport::should_skip_noindexed( $post )
+        );
     }
 
     /**
@@ -190,7 +209,7 @@ class DocsPress_Markdown {
         }
 
         $post = get_queried_object();
-        if ( self::is_public( $post ) ) {
+        if ( self::is_available( $post ) ) {
             printf( '<link rel="alternate" type="text/markdown" href="%s" />' . "\n", esc_url( self::url( $post ) ) );
         }
     }
@@ -340,7 +359,8 @@ class DocsPress_Markdown {
             return;
         }
 
-        $explicit = self::$markdown_path || 'markdown' === get_query_var( 'format' );
+        // phpcs:ignore WordPress.Security.NonceVerification.Recommended, WordPress.Security.ValidatedSanitizedInput -- Only the literal selector can change this read-only response.
+        $explicit = self::$markdown_path || 'markdown' === ( $_GET['format'] ?? '' );
         $post     = get_queried_object();
 
         if ( ! $post instanceof WP_Post || ! self::is_public( $post ) || is_preview() ) {
@@ -356,7 +376,6 @@ class DocsPress_Markdown {
             return;
         }
 
-        header( 'Vary: Accept', false );
         $accept = sanitize_text_field( wp_unslash( $_SERVER['HTTP_ACCEPT'] ?? '' ) );
         if ( ! $explicit && ! self::accepts_markdown( $accept ) ) {
             return;
