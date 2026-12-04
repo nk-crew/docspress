@@ -608,27 +608,40 @@ docspress_test(
 );
 
 docspress_test(
-    'docs comments follow the Display Comments setting',
+    'docs comments preserve the legacy default and follow the Display Comments setting',
     function () use ( $hc ) {
         wp_update_post( array( 'ID' => $hc['a2'], 'comment_status' => 'open' ) );
         $markup = DocsPress_Help_Center_View::COMMENTS_BLOCK;
         $stored = get_option( 'docspress_v3_single' );
+        $legacy = get_option( 'docspress_settings' );
         $settings = (array) $stored;
         unset( $settings['show_comments'] );
 
         try {
+            delete_option( 'docspress_settings' );
             update_option( 'docspress_v3_single', $settings );
-            docspress_same( '', trim( docspress_hc_render( $markup, $hc['a2'] ) ), 'custom templates hide comments by default' );
+            docspress_same( '', trim( docspress_hc_render( $markup, $hc['a2'] ) ), 'fresh sites hide comments by default, even with a comments block' );
 
+            update_option( 'docspress_settings', array( 'docs_page_id' => 1 ) );
+            docspress_assert( false !== strpos( docspress_hc_render( $markup, $hc['a2'] ), 'wp-block-comments' ), 'upgraded sites keep comments without a saved preference' );
+            docspress_same( $settings, get_option( 'docspress_v3_single' ), 'rendering does not save a comments preference' );
+
+            delete_option( 'docspress_settings' );
             $settings['show_comments'] = 'on';
             update_option( 'docspress_v3_single', $settings );
             docspress_assert( false !== strpos( docspress_hc_render( $markup, $hc['a2'] ), 'wp-block-comments' ), 'custom templates show comments when explicitly enabled' );
             docspress_assert( false === strpos( docspress_hc_page( $hc['a2'] ), 'wp-block-comments' ), 'default article template has no comments block' );
 
+            update_option( 'docspress_settings', array( 'docs_page_id' => 1 ) );
             $settings['show_comments'] = 'off';
             update_option( 'docspress_v3_single', $settings );
             docspress_same( '', trim( docspress_hc_render( $markup, $hc['a2'] ) ), 'custom templates hide comments when explicitly disabled' );
         } finally {
+            if ( false === $legacy ) {
+                delete_option( 'docspress_settings' );
+            } else {
+                update_option( 'docspress_settings', $legacy );
+            }
             if ( false === $stored ) {
                 delete_option( 'docspress_v3_single' );
             } else {

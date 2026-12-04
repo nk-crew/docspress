@@ -27,6 +27,15 @@ class DocsPress_Settings_Upgrade {
     }
 
     /**
+     * Whether the site has the settings saved by DocsPress 2.x activation.
+     *
+     * @return bool
+     */
+    public static function has_legacy_settings() {
+        return is_array( get_option( 'docspress_settings' ) );
+    }
+
+    /**
      * Copy 2.x settings once, keeping the original values available to 2.x.
      */
     public static function migrate() {

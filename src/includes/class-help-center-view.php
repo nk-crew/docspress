@@ -697,7 +697,7 @@ class DocsPress_Help_Center_View {
      * @return bool
      */
     public static function shows_comments( $post ) {
-        return docspress()->get_option( 'show_comments', 'docspress_single', false ) && ( comments_open( $post ) || get_comments_number( $post ) );
+        return docspress()->get_option( 'show_comments', 'docspress_single', DocsPress_Settings_Upgrade::has_legacy_settings() ) && ( comments_open( $post ) || get_comments_number( $post ) );
     }
 
     /**

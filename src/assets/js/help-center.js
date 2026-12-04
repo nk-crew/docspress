@@ -185,6 +185,8 @@ function readMarkdown(control, signal) {
   });
 }
 
+let readerDialogOpens = 0;
+
 function showMarkdown(control, returnFocus, markdown) {
   const dialog = document.createElement('dialog');
   dialog.className = 'docspress-dialog docspress-md';
@@ -208,6 +210,7 @@ function showMarkdown(control, returnFocus, markdown) {
   });
   document.body.appendChild(dialog);
   dialog.showModal();
+  readerDialogOpens += 1;
 
   (markdown || readMarkdown(control, request.signal)).then(
     (text) => {
@@ -260,6 +263,7 @@ async function onCopy(button) {
   }
   control.setAttribute('aria-busy', 'true');
 
+  const dialogOpensAtCopy = readerDialogOpens;
   const markdown = readMarkdown(control);
   try {
     if (window.ClipboardItem && navigator.clipboard.write) {
@@ -270,7 +274,11 @@ async function onCopy(button) {
     }
     flashLabel(mainButton, vars.copied || 'Copied');
   } catch {
-    if (control.isConnected && !document.querySelector('.docspress-dialog[open]')) {
+    if (
+      dialogOpensAtCopy === readerDialogOpens &&
+      control.isConnected &&
+      !document.querySelector('.docspress-dialog[open]')
+    ) {
       showMarkdown(control, returnFocus, markdown);
     }
   } finally {
@@ -889,6 +897,7 @@ function openSearch(opener) {
   clearSearchResults();
   search.input.value = source?.getAttribute('data-query') || '';
   search.el.showModal();
+  readerDialogOpens += 1;
   document.body.classList.add('docspress-search-open');
   search.input.focus();
   search.input.select();

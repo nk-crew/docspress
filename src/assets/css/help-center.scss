@@ -1749,7 +1749,7 @@ textarea.docspress-input {
     }
   }
 
-  li a {
+  a:not(.docspress-collection-link) {
     position: relative;
   }
 }
@@ -2064,6 +2064,27 @@ textarea.docspress-input {
 
   [data-toc="on"] .docspress-otp {
     display: block;
+  }
+}
+
+@container docspress (width > 900px) {
+  [data-view="article"] .docspress-body[data-cols^="side-main"] {
+    grid-template-columns: var(--dp-side) minmax(0, 1fr) var(--dp-side);
+  }
+
+  [data-view="article"] .docspress-body[data-cols="main-toc"] {
+    grid-template-columns: var(--dp-toc) minmax(0, 1fr) var(--dp-toc);
+    max-width: calc(var(--dp-text) + 2 * (var(--dp-toc) + var(--dp-s60)));
+  }
+
+  [data-view="article"] .docspress-body:not([data-cols="main"]) > .docspress-main {
+    grid-row: 1;
+    grid-column: 2;
+  }
+
+  [data-view="article"] .docspress-body > .docspress-toc {
+    grid-row: 1;
+    grid-column: 3;
   }
 }
 
