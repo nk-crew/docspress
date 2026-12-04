@@ -67,7 +67,10 @@ export function initializeReader({ vars, emit, moduleBase, state, navigate, load
 
   function closeMenu(restoreFocus = true) {
     const root = document.querySelector(MENU_OPEN);
+    document.body.classList.remove('docspress-menu-open');
+    setOutsideInert(root, null);
     if (!root) {
+      menuOpener = null;
       return;
     }
     const side = root.querySelector('.docspress-side');
@@ -75,12 +78,10 @@ export function initializeReader({ vars, emit, moduleBase, state, navigate, load
       menuScroll.set(side.dataset.docspressSidebar, side.scrollTop);
     }
     root.classList.remove('is-menu-open');
-    document.body.classList.remove('docspress-menu-open');
     menuOpener
       ?.closest('.docspress-bar')
       ?.querySelector('.docspress-menubtn')
       ?.setAttribute('aria-expanded', 'false');
-    setOutsideInert(root, null);
     if (restoreFocus && menuOpener && menuOpener.isConnected) {
       menuOpener.focus();
     }
@@ -197,6 +198,7 @@ export function initializeReader({ vars, emit, moduleBase, state, navigate, load
   let navigation = null;
   let currentPath = window.location.pathname + window.location.search;
   let pendingSidebar;
+  let nativeNavigationPending = false;
 
   function loadAssets(html, base) {
     const selector = 'link[rel="stylesheet"][href], style[id]';
@@ -337,19 +339,8 @@ export function initializeReader({ vars, emit, moduleBase, state, navigate, load
 
   function load(href) {
     const root = document.querySelector(ROOT);
-    if (navigate && root?.hasAttribute('data-wp-router-region')) {
-      const side = root.querySelector('.docspress-side');
-      pendingSidebar = side?.getClientRects().length
-        ? { id: side.dataset.docspressSidebar, scrollTop: side.scrollTop }
-        : undefined;
-      document.querySelector('.docspress-md[open]')?.close();
-      closeMenu(false);
-      navigate(href).catch(() => {
-        window.location.href = href;
-      });
-      return;
-    }
-    const cached = cache.get(href);
+    const native = navigate && root?.hasAttribute('data-wp-router-region');
+    const cached = !native && cache.get(href);
     if (cached) {
       render(href, cached, true);
       return;
@@ -373,6 +364,36 @@ export function initializeReader({ vars, emit, moduleBase, state, navigate, load
           window.location = href;
           return;
         }
+        if (native) {
+          if (
+            next.getAttribute('data-wp-router-region') !==
+            root.getAttribute('data-wp-router-region')
+          ) {
+            window.location = href;
+            return;
+          }
+
+          const side = root.querySelector('.docspress-side');
+          pendingSidebar = side?.getClientRects().length
+            ? { id: side.dataset.docspressSidebar, scrollTop: side.scrollTop }
+            : undefined;
+          document.querySelector('.docspress-md[open]')?.close();
+          closeMenu(false);
+          nativeNavigationPending = true;
+          navigate(href, result.html)
+            .catch(() => {
+              if (navigation === token) {
+                window.location = href;
+              }
+            })
+            .finally(() => {
+              if (navigation === token) {
+                nativeNavigationPending = false;
+              }
+            });
+          return;
+        }
+
         const entry = {
           html: result.html,
           url: result.url,
@@ -413,7 +434,18 @@ export function initializeReader({ vars, emit, moduleBase, state, navigate, load
 
   function initAjax() {
     const root = document.querySelector(`${ROOT}[data-docspress-ajax]`);
-    if (!root || (navigate && root.hasAttribute('data-wp-router-region'))) {
+    if (!root) {
+      return;
+    }
+    if (navigate && root.hasAttribute('data-wp-router-region')) {
+      window.addEventListener('popstate', () => {
+        navigation = null;
+        if (nativeNavigationPending) {
+          window.location.reload();
+        } else {
+          document.querySelector(ROOT)?.removeAttribute('aria-busy');
+        }
+      });
       return;
     }
     cache.set(window.location.href, {
@@ -918,6 +950,12 @@ export function initializeReader({ vars, emit, moduleBase, state, navigate, load
         closeMenu();
       } else {
         openMenu(opener, opener.classList.contains('docspress-bar-search'));
+      }
+    },
+    scrollToReader() {
+      const root = document.querySelector(ROOT);
+      if (!window.location.hash && root?.getBoundingClientRect().top < 0) {
+        root.scrollIntoView();
       }
     },
     refresh() {

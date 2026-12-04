@@ -135,7 +135,8 @@ class DocsPress_Help_Center_View {
      * @return bool
      */
     public static function uses_reader_router() {
-        return wp_is_block_theme() && docspress()->get_option( 'ajax', 'docspress_single', true )
+        return wp_is_block_theme() && ! is_admin_bar_showing()
+            && docspress()->get_option( 'ajax', 'docspress_single', true )
             && ! docspress()->get_option( 'ajax_custom_js', 'docspress_single', '' );
     }
 

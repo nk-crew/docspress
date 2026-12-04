@@ -77,15 +77,16 @@ controller = initializeReader({
   vars,
   loadDocSearch: () => import('docspress/docsearch-provider').then((module) => module.default),
   navigate: routerReady
-    ? async (href) => {
+    ? async (href, html) => {
         const navigation = Symbol(href);
         pendingNavigation = navigation;
         state.navigating = true;
         try {
           const loaded = await routerReady;
-          await loaded.actions.navigate(href);
+          await loaded.actions.navigate(href, { html, force: true });
           if (pendingNavigation === navigation) {
             refresh(state, loaded.state.url);
+            controller?.scrollToReader();
           }
         } catch (error) {
           if (pendingNavigation === navigation) {

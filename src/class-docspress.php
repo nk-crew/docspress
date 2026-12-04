@@ -380,7 +380,6 @@ class DocsPress {
         }
 
         if ( ! DocsPress_Template_Loader::uses_legacy_templates() ) {
-            DocsPress_Help_Center_View::enqueue();
             return;
         }
 
