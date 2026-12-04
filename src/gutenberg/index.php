@@ -598,16 +598,20 @@ class DocsPress_Gutenberg {
     public function prepare_doc_structure( $response, $post, $request ) {
         $fields = wp_parse_list( $request->get_param( '_fields' ) ?? array() );
         if ( ! in_array( 'docspress_structure', $fields, true )
-            || ! current_user_can( get_post_type_object( 'docs' )->cap->edit_posts )
-            || ! DocsPress_Help_Center::is_readable( $post ) ) {
+            || ! current_user_can( get_post_type_object( 'docs' )->cap->edit_posts ) ) {
+            return $response;
+        }
+
+        $readable = DocsPress_Help_Center::is_readable( $post );
+        if ( ! $readable && ( 'edit' !== $request->get_param( 'context' ) || ! current_user_can( 'edit_post', $post->ID ) ) ) {
             return $response;
         }
 
         $response->data['docspress_structure'] = array(
-            'parent'     => DocsPress_Single_Documentation::parent_id( $post ),
-            'shared'     => DocsPress_Collection_Items::is_shared( $post->ID ),
-            'hasExcerpt' => has_excerpt( $post ),
-            'groups'     => DocsPress_Help_Center::is_documentation( $post ) ? DocsPress_Help_Center::get_nav( $post->ID ) : null,
+            'parent'  => DocsPress_Single_Documentation::parent_id( $post ),
+            'shared'  => DocsPress_Collection_Items::is_shared( $post->ID ),
+            'excerpt' => has_excerpt( $post ) ? get_the_excerpt( $post ) : '',
+            'groups'  => $readable && DocsPress_Help_Center::is_documentation( $post ) ? DocsPress_Help_Center::get_nav( $post->ID ) : null,
         );
 
         return $response;
@@ -617,6 +621,8 @@ class DocsPress_Gutenberg {
      * Enqueue block editor assets.
      */
     public function enqueue_block_editor_assets() {
+        $search_mode = docspress()->get_option( 'sidebar_show_search', 'docspress_single', true );
+
         wp_add_inline_script(
             'docspress-help-center-editor',
             'window.docspressBlockEditor = ' . wp_json_encode(
@@ -624,7 +630,8 @@ class DocsPress_Gutenberg {
                     'docsPageId'            => (int) docspress()->get_option( 'docs_page_id', 'docspress_settings', 0 ),
                     'docsTitle'             => wp_strip_all_tags( docspress()->get_docs_page_title() ),
                     'singleDocumentationId' => DocsPress_Single_Documentation::public_id(),
-                    'searchEnabled'         => (bool) docspress()->get_option( 'sidebar_show_search', 'docspress_single', true ),
+                    'canEditDocs'           => current_user_can( get_post_type_object( 'docs' )->cap->edit_posts ),
+                    'searchMode'            => $search_mode ? $search_mode : false,
                     'showFeedback'          => (bool) docspress()->get_option( 'show_feedback_buttons', 'docspress_single', true ),
                     'icons'                 => DocsPress_Help_Center_View::ICONS,
                 ),

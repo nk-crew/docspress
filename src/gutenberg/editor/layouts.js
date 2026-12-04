@@ -19,6 +19,7 @@ import {
   PrevNextEdit,
   TableOfContentsEdit,
   UpdatedDateEdit,
+  usePreviewHeadings,
 } from './article';
 import {
   docExcerpt,
@@ -29,7 +30,7 @@ import {
   plainText,
   usePreviewDoc,
 } from './data';
-import { Part, PreviewIcon, PreviewLink, Sample, Setting } from './elements';
+import { Part, PreviewContent, PreviewIcon, PreviewLink, Sample, Setting } from './elements';
 import {
   CollectionsIndexEdit,
   DocsTitleEdit,
@@ -251,7 +252,7 @@ function SidebarBar({ preview, id, hasSwitcher = true, hasSearch = true }) {
           <Switcher preview={preview} where="bar" />
         </>
       )}
-      {hasSearch && editorSettings.searchEnabled !== false && (
+      {hasSearch && editorSettings.searchMode !== false && (
         <button
           type="button"
           className="docspress-iconbtn docspress-bar-search"
@@ -386,29 +387,6 @@ function HelpCenterControls({ attributes, setAttributes }) {
   );
 }
 
-function ArticleContent({ content, loading, showSample }) {
-  const html = typeof content === 'string' ? content : content?.raw ?? content?.rendered;
-  const template = document.createElement('template');
-  template.innerHTML = html || '';
-  const textBlocks = template.content.querySelectorAll('h2, h3, h4, p');
-  if (textBlocks.length) {
-    return Array.from(textBlocks, (block, index) => {
-      const Tag = block.tagName.toLowerCase();
-      return <Tag key={index}>{block.textContent}</Tag>;
-    });
-  }
-
-  const text = template.content.textContent.trim();
-  if (text) {
-    return <p>{text}</p>;
-  }
-  return showSample ? (
-    <p>
-      <Sample loading={loading}>{__('Article content', '@@text_domain')}</Sample>
-    </p>
-  ) : null;
-}
-
 function HelpCenterMain({ context, preview, attributes, view }) {
   if (view === 'home') {
     return (
@@ -426,9 +404,7 @@ function HelpCenterMain({ context, preview, attributes, view }) {
 
   const { docId, documentation, docs, post, title, content, loading } = preview;
   const displayRecord = view === 'documentation' ? documentation : post;
-  const hasExcerpt = docs.find((doc) => doc.id === displayRecord?.id)?.docspress_structure
-    ?.hasExcerpt;
-  const excerpt = hasExcerpt ? docExcerpt(displayRecord) : '';
+  const excerpt = docExcerpt(docs.find((doc) => doc.id === displayRecord?.id) || displayRecord);
   const isArticle = view === 'article';
   const Tag = isArticle ? 'article' : 'div';
   const displayTitle = !isArticle && !docId && documentation ? docTitle(documentation) : title;
@@ -453,7 +429,17 @@ function HelpCenterMain({ context, preview, attributes, view }) {
       )}
       {(isArticle || content) && (
         <div className="docspress-content entry-content">
-          <ArticleContent content={content} loading={loading} showSample={!docId} />
+          <PreviewContent
+            content={content}
+            baseUrl={post?.link}
+            fallback={
+              !docId && (
+                <p>
+                  <Sample loading={loading}>{__('Article content', '@@text_domain')}</Sample>
+                </p>
+              )
+            }
+          />
           {isArticle && <ChildArticlesEdit context={context} bare />}
         </div>
       )}
@@ -472,8 +458,10 @@ function HelpCenterLayout({ attributes = layoutDefaults, context, controls, forc
   const preview = usePreviewDoc(context);
   const id = useId();
   const view = forcedView || preview.view;
-  const showToc = view === 'article' && attributes.toc;
-  const hasSidebar = view !== 'home';
+  const headings = usePreviewHeadings(preview);
+  const showToc = view === 'article' && attributes.toc && headings.length >= 2;
+  const hasSidebar =
+    view !== 'home' && (!preview.docId || preview.loading || Boolean(preview.documentation));
   const columns = `${hasSidebar && attributes.sidebar ? 'side-' : ''}main${showToc ? '-toc' : ''}`;
   const blockProps = useBlockProps({ className: 'docspress-help-center' });
 

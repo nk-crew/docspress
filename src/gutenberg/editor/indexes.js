@@ -12,16 +12,12 @@ import {
   useDocs,
   usePreviewDoc,
 } from './data';
-import { Part, PreviewIcon, PreviewLink, Sample, Setting } from './elements';
+import { Part, PreviewContent, PreviewIcon, PreviewLink, Sample, Setting } from './elements';
 import { BreadcrumbsEdit } from './article';
 
 function formatArticleCount(count) {
   // translators: %s: number of articles.
   return sprintf(_n('%s article', '%s articles', count, '@@text_domain'), count.toLocaleString());
-}
-
-function writtenExcerpt(post) {
-  return post?.docspress_structure?.hasExcerpt ? docExcerpt(post) : '';
 }
 
 function slugClass({ slug, id }) {
@@ -66,7 +62,7 @@ function CollectionCards({ documentation, docs, loading }) {
     <div className="docspress-cols">
       {groups.map(({ collection, title, url, items }) => {
         const collectionDoc = byId.get(collection);
-        const excerpt = writtenExcerpt(collectionDoc);
+        const excerpt = docExcerpt(collectionDoc);
         const count = items.filter(({ kind }) => kind !== 'link').length;
 
         return (
@@ -123,7 +119,7 @@ function DocumentationCard({ doc, loading }) {
   const count = new Set(
     groups.flatMap(({ items }) => items.filter(({ kind }) => kind !== 'link').map(({ id }) => id))
   ).size;
-  const excerpt = writtenExcerpt(doc);
+  const excerpt = docExcerpt(doc);
 
   return (
     <li className={`docspress-docs-item${doc ? ` docspress-docs-item-${slugClass(doc)}` : ''}`}>
@@ -188,12 +184,11 @@ function DocumentationIndex() {
     roots.find(({ id }) => id === singleId) || (roots.length === 1 ? roots[0] : null);
 
   if (singleDoc) {
-    const content = plainText(single?.content);
     return (
       <>
-        {content && (
+        {single?.content?.rendered && (
           <div className="docspress-content entry-content">
-            <p>{content}</p>
+            <PreviewContent content={single.content} baseUrl={single.link} />
           </div>
         )}
         <CollectionCards documentation={singleDoc} docs={docs} loading={loading} />
@@ -230,14 +225,12 @@ function DocsTitle() {
   const title =
     plainText(editorSettings.docsTitle) ||
     (page ? docTitle(page) : __('Documentation', '@@text_domain'));
-  const description = plainText(page?.content);
-
   return (
     <>
       <h1 className="docspress-title">{title}</h1>
-      {description && (
+      {page?.content?.rendered && (
         <div className="docspress-home-description">
-          <p>{description}</p>
+          <PreviewContent content={page.content} baseUrl={page.link} />
         </div>
       )}
     </>
@@ -255,10 +248,21 @@ export function DocsTitleEdit({ bare = false }) {
 }
 
 function SearchField({ compact, scoped, term }) {
-  const label = scoped ? __('Search', '@@text_domain') : __('Search all docs', '@@text_domain');
+  const { searchMode } = editorSettings;
+  const label =
+    scoped || searchMode === 'docsearch'
+      ? __('Search', '@@text_domain')
+      : __('Search all docs', '@@text_domain');
+  if (searchMode === false) {
+    return null;
+  }
 
   return (
-    <div className={`docspress-search${compact ? '' : ' is-large'}`}>
+    <div
+      className={`docspress-search${compact ? '' : ' is-large'}${
+        searchMode === 'docsearch' ? ' docspress-docsearch' : ''
+      }`}
+    >
       <button type="button" className="docspress-search-open" disabled>
         <PreviewIcon name="search" size={compact ? 16 : 18} />
         <span>{term || label}</span>
@@ -298,7 +302,11 @@ export function SearchEdit({ context, attributes = {}, setAttributes, bare = fal
         />
       }
     >
-      {field}
+      {editorSettings.searchMode === false ? (
+        <p className="docspress-empty">{__('Search', '@@text_domain')}</p>
+      ) : (
+        field
+      )}
     </Part>
   );
 }
@@ -330,7 +338,7 @@ function SearchResults({ context }) {
     {
       search,
       per_page: 10,
-      _fields: 'id,title,excerpt,link',
+      _fields: 'id,title,excerpt,link,docspress_structure',
     },
     { enabled: Boolean(search) }
   );

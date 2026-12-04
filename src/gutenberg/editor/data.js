@@ -1,5 +1,11 @@
-import { useEntityProp, useEntityRecord, useEntityRecords } from '@wordpress/core-data';
+import {
+  store as coreStore,
+  useEntityProp,
+  useEntityRecord,
+  useEntityRecords,
+} from '@wordpress/core-data';
 import { useSelect } from '@wordpress/data';
+import { useMemo } from '@wordpress/element';
 import { decodeEntities } from '@wordpress/html-entities';
 import { __ } from '@wordpress/i18n';
 
@@ -9,14 +15,28 @@ const docsQuery = {
   per_page: -1,
   orderby: 'menu_order',
   order: 'asc',
-  _fields: 'id,parent,slug,title,excerpt,link,meta,docs_category,docspress_structure',
+  _fields: 'id,parent,slug,title,link,meta,menu_order,date,docs_category,docspress_structure',
+  ...(editorSettings.canEditDocs && { status: ['publish', 'private'] }),
 };
 
 const noRecords = [];
+const currentStructureQuery = { context: 'edit', _fields: 'id,docspress_structure' };
 
 export function useDocs() {
   const { records, hasResolved } = useEntityRecords('postType', 'docs', docsQuery);
-  return { docs: records || noRecords, loading: !hasResolved };
+  const docs = useMemo(
+    () =>
+      records
+        ? [...records].sort(
+            (a, b) =>
+              a.menu_order - b.menu_order ||
+              (b.date || '').localeCompare(a.date || '') ||
+              a.id - b.id
+          )
+        : noRecords,
+    [records]
+  );
+  return { docs, loading: !hasResolved };
 }
 
 export function useDocCategories() {
@@ -50,7 +70,7 @@ export function isDocumentation(post) {
 }
 
 export function docExcerpt(post) {
-  return plainText(post?.excerpt);
+  return plainText(post?.docspress_structure?.excerpt ?? post?.excerpt);
 }
 
 export function usePreviewContext(context = {}) {
@@ -89,6 +109,26 @@ export function usePreviewDoc(context = {}) {
   const { docs, loading } = useDocs();
   const byId = new Map(docs.map((doc) => [doc.id, doc]));
   const indexedPost = byId.get(docId);
+  const isIndexedStatus = post?.status === 'publish' || post?.status === 'private';
+  const needsStructure = Boolean(
+    editorSettings.canEditDocs && post && !indexedPost && (!isIndexedStatus || !loading)
+  );
+  const { structure, loadingStructure } = useSelect(
+    (select) => {
+      if (!needsStructure) {
+        return { loadingStructure: false };
+      }
+
+      const store = select(coreStore);
+      const args = ['postType', 'docs', docId, currentStructureQuery];
+      return {
+        structure: store.getEntityRecord(...args)?.docspress_structure,
+        loadingStructure: !store.hasFinishedResolution('getEntityRecord', args),
+      };
+    },
+    [docId, needsStructure]
+  );
+  const postStructure = indexedPost?.docspress_structure ?? structure;
   const selected = editorSettings.singleDocumentationId;
   const roots = docs.filter(isDocumentation);
   let documentation = view === 'home' ? null : roots.find((doc) => doc.id === selected) || roots[0];
@@ -98,7 +138,8 @@ export function usePreviewDoc(context = {}) {
     let ancestor = {
       ...post,
       parent,
-      docspress_structure: parent === post.parent ? indexedPost?.docspress_structure : null,
+      title: title ?? post.title,
+      docspress_structure: parent === post.parent ? postStructure : null,
     };
     const seen = new Set([ancestor.id]);
 
@@ -108,9 +149,9 @@ export function usePreviewDoc(context = {}) {
       seen.add(ancestor.id);
     }
 
-    if (isDocumentation(ancestor)) {
+    if (isDocumentation(ancestor) && (postStructure || (!loading && !loadingStructure))) {
       documentation = ancestor;
-    } else if (indexedPost?.docspress_structure?.shared) {
+    } else if (postStructure?.shared) {
       documentation = roots.find((doc) =>
         doc.docspress_structure?.groups?.some(({ items }) =>
           items.some((item) => item.id === docId)
@@ -137,6 +178,6 @@ export function usePreviewDoc(context = {}) {
     docs,
     roots,
     groups: documentation?.docspress_structure?.groups,
-    loading: loading || (Boolean(docId) && !hasResolved),
+    loading: loading || loadingStructure || (Boolean(docId) && !hasResolved),
   };
 }

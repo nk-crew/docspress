@@ -150,25 +150,29 @@ function contentHeadings(content) {
   })).filter((heading) => heading.text);
 }
 
-export function TableOfContentsEdit({ context, attributes = {}, setAttributes, bare }) {
-  const { docId, view, content, loading } = usePreviewDoc(context);
-  const { collapsible = false } = attributes;
+export function usePreviewHeadings({ docId, content, loading }) {
   const actual = useMemo(() => contentHeadings(content), [content]);
-  const headings =
-    !docId || (loading && !actual.length)
-      ? [
-          {
-            id: 'overview',
-            level: 2,
-            text: <Sample loading={loading}>{__('Overview', '@@text_domain')}</Sample>,
-          },
-          {
-            id: 'getting-started',
-            level: 3,
-            text: <Sample loading={loading}>{__('Getting started', '@@text_domain')}</Sample>,
-          },
-        ]
-      : actual;
+  return !docId || (loading && !actual.length)
+    ? [
+        {
+          id: 'overview',
+          level: 2,
+          text: <Sample loading={loading}>{__('Overview', '@@text_domain')}</Sample>,
+        },
+        {
+          id: 'getting-started',
+          level: 3,
+          text: <Sample loading={loading}>{__('Getting started', '@@text_domain')}</Sample>,
+        },
+      ]
+    : actual;
+}
+
+export function TableOfContentsEdit({ context, attributes = {}, setAttributes, bare }) {
+  const preview = usePreviewDoc(context);
+  const { view } = preview;
+  const { collapsible = false } = attributes;
+  const headings = usePreviewHeadings(preview);
   const title = __('On this page', '@@text_domain');
   const list = (
     <ul>
@@ -248,13 +252,13 @@ export function CopyPageEdit({ context, bare }) {
 }
 
 export function FeedbackEdit({ context, bare }) {
-  const { view, docId } = usePreviewDoc(context);
+  const { view } = usePreviewDoc(context);
   const id = useId();
   const label = __('Was this page helpful?', '@@text_domain');
 
   return (
     <ArticlePart bare={bare} empty={label}>
-      {view === 'article' && (!docId || editorSettings.showFeedback !== false) && (
+      {view === 'article' && editorSettings.showFeedback !== false && (
         <section className="docspress-feedback">
           <div className="docspress-feedback-row">
             <h2 className="docspress-meta" id={id}>

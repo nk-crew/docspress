@@ -101,12 +101,59 @@ docspress_test(
             docspress_same( 'HC Basics', $group['title'], 'the navigation keeps the collection heading' );
             docspress_same( array( $hc['b1'], $hc['lic'], $hc['a2'] ), wp_list_pluck( $group['items'], 'id' ), 'shared articles appear in reading order and drafts are excluded' );
 
+            $excerpt = new WP_REST_Request( 'GET', '/wp/v2/docs/' . $hc['p1'] );
+            $excerpt->set_param( '_fields', 'id,docspress_structure' );
+            docspress_same( 'Alpha tagline.', rest_do_request( $excerpt )->get_data()['docspress_structure']['excerpt'], 'a written docs summary is available to the editor' );
+
             wp_set_current_user( 0 );
             DocsPress_Help_Center::forget();
             $response = rest_do_request( $request );
             docspress_assert( ! array_key_exists( 'docspress_structure', $response->get_data() ), 'readers cannot request editor navigation data' );
         } finally {
             delete_post_meta( $hc['a2'], 'docspress_shared' );
+            wp_set_current_user( 0 );
+            DocsPress_Help_Center::forget();
+        }
+    }
+);
+
+docspress_test(
+    'the editor receives structure for editable shared drafts and readable private documentation',
+    function () use ( $hc ) {
+        $draft = new WP_REST_Request( 'GET', '/wp/v2/docs/' . $hc['hidden'] );
+        $draft->set_param( '_fields', 'id,docspress_structure' );
+        $draft->set_param( 'context', 'edit' );
+        $private = new WP_REST_Request( 'GET', '/wp/v2/docs' );
+        $private->set_param( '_fields', 'id,docspress_structure' );
+        $private->set_param( 'include', array( $hc['p2'] ) );
+        $private->set_param( 'status', array( 'publish', 'private' ) );
+
+        try {
+            wp_set_current_user( 1 );
+            wp_update_post( array( 'ID' => $hc['p2'], 'post_status' => 'private' ) );
+            DocsPress_Help_Center::forget();
+
+            $response = rest_do_request( $draft );
+            docspress_same( 200, $response->get_status(), 'the editor can read the draft' );
+            docspress_same( true, $response->get_data()['docspress_structure']['shared'], 'the draft is an article in the library' );
+
+            $response = rest_do_request( $private );
+            docspress_same( 200, $response->get_status(), 'the editor can query readable private records' );
+            $docs = $response->get_data();
+            docspress_same( $hc['p2'], $docs[0]['id'], 'the private documentation is present' );
+            docspress_same( 'HC Basics', $docs[0]['docspress_structure']['groups'][0]['title'], 'the private documentation keeps its navigation' );
+
+            wp_set_current_user( 0 );
+            DocsPress_Help_Center::forget();
+            docspress_same( 401, rest_do_request( $draft )->get_status(), 'anonymous users cannot read an editable draft' );
+            $response = rest_do_request( $private );
+            $details  = $response->get_data()['data']['details']['status'];
+            docspress_same( 400, $response->get_status(), 'WordPress rejects the collection status argument' );
+            docspress_same( 'rest_forbidden_status', $details['code'], 'anonymous users cannot query private records' );
+            docspress_same( 401, $details['data']['status'], 'the underlying failure is an authorization error' );
+        } finally {
+            wp_set_current_user( 1 );
+            wp_update_post( array( 'ID' => $hc['p2'], 'post_status' => 'publish' ) );
             wp_set_current_user( 0 );
             DocsPress_Help_Center::forget();
         }
