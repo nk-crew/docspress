@@ -293,3 +293,88 @@ docspress_test(
         }
     }
 );
+
+docspress_test(
+    'HTML export of a slugless draft preserves a separate finished archive',
+    function () {
+        wp_set_current_user( docspress_user( 'docs-categories' ) );
+        $draft = docspress_doc( 'Slugless export draft', 0, 0, 'draft' );
+        $export = new DocsPress_Export();
+        $export->export_path .= '/admin-app-hardening-slugless';
+        wp_mkdir_p( $export->export_path );
+        $existing = $export->export_path . '/previous-export.zip';
+        $archive = new ZipArchive();
+        $archive->open( $existing, ZipArchive::CREATE );
+        $archive->addFromString( 'index.html', 'Previous finished export' );
+        $archive->close();
+        $previous = file_get_contents( $existing );
+        $http = static fn () => array( 'response' => array( 'code' => 404 ), 'body' => '<html>Not found</html>' );
+        add_filter( 'pre_http_request', $http );
+        try {
+            docspress_same( '', get_post_field( 'post_name', $draft ), 'the draft has no slug' );
+            $export->run( $draft );
+            docspress_assert( is_file( $existing ) && $previous === file_get_contents( $existing ), 'the previous ZIP keeps its original bytes' );
+            if ( true !== $archive->open( $export->export_path . '/' . $draft . '.zip' ) ) {
+                throw new RuntimeException( 'The draft archive is missing under its post ID.' );
+            }
+            $archive->close();
+        } finally {
+            remove_filter( 'pre_http_request', $http );
+            $export->rimraf_dir( $export->export_path );
+            wp_delete_post( $draft, true );
+            wp_set_current_user( 0 );
+        }
+    }
+);
+
+docspress_test(
+    'HTML export archives the published article below another author’s slugless draft',
+    function () {
+        wp_set_current_user( docspress_user( 'administrator' ) );
+        $root = docspress_doc( 'Export article manual' );
+        $draft = docspress_doc( 'Slugless parent', $root, 0, 'draft' );
+        $article = docspress_doc( 'Published export article', $draft );
+        $content = 'Read the exported article offline.';
+        wp_update_post( array( 'ID' => $article, 'post_content' => $content ) );
+        wp_set_current_user( docspress_user( 'docs-categories' ) );
+        $export = new DocsPress_Export();
+        $export->export_path .= '/admin-app-hardening-article';
+        $http = static function ( $response, $args, $url ) {
+            $user = get_current_user_id();
+            wp_set_current_user( 0 );
+            try {
+                $post = get_post( url_to_postid( $url ) ?: -1 );
+                $public = $post && 'publish' === $post->post_status;
+                return array(
+                    'response' => array( 'code' => $public ? 200 : 404 ),
+                    'body' => '<html>' . ( $public ? $post->post_content : 'Not found' ) . '</html>',
+                );
+            } finally {
+                wp_set_current_user( $user );
+            }
+        };
+        add_filter( 'pre_http_request', $http, 10, 3 );
+        try {
+            docspress_same( '', get_post_field( 'post_name', $draft ), 'the parent has no slug' );
+            docspress_same( false, current_user_can( 'read_post', $draft ), 'the exporter cannot read the parent draft' );
+            $export->run( $root );
+            $archive = new ZipArchive();
+            if ( true !== $archive->open( $export->export_path . '/export-article-manual.zip' ) ) {
+                throw new RuntimeException( 'Export archive is missing.' );
+            }
+            try {
+                docspress_same( '<html>' . $content . '</html>', $archive->getFromName( '1.published-export-article.html' ), 'the archive contains the published article body' );
+                docspress_same( 2, $archive->numFiles, 'only the published manual and article are archived' );
+            } finally {
+                $archive->close();
+            }
+        } finally {
+            remove_filter( 'pre_http_request', $http, 10 );
+            $export->rimraf_dir( $export->export_path );
+            foreach ( array( $article, $draft, $root ) as $post ) {
+                wp_delete_post( $post, true );
+            }
+            wp_set_current_user( 0 );
+        }
+    }
+);
