@@ -4,6 +4,7 @@
   "name": "docspress/child-articles",
   "category": "docspress",
   "title": "Articles inside",
+  "icon": "list-view",
   "description": "The articles of the open collection, or the child articles of a 2.x article.",
   "keywords": [
     "docspress",

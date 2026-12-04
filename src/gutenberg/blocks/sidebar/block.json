@@ -1,0 +1,19 @@
+{
+  "$schema": "https://schemas.wp.org/trunk/block.json",
+  "apiVersion": 3,
+  "name": "docspress/sidebar",
+  "category": "docspress",
+  "title": "Docs sidebar",
+  "icon": "align-pull-left",
+  "description": "A responsive sidebar for docs blocks, with a menu on narrow screens.",
+  "keywords": [
+    "docspress",
+    "docs"
+  ],
+  "textdomain": "@@text_domain",
+  "attributes": {},
+  "supports": {
+    "html": false,
+    "reusable": false
+  }
+}

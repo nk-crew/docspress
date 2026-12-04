@@ -4,6 +4,7 @@
   "name": "docspress/docs-title",
   "category": "docspress",
   "title": "Docs home title",
+  "icon": "editor-textcolor",
   "description": "The docs home title, with the text of the page chosen as the docs home.",
   "keywords": [
     "docspress",

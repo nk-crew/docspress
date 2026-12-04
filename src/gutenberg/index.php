@@ -22,6 +22,7 @@ class DocsPress_Gutenberg {
     public function __construct() {
         // Change priority to add category to the end of the blocks list.
         add_filter( 'block_categories_all', array( $this, 'block_categories_all' ), 11 );
+        add_filter( 'block_type_metadata_settings', array( $this, 'block_style_supports' ) );
         add_action( 'init', array( $this, 'gutenberg_register_blocks' ) );
         add_action( 'enqueue_block_editor_assets', array( $this, 'enqueue_block_editor_assets' ) );
         add_filter( 'render_block_core/group', array( $this, 'mark_help_center_root' ), 10, 2 );
@@ -50,6 +51,22 @@ class DocsPress_Gutenberg {
     }
 
     /**
+     * Add the shared style controls to DocsPress blocks.
+     *
+     * @param array $settings Block settings.
+     * @return array
+     */
+    public function block_style_supports( $settings ) {
+        if ( str_starts_with( $settings['name'] ?? '', 'docspress/' ) ) {
+            static $supports;
+            $supports           ??= wp_json_file_decode( __DIR__ . '/style-supports.json', array( 'associative' => true ) );
+            $settings['supports'] = array_merge( $supports, $settings['supports'] ?? array() );
+        }
+
+        return $settings;
+    }
+
+    /**
      * Register single and archive doc blocks.
      *
      * @return void
@@ -60,14 +77,14 @@ class DocsPress_Gutenberg {
         wp_register_script(
             'docspress-archive-block',
             docspress()->plugin_url . 'gutenberg/blocks/archive/script.min.js',
-            array( 'wp-blocks', 'wp-element', 'wp-components', 'wp-editor', 'wp-block-editor' ),
+            array( 'wp-blocks', 'wp-element', 'wp-components', 'wp-editor', 'wp-block-editor', 'wp-primitives' ),
             '@@plugin_version',
             false
         );
         wp_register_script(
             'docspress-single-block',
             docspress()->plugin_url . 'gutenberg/blocks/single/script.min.js',
-            array( 'wp-blocks', 'wp-element', 'wp-components', 'wp-editor', 'wp-block-editor' ),
+            array( 'wp-blocks', 'wp-element', 'wp-components', 'wp-editor', 'wp-block-editor', 'wp-primitives' ),
             '@@plugin_version',
             false
         );
@@ -164,6 +181,9 @@ class DocsPress_Gutenberg {
     const HELP_CENTER_BLOCKS = array(
         'help-center'            => 'render_help_center',
         'documentation-sidebar'  => 'render_documentation_sidebar',
+        'sidebar'                => 'render_sidebar',
+        'article-navigation'     => 'render_article_navigation',
+        'documentation-title'    => 'render_documentation_title',
         'documentation-switcher' => 'render_documentation_switcher',
         'breadcrumbs'            => 'render_breadcrumbs',
         'table-of-contents'      => 'render_table_of_contents',
@@ -304,6 +324,50 @@ class DocsPress_Gutenberg {
     }
 
     /**
+     * Render the editable sidebar and its mobile menu.
+     *
+     * @param array  $attributes Block attributes.
+     * @param string $content    Rendered inner blocks.
+     * @return string
+     */
+    public function render_sidebar( $attributes, $content ) {
+        $context = $this->block_context();
+
+        return $context['documentation'] && '' !== trim( $content )
+            ? $this->part( DocsPress_Help_Center_View::composed_sidebar( $context['documentation'], $content ) )
+            : '';
+    }
+
+    /**
+     * Render the current documentation's articles in reading order.
+     *
+     * @param array $attributes Block attributes.
+     * @return string
+     */
+    public function render_article_navigation( $attributes ) {
+        $context = $this->block_context();
+
+        return $context['documentation']
+            ? $this->part( DocsPress_Help_Center_View::nav( $context['documentation']->ID, $context, $attributes['linkCollections'] ) )
+            : '';
+    }
+
+    /**
+     * Render the current documentation title in multi-documentation mode.
+     *
+     * @return string
+     */
+    public function render_documentation_title() {
+        $documentation = $this->block_context()['documentation'];
+
+        if ( ! $documentation || DocsPress_Single_Documentation::id() === (int) $documentation->ID ) {
+            return '';
+        }
+
+        return $this->part( '<p class="docspress-documentation-title">' . esc_html( get_the_title( $documentation ) ) . '</p>' );
+    }
+
+    /**
      * Render the documentation switcher block.
      *
      * @return string
@@ -386,12 +450,13 @@ class DocsPress_Gutenberg {
     /**
      * Render the docs search block.
      *
+     * @param array $attributes Block attributes.
      * @return string
      */
-    public function render_search() {
+    public function render_search( $attributes ) {
         $context = $this->block_context();
 
-        return 'none' === $context['view'] ? '' : $this->part( DocsPress_Help_Center_View::search_field( $context['documentation'], 'large' ) );
+        return 'none' === $context['view'] ? '' : $this->part( DocsPress_Help_Center_View::search_field( $context['documentation'], $attributes['compact'] ? 'small' : 'large' ) );
     }
 
     /**

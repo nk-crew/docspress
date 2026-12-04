@@ -7,7 +7,8 @@ const vars = window.docspress_vars || {};
 
 const ROOT = '.docspress-help-center';
 const MENU_OPEN = ':is(.docspress-help-center, .docspress-sidebar).is-menu-open';
-const menuRoot = (el) => el.closest(ROOT) || el.closest('.docspress-sidebar');
+const menuRoot = (el) =>
+  el.closest('.docspress-sidebar-composed') || el.closest(ROOT) || el.closest('.docspress-sidebar');
 const NAV_LINKS = [
   '.docspress-nav a',
   '.docspress-breadcrumbs a',
@@ -74,9 +75,10 @@ function closeMenu(restoreFocus = true) {
   }
   root.classList.remove('is-menu-open');
   document.body.classList.remove('docspress-menu-open');
-  root.querySelectorAll('[aria-controls="docspress-side"]').forEach((btn) => {
-    btn.setAttribute('aria-expanded', 'false');
-  });
+  menuOpener
+    ?.closest('.docspress-bar')
+    ?.querySelector('.docspress-menubtn')
+    ?.setAttribute('aria-expanded', 'false');
   setOutsideInert(root, null);
   if (restoreFocus && menuOpener && menuOpener.isConnected) {
     menuOpener.focus();
@@ -93,10 +95,11 @@ function openMenu(opener, focusSearch) {
   menuOpener = opener;
   root.classList.add('is-menu-open');
   document.body.classList.add('docspress-menu-open');
-  root.querySelectorAll('[aria-controls="docspress-side"]').forEach((btn) => {
-    btn.setAttribute('aria-expanded', 'true');
-  });
-  setOutsideInert(root, side);
+  opener
+    .closest('.docspress-bar')
+    .querySelector('.docspress-menubtn')
+    ?.setAttribute('aria-expanded', 'true');
+  setOutsideInert(root.closest(ROOT) || root, side);
 
   const search = side.querySelector('.docspress-search-field');
   if (focusSearch && search) {
@@ -350,7 +353,7 @@ function initAnchors() {
   }
   const anchors = new window.AnchorJS();
   anchors.options = { placement: 'right', visible: 'hover', icon: '#' };
-  anchors.add('.docspress-content h2, .docspress-content h3, .docspress-content h4');
+  anchors.add('.docspress-content :is(h2, h3, h4):not([data-docspress-nav-label])');
 }
 
 function initDocSearch() {

@@ -1,5 +1,10 @@
 import { registerBlockType } from '@wordpress/blocks';
-import { InspectorControls, useBlockProps } from '@wordpress/block-editor';
+import {
+  InnerBlocks,
+  InspectorControls,
+  useBlockProps,
+  useInnerBlocksProps,
+} from '@wordpress/block-editor';
 import {
   Disabled,
   PanelBody,
@@ -11,8 +16,31 @@ import { useSelect } from '@wordpress/data';
 import { __ } from '@wordpress/i18n';
 import ServerSideRender from '@wordpress/server-side-render';
 
+import {
+  arrowLeft,
+  calendar,
+  chevronUpDown,
+  copy,
+  filter,
+  grid,
+  heading,
+  help as helpIcon,
+  layout,
+  levelUp,
+  listView,
+  navigation,
+  pages,
+  postList,
+  search as searchIcon,
+  sidebar as sidebarIcon,
+  thumbsUp,
+  title,
+} from '@wordpress/icons';
+
+import articleNavigation from '../article-navigation/block.json';
 import documentationSidebar from '../documentation-sidebar/block.json';
 import documentationSwitcher from '../documentation-switcher/block.json';
+import documentationTitle from '../documentation-title/block.json';
 import breadcrumbs from '../breadcrumbs/block.json';
 import tableOfContents from '../table-of-contents/block.json';
 import copyPage from '../copy-page/block.json';
@@ -25,6 +53,7 @@ import docsTitle from '../docs-title/block.json';
 import updatedDate from '../updated-date/block.json';
 import childArticles from '../child-articles/block.json';
 import searchResults from '../search-results/block.json';
+import sidebar from '../sidebar/block.json';
 
 import helpCenter from './block.json';
 
@@ -60,6 +89,7 @@ function Preview({ name, attributes }) {
       <ServerSideRender
         block={name}
         attributes={attributes}
+        skipBlockSupportAttributes
         urlQueryArgs={{ docspress_preview: view }}
         EmptyResponsePlaceholder={EmptyPreview}
       />
@@ -68,7 +98,7 @@ function Preview({ name, attributes }) {
 }
 
 function HelpCenterEdit({ attributes, setAttributes }) {
-  const blockProps = useBlockProps();
+  const blockProps = useBlockProps({ className: 'docspress-part' });
   const toggle = (key, label, help) => (
     <ToggleControl
       __nextHasNoMarginBottom
@@ -118,68 +148,96 @@ function HelpCenterEdit({ attributes, setAttributes }) {
   );
 }
 
-function PartEdit({ name, attributes }) {
+const settings = {
+  [tableOfContents.name]: {
+    key: 'collapsible',
+    label: __('Collapsible', '@@text_domain'),
+    help: __(
+      'A closed “On this page” list for narrow screens. It hides where a table of contents shows beside the article.',
+      '@@text_domain'
+    ),
+  },
+  [articleNavigation.name]: {
+    key: 'linkCollections',
+    label: __('Link collection headings', '@@text_domain'),
+    help: __(
+      'Turn off to show collection headings as plain text. Article links stay available.',
+      '@@text_domain'
+    ),
+  },
+  [search.name]: {
+    key: 'compact',
+    label: __('Compact search', '@@text_domain'),
+  },
+};
+
+function PartEdit({ name, attributes, setAttributes }) {
+  const setting = settings[name];
+
   return (
-    <div {...useBlockProps()}>
+    <div {...useBlockProps({ className: 'docspress-part' })}>
+      {setting && (
+        <InspectorControls>
+          <PanelBody title={__('Settings', '@@text_domain')}>
+            <ToggleControl
+              __nextHasNoMarginBottom
+              label={setting.label}
+              help={setting.help}
+              checked={attributes[setting.key]}
+              onChange={(value) => setAttributes({ [setting.key]: value })}
+            />
+          </PanelBody>
+        </InspectorControls>
+      )}
       <Preview name={name} attributes={attributes} />
     </div>
   );
 }
 
-function TableOfContentsEdit({ name, attributes, setAttributes }) {
-  return (
-    <div {...useBlockProps()}>
-      <InspectorControls>
-        <PanelBody title={__('Settings', '@@text_domain')}>
-          <ToggleControl
-            __nextHasNoMarginBottom
-            label={__('Collapsible', '@@text_domain')}
-            help={__(
-              'A closed “On this page” list for narrow screens. It hides where a table of contents shows beside the article.',
-              '@@text_domain'
-            )}
-            checked={attributes.collapsible}
-            onChange={(value) => setAttributes({ collapsible: value })}
-          />
-        </PanelBody>
-      </InspectorControls>
-      <Preview name={name} attributes={attributes} />
-    </div>
-  );
+const sidebarTemplate = [
+  [documentationSwitcher.name],
+  [search.name, { compact: true }],
+  [articleNavigation.name],
+];
+
+function SidebarEdit() {
+  const blockProps = useBlockProps();
+  const innerBlocksProps = useInnerBlocksProps(blockProps, { template: sidebarTemplate });
+  return <div {...innerBlocksProps} />;
 }
 
 registerBlockType(helpCenter.name, {
-  ...helpCenter,
-  icon: 'media-document',
+  icon: helpIcon,
   edit: HelpCenterEdit,
   save: () => null,
 });
 
-registerBlockType(tableOfContents.name, {
-  ...tableOfContents,
-  icon: 'media-document',
-  edit: TableOfContentsEdit,
-  save: () => null,
+registerBlockType(sidebar.name, {
+  icon: sidebarIcon,
+  edit: SidebarEdit,
+  save: () => <InnerBlocks.Content />,
 });
 
 [
-  documentationSidebar,
-  documentationSwitcher,
-  breadcrumbs,
-  copyPage,
-  feedback,
-  prevNext,
-  collectionsIndex,
-  search,
-  documentationIndex,
-  docsTitle,
-  updatedDate,
-  childArticles,
-  searchResults,
-].forEach((metadata) => {
+  [documentationSidebar, layout],
+  [articleNavigation, navigation],
+  [documentationSwitcher, chevronUpDown],
+  [documentationTitle, title],
+  [breadcrumbs, levelUp],
+  [tableOfContents, listView],
+  [copyPage, copy],
+  [feedback, thumbsUp],
+  [prevNext, arrowLeft],
+  [collectionsIndex, grid],
+  [search, searchIcon],
+  [documentationIndex, pages],
+  [docsTitle, heading],
+  [updatedDate, calendar],
+  [childArticles, postList],
+  [searchResults, filter],
+].forEach(([metadata, icon]) => {
   registerBlockType(metadata.name, {
-    ...metadata,
-    icon: 'media-document',
+    icon,
     edit: PartEdit,
     save: () => null,
   });
