@@ -24,7 +24,15 @@ class DocsPress_Single_Documentation {
      */
     private static array $stored_ids = array();
 
-    const RETRY_COLLECTION = 'docspress_retry_collection';
+    /**
+     * Uncommitted settings writes, keyed by site.
+     *
+     * @var array<int, Closure>
+     */
+    private static array $settings_rollbacks = array();
+
+    const RETRY_COLLECTION     = 'docspress_retry_collection';
+    private const RETRY_DELAYS = array( 1, 2, 4, 8 );
 
     /**
      * Register the settings, collection and reader hooks.
@@ -34,7 +42,7 @@ class DocsPress_Single_Documentation {
         add_filter( 'wp_insert_post_parent', array( __CLASS__, 'guard_parent' ), 10, 3 );
         add_action( 'before_delete_post', array( __CLASS__, 'prepare_delete' ), 10, 2 );
         add_action( 'wp_after_insert_post', array( __CLASS__, 'update_collection' ), 10, 4 );
-        add_action( self::RETRY_COLLECTION, array( __CLASS__, 'retry_collection' ), 10, 2 );
+        add_action( self::RETRY_COLLECTION, array( __CLASS__, 'retry_collection' ), 10, 3 );
         add_action( 'template_redirect', array( __CLASS__, 'redirect' ), -1 );
         add_filter( 'do_redirect_guess_404_permalink', array( __CLASS__, 'allow_redirect_guess' ) );
         add_filter( 'the_posts', array( __CLASS__, 'feed_posts' ), 10, 2 );
@@ -275,6 +283,7 @@ class DocsPress_Single_Documentation {
 
         $settings[ self::SETTING ] = $id;
         $finish                    = static function ( $committed ) use ( $site, $operation, $lock, $token, $renew, &$commit, &$rollback ) {
+            unset( self::$settings_rollbacks[ $site ] );
             remove_action( 'update_option_docspress_v3_settings', $commit );
             remove_action( 'add_option_docspress_v3_settings', $commit );
             remove_action( 'shutdown', $rollback );
@@ -303,9 +312,25 @@ class DocsPress_Single_Documentation {
             add_action( 'update_option_docspress_v3_settings', $commit, 10, 0 );
             add_action( 'add_option_docspress_v3_settings', $commit, 10, 0 );
             add_action( 'shutdown', $rollback );
+            self::$settings_rollbacks[ $site ] = $rollback;
         }
 
         return $settings;
+    }
+
+    /**
+     * Roll back a layout whose option write failed before returning from REST.
+     *
+     * @return bool Whether a layout was waiting for the option write.
+     */
+    public static function rollback_settings_write() {
+        $rollback = self::$settings_rollbacks[ get_current_blog_id() ] ?? null;
+        if ( ! $rollback ) {
+            return false;
+        }
+
+        $rollback();
+        return true;
     }
 
     /**
@@ -353,22 +378,42 @@ class DocsPress_Single_Documentation {
         }
 
         // WordPress updates the current site's activation list before the network list.
-        $hook    = $network_wide ? 'pre_update_site_option_active_sitewide_plugins' : 'pre_update_option_active_plugins';
+        $option  = $network_wide ? 'site_option_active_sitewide_plugins' : 'option_active_plugins';
+        $hook    = 'pre_update_' . $option;
         $site    = get_current_blog_id();
-        $restore = static function ( $plugins, $previous ) use ( $plugin, $network_wide, $hook, $site, &$restore ) {
-            if ( get_current_blog_id() !== $site ) {
+        $network = get_current_network_id();
+        $restore = static function ( $plugins, $previous, $name = null, $network_id = null ) use ( $plugin, $network_wide, $hook, $option, $site, $network, &$restore ) {
+            if ( get_current_blog_id() !== $site || ( $network_wide && $network_id !== $network ) ) {
                 return $plugins;
             }
             $removed = $network_wide
                 ? isset( $previous[ $plugin ] ) && ! isset( $plugins[ $plugin ] )
                 : in_array( $plugin, $previous, true ) && ! in_array( $plugin, $plugins, true );
-            if ( $removed ) {
-                remove_filter( $hook, $restore, PHP_INT_MAX );
-                self::apply_saved_layout( false, $network_wide );
+            if ( ! $removed ) {
+                return $plugins;
             }
+
+            remove_filter( $hook, $restore, PHP_INT_MAX );
+            $finish = self::prepare_saved_layout( false, $network_wide, $network_wide );
+            if ( ! $finish ) {
+                wp_die( esc_html__( 'Some collections could not be moved. Try again.', '@@text_domain' ) );
+            }
+
+            $updated  = 'update_' . $option;
+            $settle   = static function ( $committed ) use ( $finish, $updated, &$commit, &$rollback ) {
+                remove_action( $updated, $commit, PHP_INT_MIN );
+                remove_action( 'shutdown', $rollback );
+                $finish( $committed );
+            };
+            $commit   = $network_wide
+                ? static fn ( $key, $value, $old, $id ) => $network === $id && ! isset( $value[ $plugin ] ) && $settle( true )
+                : static fn ( $old, $value ) => get_current_blog_id() === $site && ! in_array( $plugin, $value, true ) && $settle( true );
+            $rollback = static fn () => $settle( false );
+            add_action( $updated, $commit, PHP_INT_MIN, $network_wide ? 4 : 2 );
+            add_action( 'shutdown', $rollback );
             return $plugins;
         };
-        add_filter( $hook, $restore, PHP_INT_MAX, 2 );
+        add_filter( $hook, $restore, PHP_INT_MAX, $network_wide ? 4 : 2 );
     }
 
     /**
@@ -378,88 +423,145 @@ class DocsPress_Single_Documentation {
      * @param bool $network_wide Whether the action applies to the network.
      */
     public static function apply_saved_layout( $active, $network_wide ) {
-        if ( ! $network_wide || ! is_multisite() ) {
-            $finish = self::start_site_layout( $active );
-            if ( false === $finish ) {
-                wp_die( esc_html__( 'Some collections could not be moved. Try again.', '@@text_domain' ) );
-            }
-            if ( $finish ) {
-                $finish( true );
-            }
-            return;
+        $finish = self::prepare_saved_layout( $active, $network_wide && is_multisite() );
+        if ( ! $finish ) {
+            wp_die( esc_html__( 'Some collections could not be moved. Try again.', '@@text_domain' ) );
         }
+        $finish( true );
+    }
 
-        $uninstall = defined( 'WP_UNINSTALL_PLUGIN' );
-        $plugin    = plugin_basename( dirname( __DIR__ ) . '/docspress.php' );
-        $offset    = 0;
-        $pending   = array();
-        $committed = false;
+    /**
+     * Lock all affected sites before moving any collections.
+     *
+     * @param bool $active Whether DocsPress is being activated.
+     * @param bool $network_wide Whether the operation affects the network.
+     * @param bool $defer_restore_metadata Keep restore records until deactivation is committed.
+     * @return Closure|false Finish the operation, or false if it could not be prepared.
+     */
+    private static function prepare_saved_layout( $active, $network_wide, $defer_restore_metadata = false ) {
+        $uninstall  = defined( 'WP_UNINSTALL_PLUGIN' );
+        $plugin     = plugin_basename( dirname( __DIR__ ) . '/docspress.php' );
+        $lock       = DocsPress_Lock::DOCS_WRITE_OPTION;
+        $locks      = array();
+        $operations = array();
+        $renewed_at = 0;
+        $lease_ok   = true;
+        $renew      = static function () use ( $lock, &$locks, &$renewed_at, &$lease_ok ) {
+            $now = time();
+            if ( $renewed_at !== $now ) {
+                $renewed_at = $now;
+                foreach ( $locks as $site => $token ) {
+                    $lease_ok = DocsPress_Lock::renew( $lock, $token, $site ) && $lease_ok;
+                }
+            }
+            return $lease_ok;
+        };
+        $finish     = static function ( $committed ) use ( $lock, &$locks, &$operations, $renew, $defer_restore_metadata ) {
+            $restored = true;
+            $failure  = null;
+            try {
+                foreach ( array_reverse( $locks, true ) as $site => $token ) {
+                    try {
+                        self::on_site(
+                            $site,
+                            static function () use ( $site, $lock, $token, $committed, &$locks, &$operations, &$restored, $defer_restore_metadata ) {
+                                try {
+                                    if ( isset( $operations[ $site ] ) ) {
+                                        $operation = $operations[ $site ];
+                                        $can_write = ( $committed && ! $defer_restore_metadata ) || DocsPress_Lock::renew( $lock, $token );
+                                        $restored  = $operation->finish( $can_write ? $committed : null, false ) && $can_write && $restored;
+                                    }
+                                } finally {
+                                    unset( $locks[ $site ] );
+                                    DocsPress_Lock::release( $lock, '% ' . $token );
+                                    if ( class_exists( 'DocsPress_Help_Center', false ) ) {
+                                        DocsPress_Help_Center::forget();
+                                    }
+                                }
+                            }
+                        );
+                    } catch ( Throwable $error ) {
+                        $failure ??= $error;
+                    }
+                }
+            } finally {
+                remove_action( 'clean_post_cache', $renew, 99 );
+            }
+            if ( $failure ) {
+                throw $failure;
+            }
+            if ( ! $restored ) {
+                wp_die( esc_html__( 'The documentation could not be restored after a failed change.', '@@text_domain' ) );
+            }
+        };
+
+        $offset   = 0;
+        $prepared = false;
+        add_action( 'clean_post_cache', $renew, 99 );
         try {
             do {
-                $sites = get_sites(
+                $sites = $network_wide ? get_sites(
                     array(
                         'fields'     => 'ids',
                         'network_id' => $uninstall ? null : get_current_network_id(),
                         'number'     => 100,
                         'offset'     => $offset,
                     )
-                );
+                ) : array( get_current_blog_id() );
                 foreach ( $sites as $site ) {
-                    $finish = self::on_site(
+                    if ( ! $renew() ) {
+                        return false;
+                    }
+                    $token = self::on_site(
                         (int) $site,
-                        static function () use ( $active, $uninstall, $plugin ) {
-                            if ( $active || $uninstall || ! in_array( $plugin, (array) get_option( 'active_plugins' ), true ) ) {
-                                return self::start_site_layout( $active );
+                        static function () use ( $active, $network_wide, $uninstall, $plugin, $lock ) {
+                            if ( ( $network_wide && ! $active && ! $uninstall && in_array( $plugin, (array) get_option( 'active_plugins' ), true ) )
+                                || ( $active ? ! self::stored_id() : ! self::has_restore_records() ) ) {
+                                return null;
                             }
-                            return null;
+                            return DocsPress_Lock::acquire( $lock, 3, true );
                         }
                     );
-                    if ( false === $finish ) {
-                        break 2;
+                    if ( false === $token ) {
+                        return false;
                     }
-                    if ( $finish ) {
-                        $pending[] = $finish;
+                    if ( $token ) {
+                        $locks[ (int) $site ] = $token;
                     }
                 }
                 $count   = count( $sites );
                 $offset += $count;
-                if ( $count < 100 ) {
-                    $committed = true;
+            } while ( 100 === $count );
+
+            foreach ( array_keys( $locks ) as $site ) {
+                if ( ! $renew() ) {
+                    return false;
                 }
-            } while ( ! $committed );
-        } finally {
-            foreach ( array_reverse( $pending ) as $finish ) {
-                $finish( $committed );
+                $operation = self::on_site( $site, static fn () => self::start_site_layout( $active, $renew, $defer_restore_metadata ) );
+                if ( ! $operation ) {
+                    return false;
+                }
+                $operations[ $site ] = $operation;
             }
-        }
-        if ( ! $committed ) {
-            wp_die( esc_html__( 'Some collections could not be moved. Try again.', '@@text_domain' ) );
+            $prepared = $renew();
+            return $prepared ? $finish : false;
+        } finally {
+            if ( ! $prepared ) {
+                $finish( false );
+            }
         }
     }
 
     /**
-     * Apply the site layout and hold the lock until the lifecycle operation finishes.
+     * Apply one site's hierarchy while its lock is held.
      *
-     * @param bool $active Whether DocsPress is being activated.
-     * @return Closure|false|null Completion callback, failure, or no changes needed.
+     * @param bool    $active Whether DocsPress is being activated.
+     * @param Closure $renew Network lock renewal.
+     * @param bool    $defer_restore_metadata Keep restore records until deactivation is committed.
+     * @return DocsPress_Hierarchy_Operation|false Applied layout or failure.
      */
-    private static function start_site_layout( $active ) {
-        $id = $active ? self::stored_id() : 0;
-        if ( ! $id && ( $active || ! self::has_restore_records() ) ) {
-            return null;
-        }
-
-        $lock  = DocsPress_Lock::DOCS_WRITE_OPTION;
-        $token = DocsPress_Lock::acquire( $lock, 3, true );
-        if ( ! $token ) {
-            return false;
-        }
-
-        $renew = static fn () => DocsPress_Lock::renew( $lock, $token );
-        add_action( 'clean_post_cache', $renew );
-
+    private static function start_site_layout( $active, $renew, $defer_restore_metadata ) {
         $register = ! post_type_exists( 'docs' );
-        $applied  = false;
         try {
             if ( $register ) {
                 if ( $active ) {
@@ -477,31 +579,10 @@ class DocsPress_Single_Documentation {
 
             $id        = $active ? self::stored_id() : 0;
             $operation = new DocsPress_Hierarchy_Operation();
-            $applied   = $operation->layout( $id ) && $operation->apply();
-            if ( ! $applied ) {
-                return false;
-            }
-
-            $site = get_current_blog_id();
-            return static function ( $committed ) use ( $site, $lock, $token, $operation ) {
-                self::on_site(
-                    $site,
-                    static function () use ( $lock, $token, $operation, $committed ) {
-                        try {
-                            $operation->finish( $committed );
-                        } finally {
-                            DocsPress_Lock::release( $lock, '% ' . $token );
-                        }
-                    }
-                );
-            };
+            return $operation->layout( $id, 0, $renew ) && $renew() && $operation->apply( false, $defer_restore_metadata ) ? $operation : false;
         } finally {
             if ( $register && ! $active ) {
                 unregister_post_type( 'docs' );
-            }
-            remove_action( 'clean_post_cache', $renew );
-            if ( ! $applied ) {
-                DocsPress_Lock::release( $lock, '% ' . $token );
             }
             if ( class_exists( 'DocsPress_Help_Center', false ) ) {
                 DocsPress_Help_Center::forget();
@@ -526,29 +607,68 @@ class DocsPress_Single_Documentation {
         $token = DocsPress_Lock::acquire( $lock, 3, true );
         if ( ! $token ) {
             if ( self::stored_id() === (int) $post->post_parent && $post->post_parent && 'auto-draft' !== $post->post_status ) {
-                wp_schedule_single_event( time() + MINUTE_IN_SECONDS, self::RETRY_COLLECTION, array( get_current_blog_id(), $id ) );
+                self::schedule_collection_retry( $id, 0 );
             }
             return;
         }
 
         try {
-            $selected = self::stored_id();
-            if ( ! $selected ) {
-                return;
-            }
-
-            $operation = new DocsPress_Hierarchy_Operation();
-            if ( $selected === (int) $post->post_parent && 'auto-draft' !== $post->post_status ) {
-                $operation->flatten( $post, $selected );
-            } elseif ( $update && $post->post_parent && ! $before->post_parent ) {
-                $operation->restore( $post, 0, true );
-            }
-            if ( $operation->apply() ) {
-                $operation->finish( true );
-            }
+            self::sync_collection( $post, $update ? $before : null );
         } finally {
             DocsPress_Lock::release( $lock, '% ' . $token );
         }
+    }
+
+    /**
+     * Reconcile a collection with the committed selection under the docs write lock.
+     *
+     * @param WP_Post      $post Saved post.
+     * @param WP_Post|null $before Previous post, when updating.
+     * @param bool         $compare_parent Guard a deferred promotion against concurrent editor writes.
+     * @return bool Whether synchronization succeeded or was unnecessary.
+     */
+    private static function sync_collection( $post, $before, $compare_parent = false ) {
+        $selected = self::stored_id();
+        if ( ! $selected ) {
+            return true;
+        }
+
+        $operation = new DocsPress_Hierarchy_Operation();
+        if ( $selected === (int) $post->post_parent && 'auto-draft' !== $post->post_status ) {
+            $operation->flatten( $post, $selected );
+        } elseif ( $before && $post->post_parent && ! $before->post_parent ) {
+            $operation->restore( $post, 0, true );
+        } else {
+            return true;
+        }
+
+        return $operation->apply( compare_parent: $compare_parent ) && $operation->finish( true );
+    }
+
+    /**
+     * Queue one of the bounded collection retries when none is already pending.
+     *
+     * @param int $id Collection ID.
+     * @param int $attempt Zero-based attempt.
+     */
+    private static function schedule_collection_retry( $id, $attempt ) {
+        if ( ! isset( self::RETRY_DELAYS[ $attempt ] ) ) {
+            return;
+        }
+
+        $args = array( get_current_blog_id(), $id );
+        foreach ( array_keys( self::RETRY_DELAYS ) as $index ) {
+            $event_args = $index ? array( ...$args, $index ) : $args;
+            if ( wp_next_scheduled( self::RETRY_COLLECTION, $event_args ) ) {
+                return;
+            }
+        }
+
+        wp_schedule_single_event(
+            time() + self::RETRY_DELAYS[ $attempt ] * MINUTE_IN_SECONDS,
+            self::RETRY_COLLECTION,
+            $attempt ? array( ...$args, $attempt ) : $args
+        );
     }
 
     /**
@@ -556,14 +676,32 @@ class DocsPress_Single_Documentation {
      *
      * @param int $site Site ID.
      * @param int $id Collection ID.
+     * @param int $attempt Zero-based attempt. Already queued events omit it.
      */
-    public static function retry_collection( $site, $id ) {
+    public static function retry_collection( $site, $id, $attempt = 0 ) {
         self::on_site(
             $site,
-            static function () use ( $id ) {
-                $post = get_post( $id );
-                if ( $post && self::stored_id() === (int) $post->post_parent && $post->post_parent ) {
-                    self::update_collection( $id, $post, false, null );
+            static function () use ( $id, $attempt ) {
+                if ( ! self::stored_id() ) {
+                    return;
+                }
+
+                $lock  = DocsPress_Lock::DOCS_WRITE_OPTION;
+                $token = DocsPress_Hierarchy_Operation::busy() ? false : DocsPress_Lock::acquire( $lock );
+                if ( ! $token ) {
+                    self::schedule_collection_retry( $id, $attempt + 1 );
+                    return;
+                }
+
+                try {
+                    wp_cache_delete( $id, 'posts' );
+                    wp_cache_delete( $id, 'post_meta' );
+                    $post = get_post( $id );
+                    if ( $post && 'docs' === $post->post_type && ! self::sync_collection( $post, null, true ) ) {
+                        self::schedule_collection_retry( $id, $attempt + 1 );
+                    }
+                } finally {
+                    DocsPress_Lock::release( $lock, '% ' . $token );
                 }
             }
         );
@@ -586,6 +724,25 @@ class DocsPress_Single_Documentation {
     }
 
     /**
+     * Save the selection when a deletion already owns the hierarchy change.
+     *
+     * @param int $selection Documentation ID or zero.
+     * @return bool Whether WordPress saved the setting.
+     */
+    private static function store_deletion_selection( $selection ) {
+        $settings                  = (array) get_option( 'docspress_v3_settings' );
+        $settings[ self::SETTING ] = $selection;
+        $save                      = array( __CLASS__, 'save' );
+
+        remove_filter( 'pre_update_option', $save, PHP_INT_MAX );
+        try {
+            return update_option( 'docspress_v3_settings', $settings );
+        } finally {
+            add_filter( 'pre_update_option', $save, PHP_INT_MAX, 3 );
+        }
+    }
+
+    /**
      * Preserve surviving docs once WordPress has accepted a permanent deletion.
      *
      * @param int     $id Post ID.
@@ -603,45 +760,73 @@ class DocsPress_Single_Documentation {
         }
 
         try {
-            $selected  = self::stored_id();
-            $operation = null;
-            if ( $selected !== $id ) {
-                if ( ! $selected || $post->post_parent || (int) get_post_meta( $id, self::PREVIOUS_PARENT, true ) !== $selected ) {
-                    return;
-                }
-                $operation = new DocsPress_Hierarchy_Operation();
-                if ( ! $operation->promote( $id, $selected ) || ! $operation->apply() ) {
-                    wp_die( esc_html__( 'The documentation could not be reorganized. Try again.', '@@text_domain' ) );
-                }
+            $selected = self::stored_id();
+            $reset    = $selected === $id;
+            if ( ! $reset && ( ! $selected || $post->post_parent || (int) get_post_meta( $id, self::PREVIOUS_PARENT, true ) !== $selected ) ) {
+                return;
             }
 
-            $site   = get_current_blog_id();
-            $finish = static function ( $deleted = null ) use ( $id, $site, $lock, $token, $operation, &$finish ) {
+            $operation = new DocsPress_Hierarchy_Operation();
+            $ready     = $reset
+                ? $operation->layout( 0, $id ) && self::store_deletion_selection( 0 )
+                : $operation->promote( $id, $selected ) && $operation->apply( false );
+            if ( ! $ready ) {
+                DocsPress_Lock::release( $lock, '% ' . $token );
+                $token = false;
+                wp_die( esc_html__( 'The documentation could not be reorganized. Try again.', '@@text_domain' ) );
+            }
+
+            $site     = get_current_blog_id();
+            $previous = self::$stored_ids[ $site ] ?? null;
+            if ( $reset ) {
+                self::$stored_ids[ $site ] = $selected;
+            }
+            $finish = static function ( $deleted = null ) use ( $id, $site, $lock, $token, $operation, $reset, $previous, &$finish ) {
                 if ( null !== $deleted && ( $id !== $deleted || get_current_blog_id() !== $site ) ) {
                     return;
                 }
-                remove_action( 'after_delete_post', $finish );
+                remove_action( 'deleted_post', $finish, PHP_INT_MIN );
                 remove_action( 'shutdown', $finish );
                 self::on_site(
                     $site,
-                    static function () use ( $deleted, $lock, $token, $operation ) {
+                    static function () use ( $deleted, $id, $site, $lock, $token, $operation, $reset, $previous ) {
+                        global $wpdb;
+
+                        $committed = null !== $deleted;
                         try {
-                            if ( $operation ) {
-                                $operation->finish( null !== $deleted );
-                            } elseif ( null !== $deleted ) {
-                                $settings                  = get_option( 'docspress_v3_settings', array() );
-                                $settings[ self::SETTING ] = 0;
-                                if ( ! update_option( 'docspress_v3_settings', $settings ) ) {
-                                    wp_die( esc_html__( 'The documentation could not be reorganized. Try again.', '@@text_domain' ) );
-                                }
+                            if ( ! $committed ) {
+                                // phpcs:ignore WordPress.DB.DirectDatabaseQuery
+                                $existing  = $wpdb->get_var( $wpdb->prepare( "SELECT ID FROM {$wpdb->posts} WHERE ID = %d", $id ) );
+                                $committed = '' === $wpdb->last_error && null === $existing;
+                            }
+                            if ( $reset ) {
+                                $restored = $committed
+                                    ? $operation->apply( false ) && $operation->finish( true, false )
+                                    : self::store_deletion_selection( $id );
+                            } else {
+                                $restored = $operation->finish( $committed, false );
                             }
                         } finally {
+                            if ( $reset ) {
+                                if ( null === $previous ) {
+                                    unset( self::$stored_ids[ $site ] );
+                                } else {
+                                    self::$stored_ids[ $site ] = $previous;
+                                }
+                                DocsPress_Help_Center::forget();
+                            }
                             DocsPress_Lock::release( $lock, '% ' . $token );
+                        }
+                        if ( ! $restored ) {
+                            wp_die( esc_html__( 'The documentation could not be restored after a failed change.', '@@text_domain' ) );
+                        }
+                        if ( $reset && $committed ) {
+                            flush_rewrite_rules( false );
                         }
                     }
                 );
             };
-            add_action( 'after_delete_post', $finish );
+            add_action( 'deleted_post', $finish, PHP_INT_MIN );
             add_action( 'shutdown', $finish, 10, 0 );
             $token = false;
         } finally {

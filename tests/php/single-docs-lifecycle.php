@@ -220,3 +220,219 @@ docspress_test(
         }
     }
 );
+
+function docspress_network_layout_fixture( $name ) {
+    $site = wpmu_create_blog( 'example.com', "/single-docs-hardening-$name/", $name, 1 );
+    if ( is_wp_error( $site ) ) {
+        throw new RuntimeException( $site->get_error_message() );
+    }
+
+    switch_to_blog( $site );
+    try {
+        $root = docspress_doc( "$name Manual" );
+        $collection = docspress_doc( "$name Collection", $root );
+        docspress_single_setting( $root );
+        return array( $site, $root, $collection );
+    } finally {
+        restore_current_blog();
+    }
+}
+
+docspress_test(
+    'network deactivation keeps the earlier site locked while later sites are processed',
+    function () {
+        global $wpdb;
+
+        $plugin = 'docspress/docspress.php';
+        $lock = DocsPress_Lock::DOCS_WRITE_OPTION;
+        list( $first, , $collection ) = docspress_network_layout_fixture( 'lease-first' );
+        list( $second, , $second_collection ) = docspress_network_layout_fixture( 'lease-second' );
+        list( $third ) = docspress_network_layout_fixture( 'lease-third' );
+        update_site_option( 'active_sitewide_plugins', array( $plugin => time() ) );
+
+        $competing_token = false;
+        $attempted = false;
+        $aged = false;
+        $age = static function ( $id ) use ( $wpdb, $first, $second, $second_collection, $lock, &$aged ) {
+            if ( $second !== get_current_blog_id() || $id !== $second_collection || $aged ) {
+                return;
+            }
+            $aged = true;
+            sleep( 1 );
+            $options = $wpdb->get_blog_prefix( $first ) . 'options';
+            $value = $wpdb->get_var( $wpdb->prepare( "SELECT option_value FROM $options WHERE option_name = %s", $lock ) );
+            $wpdb->update( $options, array( 'option_value' => '1 ' . explode( ' ', $value, 2 )[1] ), array( 'option_name' => $lock ) );
+        };
+        $attempt = static function ( $site ) use ( $wpdb, $first, $third, $lock, $collection, &$competing_token, &$attempted, &$aged ) {
+            if ( $third !== $site || ! $aged || $attempted ) {
+                return;
+            }
+            $attempted = true;
+            switch_to_blog( $first );
+            try {
+                $competing_token = DocsPress_Lock::acquire( $lock, 1 );
+                if ( $competing_token ) {
+                    $wpdb->update( $wpdb->posts, array( 'post_name' => 'concurrent-network-edit' ), array( 'ID' => $collection ) );
+                    clean_post_cache( $collection );
+                    DocsPress_Lock::release( $lock, '% ' . $competing_token );
+                }
+            } finally {
+                restore_current_blog();
+            }
+        };
+        add_action( 'clean_post_cache', $age );
+        add_action( 'switch_blog', $attempt );
+        try {
+            deactivate_plugins( $plugin, false, true );
+            docspress_assert( $attempted, 'another writer tried to acquire the first site during deactivation' );
+            docspress_same( false, $competing_token, 'the first site keeps its lock while later sites are processed' );
+        } finally {
+            remove_action( 'clean_post_cache', $age );
+            remove_action( 'switch_blog', $attempt );
+            do_action( 'shutdown' );
+        }
+    }
+);
+
+docspress_test(
+    'blocked network deactivation preserves earlier sites even when rollback writes are rejected',
+    function () {
+        global $wpdb;
+
+        $plugin = 'docspress/docspress.php';
+        list( $first, $root, $collection ) = docspress_network_layout_fixture( 'rollback-first' );
+        list( $second, $second_root, $second_collection ) = docspress_network_layout_fixture( 'rollback-second' );
+        list( $third ) = docspress_network_layout_fixture( 'rollback-third' );
+        update_site_option( 'active_sitewide_plugins', array( $plugin => time() ) );
+
+        $lock = DocsPress_Lock::DOCS_WRITE_OPTION;
+        switch_to_blog( $third );
+        $token = DocsPress_Lock::acquire( $lock );
+        restore_current_blog();
+        $postmeta = $wpdb->get_blog_prefix( $second ) . 'postmeta';
+        $reject = static fn ( $query ) => str_starts_with( $query, "INSERT INTO `$postmeta`" ) && str_contains( $query, DocsPress_Single_Documentation::PREVIOUS_PARENT )
+            ? ''
+            : $query;
+        $die = static fn () => static function ( $message ) {
+            throw new RuntimeException( $message );
+        };
+        add_filter( 'query', $reject );
+        add_filter( 'wp_die_handler', $die );
+        try {
+            try {
+                deactivate_plugins( $plugin, false, true );
+                docspress_assert( false, 'the third site blocks deactivation' );
+            } catch ( RuntimeException $error ) {
+                docspress_assert( str_contains( $error->getMessage(), 'could not be' ), 'deactivation reports a failure' );
+            }
+
+            docspress_assert( is_plugin_active_for_network( $plugin ), 'DocsPress stays active on the network' );
+            switch_to_blog( $first );
+            try {
+                docspress_same( 0, wp_get_post_parent_id( $collection ), 'the first site remains flat' );
+                docspress_same( (string) $root, get_post_meta( $collection, DocsPress_Single_Documentation::PREVIOUS_PARENT, true ), 'the first site retains its restore record' );
+            } finally {
+                restore_current_blog();
+            }
+            switch_to_blog( $second );
+            try {
+                docspress_same( 0, wp_get_post_parent_id( $second_collection ), 'the second site remains flat' );
+                docspress_same( (string) $second_root, get_post_meta( $second_collection, DocsPress_Single_Documentation::PREVIOUS_PARENT, true ), 'the second site retains its restore record' );
+            } finally {
+                restore_current_blog();
+            }
+        } finally {
+            remove_filter( 'query', $reject );
+            remove_filter( 'wp_die_handler', $die );
+            switch_to_blog( $third );
+            DocsPress_Lock::release( $lock, '% ' . $token );
+            restore_current_blog();
+            deactivate_plugins( $plugin, false, true );
+        }
+    }
+);
+
+docspress_test(
+    'a rejected network activation list write rolls back the network deactivation',
+    function () {
+        global $wpdb;
+
+        $plugin = 'docspress/docspress.php';
+        list( $site, $root, $collection ) = docspress_network_layout_fixture( 'network-write' );
+        update_site_option( 'active_sitewide_plugins', array( $plugin => time() ) );
+        $table = $wpdb->sitemeta;
+        $reject = static fn ( $query ) => str_starts_with( $query, "UPDATE `$table`" ) && str_contains( $query, "'active_sitewide_plugins'" )
+            ? "UPDATE $table SET meta_value = meta_value WHERE 1 = 0"
+            : $query;
+        add_filter( 'query', $reject );
+        try {
+            deactivate_plugins( $plugin, false, true );
+        } finally {
+            remove_filter( 'query', $reject );
+        }
+        try {
+            do_action( 'shutdown' );
+            docspress_assert( is_plugin_active_for_network( $plugin ), 'the database rejection leaves the plugin active' );
+            switch_to_blog( $site );
+            try {
+                docspress_same( 0, wp_get_post_parent_id( $collection ), 'the active plugin keeps flat URLs' );
+                docspress_same( (string) $root, get_post_meta( $collection, DocsPress_Single_Documentation::PREVIOUS_PARENT, true ), 'the restore record survives the rejected activation write' );
+            } finally {
+                restore_current_blog();
+            }
+        } finally {
+            deactivate_plugins( $plugin, false, true );
+        }
+    }
+);
+
+docspress_test(
+    'network rollback keeps the original parent when the database rejects recreating the record',
+    function () {
+        global $wpdb;
+
+        $plugin = 'docspress/docspress.php';
+        list( $site, $root, $collection ) = docspress_network_layout_fixture( 'network-restore-record' );
+        update_site_option( 'active_sitewide_plugins', array( $plugin => time() ) );
+        $activation = $wpdb->sitemeta;
+        $postmeta = $wpdb->get_blog_prefix( $site ) . 'postmeta';
+        $reject = static function ( $sql ) use ( $activation, $postmeta ) {
+            if ( str_starts_with( $sql, "UPDATE `$activation`" ) && str_contains( $sql, "'active_sitewide_plugins'" ) ) {
+                return "UPDATE $activation SET meta_value = meta_value WHERE 1 = 0";
+            }
+            if ( str_starts_with( $sql, "INSERT INTO `$postmeta`" ) && str_contains( $sql, DocsPress_Single_Documentation::PREVIOUS_PARENT ) ) {
+                return '';
+            }
+            return $sql;
+        };
+        $die = static fn () => static function ( $message ) {
+            throw new RuntimeException( $message );
+        };
+        add_filter( 'query', $reject );
+        add_filter( 'wp_die_handler', $die );
+        try {
+            deactivate_plugins( $plugin, false, true );
+            do_action( 'shutdown' );
+        } catch ( RuntimeException $error ) {
+            docspress_assert( false, $error->getMessage() );
+        } finally {
+            remove_filter( 'query', $reject );
+            remove_filter( 'wp_die_handler', $die );
+        }
+
+        try {
+            docspress_assert( is_plugin_active_for_network( $plugin ), 'DocsPress stays active when the activation list write fails' );
+            switch_to_blog( $site );
+            try {
+                docspress_same( 0, wp_get_post_parent_id( $collection ), 'rollback restores the flat layout' );
+                docspress_same( (string) $root, get_post_meta( $collection, DocsPress_Single_Documentation::PREVIOUS_PARENT, true ), 'rollback retains the original parent without recreating the record' );
+                docspress_single_setting( 0 );
+                docspress_same( $root, wp_get_post_parent_id( $collection ), 'turning off the mode restores the original parent' );
+            } finally {
+                restore_current_blog();
+            }
+        } finally {
+            deactivate_plugins( $plugin, false, true );
+        }
+    }
+);
