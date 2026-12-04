@@ -241,8 +241,7 @@ body {
         $this->max_delta += count( $docs );
 
         // export folder path.
-        $export_folder_name = get_post_field( 'post_name', $doc_id );
-        $export_path        = trailingslashit( $this->export_path . '/' . $export_folder_name );
+        $export_path = trailingslashit( $this->export_path . '/' . $this->get_export_folder_name( $doc_id ) );
 
         // remove export folder.
         $this->rimraf_dir( $export_path );
@@ -250,7 +249,7 @@ body {
         // run export.
         foreach ( $docs as $doc ) {
             $this->emit_sse_message( $doc['file_name'] );
-            $this->run_single( $doc['permalink'], $doc['file_name'], $export_path );
+            $this->run_single( $doc['permalink'], $doc['file_name'], $export_path, $doc['id'] );
         }
 
         // zip.
@@ -266,10 +265,29 @@ body {
      * @param string $permalink - page link.
      * @param string $file_name - file name.
      * @param string $export_path - export path.
+     * @param int    $post_id - document ID.
      */
-    public function run_single( $permalink, $file_name, $export_path ) {
+    public function run_single( $permalink, $file_name, $export_path, $post_id = 0 ) {
         // request page.
         $content = wp_remote_get( $permalink );
+
+        if ( $post_id && 404 === wp_remote_retrieve_response_code( $content ) && 'publish' === get_post_status( $post_id ) ) {
+            foreach ( get_post_ancestors( $post_id ) as $ancestor_id ) {
+                if ( '' === get_post_field( 'post_name', $ancestor_id ) ) {
+                    $content = wp_remote_get(
+                        add_query_arg(
+                            array(
+                                'post_type'        => 'docs',
+                                'p'                => $post_id,
+                                'docspress_export' => '1',
+                            ),
+                            home_url( '/' )
+                        )
+                    );
+                    break;
+                }
+            }
+        }
 
         if ( is_wp_error( $content ) ) {
             return 'Can\'t get post content.';
@@ -394,22 +412,31 @@ body {
             return $result;
         }
 
-        $i = 1;
-        foreach ( $docs as $key => $doc ) {
-            if ( (int) $doc->post_parent === (int) $parent_id && current_user_can( 'read_post', $doc->ID ) ) {
-                $name_pre_cur = $name_pre . ( $i++ ) . '.';
+        $children = array();
+        foreach ( $docs as $doc ) {
+            $children[ (int) $doc->post_parent ][] = $doc;
+        }
 
-                unset( $docs[ $key ] );
-                $result[] = array(
+        $user_id = get_current_user_id();
+        $walk    = static function ( $parent_id, $prefix, &$number ) use ( $children, $user_id, &$walk, &$result ) {
+            foreach ( $children[ $parent_id ] ?? array() as $doc ) {
+                if ( 'publish' !== $doc->post_status && (int) $doc->post_author !== $user_id && ! current_user_can( 'read_post', $doc->ID ) ) {
+                    $walk( $doc->ID, $prefix, $number );
+                    continue;
+                }
+
+                $child_prefix = $prefix . ( $number++ ) . '.';
+                $result[]     = array(
                     'id'        => $doc->ID,
-                    'file_name' => $name_pre_cur . $doc->post_name . '.html',
+                    'file_name' => $child_prefix . $doc->post_name . '.html',
                     'permalink' => get_permalink( $doc->ID ),
                 );
-
-                // get childs.
-                $result = array_merge( $result, $this->build_tree( $docs, $doc->ID, $name_pre_cur ) );
+                $child_number = 1;
+                $walk( $doc->ID, $child_prefix, $child_number );
             }
-        }
+        };
+        $number  = 1;
+        $walk( (int) $parent_id, $name_pre, $number );
 
         return $result;
     }
@@ -654,13 +681,24 @@ LOD;
     }
 
     /**
+     * Get the directory and archive name for a document.
+     *
+     * @param int $doc_id - post ID.
+     * @return string
+     */
+    private function get_export_folder_name( $doc_id ) {
+        $slug = get_post_field( 'post_name', $doc_id );
+        return '' === $slug ? (string) $doc_id : $slug;
+    }
+
+    /**
      * Zip document.
      *
      * @param int $main_doc_id - post id.
      * @return string
      */
     public function zip( $main_doc_id ) {
-        $export_folder_name = get_post_field( 'post_name', $main_doc_id );
+        $export_folder_name = $this->get_export_folder_name( $main_doc_id );
         $source             = $this->export_path . '/' . $export_folder_name . '/';
         $destination        = $this->export_path . '/' . $export_folder_name . '.zip';
         $dest_url           = $this->export_url . '/' . $export_folder_name . '.zip';

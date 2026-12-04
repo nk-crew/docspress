@@ -34,11 +34,12 @@ class DocsPress_Ajax {
 
         // phpcs:ignore
         $doc_id = isset( $_GET['doc_id'] ) ? absint( $_GET['doc_id'] ) : 0;
+        $doc    = $doc_id ? get_post( $doc_id ) : null;
 
-        if ( 'docs' !== get_post_type( $doc_id ) ||
+        if ( ! $doc || 'docs' !== $doc->post_type ||
             ! current_user_can( get_post_type_object( 'docs' )->cap->edit_posts ) ||
             ! current_user_can( 'edit_doc', $doc_id ) ||
-            ! current_user_can( 'read_post', $doc_id )
+            ( 'publish' !== $doc->post_status && get_current_user_id() !== (int) $doc->post_author && ! current_user_can( 'read_post', $doc_id ) )
         ) {
             wp_send_json_error( __( 'You are not allowed to export this item.', '@@text_domain' ) );
         }
