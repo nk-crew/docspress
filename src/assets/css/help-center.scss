@@ -27,7 +27,7 @@
   --dp-radius: 10px;
   --dp-radius-l: 14px;
   --dp-shadow: 0 1px 2px rgba(0, 0, 0, 4%), 0 8px 24px -12px rgba(0, 0, 0, 16%);
-  --dp-dialog-shadow: 0 2px 6px rgba(0, 0, 0, 6%), 0 16px 40px -12px rgba(0, 0, 0, 18%);
+  --dp-dialog-shadow: 0 4px 8px rgba(0, 0, 0, 4%), 0 16px 32px rgba(0, 0, 0, 7%);
   --dp-top: var(--wp-admin--admin-bar--height, 0px);
   --dp-text: 44rem;
   --dp-side: 19rem;
@@ -716,7 +716,7 @@
   overflow: hidden;
   color: var(--dp-strong);
   background: var(--dp-base);
-  border: 1px solid var(--dp-line);
+  border: 1px solid color-mix(in srgb, currentcolor 8%, transparent);
   border-radius: var(--dp-radius-l);
   box-shadow: var(--dp-dialog-shadow);
   transform: translateX(-50%);
@@ -925,7 +925,8 @@
   }
 }
 
-body.docspress-search-open {
+body.docspress-search-open,
+body:has(.docspress-md[open]) {
   overflow: hidden;
 }
 

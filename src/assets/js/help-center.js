@@ -206,7 +206,7 @@ function showMarkdown(control, returnFocus, markdown) {
     dialog.remove();
     returnFocus.focus({ preventScroll: true });
   });
-  (document.querySelector(ROOT) || document.body).appendChild(dialog);
+  document.body.appendChild(dialog);
   dialog.showModal();
 
   (markdown || readMarkdown(control, request.signal)).then(
@@ -488,6 +488,7 @@ async function render(href, entry, push) {
   }
   const side = root.querySelector('.docspress-side');
   const sideScroll = side?.getClientRects().length ? side.scrollTop : undefined;
+  document.querySelector('.docspress-md[open]')?.close();
   closeMenu(false);
   const holder = document.createElement('div');
   holder.innerHTML = entry.root;
