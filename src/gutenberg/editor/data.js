@@ -70,7 +70,7 @@ export function isDocumentation(post) {
 }
 
 export function docExcerpt(post) {
-  return plainText(post?.docspress_structure?.excerpt ?? post?.excerpt);
+  return plainText(post?.docspress_structure?.excerpt);
 }
 
 export function usePreviewContext(context = {}) {
@@ -170,7 +170,7 @@ export function usePreviewDoc(context = {}) {
     docId,
     view: post && documentation?.id === docId ? 'documentation' : view,
     query,
-    post,
+    post: post && { ...post, docspress_structure: postStructure },
     title: plainText(title) || docTitle(post),
     content,
     documentation,

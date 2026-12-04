@@ -105,6 +105,13 @@ docspress_test(
             $excerpt->set_param( '_fields', 'id,docspress_structure' );
             docspress_same( 'Alpha tagline.', rest_do_request( $excerpt )->get_data()['docspress_structure']['excerpt'], 'a written docs summary is available to the editor' );
 
+            $search = new WP_REST_Request( 'GET', '/wp/v2/docs' );
+            $search->set_param( '_fields', 'id,docspress_structure' );
+            $search->set_param( 'search', 'HC Install' );
+            $match = rest_do_request( $search )->get_data()[0]['docspress_structure'];
+            docspress_same( '', $match['excerpt'], 'an article without a written summary has no lead' );
+            docspress_assert( str_contains( $match['searchExcerpt'], 'Text.' ), 'search still shows a generated snippet from the article body' );
+
             wp_set_current_user( 0 );
             DocsPress_Help_Center::forget();
             $response = rest_do_request( $request );

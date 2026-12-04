@@ -80,7 +80,7 @@ function Switcher({ preview, where = 'side' }) {
       <div className="docspress-pop">
         {roots.map((root) => {
           const current = root.id === documentation?.id;
-          const excerpt = root.docspress_structure?.hasExcerpt ? docExcerpt(root) : '';
+          const excerpt = docExcerpt(root);
           return (
             <PreviewLink key={root.id} href={root.link} aria-current={current || undefined}>
               <b>{docTitle(root)}</b>
@@ -402,9 +402,9 @@ function HelpCenterMain({ context, preview, attributes, view }) {
     return <SearchResultsEdit context={context} bare />;
   }
 
-  const { docId, documentation, docs, post, title, content, loading } = preview;
+  const { docId, documentation, post, title, content, loading } = preview;
   const displayRecord = view === 'documentation' ? documentation : post;
-  const excerpt = docExcerpt(docs.find((doc) => doc.id === displayRecord?.id) || displayRecord);
+  const excerpt = docExcerpt(displayRecord);
   const isArticle = view === 'article';
   const Tag = isArticle ? 'article' : 'div';
   const displayTitle = !isArticle && !docId && documentation ? docTitle(documentation) : title;

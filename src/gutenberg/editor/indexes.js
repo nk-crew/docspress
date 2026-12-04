@@ -188,7 +188,7 @@ function DocumentationIndex() {
       <>
         {single?.content?.rendered && (
           <div className="docspress-content entry-content">
-            <PreviewContent content={single.content} baseUrl={single.link} />
+            <PreviewContent content={single.content.rendered} baseUrl={single.link} />
           </div>
         )}
         <CollectionCards documentation={singleDoc} docs={docs} loading={loading} />
@@ -230,7 +230,7 @@ function DocsTitle() {
       <h1 className="docspress-title">{title}</h1>
       {page?.content?.rendered && (
         <div className="docspress-home-description">
-          <PreviewContent content={page.content} baseUrl={page.link} />
+          <PreviewContent content={page.content.rendered} baseUrl={page.link} />
         </div>
       )}
     </>
@@ -349,7 +349,7 @@ function SearchResults({ context }) {
     results = records?.length ? (
       <ul className="docspress-results">
         {records.map((post) => {
-          const excerpt = docExcerpt(post).split(/\s+/).slice(0, 20).join(' ');
+          const excerpt = plainText(post.docspress_structure?.searchExcerpt ?? post.excerpt);
           return (
             <li key={post.id}>
               <PreviewLink href={post.link}>

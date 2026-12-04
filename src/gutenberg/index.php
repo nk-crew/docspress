@@ -614,6 +614,10 @@ class DocsPress_Gutenberg {
             'groups'  => $readable && DocsPress_Help_Center::is_documentation( $post ) ? DocsPress_Help_Center::get_nav( $post->ID ) : null,
         );
 
+        if ( '' !== (string) $request->get_param( 'search' ) && ! post_password_required( $post ) ) {
+            $response->data['docspress_structure']['searchExcerpt'] = wp_trim_words( get_the_excerpt( $post ), 20 );
+        }
+
         return $response;
     }
 
