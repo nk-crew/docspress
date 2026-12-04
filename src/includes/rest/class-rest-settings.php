@@ -267,8 +267,9 @@ class DocsPress_REST_Settings {
                 'fields' => array(
                     'show_comments'                  => array(
                         'label'   => __( 'Comments', '@@text_domain' ),
+                        'help'    => __( 'Show comments when the article template includes a Comments block.', '@@text_domain' ),
                         'type'    => 'toggle',
-                        'default' => true,
+                        'default' => DocsPress_Settings_Upgrade::has_legacy_settings(),
                     ),
                     'show_anchor_links'              => array(
                         'label'   => __( 'Heading anchors', '@@text_domain' ),

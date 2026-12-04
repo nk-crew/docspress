@@ -53,8 +53,9 @@ Muted text never goes below 72%, because some themes already use a translucent t
 
 - Docs templates are full width. Columns: navigation `--dp-side` (19rem) on the left edge with a
   line on its right, the text column centered with a maximum of `--dp-text` (44rem) and
-  `--dp-gutter` (20 to 64px) on each side, contents `--dp-toc` (19rem) on the right edge. A line
-  above and below the columns separates them from the theme's header and footer.
+  `--dp-gutter` (20 to 64px) on each side, contents on the right edge. Granular article
+  templates reserve equal space on both sides of the text, including without a table of contents.
+  A line above and below the columns separates them from the theme's header and footer.
 - Both side columns are sticky, start at the top of the screen (below the admin bar) and scroll
   on their own.
 - The contents column hides at 1200px and below; the collapsible "On this page" box above the
@@ -76,9 +77,12 @@ Muted text never goes below 72%, because some themes already use a translucent t
 - Contents: "On this page" with a lines icon; the same rail; H3 entries indented 28px; the
   section in view is marked like the current article.
 - Cards: 1px `--dp-line` border, radius 14px (`--dp-radius-l`), padding 20 by 22px, no fill.
-  Linked cards gain `--dp-line-strong` and `--dp-shadow` on hover; the arrow moves 2px. Documentation
-  cards show the title, the summary and the article count. Collection cards show the title, the
-  summary, the count and the article links under a line.
+  Linked cards gain `--dp-line-strong` and `--dp-shadow` on hover. Documentation cards show the
+  title, the summary and the article count. Their arrow moves 2px on hover. Collection cards use a 16px radius.
+  Their title link covers the card, and the article links below the divider remain separate.
+- Dialogs: search and Markdown share the same top inset, hairline border and two-layer shadow.
+  Escape and the backdrop dismiss them and return focus. Markdown shows a skeleton while it
+  loads. Search starts with the input and shows keyboard hints with results.
 - Controls: radius 10px (`--dp-radius`), 1px `--dp-line-strong` border, no fill; 32px tall, 36px
   for the feedback votes, 38px for the sidebar search, 52px for the home search.
 - Callouts: a quote block in an article reads as a callout: `--dp-surface` fill, 1px line,

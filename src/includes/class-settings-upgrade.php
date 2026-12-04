@@ -27,6 +27,18 @@ class DocsPress_Settings_Upgrade {
     }
 
     /**
+     * Whether DocsPress 2.x ran on this site.
+     *
+     * @return bool
+     */
+    public static function has_legacy_settings() {
+        $role_stamp = get_option( 'docspress_updated_caps' );
+
+        return is_array( get_option( 'docspress_settings' ) )
+            || ( is_string( $role_stamp ) && preg_match( '/^Plugin: 2\.\S+ WP: \S+$/D', $role_stamp ) );
+    }
+
+    /**
      * Copy 2.x settings once, keeping the original values available to 2.x.
      */
     public static function migrate() {

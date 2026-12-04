@@ -15,6 +15,88 @@ after(async () => {
     await browser?.close();
 });
 
+test('saved Single and Help Center article widths match master', async (t) => {
+    const referenceUrl = process.env.DOCSPRESS_LAYOUT_REFERENCE_URL;
+    const candidateUrl = process.env.DOCSPRESS_LAYOUT_URL;
+    assert.ok(referenceUrl && candidateUrl, 'Set the reference and candidate URLs for the reader-polish blueprint');
+    const viewport = { width: 1920, height: 900 };
+    const reference = await browser.newPage({ viewport });
+    const candidate = await browser.newPage({ viewport });
+    t.after(() => Promise.all([reference.close(), candidate.close()]));
+
+    const widths = [600, 900, 920, 1024, 1056, 1440, 1752, 1800];
+    const articles = {
+        true: '/docs/acme-widget/getting-started/install-the-widget/',
+        false: '/docs/acme-widget/getting-started/configure-the-widget/',
+    };
+    const mismatches = [];
+    let points = 0;
+    let maxDifference = 0;
+
+    for (const block of ['single', 'help-center']) {
+        for (const sidebar of [true, false]) {
+            for (const toc of [true, false]) {
+                const route = articles[toc] + (block === 'single'
+                    ? '?reader_polish_legacy_single=1'
+                    : `?reader_polish_legacy_help_center=1&sidebar=${Number(sidebar)}&toc=${Number(toc)}`);
+
+                await Promise.all([[reference, referenceUrl], [candidate, candidateUrl]].map(async ([page, url]) => {
+                    await page.goto(new URL(route, url).href);
+                    const container = page.locator('.docspress-help-center[data-view="article"][data-width]');
+                    const layout = container.locator('.docspress-body');
+                    assert.equal(await layout.locator('.docspress-toc').count(), Number(toc));
+                    if (block === 'single' && !sidebar) {
+                        // Single has no sidebar attribute. Exercise the shared legacy layout with the rail disabled.
+                        await container.evaluate((el) => {
+                            el.dataset.sidebar = 'off';
+                            const body = el.querySelector('.docspress-body');
+                            body.dataset.cols = body.dataset.cols.replace(/^side-/, '');
+                        });
+                    }
+                    assert.equal(await container.getAttribute('data-sidebar'), sidebar ? 'on' : 'off');
+                    assert.equal(await layout.getAttribute('data-cols'), `${sidebar ? 'side-' : ''}main${toc ? '-toc' : ''}`);
+                    await page.addStyleTag({ content: `
+                        html { font-size: var(--reader-font-size) !important; }
+                        .docspress-help-center[data-width] { width: var(--reader-width) !important; max-width: none !important; }
+                    ` });
+                }));
+
+                for (const fontSize of [16, 28]) {
+                    for (const width of widths) {
+                        const [master, actual] = await Promise.all([reference, candidate].map(async (page) => page.evaluate(
+                            ({ width, fontSize }) => {
+                                document.documentElement.style.setProperty('--reader-font-size', `${fontSize}px`);
+                                document.documentElement.style.setProperty('--reader-width', `${width}px`);
+                                const container = document.querySelector('.docspress-help-center[data-width]');
+                                return {
+                                    containerWidth: container.getBoundingClientRect().width,
+                                    fontSize: getComputedStyle(document.documentElement).fontSize,
+                                    articleWidth: container.querySelector('.docspress-main .docspress-content').getBoundingClientRect().width,
+                                };
+                            },
+                            { width, fontSize }
+                        )));
+                        const label = `${block}, sidebar ${sidebar}, TOC ${toc}, ${width}px container, ${fontSize}px font`;
+                        for (const measured of [master, actual]) {
+                            assert.equal(measured.containerWidth, width, label);
+                            assert.equal(measured.fontSize, `${fontSize}px`, label);
+                        }
+                        points++;
+                        const difference = Math.abs(master.articleWidth - actual.articleWidth);
+                        maxDifference = Math.max(maxDifference, difference);
+                        if (difference > 1) {
+                            mismatches.push(`${label}: master ${master.articleWidth}px, candidate ${actual.articleWidth}px`);
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    t.diagnostic(`${points} points checked, maximum difference from master ${maxDifference}px`);
+    assert.deepEqual(mismatches, []);
+});
+
 test('a saved Single block shows the phone menu and gives the title room', async (t) => {
     assert.ok(legacyUrl, 'Set DOCSPRESS_LEGACY_ARTICLE_URL to a GeneratePress article using a saved Single block');
     const page = await browser.newPage({ viewport: { width: 390, height: 844 } });

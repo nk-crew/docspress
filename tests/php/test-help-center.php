@@ -204,7 +204,7 @@ docspress_test(
         $html = DocsPress_Template_Loader::render_classic_help_center();
         docspress_assert( false !== strpos( $html, 'data-view="documentation"' ), 'documentation home view' );
         $cols = docspress_hc_slice( $html, '<div class="docspress-cols">', '</div>' );
-        docspress_assert( false !== strpos( $cols, '<h2>HC Start</h2>' ) && false !== strpos( $cols, '>HC Changelog<' ), 'collections index with links' );
+        docspress_assert( str_contains( $cols, 'href="' . esc_url( get_permalink( $hc['c1'] ) ) . '">HC Start</a>' ) && str_contains( $cols, '>HC Changelog<' ), 'collections index links to the collection and its articles' );
         docspress_assert( 1 === preg_match( '/class="[^"]*docspress-lead[^"]*"><p[^>]*>Alpha tagline\.\s*<\/p>/', $html ), 'documentation summary: ' . docspress_hc_slice( $html, 'docspress-lead', '</div>' ) );
     }
 );
@@ -367,7 +367,7 @@ docspress_test(
         $html = docspress_hc_render( '<!-- wp:docspress/table-of-contents /--><!-- wp:post-content /-->', $article );
         $toc  = docspress_hc_slice( $html, '<nav class="docspress-toc"', '</nav>' );
 
-        docspress_assert( str_contains( $html, '<h2 id="hc-start"><a href="' . get_permalink( $hc['c1'] ) . '">HC Start</a></h2>' ), 'the collection link and the article heading anchor both work' );
+        docspress_assert( str_contains( $html, '<h2 id="hc-start"><a class="docspress-collection-link" href="' . esc_url( get_permalink( $hc['c1'] ) ) . '">HC Start</a></h2>' ), 'the collection link and the article heading anchor both work' );
         preg_match_all( '/href="(#[^"]+)"/', $toc, $links );
         docspress_same( array( '#first-section', '#hc-start', '#hc-help' ), $links[1], 'the table of contents includes the collections index headings' );
     }
@@ -608,15 +608,45 @@ docspress_test(
 );
 
 docspress_test(
-    'docs comments follow the Display Comments setting',
+    'docs comments preserve the legacy default and follow the Display Comments setting',
     function () use ( $hc ) {
         wp_update_post( array( 'ID' => $hc['a2'], 'comment_status' => 'open' ) );
         $markup = DocsPress_Help_Center_View::COMMENTS_BLOCK;
-        docspress_assert( false !== strpos( docspress_hc_render( $markup, $hc['a2'] ), 'wp-block-comments' ), 'comments show when the setting is on' );
         $stored = get_option( 'docspress_v3_single' );
-        update_option( 'docspress_v3_single', array_merge( (array) $stored, array( 'show_comments' => 'off' ) ) );
-        $html = docspress_hc_render( $markup, $hc['a2'] );
-        update_option( 'docspress_v3_single', $stored );
-        docspress_same( '', trim( $html ), 'no comments when the setting is off' );
+        $legacy = get_option( 'docspress_settings' );
+        $settings = (array) $stored;
+        unset( $settings['show_comments'] );
+
+        try {
+            delete_option( 'docspress_settings' );
+            update_option( 'docspress_v3_single', $settings );
+            docspress_same( '', trim( docspress_hc_render( $markup, $hc['a2'] ) ), 'fresh sites hide comments by default, even with a comments block' );
+
+            update_option( 'docspress_settings', array( 'docs_page_id' => 1 ) );
+            docspress_assert( false !== strpos( docspress_hc_render( $markup, $hc['a2'] ), 'wp-block-comments' ), 'upgraded sites keep comments without a saved preference' );
+            docspress_same( $settings, get_option( 'docspress_v3_single' ), 'rendering does not save a comments preference' );
+
+            delete_option( 'docspress_settings' );
+            $settings['show_comments'] = 'on';
+            update_option( 'docspress_v3_single', $settings );
+            docspress_assert( false !== strpos( docspress_hc_render( $markup, $hc['a2'] ), 'wp-block-comments' ), 'custom templates show comments when explicitly enabled' );
+            docspress_assert( false === strpos( docspress_hc_page( $hc['a2'] ), 'wp-block-comments' ), 'default article template has no comments block' );
+
+            update_option( 'docspress_settings', array( 'docs_page_id' => 1 ) );
+            $settings['show_comments'] = 'off';
+            update_option( 'docspress_v3_single', $settings );
+            docspress_same( '', trim( docspress_hc_render( $markup, $hc['a2'] ) ), 'custom templates hide comments when explicitly disabled' );
+        } finally {
+            if ( false === $legacy ) {
+                delete_option( 'docspress_settings' );
+            } else {
+                update_option( 'docspress_settings', $legacy );
+            }
+            if ( false === $stored ) {
+                delete_option( 'docspress_v3_single' );
+            } else {
+                update_option( 'docspress_v3_single', $stored );
+            }
+        }
     }
 );
