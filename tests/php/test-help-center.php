@@ -204,7 +204,7 @@ docspress_test(
         $html = DocsPress_Template_Loader::render_classic_help_center();
         docspress_assert( false !== strpos( $html, 'data-view="documentation"' ), 'documentation home view' );
         $cols = docspress_hc_slice( $html, '<div class="docspress-cols">', '</div>' );
-        docspress_assert( false !== strpos( $cols, '<h2 data-docspress-nav-label>HC Start</h2>' ) && false !== strpos( $cols, '>HC Changelog<' ), 'collections index with links' );
+        docspress_assert( false !== strpos( $cols, '<h2>HC Start</h2>' ) && false !== strpos( $cols, '>HC Changelog<' ), 'collections index with links' );
         docspress_assert( 1 === preg_match( '/class="[^"]*docspress-lead[^"]*"><p[^>]*>Alpha tagline\.\s*<\/p>/', $html ), 'documentation summary: ' . docspress_hc_slice( $html, 'docspress-lead', '</div>' ) );
     }
 );
@@ -360,6 +360,20 @@ docspress_test(
 );
 
 docspress_test(
+    'a collections index inside an article keeps its heading anchors and table of contents entries',
+    function () use ( $hc ) {
+        $article = docspress_doc( 'HC Article with a collections index', $hc['c1'], 21 );
+        wp_update_post( array( 'ID' => $article, 'post_content' => "<h2>First section</h2>\n\n<!-- wp:docspress/collections-index /-->" ) );
+        $html = docspress_hc_render( '<!-- wp:docspress/table-of-contents /--><!-- wp:post-content /-->', $article );
+        $toc  = docspress_hc_slice( $html, '<nav class="docspress-toc"', '</nav>' );
+
+        docspress_assert( str_contains( $html, '<h2 id="hc-start"><a href="' . get_permalink( $hc['c1'] ) . '">HC Start</a></h2>' ), 'the collection link and the article heading anchor both work' );
+        preg_match_all( '/href="(#[^"]+)"/', $toc, $links );
+        docspress_same( array( '#first-section', '#hc-start', '#hc-help' ), $links[1], 'the table of contents includes the collections index headings' );
+    }
+);
+
+docspress_test(
     'an article placed twice in one documentation is read once',
     function () use ( $hc ) {
         $extra = docspress_doc( 'HC More', $hc['p2'], 2 );
@@ -411,6 +425,33 @@ function docspress_hc_page_slug( $post_id ) {
     $html = docspress_hc_page( $post_id );
     return false !== strpos( $html, 'wp-block-docspress-collections-index' ) ? 'docs-documentation' : 'single-docs';
 }
+
+docspress_test(
+    'the default search results template shows one search form and a menu only for scoped results',
+    function () use ( $hc ) {
+        $query                  = new WP_Query( array( 'post_type' => 'docs', 's' => 'HC Install' ) );
+        $GLOBALS['wp_query']     = $query;
+        $GLOBALS['wp_the_query'] = $query;
+        DocsPress_Help_Center::forget();
+        $html = DocsPress_Template_Loader::render_classic_help_center();
+
+        docspress_same( 1, substr_count( $html, '<form role="search"' ), 'global results have one search form' );
+        docspress_assert( ! str_contains( $html, 'docspress-menubtn' ), 'global results have no empty menu' );
+        docspress_assert( str_contains( $html, '<b>HC Install</b>' ), 'the matching article is still shown' );
+
+        $_GET['child_of'] = (string) $hc['p1'];
+        try {
+            DocsPress_Help_Center::forget();
+            $html = DocsPress_Template_Loader::render_classic_help_center();
+            docspress_same( 1, substr_count( $html, '<form role="search"' ), 'scoped results have one search form' );
+            docspress_assert( str_contains( $html, 'name="child_of" value="' . $hc['p1'] . '"' ), 'the form keeps the documentation scope' );
+            docspress_assert( str_contains( $html, 'docspress-menubtn' ), 'scoped results keep the documentation menu' );
+        } finally {
+            unset( $_GET['child_of'] );
+            DocsPress_Help_Center::forget();
+        }
+    }
+);
 
 docspress_test(
     'the article template is built from separate blocks inside core columns, each rendering its part',

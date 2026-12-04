@@ -456,7 +456,11 @@ class DocsPress_Gutenberg {
     public function render_search( $attributes ) {
         $context = $this->block_context();
 
-        return 'none' === $context['view'] ? '' : $this->part( DocsPress_Help_Center_View::search_field( $context['documentation'], $attributes['compact'] ? 'small' : 'large' ) );
+        if ( 'none' === $context['view'] || ( $attributes['requireDocumentation'] && ! $context['documentation'] ) ) {
+            return '';
+        }
+
+        return $this->part( DocsPress_Help_Center_View::search_field( $context['documentation'], $attributes['compact'] ? 'small' : 'large' ) );
     }
 
     /**

@@ -386,7 +386,7 @@ class DocsPress_Help_Center_View {
 
         foreach ( $groups as $group ) {
             $html .= '<div class="docspress-nav-group">'
-                . self::group_heading( $group, $link_collections )
+                . self::group_heading( $group, $link_collections, true )
                 . ( $group['items'] ? '<ul>' . self::item_links( $group['items'], $current ) . '</ul>' : '' )
                 . '</div>';
         }
@@ -404,16 +404,17 @@ class DocsPress_Help_Center_View {
      *
      * @param array $group            Navigation group.
      * @param bool  $link_collections Whether to link a heading with content.
+     * @param bool  $is_nav_label     Whether the heading labels the navigation.
      * @return string
      */
-    private static function group_heading( $group, $link_collections = true ) {
+    private static function group_heading( $group, $link_collections = true, $is_nav_label = false ) {
         if ( '' === $group['title'] ) {
             return '';
         }
 
         $title = esc_html( $group['title'] );
 
-        return '<h2 data-docspress-nav-label>' . ( $link_collections && $group['url'] ? '<a href="' . esc_url( $group['url'] ) . '">' . $title . '</a>' : $title ) . '</h2>';
+        return ( $is_nav_label ? '<h2 data-docspress-nav-label>' : '<h2>' ) . ( $link_collections && $group['url'] ? '<a href="' . esc_url( $group['url'] ) . '">' . $title . '</a>' : $title ) . '</h2>';
     }
 
     /**

@@ -15,6 +15,10 @@
     "compact": {
       "type": "boolean",
       "default": false
+    },
+    "requireDocumentation": {
+      "type": "boolean",
+      "default": false
     }
   },
   "supports": {
