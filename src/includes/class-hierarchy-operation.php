@@ -48,10 +48,12 @@ class DocsPress_Hierarchy_Operation {
     /**
      * Plan a switch to the selection, or restore the nested hierarchy when it is zero.
      *
-     * @param int $selection Selected documentation.
+     * @param int          $selection Selected documentation.
+     * @param int          $removed_parent Documentation being permanently deleted.
+     * @param Closure|null $renew Renew the network's locks while reading the layout.
      * @return bool
      */
-    public function layout( $selection ) {
+    public function layout( $selection, $removed_parent = 0, $renew = null ) {
         global $wpdb;
 
         $cursor = 0;
@@ -63,25 +65,29 @@ class DocsPress_Hierarchy_Operation {
             }
 
             foreach ( $posts as $post ) {
+                if ( $renew && ! $renew() ) {
+                    return false;
+                }
                 $cursor      = (int) $post->ID;
                 $parent_id   = (int) get_post_meta( $cursor, self::PARENT, true );
                 $parent_type = get_post_type( $parent_id );
-                $this->restore( $post, $parent_id, 'docs' !== $parent_type );
+                $this->restore( $post, $parent_id, $removed_parent === $parent_id || 'docs' !== $parent_type );
             }
             $count = count( $posts );
         } while ( 100 === $count );
 
-        return ! $selection || $this->promote( $selection, $selection );
+        return ! $selection || $this->promote( $selection, $selection, $renew );
     }
 
     /**
      * Plan moving direct children to the root, retaining their documentation.
      *
-     * @param int $parent_id Physical parent.
-     * @param int $documentation Logical parent after the move.
+     * @param int          $parent_id Physical parent.
+     * @param int          $documentation Logical parent after the move.
+     * @param Closure|null $renew Renew the network's locks while reading the layout.
      * @return bool
      */
-    public function promote( $parent_id, $documentation ) {
+    public function promote( $parent_id, $documentation, $renew = null ) {
         global $wpdb;
 
         $cursor = 0;
@@ -93,6 +99,9 @@ class DocsPress_Hierarchy_Operation {
             }
 
             foreach ( $posts as $post ) {
+                if ( $renew && ! $renew() ) {
+                    return false;
+                }
                 $cursor = (int) $post->ID;
                 $this->flatten( $post, $documentation );
             }
@@ -202,10 +211,11 @@ class DocsPress_Hierarchy_Operation {
     /**
      * Validate the complete hierarchy and apply its changes in order.
      *
+     * @param bool $report_rollback_failure Whether this operation reports a failed rollback itself.
      * @return bool
      * @throws Throwable If an update hook aborts the change.
      */
-    public function apply() {
+    public function apply( $report_rollback_failure = true ) {
         if ( self::busy() ) {
             return false;
         }
@@ -223,12 +233,12 @@ class DocsPress_Hierarchy_Operation {
             foreach ( $this->changes as $id => $change ) {
                 $this->applied[] = $id;
                 if ( ! $this->write( $change ) ) {
-                    $this->finish( false );
+                    $this->finish( false, $report_rollback_failure );
                     return false;
                 }
             }
         } catch ( Throwable $error ) {
-            $this->finish( false );
+            $this->finish( false, $report_rollback_failure );
             throw $error;
         } finally {
             wp_suspend_cache_addition( $cache_suspended );
@@ -323,8 +333,10 @@ class DocsPress_Hierarchy_Operation {
      * Commit the operation or restore the snapshots in reverse write order.
      *
      * @param bool $committed Whether the enclosing action succeeded.
+     * @param bool $report_failure Whether to stop immediately if a rollback fails.
+     * @return bool Whether the operation finished successfully.
      */
-    public function finish( $committed ) {
+    public function finish( $committed, $report_failure = true ) {
         global $wpdb;
 
         $restored = true;
@@ -346,8 +358,9 @@ class DocsPress_Hierarchy_Operation {
         }
         $this->applied = array();
         unset( self::$running[ get_current_blog_id() ] );
-        if ( ! $restored ) {
+        if ( ! $restored && $report_failure ) {
             wp_die( esc_html__( 'The documentation could not be restored after a failed change.', '@@text_domain' ) );
         }
+        return $restored;
     }
 }

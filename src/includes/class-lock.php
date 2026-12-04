@@ -84,12 +84,23 @@ class DocsPress_Lock {
      *
      * @param string $name Option name of the lock.
      * @param string $token Holder token.
+     * @param int    $site Site ID. Defaults to the current site.
+     * @return bool Whether the lock still belongs to this holder.
      */
-    public static function renew( $name, $token ) {
+    public static function renew( $name, $token, $site = 0 ) {
         global $wpdb;
 
+        $options = $site ? $wpdb->get_blog_prefix( $site ) . 'options' : $wpdb->options;
+        $value   = time() . ' ' . $token;
+
         // phpcs:ignore WordPress.DB.DirectDatabaseQuery
-        $wpdb->query( $wpdb->prepare( "UPDATE {$wpdb->options} SET option_value = %s WHERE option_name = %s AND option_value LIKE %s", time() . ' ' . $token, $name, '% ' . $token ) );
+        $updated = $wpdb->query( $wpdb->prepare( 'UPDATE %i SET option_value = %s WHERE option_name = %s AND option_value LIKE %s', $options, $value, $name, '% ' . $token ) );
+        if ( 0 !== $updated ) {
+            return (bool) $updated;
+        }
+
+        // phpcs:ignore WordPress.DB.DirectDatabaseQuery
+        return $value === $wpdb->get_var( $wpdb->prepare( 'SELECT option_value FROM %i WHERE option_name = %s', $options, $name ) );
     }
 
     /**

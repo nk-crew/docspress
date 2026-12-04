@@ -120,7 +120,8 @@ class DocsPress_REST_Settings {
                 remove_filter( 'docspress_expected_layout', $expected );
             }
 
-            if ( null !== $message || ( ! $updated && $changes ) ) {
+            $rolled_back = ! $updated && $save_layout && null === $message && DocsPress_Single_Documentation::rollback_settings_write();
+            if ( null !== $message || ( ! $updated && $changes ) || $rolled_back ) {
                 return new WP_Error(
                     'docspress_settings_not_saved',
                     $message ?? __( 'Settings could not be saved. Check your changes and try again.', '@@text_domain' ),
