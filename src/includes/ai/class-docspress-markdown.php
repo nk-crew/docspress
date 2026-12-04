@@ -1,6 +1,6 @@
 <?php
 /**
- * Markdown representations and documentation indexes.
+ * Markdown representations of docs.
  *
  * @package docspress
  */
@@ -16,7 +16,14 @@ defined( 'ABSPATH' ) || exit;
  * Serve the public, machine-readable variants of the help center.
  */
 class DocsPress_Markdown {
-    private const FORMAT = 'docspress_format';
+    private const PERMALINK_EXTENSIONS = array( '.html', '.htm', '.php', '.aspx', '.asp' );
+
+    /**
+     * Whether WordPress resolved the requested .md path to a docs post.
+     *
+     * @var bool
+     */
+    private static $markdown_path = false;
 
     /**
      * Register the routes without changing existing permalink rules.
@@ -24,7 +31,11 @@ class DocsPress_Markdown {
     public static function init() {
         spl_autoload_register( array( self::class, 'load_converter' ) );
         add_filter( 'query_vars', array( self::class, 'query_vars' ) );
-        add_action( 'template_redirect', array( self::class, 'serve' ), 0 );
+        add_action( 'parse_request', array( self::class, 'parse_markdown_path' ), 9 );
+        add_filter( 'redirect_canonical', array( self::class, 'canonical_redirect' ) );
+        add_action( 'template_redirect', array( self::class, 'serve' ), 14 );
+        add_action( 'wp_head', array( self::class, 'discovery_link' ), 5 );
+        add_filter( 'markdown_alternate_supported_post_types', array( self::class, 'alternate_post_types' ), PHP_INT_MAX );
     }
 
     /**
@@ -52,7 +63,7 @@ class DocsPress_Markdown {
      * @return string[]
      */
     public static function query_vars( $vars ) {
-        $vars[] = self::FORMAT;
+        $vars[] = 'format';
         return $vars;
     }
 
@@ -74,7 +85,114 @@ class DocsPress_Markdown {
      * @return string
      */
     public static function url( $post ) {
-        return add_query_arg( self::FORMAT, 'markdown', get_permalink( $post ) );
+        global $wp_rewrite;
+
+        $permalink = get_permalink( $post );
+        if ( ! $wp_rewrite->using_permalinks() ) {
+            return add_query_arg( 'format', 'markdown', $permalink );
+        }
+
+        $length = strcspn( $permalink, '?#' );
+        $url    = untrailingslashit( substr( $permalink, 0, $length ) );
+        foreach ( self::PERMALINK_EXTENSIONS as $extension ) {
+            if ( str_ends_with( strtolower( $url ), $extension ) ) {
+                $url = substr( $url, 0, -strlen( $extension ) );
+                break;
+            }
+        }
+
+        return $url . '.md' . substr( $permalink, $length );
+    }
+
+    /**
+     * Resolve a .md URL to the normal WordPress article query.
+     *
+     * @param WP $wp Current WordPress request.
+     */
+    public static function parse_markdown_path( $wp ) {
+        self::$markdown_path = false;
+        if ( ! str_ends_with( $wp->request, '.md' ) || ! in_array( self::request_method(), array( 'get', 'head' ), true ) ) {
+            return;
+        }
+
+        $path = substr( $wp->request, 0, -3 );
+        foreach ( array_merge( array( '' ), self::PERMALINK_EXTENSIONS ) as $extension ) {
+            $id   = url_to_postid( home_url( '/' . $path . $extension ) );
+            $post = $id ? get_post( $id ) : null;
+            if ( ! $post || 'docs' !== $post->post_type ) {
+                continue;
+            }
+
+            $home_path     = untrailingslashit( (string) wp_parse_url( home_url(), PHP_URL_PATH ) );
+            $markdown_path = wp_parse_url( self::url( $post ), PHP_URL_PATH );
+            if ( rawurldecode( $home_path . '/' . $wp->request ) !== rawurldecode( (string) $markdown_path ) ) {
+                continue;
+            }
+
+            self::$markdown_path = true;
+            $wp->query_vars      = array(
+                'post_type' => 'docs',
+                'p'         => $id,
+            );
+
+            if ( defined( 'MARKDOWN_ALTERNATE_FILE' ) ) {
+                // Markdown Alternate uses this query var to serve the post resolved by WordPress.
+                $wp->query_vars['markdown_request'] = '1';
+            }
+            return;
+        }
+    }
+
+    /**
+     * Keep a resolved .md URL from being redirected to its HTML permalink.
+     *
+     * @param string|false $redirect Canonical redirect URL.
+     * @return string|false
+     */
+    public static function canonical_redirect( $redirect ) {
+        return self::$markdown_path ? false : $redirect;
+    }
+
+    /**
+     * Let Markdown Alternate serve public docs through its post-type hook.
+     *
+     * @param string[] $types Markdown Alternate's supported post types.
+     * @return string[]
+     */
+    public static function alternate_post_types( $types ) {
+        global $wp_rewrite;
+
+        if ( ! did_action( 'wp' ) || ! is_singular( 'docs' ) ) {
+            return $types;
+        }
+
+        if ( is_preview() || ! self::is_public( get_queried_object() ) || ( doing_action( 'wp_head' ) && ! $wp_rewrite->using_permalinks() ) ) {
+            return array_diff( $types, array( 'docs' ) );
+        }
+
+        if ( ! in_array( 'docs', $types, true ) ) {
+            $types[] = 'docs';
+        }
+        return $types;
+    }
+
+    /**
+     * Publish the Markdown URL in the HTML article head.
+     */
+    public static function discovery_link() {
+        global $wp_rewrite;
+
+        if ( ! class_exists( DOMDocument::class ) || ! is_singular( 'docs' ) || is_preview() ) {
+            return;
+        }
+        if ( defined( 'MARKDOWN_ALTERNATE_FILE' ) && $wp_rewrite->using_permalinks() ) {
+            return;
+        }
+
+        $post = get_queried_object();
+        if ( self::is_public( $post ) ) {
+            printf( '<link rel="alternate" type="text/markdown" href="%s" />' . "\n", esc_url( self::url( $post ) ) );
+        }
     }
 
     /**
@@ -171,78 +289,6 @@ class DocsPress_Markdown {
     }
 
     /**
-     * Resolve llms.txt paths relative to the site's public home URL.
-     *
-     * @return int|null|false Documentation ID, null for the site, or false for an ordinary request.
-     */
-    private static function index_target() {
-        if ( 'llms' === get_query_var( self::FORMAT ) && is_singular( 'docs' ) ) {
-            return get_queried_object_id();
-        }
-
-        // phpcs:ignore WordPress.Security.ValidatedSanitizedInput.InputNotSanitized -- Read only the URL path and match our public routes.
-        $path = wp_parse_url( wp_unslash( $_SERVER['REQUEST_URI'] ?? '' ), PHP_URL_PATH );
-        if ( ! is_string( $path ) || ! str_ends_with( $path, '/llms.txt' ) ) {
-            return false;
-        }
-
-        $home_path = untrailingslashit( (string) wp_parse_url( home_url(), PHP_URL_PATH ) );
-        if ( $home_path . '/llms.txt' === $path ) {
-            return null;
-        }
-
-        if ( ! str_starts_with( $path, $home_path . '/' ) ) {
-            return false;
-        }
-
-        $documentation_path = substr( $path, strlen( $home_path ), -strlen( 'llms.txt' ) );
-        $documentation_id   = url_to_postid( home_url( $documentation_path ) );
-        return $documentation_id > 0 ? $documentation_id : false;
-    }
-
-    /**
-     * Build a Markdown list of public docs, optionally scoped to a documentation.
-     *
-     * @param WP_Post|null $documentation Documentation, or null for the site.
-     * @return string
-     */
-    private static function index( $documentation ) {
-        $title = $documentation ? $documentation->post_title : get_bloginfo( 'name' );
-        $tree  = DocsPress_Help_Center::get_tree();
-        $ids   = array();
-        $stack = $documentation ? array( $documentation->ID ) : array_reverse( DocsPress_Help_Center::get_documentation_ids() );
-
-        while ( $stack ) {
-            $id  = array_pop( $stack );
-            $row = $tree['rows'][ $id ];
-            if ( 'docs' === $row->post_type ) {
-                if ( 'publish' === $row->post_status ) {
-                    $ids[] = $id;
-                    array_push( $stack, ...array_reverse( $tree['children'][ $id ] ?? array() ) );
-                }
-            } elseif ( 'shared' === get_post_meta( $id, DocsPress_Collection_Items::KIND_META, true ) ) {
-                $ids[] = (int) get_post_meta( $id, DocsPress_Collection_Items::ARTICLE_META, true );
-            }
-        }
-
-        if ( ! $documentation ) {
-            $ids = array_merge( $ids, array_keys( $tree['rows'] ) );
-        }
-
-        $converter = self::converter( array( 'header_style' => 'atx' ) );
-        $html      = '<h1>' . esc_html( $title ) . '</h1><h2>Documentation</h2><ul>';
-
-        foreach ( array_unique( $ids ) as $id ) {
-            $post = $tree['rows'][ $id ] ?? null;
-            if ( self::is_public( $post ) ) {
-                $html .= '<li><a href="' . esc_url( self::url( $post ) ) . '">' . esc_html( $post->post_title ) . '</a></li>';
-            }
-        }
-        $html .= '</ul>';
-        return $converter->convert( $html ) . "\n";
-    }
-
-    /**
      * Check whether Markdown was explicitly accepted at least as strongly as HTML.
      *
      * @param string $accept Accept header.
@@ -284,26 +330,29 @@ class DocsPress_Markdown {
     }
 
     /**
-     * Handle only article and documentation index requests.
+     * Serve a docs Markdown request or negotiate its canonical variant.
      */
     public static function serve() {
-        $method = sanitize_key( wp_unslash( $_SERVER['REQUEST_METHOD'] ?? 'GET' ) );
-        if ( ! in_array( $method, array( 'get', 'head' ), true ) || ! class_exists( DOMDocument::class ) ) {
+        global $wp_rewrite;
+
+        $method = self::request_method();
+        if ( ! in_array( $method, array( 'get', 'head' ), true ) || ( ! self::$markdown_path && ( ! is_singular( 'docs' ) || is_feed() || is_embed() || is_trackback() ) ) ) {
             return;
         }
 
-        $target = self::index_target();
-        if ( false !== $target ) {
-            $documentation = $target ? get_post( $target ) : null;
-            if ( $target && ( ! self::is_public( $documentation ) || ! DocsPress_Help_Center::is_documentation( $documentation ) ) ) {
-                self::send( 'text/plain', '', 404 );
+        $explicit = self::$markdown_path || 'markdown' === get_query_var( 'format' );
+        $post     = get_queried_object();
+
+        if ( ! $post instanceof WP_Post || ! self::is_public( $post ) || is_preview() ) {
+            if ( $explicit ) {
+                status_header( 404 );
+                nocache_headers();
+                exit;
             }
-            self::send( 'text/plain', 'head' === $method ? '' : self::index( $documentation ) );
+            return;
         }
 
-        $explicit = 'markdown' === get_query_var( self::FORMAT );
-        $home     = DocsPress_Help_Center::is_docs_home() ? DocsPress_Single_Documentation::public_id() : 0;
-        if ( ! $explicit && ! $home && ! is_singular( 'docs' ) ) {
+        if ( ! class_exists( DOMDocument::class ) || ( defined( 'MARKDOWN_ALTERNATE_FILE' ) && ( $explicit || $wp_rewrite->using_permalinks() ) ) ) {
             return;
         }
 
@@ -313,26 +362,36 @@ class DocsPress_Markdown {
             return;
         }
 
-        $post = $home ? get_post( $home ) : get_queried_object();
-        if ( ! $post instanceof WP_Post || ! self::is_public( $post ) || is_preview() ) {
-            self::send( 'text/plain', '', 404 );
+        nocache_headers();
+        if ( ! defined( 'DONOTCACHEPAGE' ) ) {
+            define( 'DONOTCACHEPAGE', true ); // phpcs:ignore WordPress.NamingConventions.PrefixAllGlobals.NonPrefixedConstantFound -- Page caches read this constant.
         }
 
-        self::send( 'text/markdown', 'head' === $method ? '' : self::render( $post ) );
+        if ( ! $explicit ) {
+            if ( wp_safe_redirect( self::url( $post ), 303, 'DocsPress' ) ) {
+                exit;
+            }
+            return;
+        }
+
+        $markdown = self::render( $post );
+        status_header( 200 );
+        header( 'Content-Type: text/markdown; charset=UTF-8' );
+        header( 'Link: <' . esc_url_raw( get_permalink( $post ) ) . '>; rel="canonical"', false );
+        header( 'X-Content-Type-Options: nosniff' );
+        header( 'X-Markdown-Tokens: ' . (int) ( strlen( $markdown ) / 4 ) );
+        if ( 'get' === $method ) {
+            echo $markdown; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- This is a plain-text response.
+        }
+        exit;
     }
 
     /**
-     * Send the selected plain-text representation.
+     * HTTP request method.
      *
-     * @param string $type Content type.
-     * @param string $body Response body.
-     * @param int    $status HTTP status.
+     * @return string
      */
-    private static function send( $type, $body, $status = 200 ) {
-        status_header( $status );
-        nocache_headers();
-        header( 'Content-Type: ' . $type . '; charset=UTF-8' );
-        echo $body; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- This is a plain-text response.
-        exit;
+    private static function request_method() {
+        return sanitize_key( wp_unslash( $_SERVER['REQUEST_METHOD'] ?? 'GET' ) );
     }
 }
