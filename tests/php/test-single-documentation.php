@@ -375,6 +375,11 @@ docspress_test_single(
         $crumbs  = DocsPress_Help_Center_View::breadcrumbs( $context );
         $sidebar = DocsPress_Help_Center_View::sidebar( $context );
         $home    = DocsPress_Help_Center_View::documentation_index();
+        $parts   = '<!-- wp:docspress/documentation-title /--><!-- wp:docspress/sidebar --><!-- wp:docspress/documentation-switcher /--><!-- wp:docspress/search {"compact":true} /--><!-- wp:docspress/article-navigation /--><!-- /wp:docspress/sidebar -->';
+        $flat    = docspress_hc_render( $parts, $article );
+        docspress_assert( ! str_contains( $flat, 'Hidden Manual Title' ), 'neither the title block nor the sidebar exposes the hidden level' );
+        docspress_assert( str_contains( $flat, 'docspress-bar-search' ), 'the mobile bar still offers search' );
+        docspress_assert( str_contains( $flat, 'aria-current="page">Unique Manual Needle' ), 'article navigation follows the flat hierarchy' );
 
         docspress_same( 1, substr_count( $crumbs, 'itemprop="name"' ), 'article breadcrumbs have one collection crumb' );
         docspress_assert( str_contains( $crumbs, '>Visible Collection<' ), 'the first crumb is the collection' );

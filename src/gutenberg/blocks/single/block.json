@@ -4,6 +4,7 @@
   "name": "docspress/single",
   "category": "docspress",
   "title": "DocsPress Single Article",
+  "icon": "media-text",
   "description": "FullSite Editing template for DocsPress Single Article",
   "keywords": ["docspress"],
   "supports": {

@@ -4,6 +4,7 @@
   "name": "docspress/breadcrumbs",
   "category": "docspress",
   "title": "Docs breadcrumbs",
+  "icon": "ellipsis",
   "description": "The documentation and collection the article is read in.",
   "keywords": [
     "docspress",

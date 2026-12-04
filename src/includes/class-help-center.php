@@ -794,7 +794,7 @@ class DocsPress_Help_Center {
         return preg_replace_callback(
             '/<h([234])((?:\s[^>]*)?)>(.*?)<\/h\1>/is',
             static function ( $found ) use ( &$used ) {
-                if ( preg_match( '/(?<![\w-])id\s*=/i', $found[2] ) ) {
+                if ( preg_match( '/(?<![\w-])(?:id\s*=|data-docspress-nav-label(?=\s|=|$))/i', $found[2] ) ) {
                     return $found[0];
                 }
 

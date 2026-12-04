@@ -4,13 +4,23 @@
   "name": "docspress/search",
   "category": "docspress",
   "title": "Docs search",
+  "icon": "search",
   "description": "A search field for all docs, or for the documentation the reader is in.",
   "keywords": [
     "docspress",
     "docs"
   ],
   "textdomain": "@@text_domain",
-  "attributes": {},
+  "attributes": {
+    "compact": {
+      "type": "boolean",
+      "default": false
+    },
+    "requireDocumentation": {
+      "type": "boolean",
+      "default": false
+    }
+  },
   "supports": {
     "html": false,
     "reusable": false

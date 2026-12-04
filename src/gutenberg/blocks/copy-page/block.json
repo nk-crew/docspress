@@ -4,6 +4,7 @@
   "name": "docspress/copy-page",
   "category": "docspress",
   "title": "Copy page",
+  "icon": "admin-page",
   "description": "Copies the article as Markdown or shows it as Markdown.",
   "keywords": [
     "docspress",

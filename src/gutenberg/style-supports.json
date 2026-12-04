@@ -1,0 +1,43 @@
+{
+  "color": {
+    "background": true,
+    "text": true,
+    "__experimentalDefaultControls": {
+      "background": true,
+      "text": true
+    }
+  },
+  "typography": {
+    "fontSize": true,
+    "lineHeight": true,
+    "__experimentalFontFamily": true,
+    "__experimentalFontWeight": true,
+    "__experimentalFontStyle": true,
+    "__experimentalLetterSpacing": true,
+    "__experimentalTextTransform": true,
+    "__experimentalDefaultControls": {
+      "fontSize": true
+    }
+  },
+  "spacing": {
+    "margin": true,
+    "padding": true,
+    "__experimentalDefaultControls": {
+      "padding": true
+    }
+  },
+  "__experimentalBorder": {
+    "color": true,
+    "radius": true,
+    "style": true,
+    "width": true,
+    "__experimentalDefaultControls": {
+      "color": true,
+      "radius": true,
+      "width": true
+    }
+  },
+  "dimensions": {
+    "minHeight": true
+  }
+}

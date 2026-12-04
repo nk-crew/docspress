@@ -198,7 +198,7 @@ class DocsPress_Help_Center_View {
         return '<div class="docspress-side" id="docspress-side">'
             . '<div class="docspress-side-head' . ( $switcher ? '' : ' is-titleless' ) . '">'
             . $switcher
-            . '<button type="button" class="docspress-iconbtn docspress-side-close" aria-label="' . esc_attr__( 'Close navigation', '@@text_domain' ) . '">' . self::icon( 'close', 20 ) . '</button>'
+            . self::close_sidebar_button()
             . '</div>'
             . self::search_field( $documentation )
             . self::nav( $documentation->ID, $context )
@@ -216,19 +216,53 @@ class DocsPress_Help_Center_View {
     }
 
     /**
-     * Row with the menu button, the documentation and search, shown on narrow screens and when the sidebar is off.
+     * Sidebar whose content can be arranged in the block editor.
      *
-     * @param WP_Post $documentation Documentation.
+     * @param WP_Post|null $documentation Current documentation, or null on the docs home.
+     * @param string       $content       Rendered inner blocks.
      * @return string
      */
-    private static function bar( $documentation ) {
-        $search   = docspress()->get_option( 'sidebar_show_search', 'docspress_single', true );
-        $switcher = self::switcher( $documentation, 'bar' );
+    public static function composed_sidebar( $documentation, $content ) {
+        $id           = wp_unique_id( 'docspress-side-' );
+        $has_switcher = ( new WP_HTML_Tag_Processor( $content ) )->next_tag( array( 'class_name' => 'wp-block-docspress-documentation-switcher' ) );
+        $has_search   = ( new WP_HTML_Tag_Processor( $content ) )->next_tag( array( 'class_name' => 'wp-block-docspress-search' ) );
+
+        return '<div class="docspress-sidebar docspress-sidebar-composed">'
+            . self::bar( $documentation, $id, $has_switcher, $has_search )
+            . '<div class="docspress-side" id="' . esc_attr( $id ) . '">'
+            . '<div class="docspress-side-head is-titleless">' . self::close_sidebar_button() . '</div>'
+            . $content
+            . '</div></div>';
+    }
+
+    /**
+     * Close button shared by the composed and saved sidebars.
+     *
+     * @return string
+     */
+    private static function close_sidebar_button() {
+        return '<button type="button" class="docspress-iconbtn docspress-side-close" aria-label="' . esc_attr__( 'Close navigation', '@@text_domain' ) . '">' . self::icon( 'close', 20 ) . '</button>';
+    }
+
+    /**
+     * Row with the menu button, the documentation and search, shown on narrow screens and when the sidebar is off.
+     *
+     * @param WP_Post|null $documentation Documentation, or null on the docs home.
+     * @param string       $id            Target panel ID.
+     * @param bool         $has_switcher  Whether the sidebar contains a switcher.
+     * @param bool         $has_search    Whether the sidebar contains search.
+     * @return string
+     */
+    private static function bar( $documentation, $id = 'docspress-side', $has_switcher = true, $has_search = true ) {
+        $search           = $has_search ? docspress()->get_option( 'sidebar_show_search', 'docspress_single', true ) : false;
+        $switcher         = $has_switcher && $documentation ? self::switcher( $documentation, 'bar' ) : '';
+        $controls         = ' aria-controls="' . esc_attr( $id ) . '"';
+        $documentation_id = $documentation->ID ?? DocsPress_Single_Documentation::public_id();
 
         return '<div class="docspress-bar">'
-            . '<button type="button" class="docspress-menubtn" aria-controls="docspress-side" aria-expanded="false">' . self::icon( 'menu', 18 ) . esc_html__( 'Menu', '@@text_domain' ) . '</button>'
+            . '<button type="button" class="docspress-menubtn"' . $controls . ' aria-expanded="false">' . self::icon( 'menu', 18 ) . esc_html__( 'Menu', '@@text_domain' ) . '</button>'
             . ( $switcher ? '<span class="docspress-bar-sep" aria-hidden="true"></span>' . $switcher : '' )
-            . ( $search ? '<button type="button" class="docspress-iconbtn docspress-bar-search" aria-controls="docspress-side" aria-label="' . esc_attr__( 'Search the docs', '@@text_domain' ) . '"' . ( 'docsearch' === $search ? '' : ' data-docspress-search="' . esc_attr( $documentation->ID ) . '" data-query="' . esc_attr( DocsPress_Help_Center::is_docs_search() ? get_search_query( false ) : '' ) . '"' ) . '>' . self::icon( 'search', 18 ) . '</button>' : '' )
+            . ( $search ? '<button type="button" class="docspress-iconbtn docspress-bar-search"' . $controls . ' aria-label="' . esc_attr__( 'Search the docs', '@@text_domain' ) . '"' . ( 'docsearch' === $search ? '' : ' data-docspress-search="' . esc_attr( $documentation_id ) . '" data-query="' . esc_attr( DocsPress_Help_Center::is_docs_search() ? get_search_query( false ) : '' ) . '"' ) . '>' . self::icon( 'search', 18 ) . '</button>' : '' )
             . '</div>';
     }
 
@@ -336,10 +370,11 @@ class DocsPress_Help_Center_View {
      * Documentation navigation: collection headings and their articles, two levels.
      *
      * @param int   $documentation_id Documentation ID.
-     * @param array $context    Context, to mark the open article.
+     * @param array $context          Context, to mark the open article.
+     * @param bool  $link_collections  Whether to link collection headings with content.
      * @return string
      */
-    public static function nav( $documentation_id, $context ) {
+    public static function nav( $documentation_id, $context, $link_collections = true ) {
         $groups = DocsPress_Help_Center::get_nav( $documentation_id );
 
         if ( ! $groups ) {
@@ -351,7 +386,7 @@ class DocsPress_Help_Center_View {
 
         foreach ( $groups as $group ) {
             $html .= '<div class="docspress-nav-group">'
-                . self::group_heading( $group )
+                . self::group_heading( $group, $link_collections, true )
                 . ( $group['items'] ? '<ul>' . self::item_links( $group['items'], $current ) . '</ul>' : '' )
                 . '</div>';
         }
@@ -367,17 +402,19 @@ class DocsPress_Help_Center_View {
     /**
      * Collection heading; a collection with its own text links to it, as the 2.x sidebar did.
      *
-     * @param array $group Navigation group.
+     * @param array $group            Navigation group.
+     * @param bool  $link_collections Whether to link a heading with content.
+     * @param bool  $is_nav_label     Whether the heading labels the navigation.
      * @return string
      */
-    private static function group_heading( $group ) {
+    private static function group_heading( $group, $link_collections = true, $is_nav_label = false ) {
         if ( '' === $group['title'] ) {
             return '';
         }
 
         $title = esc_html( $group['title'] );
 
-        return '<h2>' . ( $group['url'] ? '<a href="' . esc_url( $group['url'] ) . '">' . $title . '</a>' : $title ) . '</h2>';
+        return ( $is_nav_label ? '<h2 data-docspress-nav-label>' : '<h2>' ) . ( $link_collections && $group['url'] ? '<a href="' . esc_url( $group['url'] ) . '">' . $title . '</a>' : $title ) . '</h2>';
     }
 
     /**

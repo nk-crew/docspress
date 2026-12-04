@@ -4,6 +4,7 @@
   "name": "docspress/feedback",
   "category": "docspress",
   "title": "Was this page helpful?",
+  "icon": "thumbs-up",
   "description": "Yes and No buttons, and a note to the team when that setting is on.",
   "keywords": [
     "docspress",

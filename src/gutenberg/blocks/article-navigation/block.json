@@ -1,0 +1,24 @@
+{
+  "$schema": "https://schemas.wp.org/trunk/block.json",
+  "apiVersion": 3,
+  "name": "docspress/article-navigation",
+  "category": "docspress",
+  "title": "Docs article navigation",
+  "icon": "menu",
+  "description": "Collections and their articles in reading order.",
+  "keywords": [
+    "docspress",
+    "docs"
+  ],
+  "textdomain": "@@text_domain",
+  "attributes": {
+    "linkCollections": {
+      "type": "boolean",
+      "default": true
+    }
+  },
+  "supports": {
+    "html": false,
+    "reusable": false
+  }
+}
