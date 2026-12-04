@@ -8,8 +8,13 @@ npx -y @wp-playground/cli@3.1.65 php --wp=6.9 --php=8.3 --verbosity=quiet \
   --mount="$ROOT/tests/php:/docspress-tests" \
   --blueprint="$ROOT/tests/php/blueprint.json" \
   -- /docspress-tests/run.php
-exec npx -y @wp-playground/cli@3.1.65 php --wp=6.9 --php=8.3 --verbosity=quiet --site-url=http://example.com \
+npx -y @wp-playground/cli@3.1.65 php --wp=6.9 --php=8.3 --verbosity=quiet --site-url=http://example.com \
   --mount="$ROOT/src:/wordpress/wp-content/plugins/docspress" \
   --mount="$ROOT/tests/php:/docspress-tests" \
   --blueprint="$ROOT/tests/php/blueprint-single-docs-lifecycle.json" \
   -- /docspress-tests/run.php single-docs-lifecycle.php
+exec npx -y @wp-playground/cli@3.1.65 php --wp=6.9 --php=8.3 --verbosity=quiet \
+  --mount="$ROOT/src:/wordpress/wp-content/plugins/docspress" \
+  --mount="$ROOT/tests/php:/docspress-tests" \
+  --blueprint="$ROOT/tests/php/blueprint.json" \
+  -- /docspress-tests/run.php markdown-alternate.php

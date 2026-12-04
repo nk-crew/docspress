@@ -101,6 +101,9 @@ docspress_test_single(
         $legacy_url = home_url( '/docs/ordinary-manual/ordinary-collection/ordinary-article/' );
 
         docspress_same( $nested, get_permalink( $article ), 'the original nested URL is used by default' );
+        $nested_markdown = '/docs/opt-in-manual/opt-in-collection/opt-in-article.md';
+        docspress_same( home_url( $nested_markdown ), DocsPress_Markdown::url( get_post( $article ) ), 'nested Markdown follows the original permalink' );
+        docspress_same( $article, docspress_single_request( $nested_markdown, static fn( $query ) => $query->get_queried_object_id() ), 'nested Markdown resolves to the article' );
         docspress_same( '', get_post_meta( $collection, '_docspress_previous_parent', true ), 'the default does not write collection metadata' );
 
         for ( $attempt = 0; $attempt < 2; ++$attempt ) {
@@ -115,6 +118,9 @@ docspress_test_single(
 
         $short = home_url( '/docs/opt-in-collection/opt-in-article/' );
         docspress_same( $short, get_permalink( $article ), 'WordPress emits the short article URL' );
+        $short_markdown = '/docs/opt-in-collection/opt-in-article.md';
+        docspress_same( home_url( $short_markdown ), DocsPress_Markdown::url( get_post( $article ) ), 'single documentation Markdown follows the short permalink' );
+        docspress_same( $article, docspress_single_request( $short_markdown, static fn( $query ) => $query->get_queried_object_id() ), 'short Markdown resolves to the article' );
         docspress_same( $article, url_to_postid( $short ), 'WordPress resolves the article at the short URL' );
         docspress_same( array( 301, $short . '?utm_source=fixture' ), docspress_single_redirect( '/docs/opt-in-manual/opt-in-collection/opt-in-article/?utm_source=fixture' ), 'old article URL redirects with its query string' );
         docspress_same( array( 301, get_permalink( $collection ) ), docspress_single_redirect( '/docs/opt-in-manual/opt-in-collection/' ), 'old collection URL redirects to the root collection' );
@@ -132,6 +138,30 @@ docspress_test_single(
             }
             docspress_same( $nested, get_permalink( $article ), 'disable restores the original article URL' );
         }
+    }
+);
+
+docspress_test_single(
+    'HTML discovers only public Markdown and the old index selector is ignored',
+    function () {
+        $root = docspress_doc( 'Markdown Discovery Manual' );
+        $section = docspress_doc( 'Markdown Discovery Section', $root );
+        docspress_doc( 'Markdown Public', $section );
+        $protected = docspress_doc( 'Markdown Protected', $section );
+        wp_update_post( array( 'ID' => $protected, 'post_password' => 'fixture-only' ) );
+
+        $head = static function () {
+            ob_start();
+            DocsPress_Markdown::discovery_link();
+            return ob_get_clean();
+        };
+        $base = '/docs/markdown-discovery-manual/markdown-discovery-section/';
+        $expected = '<link rel="alternate" type="text/markdown" href="' . home_url( $base . 'markdown-public.md' ) . '" />' . "\n";
+
+        docspress_same( $expected, docspress_single_request( $base . 'markdown-public/', $head ), 'public HTML advertises the .md URL' );
+        docspress_same( '', docspress_single_request( $base . 'markdown-protected/', $head ), 'protected HTML has no Markdown alternate' );
+        docspress_same( '', DocsPress_Help_Center_View::copy_page( get_post( $protected ) ), 'protected HTML has no Markdown reader control' );
+        docspress_same( '', docspress_single_request( $base . 'markdown-public/?docspress_format=llms', static fn() => get_query_var( 'docspress_format' ) ), 'the retired index selector is no longer accepted' );
     }
 );
 

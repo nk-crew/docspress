@@ -520,7 +520,7 @@ class DocsPress_Help_Center_View {
      * @return string
      */
     public static function copy_page( $post ) {
-        if ( ! DocsPress_Markdown::is_public( $post ) ) {
+        if ( ! DocsPress_Markdown::is_available( $post ) ) {
             return '';
         }
 

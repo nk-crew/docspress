@@ -7,6 +7,31 @@
 
 // phpcs:disable
 
+docspress_test( 'The format parameter preserves a static front page', function () {
+    $front = wp_insert_post( array( 'post_type' => 'page', 'post_status' => 'publish', 'post_title' => 'Static front page' ) );
+    $show_on_front = get_option( 'show_on_front' );
+    $page_on_front = get_option( 'page_on_front' );
+    update_option( 'show_on_front', 'page' );
+    update_option( 'page_on_front', $front );
+
+    $request_uri = $_SERVER['REQUEST_URI'] ?? '/';
+    $_SERVER['REQUEST_URI'] = '/?format=markdown';
+    $_GET['format'] = 'markdown';
+    try {
+        $wp = new WP();
+        $wp->parse_request();
+        $query = new WP_Query();
+        $query->query( $wp->query_vars );
+        docspress_same( $front, $query->get_queried_object_id(), 'WordPress resolves the static front page' );
+        docspress_assert( $query->is_front_page(), 'WordPress keeps the front page template' );
+    } finally {
+        unset( $_GET['format'] );
+        $_SERVER['REQUEST_URI'] = $request_uri;
+        update_option( 'show_on_front', $show_on_front );
+        update_option( 'page_on_front', $page_on_front );
+    }
+} );
+
 docspress_test( 'Markdown preserves blocks and resolves relative links', function () {
     $id = docspress_doc( 'Install the widget' );
     wp_update_post( array(
