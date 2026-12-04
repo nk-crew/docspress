@@ -12,7 +12,9 @@
   "editorScript": "docspress-help-center-editor",
   "textdomain": "@@text_domain",
   "editorStyle": "docspress-help-center",
+  "viewScriptModule": "docspress/reader",
   "supports": {
+    "interactivity": { "clientNavigation": true },
     "color": {
       "background": true,
       "text": true,

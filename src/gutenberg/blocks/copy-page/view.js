@@ -1,3 +1,5 @@
+import { getElement, store, withSyncEvent } from '@wordpress/interactivity';
+
 // eslint-disable-next-line import/extensions -- Browser modules resolve the full relative filename.
 import { dismissOnBackdrop } from './view-dialog.js';
 
@@ -126,7 +128,7 @@ document.addEventListener('click', (event) => {
   });
 
   const button = target.closest('[data-docspress-copy]');
-  if (button) {
+  if (button && !button.closest('[data-wp-interactive="docspress/copy"]')) {
     onCopy(button);
   }
 });
@@ -145,4 +147,10 @@ document.addEventListener('keydown', (event) => {
 
 document.addEventListener('docspress_search_opened', () => {
   readerDialogOpens += 1;
+});
+
+store('docspress/copy', {
+  actions: {
+    copy: withSyncEvent(() => onCopy(getElement().ref)),
+  },
 });

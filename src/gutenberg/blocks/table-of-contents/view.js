@@ -1,3 +1,5 @@
+import { getElement, store } from '@wordpress/interactivity';
+
 let observer;
 
 function headingId(link) {
@@ -46,7 +48,7 @@ function updateContents() {
 
 document.addEventListener('click', (event) => {
   const link = event.target instanceof Element && event.target.closest('.docspress-otp a');
-  if (link) {
+  if (link && !link.closest('[data-wp-interactive="docspress/toc"]')) {
     link.closest('details').open = false;
   }
 });
@@ -54,3 +56,11 @@ document.addEventListener('click', (event) => {
 // Legacy AJAX replaces the article element, so the observer must follow its new headings.
 document.addEventListener('docspress_ajax_loaded', updateContents);
 updateContents();
+
+store('docspress/toc', {
+  actions: {
+    close() {
+      getElement().ref.closest('details').open = false;
+    },
+  },
+});

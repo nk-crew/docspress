@@ -168,6 +168,42 @@ docspress_test(
 );
 
 docspress_test(
+    'reader rendering selects the WordPress router only for compatible AJAX settings',
+    function () use ( $hc ) {
+        $theme = get_stylesheet();
+        $key   = DocsPress_Settings_Upgrade::option_name( 'docspress_single' );
+        $saved = get_option( $key );
+        $markup = '<!-- wp:docspress/help-center /-->';
+
+        try {
+            switch_theme( 'twentytwentyfive' );
+            docspress_assert( wp_is_block_theme(), 'the reader router uses a real block theme' );
+
+            update_option( $key, array( 'ajax' => 'on' ) );
+            $html = docspress_hc_render( $markup, $hc['a1'] );
+            docspress_assert( str_contains( $html, 'data-wp-router-region="docspress/reader"' ), 'default article navigation has a WordPress region' );
+
+            update_option( $key, array( 'ajax' => 'off' ) );
+            $html = docspress_hc_render( $markup, $hc['a1'] );
+            docspress_assert( ! str_contains( $html, 'data-wp-router-region="docspress/reader"' ), 'disabling AJAX leaves normal links' );
+            docspress_assert( str_contains( $html, 'data-wp-on--click="actions.copy"' ), 'controls still work without the router' );
+
+            update_option( $key, array( 'ajax' => 'on', 'ajax_custom_js' => 'void new_page;' ) );
+            $html = docspress_hc_render( $markup, $hc['a1'] );
+            docspress_assert( str_contains( $html, 'data-docspress-ajax="1"' ), 'configured code retains the legacy AJAX path' );
+            docspress_assert( ! str_contains( $html, 'data-wp-router-region="docspress/reader"' ), 'legacy settings retain the original response payload' );
+        } finally {
+            switch_theme( $theme );
+            if ( false === $saved ) {
+                delete_option( $key );
+            } else {
+                update_option( $key, $saved );
+            }
+        }
+    }
+);
+
+docspress_test(
     'the sidebar lists two levels, nested 2.x articles flat, links, and never drafts or private articles for readers',
     function () use ( $hc ) {
         DocsPress_Help_Center::forget();

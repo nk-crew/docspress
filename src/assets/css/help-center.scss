@@ -1152,8 +1152,20 @@ body:has(.docspress-md[open]) {
   }
 
   .anchorjs-link {
+    padding-inline: 0.1875em;
+    margin-inline-start: 0.1875em;
     color: var(--dp-line-strong);
     text-decoration: none;
+    opacity: 0;
+
+    &::after {
+      content: attr(data-anchorjs-icon);
+    }
+  }
+
+  :hover > .anchorjs-link,
+  .anchorjs-link:focus {
+    opacity: 1;
   }
 }
 

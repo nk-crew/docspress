@@ -2,7 +2,13 @@ import { dateI18n, getDate, getSettings } from '@wordpress/date';
 import { createInterpolateElement, Fragment, useId, useMemo } from '@wordpress/element';
 import { __ } from '@wordpress/i18n';
 
+import breadcrumbsView from '../blocks/breadcrumbs/view.json';
+import pagerView from '../blocks/prev-next/view.json';
+import updatedDateView from '../blocks/updated-date/view.json';
+import childArticlesView from '../blocks/child-articles/view.json';
+import copyView from '../blocks/copy-page/view.json';
 import documentationTitleView from '../blocks/documentation-title/view.json';
+import feedbackView from '../blocks/feedback/view.json';
 import contentsViews from '../blocks/table-of-contents/view.json';
 
 import {
@@ -13,7 +19,7 @@ import {
   plainText,
   usePreviewDoc,
 } from './data';
-import { Part, PreviewIcon, PreviewLink, Sample, Setting } from './elements';
+import { Part, PreviewIcon, PreviewLink, Sample, Setting, ViewElement } from './elements';
 
 function ArticlePart({ bare, controls, empty, children }) {
   if (bare) {
@@ -99,7 +105,7 @@ export function BreadcrumbsEdit({ context, bare }) {
   return (
     <ArticlePart bare={bare} empty={__('Breadcrumbs', '@@text_domain')}>
       {crumbs.length > 0 && (
-        <nav className="docspress-breadcrumbs" aria-label={__('Breadcrumbs', '@@text_domain')}>
+        <ViewElement view={breadcrumbsView} aria-label={__('Breadcrumbs', '@@text_domain')}>
           <ol>
             {crumbs.map(({ key, label, href }, index) => (
               <Fragment key={key}>
@@ -114,7 +120,7 @@ export function BreadcrumbsEdit({ context, bare }) {
               </Fragment>
             ))}
           </ol>
-        </nav>
+        </ViewElement>
       )}
     </ArticlePart>
   );
@@ -234,19 +240,20 @@ export function TableOfContentsEdit({ context, attributes = {}, setAttributes, b
 
 export function CopyPageEdit({ context, bare }) {
   const { view } = usePreviewDoc(context);
+  const { tag: Tag, className, menuTag: Menu, menuClassName, buttonClassName } = copyView;
   const label = __('Copy page', '@@text_domain');
 
   return (
     <ArticlePart bare={bare} empty={label}>
       {view === 'article' && (
-        <div className="docspress-copy">
-          <button type="button" className="docspress-textbtn" disabled>
+        <Tag className={className}>
+          <button type="button" className={buttonClassName} disabled>
             <PreviewIcon name="copy" size={14} />
             <span>{label}</span>
           </button>
-          <details className="docspress-copy-menu">
+          <Menu className={menuClassName}>
             <summary
-              className="docspress-textbtn"
+              className={buttonClassName}
               aria-label={__('More ways to use this page', '@@text_domain')}
               tabIndex={-1}
               aria-disabled="true"
@@ -254,8 +261,8 @@ export function CopyPageEdit({ context, bare }) {
             >
               <PreviewIcon name="down" size={14} />
             </summary>
-          </details>
-        </div>
+          </Menu>
+        </Tag>
       )}
     </ArticlePart>
   );
@@ -264,28 +271,29 @@ export function CopyPageEdit({ context, bare }) {
 export function FeedbackEdit({ context, bare }) {
   const { view } = usePreviewDoc(context);
   const id = useId();
+  const { tag: Tag, className, rowClassName, buttonClassName } = feedbackView;
   const label = __('Was this page helpful?', '@@text_domain');
 
   return (
     <ArticlePart bare={bare} empty={label}>
       {view === 'article' && editorSettings.showFeedback !== false && (
-        <section className="docspress-feedback">
-          <div className="docspress-feedback-row">
+        <Tag className={className}>
+          <div className={rowClassName}>
             <h2 className="docspress-meta" id={id}>
               {label}
             </h2>
             <div className="docspress-actions" role="group" aria-labelledby={id}>
-              <button type="button" className="docspress-textbtn" aria-pressed={false} disabled>
+              <button type="button" className={buttonClassName} aria-pressed={false} disabled>
                 <PreviewIcon name="thumbsUp" />
                 <span>{__('Yes', '@@text_domain')}</span>
               </button>
-              <button type="button" className="docspress-textbtn" aria-pressed={false} disabled>
+              <button type="button" className={buttonClassName} aria-pressed={false} disabled>
                 <PreviewIcon name="thumbsDown" />
                 <span>{__('No', '@@text_domain')}</span>
               </button>
             </div>
           </div>
-        </section>
+        </Tag>
       )}
     </ArticlePart>
   );
@@ -334,10 +342,10 @@ export function PrevNextEdit({ context, bare }) {
   return (
     <ArticlePart bare={bare} empty={label}>
       {view === 'article' && (previous || next) && (
-        <nav className="docspress-pager" aria-label={label}>
+        <ViewElement view={pagerView} aria-label={label}>
           {previous && <PagerLink direction="prev" item={previous} />}
           {next && <PagerLink direction="next" item={next} />}
-        </nav>
+        </ViewElement>
       )}
     </ArticlePart>
   );
@@ -358,9 +366,9 @@ export function UpdatedDateEdit({ context, bare }) {
   return (
     <ArticlePart bare={bare} empty={label}>
       {view === 'article' && (
-        <span className="docspress-meta docspress-updated">
+        <ViewElement view={updatedDateView}>
           {createInterpolateElement(formatted, { date })}
-        </span>
+        </ViewElement>
       )}
     </ArticlePart>
   );
@@ -395,7 +403,7 @@ export function ChildArticlesEdit({ context, bare }) {
   return (
     <ArticlePart bare={bare} empty={label}>
       {view === 'article' && children.length > 0 && (
-        <ul className="docspress-children">
+        <ViewElement view={childArticlesView}>
           {children.map(({ id, kind, title, url, external }) => (
             <li key={`${kind}-${id}`}>
               <PreviewLink href={url}>
@@ -408,7 +416,7 @@ export function ChildArticlesEdit({ context, bare }) {
               </PreviewLink>
             </li>
           ))}
-        </ul>
+        </ViewElement>
       )}
     </ArticlePart>
   );

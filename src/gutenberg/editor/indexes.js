@@ -2,6 +2,12 @@ import { useEntityRecord, useEntityRecords } from '@wordpress/core-data';
 import { Fragment } from '@wordpress/element';
 import { __, _n, sprintf } from '@wordpress/i18n';
 
+import collectionsView from '../blocks/collections-index/view.json';
+import directoryView from '../blocks/documentation-index/view.json';
+import docsTitleView from '../blocks/docs-title/view.json';
+import searchResultsView from '../blocks/search-results/view.json';
+import searchView from '../blocks/search/view.json';
+
 import {
   docExcerpt,
   docTitle,
@@ -12,7 +18,15 @@ import {
   useDocs,
   usePreviewDoc,
 } from './data';
-import { Part, PreviewContent, PreviewIcon, PreviewLink, Sample, Setting } from './elements';
+import {
+  Part,
+  PreviewContent,
+  PreviewIcon,
+  PreviewLink,
+  Sample,
+  Setting,
+  ViewElement,
+} from './elements';
 import { BreadcrumbsEdit } from './article';
 
 function formatArticleCount(count) {
@@ -26,7 +40,7 @@ function slugClass({ slug, id }) {
 
 function CollectionSample({ loading }) {
   return (
-    <div className="docspress-cols">
+    <ViewElement view={collectionsView}>
       <section>
         <h2>
           <PreviewLink className="docspress-collection-link" href="#">
@@ -41,7 +55,7 @@ function CollectionSample({ loading }) {
           </li>
         </ul>
       </section>
-    </div>
+    </ViewElement>
   );
 }
 
@@ -59,7 +73,7 @@ function CollectionCards({ documentation, docs, loading }) {
   const byId = new Map(docs.map((doc) => [doc.id, doc]));
 
   return (
-    <div className="docspress-cols">
+    <ViewElement view={collectionsView}>
       {groups.map(({ collection, title, url, items }) => {
         const collectionDoc = byId.get(collection);
         const excerpt = docExcerpt(collectionDoc);
@@ -98,7 +112,7 @@ function CollectionCards({ documentation, docs, loading }) {
           </section>
         );
       })}
-    </div>
+    </ViewElement>
   );
 }
 
@@ -163,11 +177,11 @@ function DocumentationDirectory({ roots, categories }) {
             {plainText(term.name)}
           </h2>
         )}
-        <ul className="docspress-docs">
+        <ViewElement view={directoryView}>
           {docs.map((doc) => (
             <DocumentationCard key={doc.id} doc={doc} />
           ))}
-        </ul>
+        </ViewElement>
       </Fragment>
     ));
 }
@@ -198,9 +212,9 @@ function DocumentationIndex() {
 
   if (loading || categoriesLoading || !roots.length) {
     return (
-      <ul className="docspress-docs">
+      <ViewElement view={directoryView}>
         <DocumentationCard loading={loading || categoriesLoading} />
-      </ul>
+      </ViewElement>
     );
   }
 
@@ -227,7 +241,7 @@ function DocsTitle() {
     (page ? docTitle(page) : __('Documentation', '@@text_domain'));
   return (
     <>
-      <h1 className="docspress-title">{title}</h1>
+      <ViewElement view={docsTitleView}>{title}</ViewElement>
       {page?.content?.rendered && (
         <div className="docspress-home-description">
           <PreviewContent content={page.content.rendered} baseUrl={page.link} />
@@ -249,6 +263,7 @@ export function DocsTitleEdit({ bare = false }) {
 
 function SearchField({ compact, scoped, term }) {
   const { searchMode } = editorSettings;
+  const { tag: Tag, className, largeClassName, buttonClassName } = searchView;
   const label =
     scoped || searchMode === 'docsearch'
       ? __('Search', '@@text_domain')
@@ -258,12 +273,16 @@ function SearchField({ compact, scoped, term }) {
   }
 
   return (
-    <div
-      className={`docspress-search${compact ? '' : ' is-large'}${
-        searchMode === 'docsearch' ? ' docspress-docsearch' : ''
-      }`}
+    <Tag
+      className={[
+        className,
+        !compact && largeClassName,
+        searchMode === 'docsearch' && 'docspress-docsearch',
+      ]
+        .filter(Boolean)
+        .join(' ')}
     >
-      <button type="button" className="docspress-search-open" disabled>
+      <button type="button" className={buttonClassName} disabled>
         <PreviewIcon name="search" size={compact ? 16 : 18} />
         <span>{term || label}</span>
         <kbd className="docspress-kbd" aria-hidden="true">
@@ -271,7 +290,7 @@ function SearchField({ compact, scoped, term }) {
           <span className="docspress-kbd-cmd">⌘</span>K
         </kbd>
       </button>
-    </div>
+    </Tag>
   );
 }
 
@@ -374,7 +393,7 @@ function SearchResults({ context }) {
   }
 
   return (
-    <div className="docspress-search-page">
+    <ViewElement view={searchResultsView}>
       <BreadcrumbsEdit context={context} bare />
       <h1 className="docspress-title">
         {
@@ -384,7 +403,7 @@ function SearchResults({ context }) {
       </h1>
       {!documentation && <SearchField term={search} />}
       {results}
-    </div>
+    </ViewElement>
   );
 }
 

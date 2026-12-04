@@ -5,8 +5,9 @@ const { test } = require('node:test');
 const vm = require('node:vm');
 
 const dialogSource = fs.readFileSync(path.join(__dirname, '../../src/gutenberg/blocks/copy-page/view-dialog.js'), 'utf8').replace('export function ', 'function ');
-const searchSource = fs.readFileSync(path.join(__dirname, '../../src/assets/js/help-center.js'), 'utf8').replace(/^import .*?;\n/m, '');
-const markdownSource = fs.readFileSync(path.join(__dirname, '../../src/gutenberg/blocks/copy-page/view.js'), 'utf8').replace(/^import .*?;\n/m, '');
+const readerSource = fs.readFileSync(path.join(__dirname, '../../src/gutenberg/blocks/help-center/view-reader.js'), 'utf8');
+const searchSource = readerSource.slice(readerSource.indexOf('  const ROOT'), readerSource.lastIndexOf('  return {'));
+const markdownSource = fs.readFileSync(path.join(__dirname, '../../src/gutenberg/blocks/copy-page/view.js'), 'utf8').replace(/^import .*?;\n/gm, '');
 const flush = () => new Promise(resolve => setImmediate(resolve));
 
 function runReader(document, vars, clock = {}, source = searchSource) {
@@ -17,6 +18,14 @@ function runReader(document, vars, clock = {}, source = searchSource) {
         navigator: {},
         AbortController,
         Event,
+        vars,
+        state: {},
+        emit() {},
+        moduleBase: null,
+        store: (_, definition) => definition,
+        withSyncEvent: fn => fn,
+        getElement: () => ({}),
+        navigate: null,
         URL,
         fetch: (url, { signal }) => new Promise(resolve => requests.push({ url: String(url), signal, resolve })),
         clearTimeout: clock.clear,

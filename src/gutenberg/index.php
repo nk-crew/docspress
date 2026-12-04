@@ -168,7 +168,15 @@ class DocsPress_Gutenberg {
 
         DocsPress_Help_Center_View::enqueue();
 
-        return '<div ' . get_block_wrapper_attributes( array( 'class' => 'docspress-part' ) ) . '>' . $html . '</div>';
+        static $view;
+        $view ??= wp_json_file_decode( __DIR__ . '/blocks/help-center/part-view.json', array( 'associative' => true ) );
+
+        return sprintf(
+            '<%1$s %2$s>%3$s</%1$s>',
+            tag_escape( $view['tag'] ),
+            get_block_wrapper_attributes( array( 'class' => $view['className'] ) ),
+            $html
+        );
     }
 
     /**
@@ -198,6 +206,9 @@ class DocsPress_Gutenberg {
 
         if ( $tags->next_tag() ) {
             $tags->set_attribute( 'data-view', $context['view'] );
+            foreach ( DocsPress_Help_Center_View::router_attributes() as $name => $value ) {
+                $tags->set_attribute( $name, $value );
+            }
 
             if ( docspress()->get_option( 'ajax', 'docspress_single', true ) ) {
                 $tags->set_attribute( 'data-docspress-ajax', '1' );
