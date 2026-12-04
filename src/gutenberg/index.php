@@ -22,7 +22,6 @@ class DocsPress_Gutenberg {
     public function __construct() {
         // Change priority to add category to the end of the blocks list.
         add_filter( 'block_categories_all', array( $this, 'block_categories_all' ), 11 );
-        add_filter( 'block_type_metadata_settings', array( $this, 'block_style_supports' ) );
         add_action( 'init', array( $this, 'gutenberg_register_blocks' ) );
         add_filter( 'rest_prepare_docs', array( $this, 'prepare_doc_structure' ), 10, 3 );
         add_action( 'enqueue_block_editor_assets', array( $this, 'enqueue_block_editor_assets' ) );
@@ -52,49 +51,6 @@ class DocsPress_Gutenberg {
     }
 
     /**
-     * Add the shared style controls to DocsPress blocks.
-     *
-     * @param array $settings Block settings.
-     * @return array
-     */
-    public function block_style_supports( $settings ) {
-        if ( str_starts_with( $settings['name'] ?? '', 'docspress/' ) ) {
-            static $supports;
-            $supports           ??= wp_json_file_decode( __DIR__ . '/style-supports.json', array( 'associative' => true ) );
-            $settings['supports'] = array_merge( $supports, $settings['supports'] ?? array() );
-        }
-
-        return $settings;
-    }
-
-    /**
-     * Register single and archive doc blocks.
-     *
-     * @return void
-     */
-    public function gutenberg_register_blocks() {
-        $this->register_help_center_blocks();
-
-        register_block_type_from_metadata(
-            docspress()->plugin_path . 'gutenberg/blocks/archive',
-            array(
-                'render_callback' => array( $this, 'gutenberg_archive_block_render_callback' ),
-                'editor_script'   => 'docspress-help-center-editor',
-                'editor_style'    => 'docspress-help-center',
-            )
-        );
-
-        register_block_type_from_metadata(
-            docspress()->plugin_path . 'gutenberg/blocks/single',
-            array(
-                'render_callback' => array( $this, 'gutenberg_single_block_render_callback' ),
-                'editor_script'   => 'docspress-help-center-editor',
-                'editor_style'    => 'docspress-help-center',
-            )
-        );
-    }
-
-    /**
      * Render single doc block.
      *
      * @param array         $_attributes Block attributes.
@@ -102,7 +58,7 @@ class DocsPress_Gutenberg {
      * @param WP_Block|null $_block Block instance.
      * @return string
      */
-    public function gutenberg_single_block_render_callback( $_attributes = array(), $_content = '', $_block = null ) {
+    public static function gutenberg_single_block_render_callback( $_attributes = array(), $_content = '', $_block = null ) {
         unset( $_attributes, $_content, $_block );
 
         if ( ! is_singular( 'docs' ) || doing_filter( 'the_content' ) ) {
@@ -136,7 +92,7 @@ class DocsPress_Gutenberg {
      * @param WP_Block|null $_block Block instance.
      * @return string
      */
-    public function gutenberg_archive_block_render_callback( $_attributes = array(), $_content = '', $_block = null ) {
+    public static function gutenberg_archive_block_render_callback( $_attributes = array(), $_content = '', $_block = null ) {
         unset( $_attributes, $_content, $_block );
 
         if ( doing_filter( 'the_content' ) ) {
@@ -163,35 +119,9 @@ class DocsPress_Gutenberg {
     }
 
     /**
-     * Help center blocks: the 2.x-era layout block and the parts the templates are built from, each rendered on the server.
-     *
-     * @var array Block folder => render method.
+     * Register DocsPress blocks and the documentation home pattern.
      */
-    const HELP_CENTER_BLOCKS = array(
-        'help-center'            => 'render_help_center',
-        'documentation-sidebar'  => 'render_documentation_sidebar',
-        'sidebar'                => 'render_sidebar',
-        'article-navigation'     => 'render_article_navigation',
-        'documentation-title'    => 'render_documentation_title',
-        'documentation-switcher' => 'render_documentation_switcher',
-        'breadcrumbs'            => 'render_breadcrumbs',
-        'table-of-contents'      => 'render_table_of_contents',
-        'copy-page'              => 'render_copy_page',
-        'feedback'               => 'render_feedback',
-        'prev-next'              => 'render_prev_next',
-        'collections-index'      => 'render_collections_index',
-        'search'                 => 'render_search',
-        'documentation-index'    => 'render_documentation_index',
-        'docs-title'             => 'render_docs_title',
-        'updated-date'           => 'render_updated_date',
-        'child-articles'         => 'render_child_articles',
-        'search-results'         => 'render_search_results',
-    );
-
-    /**
-     * Register the help center blocks, their assets and the documentation home pattern.
-     */
-    private function register_help_center_blocks() {
+    public function gutenberg_register_blocks() {
         $asset = include docspress()->plugin_path . 'gutenberg/blocks/help-center/script.asset.min.php';
 
         wp_register_script(
@@ -203,15 +133,8 @@ class DocsPress_Gutenberg {
         );
         wp_set_script_translations( 'docspress-help-center-editor', '@@text_domain' );
 
-        foreach ( self::HELP_CENTER_BLOCKS as $folder => $method ) {
-            register_block_type_from_metadata(
-                docspress()->plugin_path . 'gutenberg/blocks/' . $folder,
-                array(
-                    'render_callback' => array( $this, $method ),
-                    'editor_script'   => 'docspress-help-center-editor',
-                    'style'           => 'docspress-help-center',
-                )
-            );
+        foreach ( glob( __DIR__ . '/blocks/*/block.json' ) as $metadata ) {
+            register_block_type_from_metadata( $metadata );
         }
 
         register_block_pattern_category(
@@ -238,7 +161,7 @@ class DocsPress_Gutenberg {
      * @param string $html Markup.
      * @return string
      */
-    private function part( $html ) {
+    public static function part( $html ) {
         if ( '' === $html ) {
             return '';
         }
@@ -246,239 +169,6 @@ class DocsPress_Gutenberg {
         DocsPress_Help_Center_View::enqueue();
 
         return '<div ' . get_block_wrapper_attributes( array( 'class' => 'docspress-part' ) ) . '>' . $html . '</div>';
-    }
-
-    /**
-     * Render the help center layout block.
-     *
-     * @param array $attributes Block attributes.
-     * @return string
-     */
-    public function render_help_center( $attributes ) {
-        if ( doing_filter( 'the_content' ) ) {
-            return '';
-        }
-
-        $context = DocsPress_Help_Center::get_context();
-
-        // A theme that overrides the 2.x PHP templates keeps them in its block templates too.
-        if ( DocsPress_Template_Loader::uses_legacy_templates() && ! wp_is_serving_rest_request() ) {
-            if ( 'home' === $context['view'] ) {
-                return $this->gutenberg_archive_block_render_callback();
-            }
-
-            if ( in_array( $context['view'], array( 'documentation', 'article' ), true ) ) {
-                return $this->gutenberg_single_block_render_callback();
-            }
-        }
-
-        return DocsPress_Help_Center_View::render( $attributes );
-    }
-
-    /**
-     * Render the documentation sidebar block.
-     *
-     * @return string
-     */
-    public function render_documentation_sidebar() {
-        $context = DocsPress_Help_Center::get_context();
-
-        if ( ! $context['documentation'] ) {
-            return '';
-        }
-
-        return $this->part( DocsPress_Help_Center_View::sidebar_block( $context ) );
-    }
-
-    /**
-     * Render the editable sidebar and its mobile menu.
-     *
-     * @param array  $attributes Block attributes.
-     * @param string $content    Rendered inner blocks.
-     * @return string
-     */
-    public function render_sidebar( $attributes, $content ) {
-        $context = DocsPress_Help_Center::get_context();
-
-        return 'none' !== $context['view'] && '' !== trim( $content )
-            ? $this->part( DocsPress_Help_Center_View::composed_sidebar( $context['documentation'], $content ) )
-            : '';
-    }
-
-    /**
-     * Render the current documentation's articles in reading order.
-     *
-     * @param array $attributes Block attributes.
-     * @return string
-     */
-    public function render_article_navigation( $attributes ) {
-        $context = DocsPress_Help_Center::get_context();
-
-        return $context['documentation']
-            ? $this->part( DocsPress_Help_Center_View::nav( $context['documentation']->ID, $context, $attributes['linkCollections'] ) )
-            : '';
-    }
-
-    /**
-     * Render the current documentation title in multi-documentation mode.
-     *
-     * @return string
-     */
-    public function render_documentation_title() {
-        $documentation = DocsPress_Help_Center::get_context()['documentation'];
-
-        if ( ! $documentation || DocsPress_Single_Documentation::id() === (int) $documentation->ID ) {
-            return '';
-        }
-
-        return $this->part( '<p class="docspress-documentation-title">' . esc_html( get_the_title( $documentation ) ) . '</p>' );
-    }
-
-    /**
-     * Render the documentation switcher block.
-     *
-     * @return string
-     */
-    public function render_documentation_switcher() {
-        $context = DocsPress_Help_Center::get_context();
-
-        return $context['documentation'] ? $this->part( DocsPress_Help_Center_View::switcher( $context['documentation'] ) ) : '';
-    }
-
-    /**
-     * Render the breadcrumbs block.
-     *
-     * @return string
-     */
-    public function render_breadcrumbs() {
-        return $this->part( DocsPress_Help_Center_View::breadcrumbs( DocsPress_Help_Center::get_context() ) );
-    }
-
-    /**
-     * Render the table of contents block.
-     *
-     * @param array $attributes Block attributes.
-     * @return string
-     */
-    public function render_table_of_contents( $attributes ) {
-        $context = DocsPress_Help_Center::get_context();
-
-        if ( 'article' !== $context['view'] || doing_filter( 'the_content' ) ) {
-            return '';
-        }
-
-        return $this->part( DocsPress_Help_Center_View::table_of_contents( $context['post'], empty( $attributes['collapsible'] ) ? 'aside' : 'details' ) );
-    }
-
-    /**
-     * Render the copy page block.
-     *
-     * @return string
-     */
-    public function render_copy_page() {
-        $context = DocsPress_Help_Center::get_context();
-
-        return 'article' === $context['view'] ? $this->part( DocsPress_Help_Center_View::copy_page( $context['post'] ) ) : '';
-    }
-
-    /**
-     * Render the feedback block.
-     *
-     * @return string
-     */
-    public function render_feedback() {
-        $context = DocsPress_Help_Center::get_context();
-
-        return 'article' === $context['view'] ? $this->part( DocsPress_Help_Center_View::feedback( $context['post'] ) ) : '';
-    }
-
-    /**
-     * Render the previous and next block.
-     *
-     * @return string
-     */
-    public function render_prev_next() {
-        $context = DocsPress_Help_Center::get_context();
-
-        return 'article' === $context['view'] ? $this->part( DocsPress_Help_Center_View::prev_next( $context ) ) : '';
-    }
-
-    /**
-     * Render the collections index block.
-     *
-     * @return string
-     */
-    public function render_collections_index() {
-        $context = DocsPress_Help_Center::get_context();
-
-        return $context['documentation'] ? $this->part( DocsPress_Help_Center_View::collections_index( $context['documentation'] ) ) : '';
-    }
-
-    /**
-     * Render the docs search block.
-     *
-     * @param array $attributes Block attributes.
-     * @return string
-     */
-    public function render_search( $attributes ) {
-        $context = DocsPress_Help_Center::get_context();
-
-        if ( 'none' === $context['view'] || ( $attributes['requireDocumentation'] && ! $context['documentation'] ) ) {
-            return '';
-        }
-
-        return $this->part( DocsPress_Help_Center_View::search_field( $context['documentation'], $attributes['compact'] ? 'small' : 'large' ) );
-    }
-
-    /**
-     * Render the docs block.
-     *
-     * @return string
-     */
-    public function render_documentation_index() {
-        return $this->part( DocsPress_Help_Center_View::documentation_index() );
-    }
-
-    /**
-     * Render the docs home title block.
-     *
-     * @return string
-     */
-    public function render_docs_title() {
-        return doing_filter( 'the_content' ) ? '' : $this->part( DocsPress_Help_Center_View::docs_title() );
-    }
-
-    /**
-     * Render the updated date block.
-     *
-     * @return string
-     */
-    public function render_updated_date() {
-        $context = DocsPress_Help_Center::get_context();
-
-        return 'article' === $context['view'] ? $this->part( DocsPress_Help_Center_View::updated( $context['post'] ) ) : '';
-    }
-
-    /**
-     * Render the articles inside block.
-     *
-     * @return string
-     */
-    public function render_child_articles() {
-        $context = DocsPress_Help_Center::get_context();
-
-        return 'article' === $context['view'] ? $this->part( DocsPress_Help_Center_View::children( $context ) ) : '';
-    }
-
-    /**
-     * Render the docs search results block.
-     *
-     * @return string
-     */
-    public function render_search_results() {
-        $context = DocsPress_Help_Center::get_context();
-
-        return 'search' === $context['view'] ? $this->part( DocsPress_Help_Center_View::search_results( $context ) ) : '';
     }
 
     /**

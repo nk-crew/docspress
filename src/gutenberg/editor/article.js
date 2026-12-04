@@ -2,6 +2,8 @@ import { dateI18n, getDate, getSettings } from '@wordpress/date';
 import { createInterpolateElement, Fragment, useId, useMemo } from '@wordpress/element';
 import { __ } from '@wordpress/i18n';
 
+import documentationTitleView from '../blocks/documentation-title/view.json';
+
 import {
   docParent,
   docTitle,
@@ -120,16 +122,18 @@ export function BreadcrumbsEdit({ context, bare }) {
 export function DocumentationTitleEdit({ context, bare }) {
   const { documentation, loading } = usePreviewDoc(context);
 
+  const { tag: Tag, className } = documentationTitleView;
+
   return (
     <ArticlePart bare={bare} empty={__('Documentation title', '@@text_domain')}>
       {(!documentation || documentation.id !== editorSettings.singleDocumentationId) && (
-        <p className="docspress-documentation-title">
+        <Tag className={className}>
           {documentation ? (
             docTitle(documentation)
           ) : (
             <Sample loading={loading}>{__('Title', '@@text_domain')}</Sample>
           )}
-        </p>
+        </Tag>
       )}
     </ArticlePart>
   );

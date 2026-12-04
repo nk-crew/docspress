@@ -50,7 +50,6 @@ import {
   SidebarEdit,
   SingleEdit,
 } from '../../editor/layouts';
-import styleSupports from '../../style-supports.json';
 import archive from '../archive/block.json';
 import single from '../single/block.json';
 import articleNavigation from '../article-navigation/block.json';
@@ -83,7 +82,6 @@ const { pagenow } = window;
     icon,
     edit,
     supports: {
-      ...styleSupports,
       ...metadata.supports,
       inserter: pagenow === 'site-editor',
     },
