@@ -75,8 +75,9 @@ function flashLabel(button, label) {
 async function onCopy(button) {
   const control = button.closest('.docspress-copy');
   const mainButton = control.querySelector(':scope > .docspress-textbtn');
-  const returnFocus = button.closest('details')?.querySelector('summary') || mainButton;
-  button.closest('details')?.removeAttribute('open');
+  const menu = button.closest('.docspress-copy-menu');
+  const returnFocus = menu?.querySelector('summary') || mainButton;
+  menu?.removeAttribute('open');
 
   if (button.dataset.docspressCopy === 'view' || !navigator.clipboard) {
     showMarkdown(control, returnFocus);

@@ -130,9 +130,17 @@ function markdownWorld(withClipboard = false) {
         setAttribute(name, value) { attributes.set(name, value); },
         removeAttribute(name) { attributes.delete(name); },
     };
+    const surroundingDetails = {
+        open: true,
+        querySelector() { return opener; },
+        removeAttribute(name) { if (name === 'open') this.open = false; },
+    };
     const button = {
         dataset: { docspressCopy: 'copy' },
-        closest(selector) { return selector === '.docspress-copy' ? control : null; },
+        closest(selector) {
+            if (selector === '.docspress-copy') return control;
+            return selector === 'details' ? surroundingDetails : null;
+        },
     };
     let focused = false;
     let expected = '';
@@ -228,6 +236,7 @@ function markdownWorld(withClipboard = false) {
         },
         check(label) {
             const open = dialogs.filter(dialog => dialog.open && dialog.isConnected);
+            assert.equal(surroundingDetails.open, true, 'Copy preserves an enclosing Details block.');
             assert.equal(open.length, expected ? 1 : 0, label);
             if (!expected) {
                 if (dialogs.length) assert.equal(focused, true, label);

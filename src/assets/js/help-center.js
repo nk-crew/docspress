@@ -182,11 +182,16 @@ function loadAssets(html, base) {
   const existing = Array.from(document.querySelectorAll(selector));
   ['table-of-contents', 'feedback', 'copy-page'].forEach((name) => {
     const view = page.getElementById(`docspress-${name}-view-script-module-js-module`);
-    if (readerAsset && view?.getAttribute('src') && !view.closest(ROOT)) {
+    if (view?.getAttribute('src') && !view.closest(ROOT)) {
       const source = new URL(view.getAttribute('src'), base);
-      const expected = new URL(`../../gutenberg/blocks/${name}/view.js`, readerAsset);
-      if (source.origin === expected.origin && source.pathname === expected.pathname) {
-        pending.push(import(/* webpackIgnore: true */ source.href).catch(() => undefined));
+      const expected =
+        readerAsset && new URL(`../../gutenberg/blocks/${name}/view.js`, readerAsset);
+      if (expected && source.origin === expected.origin && source.pathname === expected.pathname) {
+        pending.push(import(/* webpackIgnore: true */ source.href));
+      } else {
+        pending.push(
+          Promise.reject(new Error('DocsPress module URL did not match the reader assets.'))
+        );
       }
     }
   });
@@ -234,7 +239,14 @@ function loadAssets(html, base) {
 async function render(href, entry, push) {
   const token = Symbol(href);
   navigation = token;
-  await loadAssets(entry.html, entry.url);
+  try {
+    await loadAssets(entry.html, entry.url);
+  } catch {
+    if (navigation === token) {
+      window.location.href = href;
+    }
+    return;
+  }
   if (navigation !== token) {
     return;
   }
