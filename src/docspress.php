@@ -289,29 +289,28 @@ class DocsPress {
         $search = docspress()->get_option( 'sidebar_show_search', 'docspress_single', true );
 
         return array(
-            'ajaxurl'       => admin_url( 'admin-ajax.php' ),
-            'search_url'    => rest_url( 'docspress/v1/search' ),
-            'search_nonce'  => is_user_logged_in() ? wp_create_nonce( 'wp_rest' ) : '',
-            'nonce'         => wp_create_nonce( 'docspress-ajax' ),
-            'error_message' => __( 'Something went wrong, please reload the page.', '@@text_domain' ),
-            'copied'        => __( 'Copied', '@@text_domain' ),
-            'markdown'      => __( 'Page as Markdown', '@@text_domain' ),
-            'markdownError' => __( 'Could not load the Markdown version. Try again.', '@@text_domain' ),
-            'close'         => __( 'Close', '@@text_domain' ),
-            'search'        => array(
+            'ajaxurl'         => admin_url( 'admin-ajax.php' ),
+            'search_url'      => rest_url( 'docspress/v1/search' ),
+            'search_nonce'    => is_user_logged_in() ? wp_create_nonce( 'wp_rest' ) : '',
+            'nonce'           => wp_create_nonce( 'docspress-ajax' ),
+            'error_message'   => __( 'Something went wrong, please reload the page.', '@@text_domain' ),
+            'copied'          => __( 'Copied', '@@text_domain' ),
+            'markdown'        => __( 'Page as Markdown', '@@text_domain' ),
+            'markdownLoading' => __( 'Loading Markdown…', '@@text_domain' ),
+            'markdownError'   => __( 'Could not load the Markdown version. Try again.', '@@text_domain' ),
+            'close'           => __( 'Close', '@@text_domain' ),
+            'search'          => array(
                 'mode'     => 'docsearch' === $search ? 'docsearch' : ( $search ? 'dialog' : '' ),
                 'icon'     => DocsPress_Help_Center_View::icon( 'search', 18 ),
                 'close'    => DocsPress_Help_Center_View::icon( 'close', 18 ),
                 'label'    => __( 'Search the docs', '@@text_domain' ),
+                'loading'  => __( 'Searching…', '@@text_domain' ),
                 'dismiss'  => __( 'Close search', '@@text_domain' ),
                 'results'  => __( 'Results', '@@text_domain' ),
                 /* translators: %s: documentation name. */
                 'in'       => __( 'In %s', '@@text_domain' ),
                 /* translators: %s: search words. */
                 'none'     => __( 'No articles match “%s”.', '@@text_domain' ),
-                /* translators: %s: documentation name. */
-                'browse'   => __( 'Try fewer or different words, or browse %s:', '@@text_domain' ),
-                'anywhere' => __( 'Try fewer or different words, or browse the docs:', '@@text_domain' ),
                 /* translators: %s: search words. */
                 'fallback' => __( 'Show all results for “%s”', '@@text_domain' ),
                 'page'     => home_url( '/' ),

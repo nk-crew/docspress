@@ -195,7 +195,7 @@ class DocsPress_Help_Center_View {
         $documentation = $context['documentation'];
         $switcher      = self::switcher( $documentation, 'side' );
 
-        return '<div class="docspress-side" id="docspress-side">'
+        return '<div class="docspress-side" id="docspress-side" data-docspress-sidebar="' . esc_attr( $documentation->ID ) . '">'
             . '<div class="docspress-side-head' . ( $switcher ? '' : ' is-titleless' ) . '">'
             . $switcher
             . self::close_sidebar_button()
@@ -229,7 +229,7 @@ class DocsPress_Help_Center_View {
 
         return '<div class="docspress-sidebar docspress-sidebar-composed">'
             . self::bar( $documentation, $id, $has_switcher, $has_search )
-            . '<div class="docspress-side" id="' . esc_attr( $id ) . '">'
+            . '<div class="docspress-side" id="' . esc_attr( $id ) . '" data-docspress-sidebar="' . esc_attr( $documentation ? $documentation->ID : 0 ) . '">'
             . '<div class="docspress-side-head is-titleless">' . self::close_sidebar_button() . '</div>'
             . $content
             . '</div></div>';
@@ -669,11 +669,18 @@ class DocsPress_Help_Center_View {
 
         $html = '';
         foreach ( $groups as $group ) {
-            $count = count( wp_list_filter( $group['items'], array( 'kind' => 'link' ), 'NOT' ) );
-            $about = $group['collection'] && has_excerpt( $group['collection'] ) ? '<p>' . esc_html( get_the_excerpt( $group['collection'] ) ) . '</p>' : '';
+            $count   = count( wp_list_filter( $group['items'], array( 'kind' => 'link' ), 'NOT' ) );
+            $about   = $group['collection'] && has_excerpt( $group['collection'] ) ? '<p>' . esc_html( get_the_excerpt( $group['collection'] ) ) . '</p>' : '';
+            $heading = '';
+
+            if ( $group['collection'] ) {
+                $title   = '' === $group['title'] ? __( 'Untitled collection', '@@text_domain' ) : $group['title'];
+                $heading = '<h2><a class="docspress-collection-link" href="' . esc_url( get_permalink( $group['collection'] ) ) . '">'
+                    . esc_html( $title ) . '</a></h2>';
+            }
 
             $html .= '<section>'
-                . self::group_heading( $group )
+                . $heading
                 . $about
                 . ( $count ? '<span class="docspress-meta">' . esc_html( self::articles_count( $count ) ) . '</span>' : '' )
                 . ( $group['items'] ? '<ul>' . self::item_links( $group['items'] ) . '</ul>' : '' )
@@ -690,7 +697,7 @@ class DocsPress_Help_Center_View {
      * @return bool
      */
     public static function shows_comments( $post ) {
-        return docspress()->get_option( 'show_comments', 'docspress_single', true ) && ( comments_open( $post ) || get_comments_number( $post ) );
+        return docspress()->get_option( 'show_comments', 'docspress_single', false ) && ( comments_open( $post ) || get_comments_number( $post ) );
     }
 
     /**

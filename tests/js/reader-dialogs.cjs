@@ -1,0 +1,216 @@
+const assert = require('node:assert/strict');
+const fs = require('node:fs');
+const path = require('node:path');
+const { test } = require('node:test');
+const vm = require('node:vm');
+
+const source = fs.readFileSync(path.join(__dirname, '../../src/assets/js/help-center.js'), 'utf8');
+const flush = () => new Promise(resolve => setImmediate(resolve));
+
+function runReader(document, vars, clock = {}) {
+    const requests = [];
+    const reader = vm.createContext({
+        document,
+        window: { ivent: {}, location: { pathname: '/', search: '' }, docspress_vars: vars, addEventListener() {} },
+        navigator: {},
+        AbortController,
+        URL,
+        fetch: (url, { signal }) => new Promise(resolve => requests.push({ url: String(url), signal, resolve })),
+        clearTimeout: clock.clear,
+        setTimeout: clock.set,
+    });
+    vm.runInContext(source, reader);
+    return { reader, requests };
+}
+
+function searchWorld() {
+    const listeners = new Map();
+    const timers = new Map();
+    let nextTimer = 0;
+    let query = '';
+    let expectedOpen = true;
+    let expectedStatus = '';
+    let expectedProgress = false;
+    const input = {
+        value: '',
+        focus() {},
+        select() {},
+        setAttribute() {},
+        removeAttribute() {},
+    };
+    const status = {
+        textContent: '',
+        appendChild(node) { this.textContent += node.textContent; },
+    };
+    const el = { open: true, showModal() { this.open = true; }, close() { this.open = false; } };
+    const progress = { hidden: true };
+    const fixture = { el, input, status, progress, list: {}, body: {}, foot: {} };
+    const document = {
+        readyState: 'loading',
+        documentElement: { classList: { add() {} } },
+        body: { classList: { add() {}, remove() {} } },
+        addEventListener(name, fn) { listeners.set(name, [...(listeners.get(name) || []), fn]); },
+        querySelector() { return null; },
+        createElement() { return {}; },
+    };
+    const { reader, requests } = runReader(document, {
+        search_url: 'https://example.test/search',
+        search: { mode: 'dialog', none: 'No matches for %s' },
+    }, {
+        set(fn) { timers.set(++nextTimer, fn); return nextTimer; },
+        clear(id) { timers.delete(id); },
+    });
+    reader.fixture = fixture;
+    vm.runInContext('Object.assign(search, fixture)', reader);
+
+    function type(value) {
+        if (!expectedOpen) return;
+        input.value = query = value;
+        expectedProgress = Boolean(value);
+        expectedStatus = '';
+        listeners.get('input')[0]({ target: input });
+    }
+
+    return {
+        events: {
+            'type alpha': () => type('alpha'),
+            'type beta': () => type('beta'),
+            'clear input': () => type(''),
+            'debounce expires': () => {
+                for (const [id, fn] of [...timers]) {
+                    timers.delete(id);
+                    fn();
+                }
+            },
+            'oldest response arrives': async () => {
+                const request = requests.shift();
+                if (!request) return;
+                if (expectedOpen && !request.signal.aborted) {
+                    expectedStatus = 'No matches for ' + new URL(request.url).searchParams.get('s');
+                    expectedProgress = false;
+                }
+                request.resolve({ ok: true, json: async () => ({ groups: [] }) });
+                await flush();
+            },
+            'Escape': () => {
+                expectedOpen = expectedProgress = false;
+                listeners.get('keydown')[0]({ target: input, key: 'Escape', preventDefault() {}, stopImmediatePropagation() {} });
+            },
+            'reopen dialog': () => {
+                if (expectedOpen) return;
+                expectedOpen = true;
+                expectedStatus = '';
+                vm.runInContext('openSearch()', reader);
+            },
+        },
+        check(label) {
+            assert.equal(el.open, expectedOpen, label);
+            assert.equal(progress.hidden, !expectedProgress, label);
+            assert.equal(status.textContent, expectedStatus, label);
+            assert.equal(fixture.foot.hidden === false, false, label);
+            if (expectedStatus && expectedOpen) assert.equal(expectedStatus, 'No matches for ' + query, label);
+        },
+    };
+}
+
+function markdownWorld() {
+    const dialogs = [];
+    const opener = { focus() { focused = true; } };
+    const control = { dataset: { markdownUrl: '/article.md' } };
+    let focused = false;
+    let expected = '';
+
+    class Dialog extends EventTarget {
+        constructor() {
+            super();
+            this.button = new EventTarget();
+            this.skeleton = { remove() { this.removed = true; } };
+            this.status = { classList: { remove() {} } };
+            this.pre = { hidden: true };
+        }
+        querySelector(selector) {
+            return {
+                '.docspress-md-skeleton': this.skeleton,
+                '[role="status"]': this.status,
+                pre: this.pre,
+                strong: {},
+                button: this.button,
+            }[selector];
+        }
+        setAttribute() {}
+        showModal() { this.open = true; focused = false; }
+        remove() { this.isConnected = false; }
+        close() { this.open = false; this.dispatchEvent(new Event('close')); }
+    }
+    const document = {
+        readyState: 'loading',
+        addEventListener() {},
+        querySelector() { return null; },
+        createElement() { return new Dialog(); },
+        body: { appendChild(dialog) { dialog.isConnected = true; dialogs.push(dialog); } },
+    };
+    const { reader, requests } = runReader(document, {});
+    Object.assign(reader, { control, opener });
+
+    async function respond(ok) {
+        const request = requests.shift();
+        if (!request) return;
+        if (!request.signal.aborted) expected = ok ? 'ready' : 'error';
+        request.resolve({ ok, headers: new Headers({ 'Content-Type': 'text/markdown' }), text: async () => '# Article' });
+        await flush();
+    }
+
+    return {
+        events: {
+            'open Markdown': () => {
+                if (expected) return;
+                expected = 'loading';
+                vm.runInContext('showMarkdown(control, opener)', reader);
+            },
+            'dismiss Markdown': () => {
+                if (!expected) return;
+                expected = '';
+                dialogs.at(-1).close();
+            },
+            'Markdown arrives': () => respond(true),
+            'Markdown fails': () => respond(false),
+        },
+        check(label) {
+            const open = dialogs.filter(dialog => dialog.open && dialog.isConnected);
+            assert.equal(open.length, expected ? 1 : 0, label);
+            if (!expected) {
+                if (dialogs.length) assert.equal(focused, true, label);
+                return;
+            }
+            const [dialog] = open;
+            assert.equal(Boolean(dialog.skeleton.removed), expected !== 'loading', label);
+            assert.equal(dialog.pre.hidden, expected !== 'ready', label);
+            if (expected === 'ready') assert.equal(dialog.pre.textContent, '# Article', label);
+            if (expected === 'error') assert.match(dialog.status.textContent, /Could not load/, label);
+        },
+    };
+}
+
+async function explore(make, depth) {
+    const events = Object.keys(make().events);
+    let paths = [[]];
+    let visits = 0;
+    for (let step = 0; step <= depth; step++) {
+        for (const sequence of paths) {
+            const world = make();
+            for (const event of sequence) await world.events[event]();
+            world.check(sequence.join(' → '));
+            visits++;
+        }
+        paths = paths.flatMap(sequence => events.map(event => [...sequence, event]));
+    }
+    return visits;
+}
+
+test('search never renders a superseded response or leaves a spinner after close', async t => {
+    t.diagnostic(`${await explore(searchWorld, 4)} state visits to depth 4`);
+});
+
+test('Markdown loads immediately, and old responses cannot update a reopened dialog', async t => {
+    t.diagnostic(`${await explore(markdownWorld, 5)} state visits to depth 5`);
+});
