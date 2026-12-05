@@ -1,11 +1,11 @@
 import { __ } from '@wordpress/i18n';
-import { useEffect, useLayoutEffect, useRef, useState } from '@wordpress/element';
+import { useEffect, useLayoutEffect, useRef } from '@wordpress/element';
 import { Button } from '@wordpress/components';
 
-import { Icon, chevronLeft, wordpress } from '@wordpress/icons';
+import { chevronLeft } from '@wordpress/icons';
 
 import { isUtilityView, opensCanvas } from './location';
-import { config, title } from './utils';
+import { config } from './utils';
 
 export default function Layout({
   place,
@@ -24,7 +24,6 @@ export default function Layout({
   const listBack = useRef(null);
   const lastFocused = useRef(null);
   const previous = useRef({ place, isMobile });
-  const [iconFailed, setIconFailed] = useState(false);
 
   useLayoutEffect(() => {
     const { place: from, isMobile: wasMobile } = previous.current;
@@ -125,15 +124,9 @@ export default function Layout({
             label={__('Go to the Dashboard', '@@text_domain')}
             showTooltip
           >
-            {config.siteIconUrl && !iconFailed ? (
-              <img src={config.siteIconUrl} alt="" onError={() => setIconFailed(true)} />
-            ) : (
-              <Icon icon={wordpress} size={32} />
-            )}
+            <img src={config.logoTileUrl} width={32} height={32} alt="" />
+            <img src={config.logoWordmarkUrl} width={78} height={20} alt="" />
           </Button>
-          {config.siteName ? (
-            <span title={title(config.siteName)}>{title(config.siteName)}</span>
-          ) : null}
         </div>
         <div className="docspress-manager-sidebar__content">
           {sidebar}

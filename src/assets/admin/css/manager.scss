@@ -126,44 +126,23 @@ body.toplevel_page_docspress:has(.docspress-manager:not(:empty)) {
 .docspress-manager-site-hub {
   display: flex;
   flex: none;
-  gap: 8px;
   align-items: center;
   height: 64px;
   padding: 0 16px 0 12px;
-  color: $gray-200;
   background: $gray-900;
 
-  > span {
-    overflow: hidden;
-    font-size: 15px;
-    font-weight: 500;
-    text-overflow: ellipsis;
-    white-space: nowrap;
-  }
-
   .docspress-manager-site-hub__dashboard {
-    flex: none;
-    justify-content: center;
-    width: 40px;
+    gap: 10px;
     height: 40px;
     padding: 4px;
-    color: $gray-200;
     border-radius: 4px;
 
     &:hover {
-      color: #fff;
       background: $gray-800;
     }
 
-    svg,
     img {
-      width: 32px;
-      height: 32px;
-    }
-
-    img {
-      object-fit: cover;
-      border-radius: 2px;
+      flex: none;
     }
   }
 }
