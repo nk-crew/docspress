@@ -179,3 +179,28 @@ docspress_test(
         }
     }
 );
+
+docspress_test(
+    'the editor saves an excerpt that appears on a collection card',
+    function () {
+        $documentation = docspress_doc( 'Excerpt documentation' );
+        $collection    = docspress_doc( 'Excerpt collection', $documentation );
+        $excerpt       = 'A guide to setting up the help center.';
+        docspress_doc( 'First excerpt article', $collection );
+
+        $request = new WP_REST_Request( 'POST', '/wp/v2/docs/' . $collection );
+        $request->set_body_params( array( 'excerpt' => $excerpt ) );
+
+        try {
+            wp_set_current_user( docspress_user( 'administrator' ) );
+            docspress_same( 200, rest_do_request( $request )->get_status(), 'the editor saves the collection' );
+            docspress_same( $excerpt, get_post_field( 'post_excerpt', $collection ), 'the editor persists the submitted excerpt' );
+
+            DocsPress_Help_Center::forget();
+            $markup = DocsPress_Help_Center_View::collections_index( get_post( $documentation ) );
+            docspress_assert( str_contains( $markup, $excerpt ), 'the collection card renders the saved excerpt' );
+        } finally {
+            wp_set_current_user( 0 );
+        }
+    }
+);
