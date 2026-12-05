@@ -75,8 +75,8 @@ class DocsPress_Admin {
             'docspressManager',
             array(
                 'dashboardUrl'         => admin_url(),
-                'siteName'             => get_bloginfo( 'name' ),
-                'siteIconUrl'          => get_site_icon_url( 64 ),
+                'logoTileUrl'          => docspress()->plugin_url . 'assets/admin/images/logo-tile.svg',
+                'logoWordmarkUrl'      => docspress()->plugin_url . 'assets/admin/images/logo-wordmark.svg',
                 'canDocs'              => $can_docs,
                 'canFeedback'          => DocsPress_Feedback::can_manage(),
                 'feedback'             => DocsPress_Feedback::can_manage() ? array(
@@ -222,13 +222,15 @@ class DocsPress_Admin {
             }
         }
 
+        $menu_icon = file_get_contents( docspress()->plugin_path . 'assets/admin/images/admin-menu-docs.svg' ); // phpcs:ignore WordPress.WP.AlternativeFunctions.file_get_contents_file_get_contents -- Reads a bundled local SVG.
+
         $manager_hook = add_menu_page(
             __( 'Docs', '@@text_domain' ),
             __( 'Docs', '@@text_domain' ),
             $capability,
             '@@text_domain',
             array( $this, 'page_index' ),
-            'dashicons-media-document',
+            'data:image/svg+xml;base64,' . base64_encode( $menu_icon ), // phpcs:ignore WordPress.PHP.DiscouragedPHPFunctions.obfuscation_base64_encode -- WordPress requires a base64 SVG for menu recoloring.
             $this->get_menu_position()
         );
         add_action( 'load-' . $manager_hook, array( $this, 'enable_manager_fullscreen' ) );
