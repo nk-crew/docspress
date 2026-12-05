@@ -223,6 +223,7 @@ class DocsPress_Admin {
         }
 
         $menu_icon = file_get_contents( docspress()->plugin_path . 'assets/admin/images/admin-menu-docs.svg' ); // phpcs:ignore WordPress.WP.AlternativeFunctions.file_get_contents_file_get_contents -- Reads a bundled local SVG.
+        $menu_icon = 'data:image/svg+xml;base64,' . base64_encode( $menu_icon ); // phpcs:ignore WordPress.PHP.DiscouragedPHPFunctions.obfuscation_base64_encode -- WordPress requires a base64 SVG for menu recoloring.
 
         $manager_hook = add_menu_page(
             __( 'Docs', '@@text_domain' ),
@@ -230,8 +231,25 @@ class DocsPress_Admin {
             $capability,
             '@@text_domain',
             array( $this, 'page_index' ),
-            'data:image/svg+xml;base64,' . base64_encode( $menu_icon ), // phpcs:ignore WordPress.PHP.DiscouragedPHPFunctions.obfuscation_base64_encode -- WordPress requires a base64 SVG for menu recoloring.
+            $menu_icon,
             $this->get_menu_position()
+        );
+        // The WordPress SVG painter handles hover but does not apply the keyboard focus color.
+        wp_add_inline_style(
+            'common',
+            "#adminmenu #toplevel_page_docspress > a:focus-visible .wp-menu-image.svg {
+                background-size: 0;
+            }
+            #adminmenu #toplevel_page_docspress > a:focus-visible .wp-menu-image.svg::before {
+                content: '';
+                display: block;
+                width: 100%;
+                height: 100%;
+                padding: 0;
+                background-color: currentColor;
+                forced-color-adjust: none;
+                mask: url('$menu_icon') center / 20px no-repeat;
+            }"
         );
         add_action( 'load-' . $manager_hook, array( $this, 'enable_manager_fullscreen' ) );
         if ( current_user_can( $docs_cap ) ) {
