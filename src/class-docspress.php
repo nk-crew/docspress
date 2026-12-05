@@ -274,7 +274,11 @@ class DocsPress {
         wp_register_script( 'anchor-js', docspress()->plugin_url . 'assets/vendor/anchor-js/anchor.min.js', array(), '5.0.0', true );
         wp_register_script( 'ivent', docspress()->plugin_url . 'assets/vendor/ivent/dist/ivent.min.js', array(), '0.2.0', true );
 
-        wp_register_style( 'docspress-help-center', docspress()->plugin_url . 'assets/css/help-center.min.css', array(), '@@plugin_version' );
+        $help_center_style = 'assets/css/help-center.min.css';
+        $help_center_file  = docspress()->plugin_path . $help_center_style;
+        $style_version     = is_file( $help_center_file ) ? (string) filemtime( $help_center_file ) : '@@plugin_version';
+
+        wp_register_style( 'docspress-help-center', docspress()->plugin_url . $help_center_style, array(), $style_version );
         wp_style_add_data( 'docspress-help-center', 'rtl', 'replace' );
         wp_style_add_data( 'docspress-help-center', 'suffix', '.min' );
         wp_register_script_module(
