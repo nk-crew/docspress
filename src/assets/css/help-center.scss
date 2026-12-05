@@ -1794,7 +1794,14 @@ textarea.docspress-input {
     column-gap: 16px;
 
     .docspress-collection-icon {
+      width: 44px;
+      height: 44px;
       margin-bottom: 0;
+
+      svg {
+        width: 22px;
+        height: 22px;
+      }
     }
 
     > ul {

@@ -81,7 +81,7 @@ Muted text never goes below 72%, because some themes already use a translucent t
   title, the summary and the article count. Their arrow moves 2px on hover. Collection cards use a 16px radius.
   Their title link covers the card, and the article links below the divider remain separate.
   An optional 24px collection icon uses the accent on a 48px tile with a 12px radius and a 12%
-  accent tint. The tile sits above the title on desktop and beside it on phones.
+  accent tint above the title. On phones, the icon is 22px and its 44px tile sits beside the title.
 - Dialogs: search and Markdown share the same top inset, hairline border and two-layer shadow.
   Escape and the backdrop dismiss them and return focus. Markdown shows a skeleton while it
   loads. Search starts with the input and shows keyboard hints with results.
