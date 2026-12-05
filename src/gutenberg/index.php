@@ -352,10 +352,13 @@ class DocsPress_Gutenberg {
         wp_enqueue_script(
             'docspress-page-options',
             docspress()->plugin_url . 'gutenberg/page-options/script.min.js',
-            array( 'wp-i18n', 'wp-plugins', 'wp-components', 'wp-editor', 'wp-edit-post', 'wp-core-data', 'wp-data' ),
+            array( 'wp-i18n', 'wp-plugins', 'wp-components', 'wp-editor', 'wp-edit-post', 'wp-core-data', 'wp-data', 'wp-element', 'wp-api-fetch' ),
             '@@plugin_version',
             false
         );
+        if ( DocsPress_Collection_Icons::can_choose( get_post() ) ) {
+            wp_add_inline_script( 'docspress-page-options', 'window.docspressCanChooseCollectionIcon = true;', 'before' );
+        }
         wp_enqueue_style(
             'docspress-page-options',
             docspress()->plugin_url . 'gutenberg/page-options/style.min.css',

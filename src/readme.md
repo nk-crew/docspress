@@ -35,6 +35,8 @@ Create and manage separate sets of documentation on one WordPress site.
 
 Our plugin originally based on `weDocs` plugin.
 
+Collection icons include [Hugeicons Free](https://hugeicons.com/) under the MIT license. The full notice is bundled in `assets/collection-icons/LICENSE.md`.
+
 ## Installation
 
 ### Automatic installation

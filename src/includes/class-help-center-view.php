@@ -811,17 +811,18 @@ class DocsPress_Help_Center_View {
             $count   = count( wp_list_filter( $group['items'], array( 'kind' => 'link' ), 'NOT' ) );
             $about   = $group['collection'] && has_excerpt( $group['collection'] ) ? '<p>' . esc_html( get_the_excerpt( $group['collection'] ) ) . '</p>' : '';
             $heading = '';
+            $icon    = '';
 
             if ( $group['collection'] ) {
                 $title   = '' === $group['title'] ? __( 'Untitled collection', '@@text_domain' ) : $group['title'];
                 $heading = '<h2><a class="docspress-collection-link" href="' . esc_url( get_permalink( $group['collection'] ) ) . '">'
                     . esc_html( $title ) . '</a></h2>';
+                $icon    = DocsPress_Collection_Icons::render( $group['collection'] );
             }
 
-            $html .= '<section>'
-                . $heading
-                . $about
-                . ( $count ? '<span class="docspress-meta">' . esc_html( self::articles_count( $count ) ) . '</span>' : '' )
+            $summary = $heading . $about . ( $count ? '<span class="docspress-meta">' . esc_html( self::articles_count( $count ) ) . '</span>' : '' );
+            $html   .= '<section>'
+                . ( $icon ? $icon . '<div>' . $summary . '</div>' : $summary )
                 . ( $group['items'] ? '<ul>' . self::item_links( $group['items'] ) . '</ul>' : '' )
                 . '</section>';
         }
