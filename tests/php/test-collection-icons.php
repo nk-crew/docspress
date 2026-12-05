@@ -13,11 +13,19 @@ docspress_test(
         $documentation = docspress_doc( 'Icon documentation' );
         $collection    = docspress_doc( 'Structural icon collection', $documentation );
         $article       = docspress_doc( 'Icon article', $collection );
+        $standalone    = docspress_doc( 'Legacy standalone article', $documentation );
+        wp_update_post( array( 'ID' => $standalone, 'post_content' => 'Standalone article text.' ) );
         $supported     = function_exists( 'wp_register_icon_collection' );
+        DocsPress_Help_Center::forget();
 
         docspress_same( $supported, DocsPress_Collection_Icons::can_choose( get_post( $collection ) ), 'direct collection' );
         docspress_same( false, DocsPress_Collection_Icons::can_choose( get_post( $documentation ) ), 'documentation root' );
         docspress_same( false, DocsPress_Collection_Icons::can_choose( get_post( $article ) ), 'nested article' );
+        docspress_same( false, DocsPress_Collection_Icons::can_choose( get_post( $standalone ) ), 'legacy article listed without a collection card' );
+
+        wp_update_post( array( 'ID' => $collection, 'post_content' => 'Collection overview text.' ) );
+        DocsPress_Help_Center::forget();
+        docspress_same( $supported, DocsPress_Collection_Icons::can_choose( get_post( $collection ) ), 'collection can have content and articles' );
 
         $original_settings = get_option( 'docspress_v3_settings' );
         try {
@@ -28,6 +36,7 @@ docspress_test(
             docspress_same( false, DocsPress_Collection_Icons::can_choose( get_post( $article ) ), 'article under a flattened collection' );
         } finally {
             update_option( 'docspress_v3_settings', $original_settings );
+            DocsPress_Help_Center::forget();
         }
     }
 );
@@ -68,6 +77,20 @@ docspress_test(
         }
         docspress_same( 'fixture-provider/fixture-star', get_post_meta( $collection, DocsPress_Collection_Icons::META, true ), 'provider removal preserves the selection' );
         docspress_assert( ! str_contains( $render(), 'docspress-collection-icon' ), 'provider removal removes the tile again' );
+
+        if ( isset( WP_Icon_Collections_Registry::get_instance()->get_registered( 'core' )['public'] ) ) {
+            wp_register_icon_collection( 'fixture-provider', array( 'label' => 'Fixture provider', 'public' => false ) );
+            try {
+                wp_register_icon(
+                    'fixture-provider/fixture-star',
+                    array( 'label' => 'Fixture star', 'content' => '<svg viewBox="0 0 24 24"><path d="M1 1L4 2L5 9Z"/></svg>' )
+                );
+                docspress_assert( '' !== wp_get_icon( 'fixture-provider/fixture-star' ), 'the private icon remains available to server code' );
+                docspress_assert( ! str_contains( $render(), 'docspress-collection-icon' ), 'the card omits the private icon' );
+            } finally {
+                wp_unregister_icon_collection( 'fixture-provider' );
+            }
+        }
     }
 );
 

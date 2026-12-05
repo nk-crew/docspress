@@ -78,7 +78,15 @@ class DocsPress_Collection_Icons {
         $parent_id = DocsPress_Single_Documentation::parent_id( $post );
         $parent    = $parent_id ? get_post( $parent_id ) : null;
 
-        return $parent && DocsPress_Help_Center::is_documentation( $parent );
+        if ( ! $parent || ! DocsPress_Help_Center::is_documentation( $parent ) ) {
+            return false;
+        }
+
+        if ( DocsPress_Single_Documentation::id() === $parent_id || '' === trim( $post->post_content ) ) {
+            return true;
+        }
+
+        return in_array( $post->ID, array_column( DocsPress_Help_Center::get_nav( $parent_id ), 'collection' ), true );
     }
 
     /**
@@ -93,8 +101,17 @@ class DocsPress_Collection_Icons {
         }
 
         $name = self::sanitize_name( get_post_meta( $collection_id, self::META, true ) );
-        $svg  = '' !== $name ? wp_get_icon( $name ) : '';
+        if ( '' === $name ) {
+            return '';
+        }
 
+        list( $slug ) = explode( '/', $name, 2 );
+        $collection   = WP_Icon_Collections_Registry::get_instance()->get_registered( $slug );
+        if ( ! ( $collection['public'] ?? true ) ) {
+            return '';
+        }
+
+        $svg = wp_get_icon( $name );
         return '' !== $svg ? '<span class="docspress-collection-icon" aria-hidden="true">' . $svg . '</span>' : '';
     }
 }
