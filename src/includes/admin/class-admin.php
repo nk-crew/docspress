@@ -237,18 +237,21 @@ class DocsPress_Admin {
         // The WordPress SVG painter handles hover but does not apply the keyboard focus color.
         wp_add_inline_style(
             'common',
-            "#adminmenu #toplevel_page_docspress > a:focus-visible .wp-menu-image.svg {
-                background-size: 0;
-            }
-            #adminmenu #toplevel_page_docspress > a:focus-visible .wp-menu-image.svg::before {
-                content: '';
-                display: block;
-                width: 100%;
-                height: 100%;
-                padding: 0;
-                background-color: currentColor;
-                forced-color-adjust: none;
-                mask: url('$menu_icon') center / 20px no-repeat;
+            "@supports (mask: url('') center / 20px no-repeat) or (-webkit-mask: url('') center / 20px no-repeat) {
+                #adminmenu #toplevel_page_docspress > a:focus-visible .wp-menu-image.svg {
+                    background-size: 0;
+                }
+                #adminmenu #toplevel_page_docspress > a:focus-visible .wp-menu-image.svg::before {
+                    content: '';
+                    display: block;
+                    width: 100%;
+                    height: 100%;
+                    padding: 0;
+                    background-color: currentColor;
+                    forced-color-adjust: none;
+                    -webkit-mask: url('$menu_icon') center / 20px no-repeat;
+                    mask: url('$menu_icon') center / 20px no-repeat;
+                }
             }"
         );
         add_action( 'load-' . $manager_hook, array( $this, 'enable_manager_fullscreen' ) );
