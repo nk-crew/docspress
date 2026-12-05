@@ -48,6 +48,24 @@ docspress_test(
         wp_update_post( array( 'ID' => $collection, 'post_status' => 'draft' ) );
         docspress_same( $supported, DocsPress_Collection_Icons::can_choose( get_post( $collection ) ), 'draft collections can have icons before publication' );
 
+        $shared = docspress_doc( 'Shared article for icon collection', 0, 0, 'trash' );
+        update_post_meta( $shared, DocsPress_Collection_Items::SHARED_META, '1' );
+        wp_insert_post(
+            array(
+                'post_type'   => DocsPress_Collection_Items::POST_TYPE,
+                'post_status' => 'publish',
+                'post_parent' => $standalone,
+                'post_title'  => 'Shared placement',
+                'meta_input'  => array(
+                    DocsPress_Collection_Items::KIND_META    => 'shared',
+                    DocsPress_Collection_Items::ARTICLE_META => $shared,
+                ),
+            )
+        );
+        docspress_same( false, DocsPress_Collection_Icons::can_choose( get_post( $standalone ) ), 'a placement of a trashed article does not turn an article into a collection' );
+        wp_update_post( array( 'ID' => $shared, 'post_status' => 'draft' ) );
+        docspress_same( $supported, DocsPress_Collection_Icons::can_choose( get_post( $standalone ) ), 'a usable shared draft permits an icon before publication' );
+
         $original_settings = get_option( 'docspress_v3_settings' );
         try {
             docspress_single_setting( $documentation );

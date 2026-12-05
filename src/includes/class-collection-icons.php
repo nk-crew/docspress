@@ -86,15 +86,44 @@ class DocsPress_Collection_Icons {
             return true;
         }
 
-        return (bool) get_posts(
+        $articles = get_posts(
             array(
-                'post_type'      => array( 'docs', DocsPress_Collection_Items::POST_TYPE ),
+                'post_type'      => 'docs',
                 'post_parent'    => $post->ID,
                 'post_status'    => 'any',
                 'posts_per_page' => 1,
                 'fields'         => 'ids',
             )
         );
+        if ( $articles ) {
+            return true;
+        }
+
+        $items = get_posts(
+            array(
+                'post_type'      => DocsPress_Collection_Items::POST_TYPE,
+                'post_parent'    => $post->ID,
+                'post_status'    => 'any',
+                'posts_per_page' => -1, // phpcs:ignore WordPress.WP.PostsPerPage.posts_per_page_posts_per_page
+            )
+        );
+
+        foreach ( $items as $item ) {
+            $kind = get_post_meta( $item->ID, DocsPress_Collection_Items::KIND_META, true );
+            if ( 'link' === $kind && '' !== (string) get_post_meta( $item->ID, DocsPress_Collection_Items::URL_META, true ) ) {
+                return true;
+            }
+
+            if ( 'shared' === $kind ) {
+                $article_id = (int) get_post_meta( $item->ID, DocsPress_Collection_Items::ARTICLE_META, true );
+                $article    = $article_id ? get_post( $article_id ) : null;
+                if ( $article && 'docs' === $article->post_type && ! in_array( $article->post_status, array( 'trash', 'auto-draft' ), true ) && DocsPress_Collection_Items::is_shared( $article_id ) ) {
+                    return true;
+                }
+            }
+        }
+
+        return false;
     }
 
     /**
