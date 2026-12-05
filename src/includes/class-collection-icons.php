@@ -86,7 +86,15 @@ class DocsPress_Collection_Icons {
             return true;
         }
 
-        return in_array( $post->ID, array_column( DocsPress_Help_Center::get_nav( $parent_id ), 'collection' ), true );
+        return (bool) get_posts(
+            array(
+                'post_type'      => array( 'docs', DocsPress_Collection_Items::POST_TYPE ),
+                'post_parent'    => $post->ID,
+                'post_status'    => 'any',
+                'posts_per_page' => 1,
+                'fields'         => 'ids',
+            )
+        );
     }
 
     /**

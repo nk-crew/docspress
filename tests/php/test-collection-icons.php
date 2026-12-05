@@ -7,6 +7,24 @@
 
 // phpcs:disable
 
+if ( isset( $argv[2] ) ) {
+    $expected_version = substr( $argv[2], 3 );
+    $actual_version   = get_bloginfo( 'version' );
+    docspress_test(
+        "icon registry available on WordPress $actual_version",
+        function () use ( $expected_version, $actual_version ) {
+            docspress_assert(
+                $expected_version === $actual_version || str_starts_with( $actual_version, $expected_version . '.' ),
+                "expected WordPress $expected_version, got $actual_version"
+            );
+            docspress_assert( function_exists( 'wp_get_icon' ), 'the public registry API must be available' );
+            if ( str_starts_with( $expected_version, '7.2' ) ) {
+                docspress_same( true, WP_Icon_Collections_Registry::get_instance()->get_registered( 'core' )['public'] ?? null, 'the collection visibility API must be available' );
+            }
+        }
+    );
+}
+
 docspress_test(
     'the icon picker follows the collection’s logical parent',
     function () {
@@ -24,8 +42,11 @@ docspress_test(
         docspress_same( false, DocsPress_Collection_Icons::can_choose( get_post( $standalone ) ), 'legacy article listed without a collection card' );
 
         wp_update_post( array( 'ID' => $collection, 'post_content' => 'Collection overview text.' ) );
-        DocsPress_Help_Center::forget();
         docspress_same( $supported, DocsPress_Collection_Icons::can_choose( get_post( $collection ) ), 'collection can have content and articles' );
+        wp_update_post( array( 'ID' => $article, 'post_status' => 'draft' ) );
+        docspress_same( $supported, DocsPress_Collection_Icons::can_choose( get_post( $collection ) ), 'collection can have only draft articles' );
+        wp_update_post( array( 'ID' => $collection, 'post_status' => 'draft' ) );
+        docspress_same( $supported, DocsPress_Collection_Icons::can_choose( get_post( $collection ) ), 'draft collections can have icons before publication' );
 
         $original_settings = get_option( 'docspress_v3_settings' );
         try {
