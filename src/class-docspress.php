@@ -219,6 +219,7 @@ class DocsPress {
         include_once docspress()->plugin_path . 'includes/class-walker-docs.php';
         include_once docspress()->plugin_path . 'includes/class-lock.php';
         include_once docspress()->plugin_path . 'includes/class-collection-items.php';
+        include_once docspress()->plugin_path . 'includes/class-collection-icons.php';
         include_once docspress()->plugin_path . 'includes/class-help-center.php';
         include_once docspress()->plugin_path . 'includes/class-single-documentation.php';
         include_once docspress()->plugin_path . 'includes/class-hierarchy-operation.php';
@@ -228,6 +229,7 @@ class DocsPress {
         include_once docspress()->plugin_path . 'includes/ai/class-docspress-external-references.php';
         include_once docspress()->plugin_path . 'includes/ai/class-docspress-abilities.php';
         DocsPress_Single_Documentation::init();
+        DocsPress_Collection_Icons::init();
         DocsPress_Markdown::init();
         DocsPress_External_References::init();
         DocsPress_Abilities::init();

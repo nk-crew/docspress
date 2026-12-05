@@ -1,0 +1,119 @@
+<?php
+/**
+ * Collection icon compatibility, editing and rendering.
+ *
+ * @package docspress
+ */
+
+// phpcs:disable
+
+docspress_test(
+    'the icon picker follows the collection’s logical parent',
+    function () {
+        $documentation = docspress_doc( 'Icon documentation' );
+        $collection    = docspress_doc( 'Structural icon collection', $documentation );
+        $article       = docspress_doc( 'Icon article', $collection );
+        $supported     = function_exists( 'wp_register_icon_collection' );
+
+        docspress_same( $supported, DocsPress_Collection_Icons::can_choose( get_post( $collection ) ), 'direct collection' );
+        docspress_same( false, DocsPress_Collection_Icons::can_choose( get_post( $documentation ) ), 'documentation root' );
+        docspress_same( false, DocsPress_Collection_Icons::can_choose( get_post( $article ) ), 'nested article' );
+
+        $original_settings = get_option( 'docspress_v3_settings' );
+        try {
+            docspress_single_setting( $documentation );
+            wp_update_post( array( 'ID' => $collection, 'post_parent' => 0 ) );
+            update_post_meta( $collection, DocsPress_Single_Documentation::PREVIOUS_PARENT, $documentation );
+            docspress_same( $supported, DocsPress_Collection_Icons::can_choose( get_post( $collection ) ), 'flattened single-documentation collection' );
+            docspress_same( false, DocsPress_Collection_Icons::can_choose( get_post( $article ) ), 'article under a flattened collection' );
+        } finally {
+            update_option( 'docspress_v3_settings', $original_settings );
+        }
+    }
+);
+
+docspress_test(
+    'a card renders only a registered icon and keeps its article and collection links',
+    function () {
+        $documentation = docspress_doc( 'Icon reader documentation' );
+        $collection    = docspress_doc( 'Icon reader collection', $documentation );
+        docspress_doc( 'Icon reader article', $collection );
+        update_post_meta( $collection, DocsPress_Collection_Icons::META, 'docspress/rocket-01' );
+        DocsPress_Help_Center::forget();
+        $render = static fn () => DocsPress_Help_Center_View::collections_index( get_post( $documentation ) );
+        $html   = $render();
+
+        docspress_assert( str_contains( $html, '>Icon reader collection</a>' ), 'structural collection title remains a link' );
+        docspress_assert( str_contains( $html, '>Icon reader article</a>' ), 'structural collection still links to its article' );
+
+        if ( ! function_exists( 'wp_get_icon' ) ) {
+            docspress_assert( ! str_contains( $html, 'docspress-collection-icon' ), 'old WordPress omits the tile even with saved meta' );
+            return;
+        }
+
+        docspress_assert( str_contains( $html, '<span class="docspress-collection-icon" aria-hidden="true"><svg' ), 'card gets a decorative SVG tile' );
+        docspress_assert( str_contains( $html, '<path d="M' ), 'the filled outline survives the registry sanitizer' );
+
+        update_post_meta( $collection, DocsPress_Collection_Icons::META, 'fixture-provider/fixture-star' );
+        docspress_assert( ! str_contains( $render(), 'docspress-collection-icon' ), 'missing provider omits the tile' );
+        wp_register_icon_collection( 'fixture-provider', array( 'label' => 'Fixture provider' ) );
+        try {
+            wp_register_icon(
+                'fixture-provider/fixture-star',
+                array( 'label' => 'Fixture star', 'content' => '<svg viewBox="0 0 24 24"><path d="M1 1L4 2L5 9Z"/></svg>' )
+            );
+            docspress_assert( str_contains( $render(), 'd="M1 1L4 2L5 9Z"' ), 'third-party icon renders when registered' );
+        } finally {
+            wp_unregister_icon_collection( 'fixture-provider' );
+        }
+        docspress_same( 'fixture-provider/fixture-star', get_post_meta( $collection, DocsPress_Collection_Icons::META, true ), 'provider removal preserves the selection' );
+        docspress_assert( ! str_contains( $render(), 'docspress-collection-icon' ), 'provider removal removes the tile again' );
+    }
+);
+
+docspress_test(
+    'the editor saves a qualified name through REST and rejects unprivileged edits',
+    function () {
+        $documentation = docspress_doc( 'Icon editing documentation' );
+        $collection    = docspress_doc( 'Icon editing collection', $documentation );
+        $key           = DocsPress_Collection_Icons::META;
+        $supported     = function_exists( 'wp_register_icon_collection' );
+        docspress_same( $supported, registered_meta_key_exists( 'post', $key, 'docs' ), 'meta only registered with the public registry' );
+        if ( ! $supported ) {
+            return;
+        }
+
+        $request = new WP_REST_Request( 'POST', '/wp/v2/docs/' . $collection );
+        $request->set_body_params( array( 'meta' => array( $key => 'docspress/rocket-01', 'nav_title' => 'Fixture title' ) ) );
+        try {
+            wp_set_current_user( docspress_user( 'subscriber' ) );
+            docspress_same( 403, rest_do_request( $request )->get_status(), 'subscribers cannot change the collection' );
+            docspress_same( '', get_post_meta( $collection, $key, true ), 'unauthorized write leaves meta empty' );
+
+            wp_set_current_user( docspress_user( 'administrator' ) );
+            docspress_same( 200, rest_do_request( $request )->get_status(), 'editing saves the registry name' );
+            docspress_same( 'docspress/rocket-01', get_post_meta( $collection, $key, true ), 'qualified name stored verbatim' );
+
+            $icons = rest_do_request( '/wp/v2/icons/docspress' )->get_data();
+            docspress_assert( count( $icons ) >= 150 && count( $icons ) <= 250, 'the real REST route lists the curated library' );
+            docspress_same( array(), array_values( array_filter( $icons, static fn ( $icon ) => ! str_contains( $icon['content'], '<path d=' ) ) ), 'every registered icon has a fill outline after sanitization' );
+            docspress_same( 'core/plus', rest_do_request( '/wp/v2/icons/core/plus' )->get_data()['name'] ?? '', 'the core collection remains available' );
+
+            $request->set_body_params( array( 'meta' => array( $key => 'core/plus' ) ) );
+            docspress_same( 200, rest_do_request( $request )->get_status(), 'editor can replace a selection' );
+            docspress_same( 'core/plus', get_post_meta( $collection, $key, true ), 'replacement is stored' );
+
+            $request->set_body_params( array( 'meta' => array( $key => '<svg onload="invalid"></svg>' ) ) );
+            docspress_same( 200, rest_do_request( $request )->get_status(), 'invalid meta is sanitized through the REST update path' );
+            docspress_same( '', get_post_meta( $collection, $key, true ), 'markup does not survive in the field' );
+
+            update_post_meta( $collection, $key, 'core/plus' );
+            $request->set_body_params( array( 'meta' => array( $key => '' ) ) );
+            docspress_same( 200, rest_do_request( $request )->get_status(), 'editor can clear the icon' );
+            docspress_same( '', get_post_meta( $collection, $key, true ), 'cleared icon is empty' );
+            docspress_same( 'Fixture title', get_post_meta( $collection, 'nav_title', true ), 'updates preserve the other post options' );
+        } finally {
+            wp_set_current_user( 0 );
+        }
+    }
+);

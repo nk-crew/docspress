@@ -1766,6 +1766,43 @@ textarea.docspress-input {
   }
 }
 
+.docspress-collection-icon {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 48px;
+  height: 48px;
+  margin-bottom: 20px;
+  color: var(--dp-accent);
+  background-color: color-mix(in srgb, currentcolor 12%, transparent);
+  border-radius: 12px;
+
+  svg:not([fill]),
+  [fill]:not([fill="none"]) {
+    fill: currentcolor;
+  }
+
+  [stroke]:not([stroke="none"]) {
+    stroke: currentcolor;
+  }
+}
+
+@media (max-width: 600px) {
+  .docspress-cols > section:has(> .docspress-collection-icon) {
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr);
+    column-gap: 16px;
+
+    .docspress-collection-icon {
+      margin-bottom: 0;
+    }
+
+    > ul {
+      grid-column: 1 / -1;
+    }
+  }
+}
+
 :is(.docspress-help-center, .docspress-part) .docspress-cols {
   h2 {
     margin: 0;

@@ -22,6 +22,13 @@
 - `npm run build` to run build
 - `npm run build:prod` to run build and prepare zip files for production
 
+To regenerate the bundled collection icons, install the pinned asset tools into an ignored directory and run the converter.
+
+```sh
+npm install --prefix .oner/icon-tools --save-exact @hugeicons/core-free-icons@4.4.0 @napi-rs/canvas@1.2.1
+node scripts/build-collection-icons.cjs .oner/icon-tools
+```
+
 ### Linting
 
 We use `pre-commit` and `pre-push` hooks for Git to lint sources with `phpcs`, `eslint` and `stylelint` tasks.

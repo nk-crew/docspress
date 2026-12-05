@@ -33,7 +33,7 @@ Every color derives from the theme's text color, so light, dark and tinted theme
 | `--dp-surface` | text color at 4% | quiet fills: code blocks, callouts, the home band, the pager tray |
 | `--dp-surface-strong` | text color at 7% | inline code, pressed and hovered controls |
 | `--dp-base` | theme `base` preset, else `canvas` | only for things that float: menus, the dialog, the phone menu, the next-page card |
-| `--dp-accent` | theme `primary` preset, else `--dp-strong` | only the marker of the current item in the navigation and the contents |
+| `--dp-accent` | theme `primary` preset, else `--dp-strong` | current navigation and contents markers, collection icons |
 
 Never use the accent for text: themes ship accents (yellow, lime) that fail contrast as text.
 Muted text never goes below 72%, because some themes already use a translucent text color.
@@ -80,6 +80,8 @@ Muted text never goes below 72%, because some themes already use a translucent t
   Linked cards gain `--dp-line-strong` and `--dp-shadow` on hover. Documentation cards show the
   title, the summary and the article count. Their arrow moves 2px on hover. Collection cards use a 16px radius.
   Their title link covers the card, and the article links below the divider remain separate.
+  An optional 24px collection icon uses the accent on a 48px tile with a 12px radius and a 12%
+  accent tint. The tile sits above the title on desktop and beside it on phones.
 - Dialogs: search and Markdown share the same top inset, hairline border and two-layer shadow.
   Escape and the backdrop dismiss them and return focus. Markdown shows a skeleton while it
   loads. Search starts with the input and shows keyboard hints with results.

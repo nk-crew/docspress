@@ -1,3 +1,5 @@
+import CollectionIcon from '../editor/collection-icon';
+
 /**
  * WordPress dependencies.
  */
@@ -32,6 +34,15 @@ function PageOptions() {
       name="DocsPressOptions"
       title={__('DocsPress Options', '@@text_domain')}
     >
+      {window.docspressCanChooseCollectionIcon &&
+        typeof meta?.docspress_collection_icon === 'string' && (
+          <PanelRow>
+            <CollectionIcon
+              value={meta.docspress_collection_icon}
+              onChange={(name) => setMeta({ docspress_collection_icon: name })}
+            />
+          </PanelRow>
+        )}
       <PanelRow className="docspress-nav-title-metabox">
         <TextControl
           type="text"
