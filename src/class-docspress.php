@@ -528,6 +528,7 @@ class DocsPress {
                 'title',
                 'editor',
                 'thumbnail',
+                'excerpt',
                 'revisions',
                 'page-attributes',
                 'comments',
