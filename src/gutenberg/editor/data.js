@@ -73,7 +73,7 @@ export function docExcerpt(post) {
   return plainText(post?.docspress_structure?.excerpt);
 }
 
-export function usePreviewContext(context = {}) {
+function usePreviewContext(context = {}) {
   const { postId, postType, query = {} } = context;
   const { id, type, slug } = useSelect((select) => {
     const editor = select('core/editor');
