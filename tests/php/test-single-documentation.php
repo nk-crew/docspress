@@ -1286,3 +1286,58 @@ docspress_test_single(
         docspress_same( 0, wp_get_post_parent_id( $collection ), 'the collection is promoted without another save' );
     }
 );
+
+docspress_test_single(
+    'cleaning a deleted selection cannot overwrite a concurrent layout change',
+    function () {
+        global $wpdb;
+
+        $removed = docspress_doc( 'Deleted selection cleanup manual' );
+        $replacement = docspress_doc( 'Concurrent selection manual' );
+        $collection = docspress_doc( 'Concurrent selection collection', $replacement );
+        $archive = wp_insert_post( array( 'post_type' => 'page', 'post_status' => 'publish', 'post_title' => 'Concurrent archive' ) );
+        docspress_single_setting( $removed );
+        $writes = 0;
+        $reject_final_write = static function ( $sql ) use ( $wpdb, &$writes ) {
+            if ( str_starts_with( $sql, "UPDATE `{$wpdb->options}`" ) && str_contains( $sql, "'docspress_v3_settings'" ) && ++$writes > 1 ) {
+                return "UPDATE {$wpdb->options} SET option_value = option_value WHERE 1 = 0";
+            }
+            return $sql;
+        };
+        add_filter( 'query', $reject_final_write );
+        try {
+            docspress_assert( wp_delete_post( $removed, true ) instanceof WP_Post, 'the old documentation was removed before the failed reset' );
+        } finally {
+            remove_filter( 'query', $reject_final_write );
+        }
+
+        $attempted = false;
+        $selected = false;
+        $overlap = static function ( $sql ) use ( $wpdb, $replacement, &$attempted, &$selected ) {
+            if ( ! $attempted && str_starts_with( $sql, "UPDATE `{$wpdb->options}`" ) && str_contains( $sql, "'docspress_v3_settings'" ) ) {
+                $attempted = true;
+                $lock = DocsPress_Lock::DOCS_WRITE_OPTION;
+                $competing_token = DocsPress_Lock::acquire( $lock, 0 );
+                if ( $competing_token ) {
+                    DocsPress_Lock::release( $lock, '% ' . $competing_token );
+                    docspress_single_setting( $replacement );
+                    $selected = $replacement === DocsPress_Single_Documentation::id();
+                }
+            }
+            return $sql;
+        };
+        add_filter( 'query', $overlap );
+        try {
+            list( $status ) = docspress_rest( 'PATCH', '/settings/documentation', array( 'values' => array( 'docs_page_id' => $archive ) ), 1 );
+        } finally {
+            remove_filter( 'query', $overlap );
+        }
+        docspress_same( 200, $status, 'the archive page saves' );
+        docspress_assert( $attempted, 'another writer tried to change the layout before the cleanup was committed' );
+        docspress_same( false, $selected, 'the competing layout write waits for cleanup' );
+        docspress_same( $replacement, wp_get_post_parent_id( $collection ), 'the rejected layout write leaves its collection in place' );
+        docspress_single_setting( $replacement );
+        docspress_same( $replacement, DocsPress_Single_Documentation::id(), 'the layout can be enabled after cleanup' );
+        docspress_same( 0, wp_get_post_parent_id( $collection ), 'the collection is flat only after that selection commits' );
+    }
+);

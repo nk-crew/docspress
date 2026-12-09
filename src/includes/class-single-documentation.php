@@ -255,8 +255,9 @@ class DocsPress_Single_Documentation {
             return self::save_error( $previous, __( 'The documentation mode changed. Reload settings and try again.', '@@text_domain' ) );
         }
 
-        $id = filter_var( $settings[ self::SETTING ], FILTER_VALIDATE_INT, array( 'options' => array( 'min_range' => 0 ) ) );
-        if ( ! $old && $id && (int) ( $previous[ self::SETTING ] ?? 0 ) === $id ) {
+        $id                  = filter_var( $settings[ self::SETTING ], FILTER_VALIDATE_INT, array( 'options' => array( 'min_range' => 0 ) ) );
+        $clearing_deleted_id = ! $old && $id && (int) ( $previous[ self::SETTING ] ?? 0 ) === $id;
+        if ( $clearing_deleted_id ) {
             $id                        = 0;
             $settings[ self::SETTING ] = 0;
             unset( $settings[ self::PENDING_DELETION ] );
@@ -267,7 +268,7 @@ class DocsPress_Single_Documentation {
             return self::save_error( $previous, __( 'Select a published documentation.', '@@text_domain' ) );
         }
 
-        if ( null === $expected && ! $old && ! $id && ! self::has_restore_records() ) {
+        if ( ! $clearing_deleted_id && null === $expected && ! $old && ! $id && ! self::has_restore_records() ) {
             if ( ! array_key_exists( self::SETTING, (array) $previous ) ) {
                 unset( $settings[ self::SETTING ] );
             }
@@ -285,7 +286,7 @@ class DocsPress_Single_Documentation {
             return self::save_error( $previous, __( 'The documentation mode changed. Reload settings and try again.', '@@text_domain' ) );
         }
 
-        if ( ! $old && ! $id && ! self::has_restore_records() ) {
+        if ( ! $clearing_deleted_id && ! $old && ! $id && ! self::has_restore_records() ) {
             DocsPress_Lock::release( $lock, '% ' . $token );
             if ( ! array_key_exists( self::SETTING, (array) $previous ) ) {
                 unset( $settings[ self::SETTING ] );
