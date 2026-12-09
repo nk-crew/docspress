@@ -528,3 +528,28 @@ docspress_test(
         }
     }
 );
+
+docspress_test(
+    'HTML export hides feedback in default styles for current and classic templates',
+    function () {
+        wp_set_current_user( 1 );
+        $root = docspress_doc( 'Export feedback manual' );
+        $collection = docspress_doc( 'Export feedback collection', $root );
+        $article = docspress_doc( 'Export feedback article', $collection );
+        try {
+            list( $pages ) = docspress_capture_export( $root );
+            $page = $pages['1.1.export-feedback-article.html'];
+            docspress_assert( str_contains( $page, 'class="docspress-feedback"' ), 'the exported template renders the feedback section' );
+            preg_match( '/<style type="text\/css">([^<]*\.docspress-single-feedback[^<]*)<\/style>/', $page, $styles );
+            foreach ( array( '.docspress-single-feedback', '.docspress-feedback' ) as $selector ) {
+                $rule = '/' . preg_quote( $selector, '/' ) . '(?=\s*[,\x7b])[^{}]*\{\s*display:\s*none;/';
+                docspress_assert( preg_match( $rule, $styles[1] ?? '' ), "$selector is hidden by the exported defaults" );
+            }
+        } finally {
+            wp_delete_post( $article, true );
+            wp_delete_post( $collection, true );
+            wp_delete_post( $root, true );
+            wp_set_current_user( 0 );
+        }
+    }
+);
