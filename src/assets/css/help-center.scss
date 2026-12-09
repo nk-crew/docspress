@@ -1167,17 +1167,30 @@ body:has(.docspress-md[open]) {
     border-radius: 0 var(--dp-radius) var(--dp-radius) 0;
   }
 
-  .docspress-pop {
+  .docspress-copy-menu .docspress-pop {
     right: 0;
     left: auto;
     width: 15rem;
 
-    button {
+    button[type="button"] {
       display: flex;
       gap: 10px;
       align-items: center;
+      color: inherit;
+
+      &:not(:hover, :focus-visible, :active) {
+        background: none;
+      }
+
+      &:focus-visible {
+        background: var(--dp-surface-strong);
+      }
     }
   }
+}
+
+.is-dark-theme .docspress-copy .docspress-pop {
+  color-scheme: dark;
 }
 
 // Twenty Twenty-One applies foreground and background colors to resting buttons.
