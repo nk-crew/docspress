@@ -109,7 +109,7 @@
   }
 }
 
-@media (min-width: 1024px) {
+@container docspress (width >= max(1024px, 62rem)) {
   .docspress-help-center[data-view="article"] .wp-block-columns.docspress-layout {
     --dp-rail: clamp(12rem, 21vw, var(--dp-side));
 
@@ -178,7 +178,7 @@
   }
 }
 
-@media (min-width: 1201px) {
+@container docspress (width >= max(1201px, 62rem)) {
   .docspress-help-center:has(.docspress-col-toc .docspress-toc) .docspress-otp {
     display: none;
   }
@@ -190,7 +190,7 @@
   }
 }
 
-@media (max-width: 1200px) {
+@container docspress (width < max(1201px, 62rem)) {
   .docspress-help-center .wp-block-columns.docspress-layout > .docspress-col-toc {
     > .wp-block-docspress-table-of-contents {
       display: none;
@@ -218,7 +218,7 @@
   }
 }
 
-@media (max-width: 1023px) {
+@container docspress (width < max(1024px, 62rem)) {
   .docspress-help-center .wp-block-columns.docspress-layout {
     flex-wrap: wrap !important;
 
@@ -2120,9 +2120,40 @@ textarea.docspress-input {
   }
 }
 
+@mixin docspress-saved-article-menu {
+  grid-template-columns: minmax(0, 1fr);
+  gap: 0;
+
+  > .docspress-side {
+    display: none;
+  }
+
+  .docspress-bar {
+    display: flex;
+    margin-bottom: var(--dp-s40);
+  }
+}
+
+// Reserve matching space for both rails only when the full reading width still fits.
+@container docspress (width >= calc(30rem + 128px + max(44rem, 800px))) {
+  :where([data-view="article"][data-width]) .docspress-body[data-cols="side-main"] {
+    grid-template-columns: minmax(var(--dp-side), 1fr) minmax(0, var(--dp-text)) minmax(var(--dp-side), 1fr);
+
+    > .docspress-side {
+      width: var(--dp-side);
+    }
+  }
+}
+
+@container docspress (width < calc(30rem + 128px + max(44rem, 800px))) {
+  :where([data-view="article"][data-width]) .docspress-body[data-cols="side-main"] {
+    @include docspress-saved-article-menu;
+  }
+}
+
 @container docspress (max-width: 1080px) {
   .docspress-body[data-cols="side-main-toc"] {
-    grid-template-columns: var(--dp-side) minmax(0, 1fr);
+    @include docspress-saved-article-menu;
   }
 
   .docspress-body[data-cols="main-toc"] {
