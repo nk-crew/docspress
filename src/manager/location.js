@@ -1,8 +1,9 @@
-const utilityViews = ['feedback', 'categories', 'settings'];
+// eslint-disable-next-line import/extensions -- The routing tests import this module directly in Node.
+import { canOpenDocs, canOpenScreen, screenForView } from './screens.js';
 
-export const isUtilityView = (view) => utilityViews.includes(view);
+export const opensCanvas = (view) => !!screenForView(view);
 
-export const opensCanvas = (view) => view === 'shared' || isUtilityView(view);
+export const isUtilityView = (view) => view !== 'shared' && opensCanvas(view);
 
 export function readLocation(search, defaultView = null) {
   const params = new URLSearchParams(search);
@@ -52,4 +53,20 @@ export function writeLocation(place, push) {
   if (href !== window.location.href) {
     window.history[push ? 'pushState' : 'replaceState'](null, '', href);
   }
+
+  const screen = screenForView(place.view);
+  const canHighlight = screen ? canOpenScreen(screen) : canOpenDocs;
+  const activeView = screen?.view ?? null;
+  document.querySelectorAll('#toplevel_page_docspress .wp-submenu a').forEach((item) => {
+    const params = new URL(item.href).searchParams;
+    const current =
+      canHighlight && params.get('page') === 'docspress' && params.get('view') === activeView;
+    item.classList.toggle('current', current);
+    item.parentElement.classList.toggle('current', current);
+    if (current) {
+      item.setAttribute('aria-current', 'page');
+    } else {
+      item.removeAttribute('aria-current');
+    }
+  });
 }

@@ -7,6 +7,7 @@ import { addQueryArgs } from '@wordpress/url';
 import { DataViews } from '@wordpress/dataviews';
 import { pencil, plus, trash } from '@wordpress/icons';
 
+import { canOpenDocs } from './screens';
 import { config, errorMessage, title } from './utils';
 
 const path = '/wp/v2/docs_category';
@@ -30,7 +31,7 @@ const fields = [
     label: __('Docs', '@@text_domain'),
     type: 'integer',
     render: ({ item }) =>
-      config.canDocs ? (
+      canOpenDocs ? (
         <a href={addQueryArgs(config.classicUrl, { docs_category: item.slug })}>
           {item.count.toLocaleString()}
         </a>

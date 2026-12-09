@@ -290,3 +290,55 @@ docspress_test(
         update_option( $option, $previous );
     }
 );
+
+docspress_test(
+    'a registered settings section checks permissions on list and save and sanitizes before writing',
+    function () {
+        $admin  = docspress_user( 'administrator' );
+        $option = 'docspress_test_extension_label';
+        $user   = new WP_User( $admin );
+        $register = static function ( $sections ) use ( $option ) {
+            $sections['example-preferences'] = array(
+                'permission_callback' => static fn () => current_user_can( 'docspress_test_preferences' ),
+                'read_callback'       => static fn () => array(
+                    'label'  => 'Preferences',
+                    'fields' => array(
+                        array( 'name' => 'label', 'type' => 'text', 'label' => 'Label', 'value' => get_option( $option, '' ) ),
+                    ),
+                ),
+                'sanitize_callback'   => static fn ( $values ) => isset( $values['label'] ) && 1 === count( $values )
+                    ? array( 'label' => sanitize_text_field( $values['label'] ) )
+                    : new WP_Error( 'unknown_field', 'Unknown field.', array( 'status' => 400 ) ),
+                'save_callback'       => static function ( $values ) use ( $option ) {
+                    update_option( $option, $values['label'] );
+                },
+            );
+            return $sections;
+        };
+        $server = $GLOBALS['wp_rest_server'] ?? null;
+        $GLOBALS['wp_rest_server'] = null;
+        add_filter( 'docspress_manager_settings_sections', $register );
+        try {
+            $values = array( 'values' => array( 'label' => '<b>New label</b>' ) );
+            list( , $sections ) = docspress_rest( 'GET', '/settings', array(), $admin );
+            docspress_assert( ! isset( $sections['example-preferences'] ), 'the list omits a denied section' );
+            docspress_same( 403, docspress_rest( 'PATCH', '/settings/example-preferences', $values, $admin )[0], 'denied patch' );
+            docspress_same( false, get_option( $option ), 'denied patch writes nothing' );
+
+            $user->add_cap( 'docspress_test_preferences' );
+            list( , $sections ) = docspress_rest( 'GET', '/settings', array(), $admin );
+            docspress_same( 'Preferences', $sections['example-preferences']['label'] ?? null, 'the permitted section appears' );
+            list( $status, $saved ) = docspress_rest( 'PATCH', '/settings/example-preferences', $values, $admin );
+            docspress_same( 200, $status, 'the registered route accepts a permitted patch' );
+            docspress_same( 'New label', $saved['fields'][0]['value'] ?? null, 'the response shows the sanitized value' );
+            docspress_same( 400, docspress_rest( 'PATCH', '/settings/example-preferences', array( 'values' => array( 'irrelevant' => 'value' ) ), $admin )[0], 'validation errors keep their status' );
+            docspress_same( 'New label', get_option( $option ), 'invalid settings leave the saved value intact' );
+            docspress_same( 404, docspress_rest( 'PATCH', '/settings/unregistered', $values, $admin )[0], 'unknown sections are not writable' );
+        } finally {
+            remove_filter( 'docspress_manager_settings_sections', $register );
+            $GLOBALS['wp_rest_server'] = $server;
+            $user->remove_cap( 'docspress_test_preferences' );
+            delete_option( $option );
+        }
+    }
+);

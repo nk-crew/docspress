@@ -99,17 +99,20 @@ foreach ( $matrix as $role => list( $docs, $feedback, $settings, $categories, $r
             list( $opens_app, $links ) = docspress_admin_menu_for( $user );
             docspress_same( $docs || $feedback || $settings || $categories, $opens_app, 'DocsPress navigation is reachable' );
             $config = docspress_role_manager_config( $user );
-            docspress_same( $docs, ! empty( $config['canDocs'] ), 'docs view' );
-            docspress_same( $feedback, ! empty( $config['canFeedback'] ), 'feedback view' );
-            docspress_same( $settings, ! empty( $config['canSettings'] ), 'settings view' );
-            docspress_same( $templates && ( wp_is_block_theme() || current_theme_supports( 'block-template-parts' ) ), ! empty( $config['templatesUrl'] ), 'Site Editor link' );
+            $screens = array_column( $config['screens'], null, 'slug' );
+            docspress_same( $docs, $screens['docs']['allowed'], 'docs view' );
+            docspress_same( $docs, $screens['shared']['allowed'], 'shared articles view' );
+            docspress_same( $feedback, $screens['feedback']['allowed'], 'feedback view' );
+            docspress_same( $settings, $screens['settings']['allowed'], 'settings view' );
+            docspress_same( $templates && ( wp_is_block_theme() || current_theme_supports( 'block-template-parts' ) ), $screens['templates']['allowed'], 'Site Editor link' );
             docspress_same( $docs, ! empty( $config['exportNonce'] ), 'HTML export nonce' );
             docspress_same( $docs, ! empty( $config['exportUrl'] ), 'HTML export endpoint in the app' );
             $in_app = $categories && $rest_create;
             $classic = $categories && ! $rest_create;
-            docspress_same( $in_app, ! empty( $config['canCategories'] ), 'in-app category writes' );
+            $category_screen = $screens['categories'];
+            docspress_same( $in_app, $category_screen['allowed'] && ! $category_screen['href'], 'in-app category writes' );
             docspress_same( $classic, in_array( $classic_categories, $links, true ), 'classic categories menu' );
-            docspress_same( $classic ? admin_url( $classic_categories ) : '', $config['classicCategoriesUrl'] ?? '', 'classic categories link in app' );
+            docspress_same( $classic ? $classic_categories : '', $category_screen['allowed'] ? $category_screen['href'] : '', 'classic categories link in app' );
             docspress_same( $in_app, null !== docspress_category_redirect( $user, 'Guides' ), 'classic categories GET redirect' );
         }
     );

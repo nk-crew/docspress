@@ -133,3 +133,44 @@ docspress_test(
         }
     }
 );
+
+docspress_test(
+    'the Docs submenu lists its screens in order and includes only permitted extensions',
+    function () {
+        require_once ABSPATH . 'wp-admin/includes/plugin.php';
+        add_theme_support( 'block-template-parts' );
+        $register = static function ( $screens ) {
+            $screens['example-reports'] = array( 'title' => 'Reports', 'capability' => 'manage_options', 'position' => 20, 'script' => 'example-reports' );
+            $screens['example-requests'] = array( 'title' => 'Requests', 'capability' => 'manage_options', 'position' => 10, 'script' => 'example-requests' );
+            return $screens;
+        };
+        add_filter( 'docspress_manager_screens', $register );
+        try {
+            list( , $links ) = docspress_admin_menu_for( docspress_user( 'administrator' ) );
+            docspress_same(
+                array(
+                    'docspress',
+                    'admin.php?page=docspress&view=shared',
+                    'admin.php?page=docspress&view=feedback',
+                    'admin.php?page=docspress&view=categories',
+                    'admin.php?page=docspress&view=settings',
+                    'site-editor.php?p=%2Ftemplate&activeView=DocsPress',
+                    'admin.php?page=docspress&view=example-requests',
+                    'admin.php?page=docspress&view=example-reports',
+                ),
+                $links,
+                'the submenu order follows the registry'
+            );
+
+            list( , $links ) = docspress_admin_menu_for( docspress_user( 'editor' ) );
+            docspress_assert(
+                ! in_array( 'admin.php?page=docspress&view=settings', $links, true ) &&
+                ! in_array( 'admin.php?page=docspress&view=example-requests', $links, true ),
+                'the submenu omits settings and extensions the editor cannot open'
+            );
+        } finally {
+            remove_filter( 'docspress_manager_screens', $register );
+            remove_theme_support( 'block-template-parts' );
+        }
+    }
+);

@@ -6,7 +6,7 @@ import { Button, Modal, SnackbarList, Spinner, TextControl } from '@wordpress/co
 
 // eslint-disable-next-line import/no-extraneous-dependencies -- WordPress provides wp-compose.
 import { useViewportMatch } from '@wordpress/compose';
-import { Icon, plus, postList } from '@wordpress/icons';
+import { Icon, category, comment, layout, plus, postList, settings, share } from '@wordpress/icons';
 
 import Feedback from '../feedback/app';
 
@@ -29,18 +29,66 @@ import DocumentationView from './documentation-view';
 import DocsView from './docs-view';
 import SharedView from './shared-view';
 import Sidebar from './sidebar';
+import {
+  canOpenDocs,
+  canOpenScreen,
+  defaultView,
+  getPresentation,
+  registerCoreScreen,
+  screenForView,
+} from './screens';
 import { config, editLink, errorMessage, fromView, title } from './utils';
 
 // One undo notice at a time: a newer one replaces the older, and Ctrl+Z works while it shows.
 const UNDO_NOTICE = 'docspress-manager-undo';
 
-const defaultView = config.canDocs
-  ? null
-  : [
-      config.canFeedback && 'feedback',
-      config.canCategories && 'categories',
-      config.canSettings && 'settings',
-    ].find(Boolean);
+function FeedbackScreen({ feedback, updateFeedbackCount, select }) {
+  return (
+    <Feedback
+      config={feedback}
+      onCountChange={updateFeedbackCount}
+      onSettings={
+        canOpenScreen(screenForView('settings'))
+          ? () => select({ view: 'settings', collection: null, setting: 'feedback' })
+          : null
+      }
+    />
+  );
+}
+
+function CategoriesScreen({ refresh }) {
+  return <Categories onChange={refresh} />;
+}
+
+function SettingsScreen({ setting, setFeedback, refresh }) {
+  return (
+    <Settings
+      setting={setting}
+      onSave={(section, values) => {
+        if (section === 'articles') {
+          setFeedback(
+            (previous) =>
+              previous && {
+                ...previous,
+                buttonsOn: values.show_feedback_buttons,
+                suggestionsOn: values.show_feedback_suggestion,
+              }
+          );
+        }
+        if (section === 'documentation') {
+          refresh();
+        }
+      }}
+    />
+  );
+}
+
+registerCoreScreen('docs', { component: DocsView, icon: postList });
+registerCoreScreen('shared', { component: SharedView, icon: share });
+registerCoreScreen('feedback', { component: FeedbackScreen, icon: comment });
+registerCoreScreen('categories', { component: CategoriesScreen, icon: category });
+registerCoreScreen('settings', { component: SettingsScreen, icon: settings });
+registerCoreScreen('templates', { icon: layout });
 
 function TitleDialog({ row, onClose, onDone }) {
   const [value, setValue] = useState(row.title_in_here || '');
@@ -125,7 +173,7 @@ export default function App() {
 
   const loadView = useCallback((target) => {
     const shared = target === 'shared';
-    if (!config.canDocs || (!shared && typeof target !== 'number')) {
+    if (!canOpenDocs || (!shared && typeof target !== 'number')) {
       return Promise.resolve();
     }
 
@@ -143,7 +191,7 @@ export default function App() {
 
   const fetchTree = useCallback(
     () =>
-      config.canDocs
+      canOpenDocs
         ? api.tree().then((data) => {
             setTree(data);
             setLoadError('');
@@ -616,40 +664,23 @@ export default function App() {
     </div>
   );
 
-  if (isUtilityView(view)) {
-    const screens = {
-      feedback: config.canFeedback && (
-        <Feedback
-          config={feedback}
-          onCountChange={updateFeedbackCount}
-          onSettings={
-            config.canSettings
-              ? () => select({ view: 'settings', collection: null, setting: 'feedback' })
-              : null
-          }
-        />
-      ),
-      categories: config.canCategories && <Categories onChange={refresh} />,
-      settings: config.canSettings && (
-        <Settings
-          setting={place.setting}
-          onSave={(section, values) => {
-            if (section === 'articles' && feedback) {
-              setFeedback((previous) => ({
-                ...previous,
-                buttonsOn: values.show_feedback_buttons,
-                suggestionsOn: values.show_feedback_suggestion,
-              }));
-            }
-            if (section === 'documentation') {
-              refresh();
-            }
-          }}
-        />
-      ),
-    };
-    content = screens[view] || inaccessible;
-  } else if (!config.canDocs) {
+  const screen = screenForView(view);
+  const Screen = screen && getPresentation(screen.slug)?.component;
+  const DocsScreen = getPresentation('docs').component;
+  if (screen && !canOpenScreen(screen)) {
+    content = inaccessible;
+  } else if (isUtilityView(view)) {
+    const props = screen.extension
+      ? { title: screen.title, view }
+      : { feedback, updateFeedbackCount, select, refresh, setFeedback, setting: place.setting };
+    content = Screen ? (
+      <Screen key={screen.slug} {...props} />
+    ) : (
+      <div className="docspress-manager-empty" role="status">
+        <h2>{__('This screen could not be loaded.', '@@text_domain')}</h2>
+      </div>
+    );
+  } else if (!canOpenDocs) {
     content = view || canvas ? inaccessible : null;
   } else if (!tree || loadMessage) {
     content = fallback;
@@ -674,9 +705,9 @@ export default function App() {
         </Button>
       </div>
     );
-  } else if (view === 'shared') {
+  } else if (Screen) {
     content = sharedList ? (
-      <SharedView
+      <Screen
         list={sharedList}
         onAction={onAction}
         onSelectPlace={(documentationId, itemId) => {
@@ -708,7 +739,7 @@ export default function App() {
     );
   } else {
     content = (
-      <DocsView
+      <DocsScreen
         tree={tree}
         actions={documentationActions}
         focus={focus}
@@ -734,7 +765,7 @@ export default function App() {
         isMobile={isMobile}
         dialog={dialog}
         onBack={goBack}
-        fallback={config.canDocs && !tree && fallback}
+        fallback={canOpenDocs && !tree && fallback}
         sidebar={
           <Sidebar
             tree={tree}

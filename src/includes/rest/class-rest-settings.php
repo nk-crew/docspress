@@ -9,6 +9,10 @@
  * Expose the settings still edited in DocsPress.
  */
 class DocsPress_REST_Settings {
+    public const CAPABILITY = 'manage_options';
+
+    private const CORE_SECTIONS = 'documentation|articles|export';
+
     /**
      * Register the read and update routes.
      */
@@ -24,7 +28,7 @@ class DocsPress_REST_Settings {
         );
         register_rest_route(
             'docspress/v1',
-            '/manager/settings/(?P<section>documentation|articles|export)',
+            '/manager/settings/(?P<section>' . self::CORE_SECTIONS . ')',
             array(
                 'methods'             => 'PATCH',
                 'callback'            => array( __CLASS__, 'save' ),
@@ -41,6 +45,29 @@ class DocsPress_REST_Settings {
                 ),
             )
         );
+        foreach ( self::extensions() as $slug => $section ) {
+            register_rest_route(
+                'docspress/v1',
+                '/manager/settings/' . $slug,
+                array(
+                    'methods'             => 'PATCH',
+                    'callback'            => static fn ( $request ) => self::save_extension( $section, $request ),
+                    'permission_callback' => static function ( $request ) use ( $section ) {
+                        if ( ! self::can_manage() ) {
+                            return false;
+                        }
+                        $permission = $section['permission_callback']( $request );
+                        return is_wp_error( $permission ) ? $permission : true === $permission;
+                    },
+                    'args'                => array(
+                        'values' => array(
+                            'required' => true,
+                            'type'     => 'object',
+                        ),
+                    ),
+                )
+            );
+        }
     }
 
     /**
@@ -49,16 +76,91 @@ class DocsPress_REST_Settings {
      * @return bool
      */
     public static function can_manage() {
-        return current_user_can( 'manage_options' );
+        return current_user_can( self::CAPABILITY );
     }
 
     /**
-     * Read the forms with their current values.
+     * Read each form the current user can access.
+     *
+     * @param WP_REST_Request $request Settings list request.
+     * @return array
+     */
+    public static function read( $request ) {
+        $sections = array_map( array( __CLASS__, 'describe' ), self::sections() );
+        foreach ( self::extensions() as $slug => $section ) {
+            if ( true === $section['permission_callback']( $request ) ) {
+                $sections[ $slug ] = array( 'extension' => true ) + $section['read_callback']( $request );
+            }
+        }
+        return $sections;
+    }
+
+    /**
+     * Register extension sections of the manager settings.
      *
      * @return array
      */
-    public static function read() {
-        return array_map( array( __CLASS__, 'describe' ), self::sections() );
+    private static function extensions() {
+        /**
+         * Add sections keyed by a unique lowercase slug starting with a letter.
+         *
+         * Each section has permission_callback( WP_REST_Request ), which returns true for
+         * access, false to deny it, or a WP_Error. The Settings screen still requires
+         * manage_options. Use read_callback( WP_REST_Request ) to return the current
+         * label and fields. sanitize_callback( array $values, WP_REST_Request ) returns
+         * a sanitized partial update or WP_Error. save_callback( array $values,
+         * WP_REST_Request ) persists the update and returns a WP_Error on failure.
+         * Optional script is a registered handle for a custom section component.
+         *
+         * @param array $sections Extension section definitions.
+         */
+        $sections = apply_filters( 'docspress_manager_settings_sections', array() );
+        return array_filter(
+            $sections,
+            static fn ( $section, $slug ) =>
+                preg_match( '/^[a-z][a-z0-9_-]*$/D', $slug ) &&
+                ! preg_match( '/^(?:' . self::CORE_SECTIONS . ')$/D', $slug ) &&
+                is_callable( $section['permission_callback'] ?? null ) &&
+                is_callable( $section['read_callback'] ?? null ) &&
+                is_callable( $section['sanitize_callback'] ?? null ) &&
+                is_callable( $section['save_callback'] ?? null ),
+            ARRAY_FILTER_USE_BOTH
+        );
+    }
+
+    /**
+     * Get the scripts for accessible extension sections on the Docs app page.
+     *
+     * @return array Script handles.
+     */
+    public static function extension_scripts() {
+        $request = new WP_REST_Request( 'GET', '/docspress/v1/manager/settings' );
+        $scripts = array();
+
+        foreach ( self::extensions() as $section ) {
+            if ( ! empty( $section['script'] ) && true === $section['permission_callback']( $request ) ) {
+                $scripts[] = $section['script'];
+            }
+        }
+
+        return $scripts;
+    }
+
+    /**
+     * Sanitize a partial update before handing it to the extension to save.
+     *
+     * @param array           $section Extension section definition.
+     * @param WP_REST_Request $request Section update request.
+     * @return array|WP_Error
+     */
+    private static function save_extension( $section, $request ) {
+        $values = $section['sanitize_callback']( (array) $request['values'], $request );
+        if ( is_wp_error( $values ) ) {
+            return $values;
+        }
+
+        $result = $section['save_callback']( $values, $request );
+        return is_wp_error( $result ) ? $result : $section['read_callback']( $request );
     }
 
     /**

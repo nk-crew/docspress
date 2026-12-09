@@ -45,3 +45,68 @@ NPM commands to work with linting:
 - `npm run css-lint-fix` to automatically fix some of the `stylelint` errors
 
 All linters compatible with the modern IDE and code editors.
+
+### Extending the Docs admin
+
+Use the `docspress_manager_screens` filter to add a screen to both the Docs sidebar and
+the WordPress Docs submenu. Key each entry by a unique slug starting with a lowercase
+letter. Use lowercase letters, digits, hyphens, and underscores. Extensions are ordered
+by their numeric `position` after the built-in entries.
+
+```php
+add_action( 'init', static function () {
+    wp_register_script(
+        'example-docs-requests',
+        plugins_url( 'requests.js', __FILE__ ),
+        array( 'docspress-manager', 'wp-element', 'wp-components' ),
+        '1.0.0',
+        true
+    );
+} );
+
+add_filter( 'docspress_manager_screens', static function ( $screens ) {
+    $screens['example-requests'] = array(
+        'title'      => __( 'Requests', 'example' ),
+        'capability' => 'edit_others_docs',
+        'position'   => 10,
+        'script'     => 'example-docs-requests',
+    );
+    return $screens;
+} );
+```
+
+Register the script as a footer script with `docspress-manager` as a dependency.
+DocsPress enqueues it only on the Docs app page and only for users who can open the
+screen. Register the component when the script runs.
+
+```js
+function Requests({ title }) {
+  return wp.element.createElement(wp.components.PanelBody, { title, initialOpen: true });
+}
+
+window.docspress.manager.registerScreen('example-requests', { component: Requests });
+```
+
+The optional `icon` is a WordPress icon element. The component receives the localized
+`title` and the current `view` slug. In this example the direct link is
+`wp-admin/admin.php?page=docspress&view=example-requests`. Apply equivalent permission
+checks to any REST routes or actions the screen uses.
+
+Use `docspress_manager_settings_sections` to add sections to Settings. The filter
+receives an array keyed by section slug, using the same slug format as screens.
+Register the filter before `rest_api_init`. Each entry supplies these callbacks.
+
+| Key | Contract |
+| --- | --- |
+| `permission_callback` | Receives a `WP_REST_Request`. Return `true` to grant access, `false` to deny it, or a `WP_Error`. Settings also requires `manage_options`. The callback is used to list, load, and save the section. |
+| `read_callback` | Receives the request and returns `array( 'label' => $label, 'fields' => $fields )`. Each field includes `name`, `label`, `type`, and the saved `value`. Built-in controls support `toggle`, `select` with `options`, `textarea`, and text input types such as `text` and `email`. |
+| `sanitize_callback` | Receives the submitted partial `$values` array and the request. Validate field names and values. Return the sanitized array or a `WP_Error` with a REST status. |
+| `save_callback` | Receives the sanitized partial `$values` and the request. Store the submitted keys and preserve other values. Return a `WP_Error` on failure. DocsPress calls `read_callback` again after a successful save. |
+| `script` | Optional registered footer script handle for a custom section. Use `docspress-manager` as a dependency. DocsPress checks the section permission with a Settings list request before enqueuing it on the app page. |
+
+The default form uses `GET /docspress/v1/manager/settings` and
+`PATCH /docspress/v1/manager/settings/<slug>` with a `values` object containing changed
+fields. A script can call
+`window.docspress.manager.registerSettingsSection(slug, Component)` to replace the
+default form for its section. The custom component receives `{ name, section }` and can
+use `wp.apiFetch` with the same PATCH contract.

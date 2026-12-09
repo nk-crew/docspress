@@ -35,21 +35,19 @@ npx -y @wp-playground/cli@3.1.65 php --wp=6.9 --php=8.3 --verbosity=quiet \
   --mount="$ROOT/tests/php:/docspress-tests" \
   --blueprint="$ROOT/tests/php/blueprint.json" \
   -- /docspress-tests/run.php markdown-alternate.php
-npx -y @wp-playground/cli@3.1.65 php --wp=7.1 --php=8.3 --verbosity=quiet \
-  --mount="$ROOT/src:/wordpress/wp-content/plugins/docspress" \
-  --mount="$ROOT/tests/php:/docspress-tests" \
-  --blueprint="$ROOT/tests/php/blueprint.json" \
-  -- /docspress-tests/run.php test-collection-icons.php wp-7.1
-
-# Playground 3.1.65 resolves the 7.2 release candidate selector to the latest stable release.
-wp72="$(mktemp -d "${TMPDIR:-/tmp}/docspress-collection-icons.XXXXXX")"
-trap 'rm -rf "$wp72"' EXIT
-curl -fsSL https://wordpress.org/wordpress-7.2-RC5.zip -o "$wp72/wordpress.zip"
-unzip -q "$wp72/wordpress.zip" -d "$wp72"
-npx -y @wp-playground/cli@3.1.65 php --php=8.3 --verbosity=quiet \
-  --wordpress-install-mode=install-from-existing-files \
-  --mount-before-install="$wp72/wordpress:/wordpress" \
-  --mount="$ROOT/src:/wordpress/wp-content/plugins/docspress" \
-  --mount="$ROOT/tests/php:/docspress-tests" \
-  --blueprint="$ROOT/tests/php/blueprint.json" \
-  -- /docspress-tests/run.php test-collection-icons.php wp-7.2-RC5
+# Playground 3.1.65 can substitute the latest stable release for these selectors.
+wp_archives="$(mktemp -d "${TMPDIR:-/tmp}/docspress-collection-icons.XXXXXX")"
+trap 'rm -rf "$wp_archives"' EXIT
+for version in 7.1 7.2-RC5; do
+  release="$wp_archives/$version"
+  mkdir -p "$release"
+  curl -fsSL "https://wordpress.org/wordpress-$version.zip" -o "$release/wordpress.zip"
+  unzip -q "$release/wordpress.zip" -d "$release"
+  npx -y @wp-playground/cli@3.1.65 php --php=8.3 --verbosity=quiet \
+    --wordpress-install-mode=install-from-existing-files \
+    --mount-before-install="$release/wordpress:/wordpress" \
+    --mount="$ROOT/src:/wordpress/wp-content/plugins/docspress" \
+    --mount="$ROOT/tests/php:/docspress-tests" \
+    --blueprint="$ROOT/tests/php/blueprint.json" \
+    -- /docspress-tests/run.php test-collection-icons.php "wp-$version"
+done

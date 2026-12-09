@@ -11,6 +11,7 @@ import {
   ToggleControl,
 } from '@wordpress/components';
 
+import { getSettingsSection } from './screens';
 import { errorMessage, title } from './utils';
 
 const path = '/docspress/v1/manager/settings';
@@ -96,7 +97,7 @@ function SettingsSection({ name, initial, onSave }) {
     setStatus('saving');
     setError('');
     const data = { values: changes };
-    if ('single_documentation_id' in changes) {
+    if (name === 'documentation' && 'single_documentation_id' in changes) {
       data.expected_layout = saved.single_documentation_id;
     }
     apiFetch({ path: `${path}/${name}`, method: 'PATCH', data })
@@ -121,7 +122,7 @@ function SettingsSection({ name, initial, onSave }) {
       <h3 id={`docspress-settings-${name}`}>{section.label}</h3>
       <fieldset aria-labelledby={`docspress-settings-${name}`} disabled={status === 'saving'}>
         {section.fields.map((field) =>
-          showField(field.name, draft) ? (
+          name !== 'articles' || showField(field.name, draft) ? (
             <Setting
               key={field.name}
               field={field}
@@ -184,9 +185,14 @@ export default function Settings({ onSave, setting }) {
       </div>
       {sections ? (
         <div className="docspress-manager-settings">
-          {Object.entries(sections).map(([name, section]) => (
-            <SettingsSection key={name} name={name} initial={section} onSave={onSave} />
-          ))}
+          {Object.entries(sections).map(([name, section]) => {
+            const CustomSection = section.extension && getSettingsSection(name);
+            return CustomSection ? (
+              <CustomSection key={name} name={name} section={section} />
+            ) : (
+              <SettingsSection key={name} name={name} initial={section} onSave={onSave} />
+            );
+          })}
         </div>
       ) : (
         <div className="docspress-manager-empty">
