@@ -35,6 +35,18 @@ npx -y @wp-playground/cli@3.1.65 php --wp=6.9 --php=8.3 --verbosity=quiet \
   --mount="$ROOT/tests/php:/docspress-tests" \
   --blueprint="$ROOT/tests/php/blueprint.json" \
   -- /docspress-tests/run.php markdown-alternate.php
+(
+  importer="$(mktemp -d)"
+  trap 'rm -rf "$importer"' EXIT
+  curl -fsSL https://downloads.wordpress.org/plugin/wordpress-importer.0.9.7.zip -o "$importer/importer.zip"
+  unzip -q "$importer/importer.zip" -d "$importer"
+  npx -y @wp-playground/cli@3.1.65 php --wp=6.9 --php=8.3 --verbosity=quiet \
+    --mount="$ROOT/src:/wordpress/wp-content/plugins/docspress" \
+    --mount="$ROOT/tests/php:/docspress-tests" \
+    --mount="$importer/wordpress-importer:/wordpress/wp-content/plugins/wordpress-importer" \
+    --blueprint="$ROOT/tests/php/blueprint.json" \
+    -- /docspress-tests/run.php import-placements.php
+)
 # Playground 3.1.65 can substitute the latest stable release for these selectors.
 wp_archives="$(mktemp -d "${TMPDIR:-/tmp}/docspress-collection-icons.XXXXXX")"
 trap 'rm -rf "$wp_archives"' EXIT
