@@ -9,14 +9,14 @@ export const opensCanvas = (view) => !!screenForView(view);
 
 export const isUtilityView = (view) => view !== 'shared' && opensCanvas(view);
 
-export function readLocation(search, defaultView = null, hash = '') {
+export function readLocation(search, defaultView = null) {
   const params = new URLSearchParams(search);
   const target = params.get('view');
   const view = opensCanvas(target) ? target : parseInt(target, 10) || defaultView;
   const collection =
     typeof view === 'number' ? parseInt(params.get('collection'), 10) || null : null;
   const focus = opensCanvas(view) ? null : parseInt(params.get('focus'), 10) || null;
-  const setting = settingsFragment(hash) ?? params.get('setting');
+  const setting = params.get('setting');
   const validSetting = setting === feedbackEmailSetting || /^[a-z][a-z0-9_-]*$/.test(setting);
 
   return {
@@ -30,9 +30,6 @@ export function readLocation(search, defaultView = null, hash = '') {
 
 export function locationFor(href, { view, collection, canvas, setting }) {
   const url = new URL(href);
-  if (settingsFragment(url.hash)) {
-    url.hash = '';
-  }
   ['view', 'collection', 'canvas', 'focus', 'setting'].forEach((key) =>
     url.searchParams.delete(key)
   );
@@ -57,8 +54,12 @@ export function locationFor(href, { view, collection, canvas, setting }) {
   return url.href;
 }
 
-export function writeLocation(place, push) {
-  const href = locationFor(window.location.href, place);
+export function writeLocation(place, push, clearHash = false) {
+  const url = new URL(window.location.href);
+  if (clearHash) {
+    url.hash = '';
+  }
+  const href = locationFor(url, place);
   if (href !== window.location.href) {
     window.history[push ? 'pushState' : 'replaceState'](null, '', href);
   }

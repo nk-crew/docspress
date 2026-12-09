@@ -59,6 +59,18 @@ test('Settings keeps one visible form and its draft through tab navigation', asy
             await email.focus();
             await page.goBack();
             await expect(documentation).toBeFocused();
+
+            route.searchParams.set('setting', 'articles');
+            route.hash = '#docspress-settings-unregistered';
+            await page.goto(route.href);
+            await expect(articles).toHaveAttribute('aria-current', 'page');
+            assert.equal(new URL(page.url()).hash, route.hash);
+
+            route.hash = '#docspress-settings-export';
+            await page.goto(route.href);
+            await expect(tabs.getByRole('link', { name: 'HTML export' })).toHaveAttribute('aria-current', 'page');
+            assert.equal(new URL(page.url()).searchParams.get('setting'), 'export');
+            assert.equal(new URL(page.url()).hash, '');
         });
     }
 });

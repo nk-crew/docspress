@@ -17,6 +17,7 @@ import { errorMessage, title } from './utils';
 
 const path = '/docspress/v1/manager/settings';
 const panelId = (name) => `docspress-settings-${name}`;
+const tabId = (name) => `docspress-tab-${name}`;
 const isPlainClick = ({ button, metaKey, ctrlKey, shiftKey, altKey }) =>
   !button && !metaKey && !ctrlKey && !shiftKey && !altKey;
 const articleGroups = [
@@ -204,10 +205,7 @@ function SettingsSection({ name, initial, onSave }) {
 }
 
 export function focusSetting(setting) {
-  const id =
-    setting === feedbackEmailSetting
-      ? 'docspress-feedback-email-setting'
-      : `${panelId(setting)}-tab`;
+  const id = setting === feedbackEmailSetting ? 'docspress-feedback-email-setting' : tabId(setting);
   const target = document.getElementById(id);
   target?.focus({ preventScroll: true });
   if (setting === feedbackEmailSetting) {
@@ -225,14 +223,23 @@ export default function Settings({ onSave, onSelect, setting }) {
       .catch((failure) => setError(errorMessage(failure)));
   }, []);
   const previousActive = useRef(null);
-  const entries = Object.entries(sections ?? {});
+  const available = sections ?? {};
+  const entries = Object.entries(available);
+  const fragment = settingsFragment(window.location.hash);
+  const legacyTab = fragment && Object.hasOwn(available, fragment) ? fragment : null;
   const openFeedbackEmail =
-    setting === feedbackEmailSetting ||
-    (setting === 'feedback' && !Object.hasOwn(sections ?? {}, 'feedback'));
-  const requested = openFeedbackEmail ? 'articles' : setting;
-  const active = Object.hasOwn(sections ?? {}, requested) ? requested : entries[0]?.[0];
+    !legacyTab &&
+    (setting === feedbackEmailSetting ||
+      (setting === 'feedback' && !Object.hasOwn(available, 'feedback')));
+  const requested = legacyTab ?? (openFeedbackEmail ? 'articles' : setting);
+  const active = Object.hasOwn(available, requested) ? requested : entries[0]?.[0];
 
   useEffect(load, [load]);
+  useEffect(() => {
+    if (legacyTab) {
+      onSelect(legacyTab, true);
+    }
+  }, [legacyTab, onSelect]);
   useEffect(() => {
     if (active && (setting || previousActive.current)) {
       focusSetting(openFeedbackEmail ? feedbackEmailSetting : active);
@@ -254,7 +261,7 @@ export default function Settings({ onSave, onSelect, setting }) {
             {entries.map(([name, section]) => (
               <a
                 key={name}
-                id={`${panelId(name)}-tab`}
+                id={tabId(name)}
                 href={locationFor(window.location.href, { view: 'settings', setting: name })}
                 aria-current={name === active ? 'page' : undefined}
                 onClick={(event) => {

@@ -106,12 +106,12 @@ test('a settings section address survives reload and is cleared when leaving Set
     assert.equal(locationFor(url, { view: 'shared', canvas: true }), manager + '&view=shared');
 });
 
-test('a legacy settings fragment opens its tab and becomes a settings URL', async () => {
+test('an unresolved fragment leaves an explicit settings address intact', async () => {
     const { readLocation, locationFor } = await source;
-    const url = new URL(manager + '&view=settings&setting=help-widget#docspress-settings-license');
-    const place = readLocation(url.search, null, url.hash);
-    assert.equal(place.setting, 'license');
-    assert.equal(locationFor(url, place), manager + '&view=settings&setting=license');
+    const url = new URL(manager + '&view=settings&setting=articles#docspress-settings-unregistered');
+    const place = readLocation(url.search);
+    assert.equal(place.setting, 'articles');
+    assert.equal(locationFor(url, place), url.href);
 });
 
 test('the feedback email shortcut has its own address outside the extension slug namespace', async () => {

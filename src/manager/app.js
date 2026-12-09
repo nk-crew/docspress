@@ -70,7 +70,9 @@ function SettingsScreen({ setting, select, setFeedback, refresh }) {
   return (
     <Settings
       setting={setting}
-      onSelect={(next) => select({ view: 'settings', collection: null, setting: next })}
+      onSelect={(next, replaceHash) =>
+        select({ view: 'settings', collection: null, setting: next, replaceHash })
+      }
       onSave={(section, values) => {
         if (section === 'articles') {
           setFeedback(
@@ -145,9 +147,7 @@ function TitleDialog({ row, onClose, onDone }) {
 }
 
 export default function App() {
-  const initial = useRef(
-    readLocation(window.location.search, defaultView, window.location.hash)
-  ).current;
+  const initial = useRef(readLocation(window.location.search, defaultView)).current;
   const [tree, setTree] = useState(null);
   const [loadError, setLoadError] = useState('');
   const [viewError, setViewError] = useState(null);
@@ -247,7 +247,7 @@ export default function App() {
 
   useEffect(() => {
     const onPop = () => {
-      const next = readLocation(window.location.search, null, window.location.hash);
+      const next = readLocation(window.location.search);
       setDialog(null);
       setFocus(null);
       setPlace(next);
@@ -298,7 +298,13 @@ export default function App() {
   const clearFocus = useCallback(() => setFocus(null), []);
 
   // A new panel is a new history entry, as in Appearance → Editor.
-  const select = ({ view: nextView, collection: nextCollection, canvas: openList, setting }) => {
+  const select = ({
+    view: nextView,
+    collection: nextCollection,
+    canvas: openList,
+    setting,
+    replaceHash,
+  }) => {
     setFocus(null);
     if (nextView !== view) {
       setDocumentationData(null);
@@ -309,10 +315,11 @@ export default function App() {
       (nextView ?? single?.id ?? null) !== view ||
       nextCollection !== collection ||
       nextCanvas !== canvas ||
-      setting !== place.setting
+      setting !== place.setting ||
+      replaceHash
     ) {
       const next = { view: nextView, collection: nextCollection, canvas: nextCanvas, setting };
-      writeLocation(next, true);
+      writeLocation(next, !replaceHash, replaceHash);
       setPlace(next);
     } else if (nextView === 'settings' && setting) {
       focusSetting(setting);
