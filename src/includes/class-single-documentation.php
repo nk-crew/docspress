@@ -17,6 +17,8 @@ class DocsPress_Single_Documentation {
     const PREVIOUS_PARENT = '_docspress_previous_parent';
     const PREVIOUS_SLUG   = '_docspress_previous_slug';
 
+    private const PENDING_DELETION = 'single_documentation_pending_deletion';
+
     /**
      * Committed selections during manager writes, keyed by site.
      *
@@ -54,7 +56,7 @@ class DocsPress_Single_Documentation {
      * @return int
      */
     public static function id() {
-        return self::$stored_ids[ get_current_blog_id() ] ?? (int) docspress()->get_option( self::SETTING, 'docspress_settings', 0 );
+        return self::$stored_ids[ get_current_blog_id() ] ?? self::selection_id( get_option( 'docspress_v3_settings' ) );
     }
 
     /**
@@ -109,7 +111,23 @@ class DocsPress_Single_Documentation {
         // phpcs:ignore WordPress.DB.DirectDatabaseQuery
         $settings = maybe_unserialize( $wpdb->get_var( $wpdb->prepare( "SELECT option_value FROM {$wpdb->options} WHERE option_name = %s", 'docspress_v3_settings' ) ) );
 
-        return (int) ( $settings[ self::SETTING ] ?? 0 );
+        return self::selection_id( $settings );
+    }
+
+    /**
+     * Resolve a selection even when the final settings write after deletion failed.
+     *
+     * @param array|false|null $settings Stored DocsPress settings.
+     * @return int
+     */
+    private static function selection_id( $settings ) {
+        global $wpdb;
+
+        $id = (int) ( $settings[ self::SETTING ] ?? 0 );
+        if ( $id && (int) ( $settings[ self::PENDING_DELETION ] ?? 0 ) === $id && ! get_post( $id ) && '' === $wpdb->last_error ) {
+            return 0;
+        }
+        return $id;
     }
 
     /**
@@ -231,20 +249,27 @@ class DocsPress_Single_Documentation {
             return $settings;
         }
 
-        $old      = (int) ( $previous[ self::SETTING ] ?? 0 );
+        $old      = self::selection_id( $previous );
         $expected = apply_filters( 'docspress_expected_layout', null );
         if ( null !== $expected && $expected !== $old ) {
             return self::save_error( $previous, __( 'The documentation mode changed. Reload settings and try again.', '@@text_domain' ) );
         }
 
-        $id  = filter_var( $settings[ self::SETTING ], FILTER_VALIDATE_INT, array( 'options' => array( 'min_range' => 0 ) ) );
+        $id                  = filter_var( $settings[ self::SETTING ], FILTER_VALIDATE_INT, array( 'options' => array( 'min_range' => 0 ) ) );
+        $stored              = (int) ( $previous[ self::SETTING ] ?? 0 );
+        $clearing_deleted_id = ! $old && $stored && ( 0 === $id || $stored === $id );
+        if ( $clearing_deleted_id ) {
+            $id                        = 0;
+            $settings[ self::SETTING ] = 0;
+            unset( $settings[ self::PENDING_DELETION ] );
+        }
         $doc = $id ? get_post( $id ) : null;
 
         if ( false === $id || ( $id && $id !== $old && ( ! DocsPress_Markdown::is_public( $doc ) || ! DocsPress_Help_Center::is_documentation( $doc ) ) ) ) {
             return self::save_error( $previous, __( 'Select a published documentation.', '@@text_domain' ) );
         }
 
-        if ( null === $expected && ! $old && ! $id && ! self::has_restore_records() ) {
+        if ( ! $clearing_deleted_id && null === $expected && ! $old && ! $id && ! self::has_restore_records() ) {
             if ( ! array_key_exists( self::SETTING, (array) $previous ) ) {
                 unset( $settings[ self::SETTING ] );
             }
@@ -262,7 +287,7 @@ class DocsPress_Single_Documentation {
             return self::save_error( $previous, __( 'The documentation mode changed. Reload settings and try again.', '@@text_domain' ) );
         }
 
-        if ( ! $old && ! $id && ! self::has_restore_records() ) {
+        if ( ! $clearing_deleted_id && ! $old && ! $id && ! self::has_restore_records() ) {
             DocsPress_Lock::release( $lock, '% ' . $token );
             if ( ! array_key_exists( self::SETTING, (array) $previous ) ) {
                 unset( $settings[ self::SETTING ] );
@@ -282,7 +307,8 @@ class DocsPress_Single_Documentation {
         }
 
         $settings[ self::SETTING ] = $id;
-        $finish                    = static function ( $committed ) use ( $site, $operation, $lock, $token, $renew, &$commit, &$rollback ) {
+        unset( $settings[ self::PENDING_DELETION ] );
+        $finish = static function ( $committed ) use ( $site, $operation, $lock, $token, $renew, &$commit, &$rollback ) {
             unset( self::$settings_rollbacks[ $site ] );
             remove_action( 'update_option_docspress_v3_settings', $commit );
             remove_action( 'add_option_docspress_v3_settings', $commit );
@@ -751,19 +777,33 @@ class DocsPress_Single_Documentation {
             return;
         }
 
-        $args = array( get_current_blog_id(), $id );
-        foreach ( array_keys( self::RETRY_DELAYS ) as $index ) {
-            $event_args = $index ? array( ...$args, $index ) : $args;
-            if ( wp_next_scheduled( self::RETRY_COLLECTION, $event_args ) ) {
+        $lock  = 'docspress_collection_retry_' . $id;
+        $token = DocsPress_Lock::acquire( $lock, 0 );
+        if ( ! $token ) {
+            // A nonblocking acquisition can remove an expired lock without taking it.
+            $token = DocsPress_Lock::acquire( $lock, 0 );
+            if ( ! $token ) {
                 return;
             }
         }
-
-        wp_schedule_single_event(
-            time() + self::RETRY_DELAYS[ $attempt ] * MINUTE_IN_SECONDS,
-            self::RETRY_COLLECTION,
-            $attempt ? array( ...$args, $attempt ) : $args
-        );
+        try {
+            wp_cache_delete( 'cron', 'options' );
+            wp_cache_delete( 'alloptions', 'options' );
+            $args = array( get_current_blog_id(), $id );
+            foreach ( array_keys( self::RETRY_DELAYS ) as $index ) {
+                $event_args = $index ? array( ...$args, $index ) : $args;
+                if ( wp_next_scheduled( self::RETRY_COLLECTION, $event_args ) ) {
+                    return;
+                }
+            }
+            wp_schedule_single_event(
+                time() + self::RETRY_DELAYS[ $attempt ] * MINUTE_IN_SECONDS,
+                self::RETRY_COLLECTION,
+                $attempt ? array( ...$args, $attempt ) : $args
+            );
+        } finally {
+            DocsPress_Lock::release( $lock, '% ' . $token );
+        }
     }
 
     /**
@@ -821,13 +861,23 @@ class DocsPress_Single_Documentation {
     /**
      * Save the selection when a deletion already owns the hierarchy change.
      *
-     * @param int $selection Documentation ID or zero.
+     * @param int  $selection Documentation ID or zero.
+     * @param bool $pending Whether WordPress has yet to confirm deletion.
      * @return bool Whether WordPress saved the setting.
      */
-    private static function store_deletion_selection( $selection ) {
-        $settings                  = (array) get_option( 'docspress_v3_settings' );
-        $settings[ self::SETTING ] = $selection;
-        $save                      = array( __CLASS__, 'save' );
+    private static function store_deletion_selection( $selection, $pending = false ) {
+        $previous = (array) get_option( 'docspress_v3_settings' );
+        $settings = $previous;
+        if ( $pending ) {
+            $settings[ self::PENDING_DELETION ] = $selection;
+        } else {
+            $settings[ self::SETTING ] = $selection;
+            unset( $settings[ self::PENDING_DELETION ] );
+        }
+        if ( $previous === $settings ) {
+            return true;
+        }
+        $save = array( __CLASS__, 'save' );
 
         remove_filter( 'pre_update_option', $save, PHP_INT_MAX );
         try {
@@ -863,7 +913,7 @@ class DocsPress_Single_Documentation {
 
             $operation = new DocsPress_Hierarchy_Operation();
             $ready     = $reset
-                ? $operation->layout( 0, $id ) && self::store_deletion_selection( 0 )
+                ? $operation->layout( 0, $id ) && self::store_deletion_selection( $id, true )
                 : $operation->promote( $id, $selected ) && $operation->apply( false );
             if ( ! $ready ) {
                 DocsPress_Lock::release( $lock, '% ' . $token );
@@ -898,6 +948,9 @@ class DocsPress_Single_Documentation {
                                 $restored = $committed
                                     ? $operation->apply( false ) && $operation->finish( true, false )
                                     : self::store_deletion_selection( $id );
+                                if ( $committed && $restored && ! self::store_deletion_selection( 0 ) ) {
+                                    clean_post_cache( $id );
+                                }
                             } else {
                                 $restored = $operation->finish( $committed, false );
                             }

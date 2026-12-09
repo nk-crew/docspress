@@ -280,6 +280,11 @@ class DocsPress_Hierarchy_Operation {
             }
         }
 
+        if ( $compare_parent ) {
+            // A deferred promotion does not own the slug WordPress records during trash or untrash.
+            unset( $meta[ self::DESIRED_SLUG ], $this->changes[ $id ]['original_meta'][ self::DESIRED_SLUG ] );
+        }
+
         if ( $change['unique_slug'] && ! $this->write_meta( $id, $meta ) ) {
             return false;
         }
