@@ -9,31 +9,29 @@
 * License: GPLv2 or later
 * License URI: <http://www.gnu.org/licenses/gpl-2.0.html>
 
-Create, host and manage documentation in WordPress.
+Build a help center in WordPress with searchable articles, collections, and reader feedback.
 
 ## Description
 
-Create and manage separate sets of documentation on one WordPress site.
+DocsPress turns your WordPress site into a help center. Write articles in the block editor, group them into collections, and manage them from the Docs menu. Use one help center for a single product or publish separate documentation sets on the same site.
+
+Readers can search the help center, follow links between articles, and jump to a section from the table of contents. On block themes, customize the help center templates with the Site Editor.
 
 ### Links
 
-* [Live Demo](https://nkdev.info/docs/)
+* [Documentation and live demo](https://docspress.org/docs/)
+* [Upgrade from DocsPress 2.x](https://docspress.org/docs/upgrade/move-from-docspress-2/)
 * [GitHub](https://github.com/nk-crew/docspress/)
 
 ## Features
 
-* Multiple documentation sets
-* AJAX search
-* AJAX loading for documentation pages
-* Documentation categories
-* Users feedback buttons
-* Automatic anchor links on headings on docs content
-* Comments section for articles
-* Export documentation to static HTML
-* Templates for theme developers
-* Custom ordering
+* Organize and reorder articles and collections in the Docs manager.
+* Give readers searchable docs, article navigation, and linked headings.
+* Collect helpfulness votes and feedback. Enable article comments when you want a public discussion.
+* Expose public articles as Markdown, or export documentation as static HTML.
+* Customize the layout with DocsPress blocks and block templates.
 
-Our plugin originally based on `weDocs` plugin.
+DocsPress was originally based on weDocs.
 
 Collection icons include [Hugeicons Free](https://hugeicons.com/) under the MIT license. The full notice is bundled in `assets/collection-icons/LICENSE.md`.
 
@@ -51,26 +49,29 @@ The manual installation method involves downloading our DocsPress plugin and upl
 
 ## Frequently Asked Questions
 
-### Initialize JS after AJAX page loaded
+### Run JavaScript after AJAX navigation
 
-If you need to initialize some JS after ajax loaded, you may use **DocsPress > Settings > Single Doc > AJAX custom JS** section or use predefined custom event `docspress_ajax_loaded`:
+If you need to run JavaScript after AJAX navigation, use **Docs > Settings > Article features > AJAX custom JavaScript** or listen for the `docspress_ajax_loaded` event:
 
-    jQuery( document ).on( 'docspress_ajax_loaded', function() {
-        // your code here.
+    document.addEventListener( 'docspress_ajax_loaded', () => {
+        // Initialize scripts for the loaded article.
     } );
 
 ## Screenshots
 
-1. Documentations Archive
-2. Documentation
-3. Documentations Admin
-4. Documentations Admin Classic UI
+1. The help center index with search and separate sets of documentation.
+2. A documentation home that groups related articles into collections.
+3. An article with collection navigation and a table of contents.
+4. The Docs manager in WordPress, where editors organize collections and articles.
 
 ## Changelog
 
 = 3.0.0 =
 
 * Requires WordPress 6.9 or later.
+* Redesigned the help center around block templates, with collection cards, a documentation switcher, and a table of contents on articles.
+* Updated the Docs manager for organizing documentation sets, collections, and articles. Added a single-documentation mode for sites that need one set of docs.
+* Added Markdown versions of public articles and a feedback inbox in the Docs menu.
 * Copies DocsPress 2.x settings on first load. The original options remain available if you roll back to 2.x.
 * Deprecated PHP template overrides in `your-theme/docspress/` and the `docspress_template_loader_files` filter. They still work in 3.0 and will be removed in the next major version. Use DocsPress blocks and block templates for new layouts.
 * Deprecated the top articles, parent documentation links, and always-expand-child-links settings for the block help center. The parent links setting still controls the basic search scope.
@@ -257,4 +258,4 @@ If you need to initialize some JS after ajax loaded, you may use **DocsPress > S
 
 = 3.0.0 =
 
-Update WordPress to 6.9 or later before installing DocsPress 3.0. Legacy PHP template overrides and the template loader filter still work in 3.0 and will be removed in the next major version. Move custom layouts to DocsPress blocks and block templates.
+Requires WordPress 6.9+ and PHP 8.3+. Back up and test the update on staging, including any legacy PHP template overrides.
