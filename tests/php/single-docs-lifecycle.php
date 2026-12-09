@@ -268,6 +268,125 @@ function docspress_network_layout_fixture( $name ) {
     }
 }
 
+function docspress_renamed_free_fixture() {
+    $plugin = 'docspress-renamed/docspress.php';
+    wp_mkdir_p( dirname( WP_PLUGIN_DIR . '/' . $plugin ) );
+    if ( ! copy( WP_PLUGIN_DIR . '/docspress/docspress.php', WP_PLUGIN_DIR . '/' . $plugin ) ) {
+        throw new RuntimeException( 'Could not copy the Free entry point.' );
+    }
+    require_once WP_PLUGIN_DIR . '/' . $plugin;
+    return $plugin;
+}
+
+docspress_test(
+    'network deactivation leaves a renamed site copy flat until it is deactivated too',
+    function () {
+        $network = 'docspress/docspress.php';
+        $renamed = docspress_renamed_free_fixture();
+        $other = 'another-plugin/docspress.php';
+        wp_mkdir_p( dirname( WP_PLUGIN_DIR . '/' . $other ) );
+        file_put_contents( WP_PLUGIN_DIR . '/' . $other, "<?php\n/*\nPlugin Name: DocsPress\nAuthor URI: https://example.test\n*/\n" );
+        list( $site, $root, $collection ) = docspress_network_layout_fixture( 'renamed-free' );
+        update_site_option( 'active_sitewide_plugins', array( $network => time() ) );
+        switch_to_blog( $site );
+        try {
+            update_option( 'active_plugins', array( $renamed, $other ) );
+            $permalink = get_permalink( $collection );
+        } finally {
+            restore_current_blog();
+        }
+
+        deactivate_plugins( $network, false, true );
+        switch_to_blog( $site );
+        try {
+            docspress_assert( is_plugin_active( $renamed ), 'the renamed copy remains active' );
+            docspress_same( 0, wp_get_post_parent_id( $collection ), 'the collection stays flat with renamed Free active' );
+            docspress_same( $permalink, get_permalink( $collection ), 'the collection keeps its permalink' );
+
+            deactivate_plugins( $renamed, false, false );
+            docspress_assert( is_plugin_active( $other ), 'the unrelated plugin remains active' );
+            docspress_same( $root, wp_get_post_parent_id( $collection ), 'the last DocsPress deactivation restores the collection' );
+        } finally {
+            restore_current_blog();
+        }
+    }
+);
+
+docspress_test(
+    'a site deactivation keeps its lock until the activation write commits',
+    function () {
+        $network = 'docspress/docspress.php';
+        $renamed = docspress_renamed_free_fixture();
+        list( $site, $root, $collection ) = docspress_network_layout_fixture( 'overlapping-deactivation' );
+        update_site_option( 'active_sitewide_plugins', array( $network => time() ) );
+        switch_to_blog( $site );
+        try {
+            update_option( 'active_plugins', array( $renamed ) );
+            $blocked = false;
+            $handler = static fn () => static function ( $message ) {
+                throw new RuntimeException( $message );
+            };
+            $overlap = static function ( $plugins, $option ) use ( $network, &$blocked ) {
+                if ( 'active_plugins' === $option ) {
+                    try {
+                        deactivate_plugins( $network, false, true );
+                    } catch ( RuntimeException $error ) {
+                        $blocked = str_contains( $error->getMessage(), 'Some collections could not be moved' );
+                    }
+                }
+                return $plugins;
+            };
+            add_filter( 'wp_die_handler', $handler );
+            add_filter( 'pre_update_option', $overlap, 10, 2 );
+            try {
+                deactivate_plugins( $renamed, false, false );
+            } finally {
+                remove_filter( 'pre_update_option', $overlap, 10 );
+                remove_filter( 'wp_die_handler', $handler );
+            }
+
+            docspress_assert( $blocked, 'the competing network deactivation is refused before the site write commits' );
+            docspress_assert( ! is_plugin_active( $renamed ), 'the site deactivation commits' );
+            docspress_assert( is_plugin_active_for_network( $network ), 'network activation survives the refused write' );
+            docspress_same( 0, wp_get_post_parent_id( $collection ), 'the collection stays flat while the network copy is active' );
+            deactivate_plugins( $network, false, true );
+            docspress_assert( ! is_plugin_active_for_network( $network ), 'ordinary network retry commits' );
+            docspress_same( $root, wp_get_post_parent_id( $collection ), 'the retry restores the original parent' );
+        } finally {
+            restore_current_blog();
+        }
+    }
+);
+
+docspress_test(
+    'the last deactivation uses committed activation data instead of a stale cache',
+    function () {
+        global $wpdb;
+
+        $network = 'docspress/docspress.php';
+        $renamed = docspress_renamed_free_fixture();
+        list( $site, $root, $collection ) = docspress_network_layout_fixture( 'stale-activation-cache' );
+        update_site_option( 'active_sitewide_plugins', array( $network => time() ) );
+        switch_to_blog( $site );
+        try {
+            update_option( 'active_plugins', array( $renamed ) );
+            docspress_assert( is_plugin_active_for_network( $network ), 'this request has cached the network activation' );
+            // Commit the other scope directly, leaving this request's WordPress cache stale.
+            $wpdb->update(
+                $wpdb->sitemeta,
+                array( 'meta_value' => maybe_serialize( array() ) ),
+                array( 'site_id' => get_current_network_id(), 'meta_key' => 'active_sitewide_plugins' )
+            );
+            deactivate_plugins( $renamed, false, false );
+            docspress_assert( ! is_plugin_active( $renamed ), 'the site deactivation commits' );
+            docspress_same( $root, wp_get_post_parent_id( $collection ), 'the last deactivation restores the original parent' );
+        } finally {
+            wp_cache_delete( get_current_network_id() . ':active_sitewide_plugins', 'site-options' );
+            restore_current_blog();
+        }
+    }
+);
+
 docspress_test(
     'network deactivation keeps the earlier site locked while later sites are processed',
     function () {

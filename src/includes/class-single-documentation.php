@@ -446,19 +446,51 @@ class DocsPress_Single_Documentation {
      * @return bool Whether a DocsPress core remains available.
      */
     private static function has_remaining_core( $network_wide, $uninstall, $remaining, $removed ) {
-        $plugins = ! $network_wide && null !== $remaining ? $remaining : (array) get_option( 'active_plugins' );
-        if ( is_multisite() ) {
-            $network_plugins = $network_wide && null !== $remaining
-                ? $remaining
-                : array_keys( (array) get_network_option( get_site()->network_id, 'active_sitewide_plugins', array() ) );
-            $plugins         = array_merge( $plugins, $network_plugins );
+        global $wpdb;
+
+        if ( null === $remaining ) {
+            $plugins = (array) get_option( 'active_plugins' );
+            if ( is_multisite() ) {
+                $plugins = array_merge( $plugins, array_keys( (array) get_network_option( get_site()->network_id, 'active_sitewide_plugins', array() ) ) );
+            }
+        } else {
+            // A request may have cached the other scope before it acquired the lock.
+            $plugins = $remaining;
+            if ( $network_wide ) {
+                // phpcs:ignore WordPress.DB.DirectDatabaseQuery
+                $site_plugins = $wpdb->get_var( $wpdb->prepare( "SELECT option_value FROM {$wpdb->options} WHERE option_name = %s", 'active_plugins' ) );
+                $plugins      = array_merge( $plugins, (array) maybe_unserialize( $site_plugins ) );
+            } elseif ( is_multisite() ) {
+                // phpcs:ignore WordPress.DB.DirectDatabaseQuery
+                $network_plugins = $wpdb->get_var( $wpdb->prepare( "SELECT meta_value FROM {$wpdb->sitemeta} WHERE site_id = %d AND meta_key = %s", get_site()->network_id, 'active_sitewide_plugins' ) );
+                $plugins         = array_merge( $plugins, array_keys( (array) maybe_unserialize( $network_plugins ) ) );
+            }
         }
 
-        $free = 'docspress/docspress.php';
-        $pro  = 'docspress-pro/docspress-pro.php';
-        return array_intersect( $removed, $plugins )
-            || ( ! $uninstall && in_array( $free, $plugins, true ) && is_file( WP_PLUGIN_DIR . '/' . $free ) )
-            || ( in_array( $pro, $plugins, true ) && is_wp_version_compatible( '7.0' ) && is_file( WP_PLUGIN_DIR . '/' . $pro ) );
+        $pro = 'docspress-pro/docspress-pro.php';
+        if ( array_intersect( $removed, $plugins ) || ( in_array( $pro, $plugins, true ) && is_wp_version_compatible( '7.0' ) && is_file( WP_PLUGIN_DIR . '/' . $pro ) ) ) {
+            return true;
+        }
+
+        if ( ! $uninstall ) {
+            foreach ( $plugins as $plugin ) {
+                if ( 'docspress.php' !== basename( $plugin ) || validate_file( $plugin ) || ! is_file( WP_PLUGIN_DIR . '/' . $plugin ) ) {
+                    continue;
+                }
+                $headers = get_file_data(
+                    WP_PLUGIN_DIR . '/' . $plugin,
+                    array(
+                        'name'       => 'Plugin Name',
+                        'author_uri' => 'Author URI',
+                    )
+                );
+                if ( 'DocsPress' === $headers['name'] && 'https://nkdev.info' === $headers['author_uri'] ) {
+                    return true;
+                }
+            }
+        }
+
+        return false;
     }
 
     /**
@@ -546,10 +578,14 @@ class DocsPress_Single_Documentation {
                     }
                     $token = self::on_site(
                         (int) $site,
-                        static function () use ( $active, $network_wide, $uninstall, $remaining, $removed, $lock ) {
-                            if ( ( ! $active && self::has_remaining_core( $network_wide, $uninstall, $remaining, $removed ) )
-                                || ( $active ? ! self::stored_id() : ! self::has_restore_records() ) ) {
+                        static function () use ( $active, $network_wide, $uninstall, $defer_restore_metadata, $remaining, $removed, $lock ) {
+                            if ( ( $active ? ! self::stored_id() : ! self::has_restore_records() )
+                                || ( ! $active && ! $defer_restore_metadata && self::has_remaining_core( $network_wide, $uninstall, $remaining, $removed ) ) ) {
                                 return null;
+                            }
+                            // Re-entry could commit another activation list while the outer write is pending.
+                            if ( $defer_restore_metadata && DocsPress_Lock::held_here( $lock ) ) {
+                                return false;
                             }
                             return DocsPress_Lock::acquire( $lock, 3, true );
                         }
@@ -569,11 +605,21 @@ class DocsPress_Single_Documentation {
                 if ( ! $renew() ) {
                     return false;
                 }
-                $operation = self::on_site( $site, static fn () => self::start_site_layout( $active, $renew, $defer_restore_metadata ) );
-                if ( ! $operation ) {
+                $operation = self::on_site(
+                    $site,
+                    static function () use ( $active, $network_wide, $uninstall, $defer_restore_metadata, $remaining, $removed, $renew ) {
+                        if ( $defer_restore_metadata && ( self::has_remaining_core( $network_wide, $uninstall, $remaining, $removed ) || ! self::has_restore_records() ) ) {
+                            return null;
+                        }
+                        return self::start_site_layout( $active, $renew, $defer_restore_metadata );
+                    }
+                );
+                if ( false === $operation ) {
                     return false;
                 }
-                $operations[ $site ] = $operation;
+                if ( $operation ) {
+                    $operations[ $site ] = $operation;
+                }
             }
             $prepared = $renew();
             return $prepared ? $finish : false;
