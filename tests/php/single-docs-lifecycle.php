@@ -8,6 +8,36 @@
 // phpcs:disable
 
 docspress_test(
+    'network activation creates the Docs page and schedules rewrites on each site',
+    function () {
+        require_once ABSPATH . 'wp-admin/includes/plugin.php';
+        $_SERVER['REMOTE_ADDR'] = '127.0.0.1';
+        $plugin                 = 'docspress/docspress.php';
+        $site                   = wpmu_create_blog( 'example.com', '/network-activation/', 'Network Activation', 1 );
+        docspress_assert( ! is_wp_error( $site ), 'the activation fixture site exists' );
+        $network = get_site_option( 'active_sitewide_plugins', array() );
+
+        try {
+            $main = get_current_blog_id();
+            docspress_same( null, activate_plugin( $plugin, '', true ), 'WordPress network-activates Free' );
+            docspress_same( $main, get_current_blog_id(), 'activation returns to the original site' );
+
+            switch_to_blog( $site );
+            try {
+                $page = (int) ( get_option( 'docspress_v3_settings', array() )['docs_page_id'] ?? 0 );
+                docspress_same( 'page', get_post_type( $page ), 'the subsite has a Docs page' );
+                docspress_same( 'docs', get_post_field( 'post_name', $page ), 'the subsite Docs page has the default slug' );
+                docspress_same( 'pending', get_option( 'docspress_setup' ), 'the subsite schedules a rewrite flush on its next request' );
+            } finally {
+                restore_current_blog();
+            }
+        } finally {
+            update_site_option( 'active_sitewide_plugins', $network );
+        }
+    }
+);
+
+docspress_test(
     'network-activated 2.6.0 keeps comments on upgraded subsites only',
     function () {
         global $wp_version;

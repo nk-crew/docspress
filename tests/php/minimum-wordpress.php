@@ -21,6 +21,10 @@ function is_multisite() {
     return false;
 }
 
+function register_activation_hook( $file, $callback ) {}
+
+function register_deactivation_hook( $file, $callback ) {}
+
 function get_bloginfo( $option ) {
     return 'version' === $option ? '6.8.9' : '';
 }
