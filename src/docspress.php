@@ -38,12 +38,6 @@ if ( ! defined( 'DOCSPRESS_PRO' ) || ! str_starts_with( $docspress_plugin, 'docs
         }
     );
 
-    // WordPress can include Free for activation after the bundled core has run.
-    if ( class_exists( 'DocsPress', false ) ) {
-        unset( $docspress_plugin );
-        return;
-    }
-
     $docspress_active_plugins = (array) get_option( 'active_plugins', array() );
 
     if ( is_multisite() ) {
@@ -70,6 +64,11 @@ if ( ! defined( 'DOCSPRESS_PRO' ) || ! str_starts_with( $docspress_plugin, 'docs
 }
 
 unset( $docspress_plugin );
+
+// WordPress includes a pending plugin after the already active copy has loaded.
+if ( class_exists( 'DocsPress', false ) ) {
+    return;
+}
 
 require_once __DIR__ . '/class-docspress.php';
 
