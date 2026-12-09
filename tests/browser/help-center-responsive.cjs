@@ -211,3 +211,26 @@ test('large type folds the article rails into compact navigation', async (t) => 
     assert.ok(await page.getByRole('button', { name: 'Menu', exact: true }).isVisible());
     assert.ok(await page.locator('.docspress-otp > summary').isVisible());
 });
+
+test('a saved article stays centered when the window widens with its menu open', async (t) => {
+    const base = process.env.DOCSPRESS_LAYOUT_URL;
+    assert.ok(base, 'Set DOCSPRESS_LAYOUT_URL to the reader-polish blueprint');
+    const page = await browser.newPage({ viewport: { width: 1280, height: 900 } });
+    t.after(() => page.close());
+    await page.goto(new URL('/docs/acme-widget/getting-started/configure-the-widget/?reader_polish_legacy_single=1', base).href);
+    await page.addStyleTag({ content: `
+        html { font-size: 16px !important; }
+        .docspress-help-center[data-width] { width: 100vw !important; max-width: none !important; }
+    ` });
+
+    const container = page.locator('.docspress-help-center[data-width]');
+    const menu = container.getByRole('button', { name: 'Menu', exact: true });
+    await menu.click();
+    assert.equal(await menu.getAttribute('aria-expanded'), 'true');
+
+    await page.setViewportSize({ width: 1440, height: 900 });
+    const main = await container.locator('.docspress-main .docspress-content').boundingBox();
+    const outer = await container.boundingBox();
+    const offset = main.x + main.width / 2 - outer.x - outer.width / 2;
+    assert.ok(Math.abs(offset) <= 2, `The article stays centered after resize (offset ${offset}px)`);
+});
