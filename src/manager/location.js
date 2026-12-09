@@ -3,6 +3,7 @@ import { canOpenDocs, canOpenScreen, screenForLocation, screenForView } from './
 
 export const settingsFragment = (hash) =>
   /^#docspress-settings-([a-z][a-z0-9_-]*)$/.exec(hash)?.[1];
+export const feedbackEmailSetting = 'articles:feedback-email';
 
 export const opensCanvas = (view) => !!screenForView(view);
 
@@ -16,13 +17,14 @@ export function readLocation(search, defaultView = null, hash = '') {
     typeof view === 'number' ? parseInt(params.get('collection'), 10) || null : null;
   const focus = opensCanvas(view) ? null : parseInt(params.get('focus'), 10) || null;
   const setting = settingsFragment(hash) ?? params.get('setting');
+  const validSetting = setting === feedbackEmailSetting || /^[a-z][a-z0-9_-]*$/.test(setting);
 
   return {
     view,
     collection,
     canvas: !!(collection || opensCanvas(view) || focus || params.get('canvas') === 'list'),
     focus,
-    ...(view === 'settings' && setting && /^[a-z][a-z0-9_-]*$/.test(setting) ? { setting } : {}),
+    ...(view === 'settings' && setting && validSetting ? { setting } : {}),
   };
 }
 

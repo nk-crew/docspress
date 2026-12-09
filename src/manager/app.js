@@ -23,7 +23,13 @@ import {
 } from './dialogs';
 import Categories from './categories';
 import Layout from './layout';
-import { isUtilityView, opensCanvas, readLocation, writeLocation } from './location';
+import {
+  feedbackEmailSetting,
+  isUtilityView,
+  opensCanvas,
+  readLocation,
+  writeLocation,
+} from './location';
 import Settings, { focusSetting } from './settings';
 import DocumentationView from './documentation-view';
 import DocsView from './docs-view';
@@ -49,7 +55,7 @@ function FeedbackScreen({ feedback, updateFeedbackCount, select }) {
       onCountChange={updateFeedbackCount}
       onSettings={
         canOpenScreen(screenForView('settings'))
-          ? () => select({ view: 'settings', collection: null, setting: 'feedback' })
+          ? () => select({ view: 'settings', collection: null, setting: feedbackEmailSetting })
           : null
       }
     />

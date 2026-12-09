@@ -4,8 +4,8 @@ const { chromium } = require('playwright');
 const { expect } = require('playwright/test');
 
 test('Settings keeps one visible form and its draft through tab navigation', async (t) => {
-    const url = process.env.DOCSPRESS_MANAGER_URL;
-    assert.ok(url, 'Set DOCSPRESS_MANAGER_URL to a disposable, logged-in WordPress Playground site');
+    const { DOCSPRESS_MANAGER_URL: url, DOCSPRESS_MANAGER_USER: user, DOCSPRESS_MANAGER_PASSWORD: password } = process.env;
+    assert.ok(url, 'Set DOCSPRESS_MANAGER_URL to a disposable WordPress site');
     const browser = await chromium.launch();
     t.after(() => browser.close());
 
@@ -16,6 +16,12 @@ test('Settings keeps one visible form and its draft through tab navigation', asy
             const route = new URL(url);
             route.searchParams.set('view', 'feedback');
             await page.goto(route.href);
+            if (new URL(page.url()).pathname.endsWith('/wp-login.php')) {
+                assert.ok(user && password, 'Set DOCSPRESS_MANAGER_USER and DOCSPRESS_MANAGER_PASSWORD for this site');
+                await page.locator('#user_login').fill(user);
+                await page.locator('#user_pass').fill(password);
+                await Promise.all([page.waitForURL(route.href), page.locator('#wp-submit').click()]);
+            }
 
             const workspace = page.getByRole('region', { name: 'Docs workspace' });
             await workspace.getByRole('button', { name: 'Email notifications' }).click();
@@ -41,10 +47,18 @@ test('Settings keeps one visible form and its draft through tab navigation', asy
             await page.goBack();
             await expect(articles).toHaveAttribute('aria-current', 'page');
             await expect(email).toHaveValue('docs@example.test');
+            await expect(email).toBeFocused();
             await page.goForward();
             await expect(documentation).toHaveAttribute('aria-current', 'page');
             await page.reload();
             await expect(documentation).toHaveAttribute('aria-current', 'page');
+
+            route.searchParams.set('view', 'settings');
+            await page.goto(route.href);
+            await articles.click();
+            await email.focus();
+            await page.goBack();
+            await expect(documentation).toBeFocused();
         });
     }
 });

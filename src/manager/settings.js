@@ -11,7 +11,7 @@ import {
   ToggleControl,
 } from '@wordpress/components';
 
-import { locationFor, settingsFragment } from './location';
+import { feedbackEmailSetting, locationFor, settingsFragment } from './location';
 import { getSettingsSection } from './screens';
 import { errorMessage, title } from './utils';
 
@@ -159,7 +159,7 @@ function SettingsSection({ name, initial, onSave }) {
                     <Setting
                       field={field}
                       id={
-                        field.name === 'show_feedback_suggestion_email'
+                        name === 'articles' && field.name === 'show_feedback_suggestion_email'
                           ? 'docspress-feedback-email-setting'
                           : undefined
                       }
@@ -205,10 +205,12 @@ function SettingsSection({ name, initial, onSave }) {
 
 export function focusSetting(setting) {
   const id =
-    setting === 'feedback' ? 'docspress-feedback-email-setting' : `${panelId(setting)}-tab`;
+    setting === feedbackEmailSetting
+      ? 'docspress-feedback-email-setting'
+      : `${panelId(setting)}-tab`;
   const target = document.getElementById(id);
   target?.focus({ preventScroll: true });
-  if (setting === 'feedback') {
+  if (setting === feedbackEmailSetting) {
     target?.scrollIntoView({ block: 'nearest' });
   }
 }
@@ -222,17 +224,21 @@ export default function Settings({ onSave, onSelect, setting }) {
       .then(setSections)
       .catch((failure) => setError(errorMessage(failure)));
   }, []);
-  const tabs = useRef(null);
+  const previousActive = useRef(null);
   const entries = Object.entries(sections ?? {});
-  const requested = setting === 'feedback' ? 'articles' : setting;
+  const openFeedbackEmail =
+    setting === feedbackEmailSetting ||
+    (setting === 'feedback' && !Object.hasOwn(sections ?? {}, 'feedback'));
+  const requested = openFeedbackEmail ? 'articles' : setting;
   const active = Object.hasOwn(sections ?? {}, requested) ? requested : entries[0]?.[0];
 
   useEffect(load, [load]);
   useEffect(() => {
-    if (sections && setting && !tabs.current?.contains(document.activeElement)) {
-      focusSetting(setting);
+    if (active && (setting || previousActive.current)) {
+      focusSetting(openFeedbackEmail ? feedbackEmailSetting : active);
     }
-  }, [sections, setting]);
+    previousActive.current = active;
+  }, [active, openFeedbackEmail, setting]);
 
   return (
     <div className="docspress-manager-page docspress-manager-settings-page">
@@ -242,7 +248,6 @@ export default function Settings({ onSave, onSelect, setting }) {
         </div>
         {entries.length > 1 && (
           <nav
-            ref={tabs}
             className="docspress-manager-settings__tabs"
             aria-label={__('Settings sections', '@@text_domain')}
           >
@@ -258,7 +263,6 @@ export default function Settings({ onSave, onSelect, setting }) {
                   }
                   event.preventDefault();
                   if (name !== active) {
-                    event.currentTarget.focus({ preventScroll: true });
                     onSelect(name);
                   }
                 }}

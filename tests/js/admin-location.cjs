@@ -113,3 +113,12 @@ test('a legacy settings fragment opens its tab and becomes a settings URL', asyn
     assert.equal(place.setting, 'license');
     assert.equal(locationFor(url, place), manager + '&view=settings&setting=license');
 });
+
+test('the feedback email shortcut has its own address outside the extension slug namespace', async () => {
+    const { readLocation, locationFor, feedbackEmailSetting } = await source;
+    const url = manager + '&view=settings&setting=articles%3Afeedback-email';
+    const place = readLocation(new URL(url).search);
+    assert.equal(place.setting, feedbackEmailSetting);
+    assert.equal(locationFor(url, place), url);
+    assert.equal(readLocation('?view=settings&setting=feedback').setting, 'feedback');
+});

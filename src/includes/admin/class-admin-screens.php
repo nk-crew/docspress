@@ -87,7 +87,7 @@ class DocsPress_Admin_Screens {
         }
 
         foreach ( $settings as $slug => $section ) {
-            if ( 'feedback' !== $slug && ! empty( $section['menu_title'] ) ) {
+            if ( ! empty( $section['menu_title'] ) ) {
                 $registered[ 'settings:' . $slug ] = array(
                     'title'      => $section['menu_title'],
                     'capability' => DocsPress_REST_Settings::CAPABILITY,
