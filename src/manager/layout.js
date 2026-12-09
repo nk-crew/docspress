@@ -5,7 +5,7 @@ import { Button } from '@wordpress/components';
 import { chevronLeft } from '@wordpress/icons';
 
 import { isUtilityView, opensCanvas } from './location';
-import { screenForLocation } from './screens';
+import { screenForView } from './screens';
 import { config } from './utils';
 
 export default function Layout({
@@ -66,7 +66,7 @@ export default function Layout({
 
     let destination = 'docs';
     if (opensCanvas(from.view)) {
-      destination = screenForLocation(from)?.destination ?? from.view;
+      destination = screenForView(from.view)?.destination ?? from.view;
     } else if (from.view === place.view && from.collection) {
       destination = `collection-${from.collection}`;
     } else if (from.view === place.view && from.view) {

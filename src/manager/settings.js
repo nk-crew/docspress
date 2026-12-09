@@ -11,10 +11,32 @@ import {
   ToggleControl,
 } from '@wordpress/components';
 
+import { locationFor } from './location';
 import { getSettingsSection } from './screens';
 import { errorMessage, title } from './utils';
 
 const path = '/docspress/v1/manager/settings';
+const panelId = (name) => `docspress-settings-${name}`;
+const isPlainClick = ({ button, metaKey, ctrlKey, shiftKey, altKey }) =>
+  !button && !metaKey && !ctrlKey && !shiftKey && !altKey;
+const articleGroups = [
+  [__('Reading', '@@text_domain'), ['show_comments', 'show_anchor_links']],
+  [
+    __('Feedback', '@@text_domain'),
+    [
+      'show_feedback_buttons',
+      'show_feedback_buttons_likes',
+      'show_feedback_suggestion',
+      'feedback_email',
+      'show_feedback_suggestion_email',
+    ],
+  ],
+  [
+    __('Search', '@@text_domain'),
+    ['sidebar_show_search', 'docsearch_app_id', 'docsearch_api_key', 'docsearch_index_name'],
+  ],
+  [__('Navigation', '@@text_domain'), ['ajax', 'ajax_custom_js']],
+];
 
 const valuesOf = (fields) => Object.fromEntries(fields.map(({ name, value }) => [name, value]));
 
@@ -83,6 +105,13 @@ function SettingsSection({ name, initial, onSave }) {
       .map(({ name: key }) => [key, draft[key]])
   );
   const canSave = Object.keys(changes).length > 0;
+  const groups =
+    name === 'articles'
+      ? articleGroups.map(([label, names]) => [
+          label,
+          section.fields.filter((field) => names.includes(field.name)),
+        ])
+      : [[null, section.fields]];
 
   const submit = (event) => {
     event.preventDefault();
@@ -114,40 +143,50 @@ function SettingsSection({ name, initial, onSave }) {
   };
 
   return (
-    <form className="docspress-manager-settings__section" onSubmit={submit}>
-      <h3 id={`docspress-settings-${name}`} tabIndex={-1}>
-        {section.label}
-      </h3>
-      <fieldset aria-labelledby={`docspress-settings-${name}`} disabled={status === 'saving'}>
-        {section.fields.map((field) =>
-          name !== 'articles' || showField(field.name, draft) ? (
-            <Setting
-              key={field.name}
-              field={field}
-              id={
-                name === 'articles' && field.name === 'show_feedback_suggestion_email'
-                  ? 'docspress-feedback-email-setting'
-                  : undefined
-              }
-              value={draft[field.name]}
-              onChange={(value) => {
-                setStatus('idle');
-                setError('');
-                setDraft((previous) => ({
-                  ...previous,
-                  [field.name]: typeof saved[field.name] === 'number' ? Number(value) : value,
-                }));
-              }}
-            />
-          ) : null
-        )}
+    <form onSubmit={submit}>
+      <fieldset
+        className="docspress-manager-settings__groups"
+        aria-label={section.label}
+        disabled={status === 'saving'}
+      >
+        {groups.map(([label, fields]) => (
+          <div className="docspress-manager-settings__card" key={label ?? name}>
+            {label && <h3>{label}</h3>}
+            <div className="docspress-manager-settings__rows">
+              {fields.map((field) =>
+                name !== 'articles' || showField(field.name, draft) ? (
+                  <div className="docspress-manager-settings__row" key={field.name}>
+                    <Setting
+                      field={field}
+                      id={
+                        field.name === 'show_feedback_suggestion_email'
+                          ? 'docspress-feedback-email-setting'
+                          : undefined
+                      }
+                      value={draft[field.name]}
+                      onChange={(value) => {
+                        setStatus('idle');
+                        setError('');
+                        setDraft((previous) => ({
+                          ...previous,
+                          [field.name]:
+                            typeof saved[field.name] === 'number' ? Number(value) : value,
+                        }));
+                      }}
+                    />
+                  </div>
+                ) : null
+              )}
+            </div>
+          </div>
+        ))}
       </fieldset>
       {error ? (
         <Notice status="error" isDismissible={false}>
           {error}
         </Notice>
       ) : null}
-      <div className="docspress-manager-settings__actions">
+      <div className="docspress-manager-settings__actions docspress-manager-settings__save">
         <Button
           __next40pxDefaultSize
           variant="primary"
@@ -166,13 +205,15 @@ function SettingsSection({ name, initial, onSave }) {
 
 export function focusSetting(setting) {
   const id =
-    setting === 'feedback' ? 'docspress-feedback-email-setting' : `docspress-settings-${setting}`;
+    setting === 'feedback' ? 'docspress-feedback-email-setting' : `${panelId(setting)}-tab`;
   const target = document.getElementById(id);
   target?.focus({ preventScroll: true });
-  target?.scrollIntoView({ block: 'nearest' });
+  if (setting === 'feedback') {
+    target?.scrollIntoView({ block: 'nearest' });
+  }
 }
 
-export default function Settings({ onSave, setting }) {
+export default function Settings({ onSave, onSelect, setting }) {
   const [sections, setSections] = useState(null);
   const [error, setError] = useState('');
   const load = useCallback(() => {
@@ -181,34 +222,83 @@ export default function Settings({ onSave, setting }) {
       .then(setSections)
       .catch((failure) => setError(errorMessage(failure)));
   }, []);
+  const tabs = useRef(null);
+  const entries = Object.entries(sections ?? {});
+  const requested = setting === 'feedback' ? 'articles' : setting;
+  const active = Object.hasOwn(sections ?? {}, requested) ? requested : entries[0]?.[0];
 
   useEffect(load, [load]);
   useEffect(() => {
-    if (sections && setting) {
+    if (sections && setting && !tabs.current?.contains(document.activeElement)) {
       focusSetting(setting);
     }
   }, [sections, setting]);
 
   return (
-    <div className="docspress-manager-page">
-      <div className="docspress-manager-page__header">
-        <h2>{__('Settings', '@@text_domain')}</h2>
+    <div className="docspress-manager-page docspress-manager-settings-page">
+      <div className="docspress-manager-settings__header">
+        <div className="docspress-manager-page__header">
+          <h2>{__('Settings', '@@text_domain')}</h2>
+        </div>
+        {entries.length > 1 && (
+          <nav
+            ref={tabs}
+            className="docspress-manager-settings__tabs"
+            aria-label={__('Settings sections', '@@text_domain')}
+          >
+            {entries.map(([name, section]) => (
+              <a
+                key={name}
+                id={`${panelId(name)}-tab`}
+                href={locationFor(window.location.href, { view: 'settings', setting: name })}
+                aria-current={name === active ? 'page' : undefined}
+                onClick={(event) => {
+                  if (!isPlainClick(event)) {
+                    return;
+                  }
+                  event.preventDefault();
+                  if (name !== active) {
+                    event.currentTarget.focus({ preventScroll: true });
+                    onSelect(name);
+                  }
+                }}
+              >
+                {section.label}
+              </a>
+            ))}
+          </nav>
+        )}
       </div>
       {sections ? (
         <div className="docspress-manager-settings">
-          {Object.entries(sections).map(([name, section]) => {
+          {entries.map(([name, section]) => {
             const CustomSection = section.extension && getSettingsSection(name);
-            return CustomSection ? (
+            return (
+              // eslint-disable-next-line jsx-a11y/click-events-have-key-events, jsx-a11y/no-noninteractive-element-interactions -- Existing extension links delegate their native click.
               <section
                 key={name}
-                id={`docspress-settings-${name}`}
-                tabIndex={-1}
+                id={panelId(name)}
+                hidden={name !== active}
                 aria-label={section.label}
+                onClick={(event) => {
+                  // Existing extensions use these fragments to link to another section.
+                  const href = event.target.closest('a')?.getAttribute('href');
+                  const prefix = '#docspress-settings-';
+                  if (!event.defaultPrevented && isPlainClick(event) && href?.startsWith(prefix)) {
+                    const target = href.slice(prefix.length);
+                    if (Object.hasOwn(sections, target)) {
+                      event.preventDefault();
+                      onSelect(target);
+                    }
+                  }
+                }}
               >
-                <CustomSection name={name} section={section} />
+                {CustomSection ? (
+                  <CustomSection name={name} section={section} />
+                ) : (
+                  <SettingsSection name={name} initial={section} onSave={onSave} />
+                )}
               </section>
-            ) : (
-              <SettingsSection key={name} name={name} initial={section} onSave={onSave} />
             );
           })}
         </div>

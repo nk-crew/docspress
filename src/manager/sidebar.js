@@ -22,10 +22,16 @@ import {
 } from '@wordpress/icons';
 
 import { ActionsMenu } from './actions';
-import { canOpenDocs, getPresentation, screenForLocation, screens } from './screens';
+import { canOpenDocs, getPresentation, screens } from './screens';
 import { config, title } from './utils';
 
 const pathOf = (view) => (typeof view === 'number' ? `/documentation/${view}` : '/');
+
+const navigationGroups = {
+  content: __('Content', '@@text_domain'),
+  inbox: __('Inbox', '@@text_domain'),
+  configuration: __('Configuration', '@@text_domain'),
+};
 
 // Navigator keeps its own location; the app's view decides which panel shows.
 function FollowView({ view, hidden, root }) {
@@ -119,7 +125,6 @@ export default function Sidebar({
   tree,
   single,
   view,
-  setting,
   collection,
   feedbackCount,
   isMobile,
@@ -141,7 +146,15 @@ export default function Sidebar({
   }
   const documentation = open || last.current;
   const groups = tree ? [{ id: 0, name: '' }, ...tree.groups] : [];
-  const activeSetting = screenForLocation({ view, setting })?.setting ?? null;
+  const navigation = { content: [], inbox: [], configuration: [] };
+  screens.forEach((screen) => {
+    if (screen.allowed && !screen.setting) {
+      const { group } = getPresentation(screen.slug) ?? {};
+      (Object.hasOwn(navigation, group) ? navigation[group] : navigation.configuration).push(
+        screen
+      );
+    }
+  });
   const counts = new Map([
     ['shared', tree?.shared],
     ['feedback', feedbackCount || undefined],
@@ -225,45 +238,46 @@ export default function Sidebar({
             ) : null
           }
         />
-        <ul aria-label={__('DocsPress', '@@text_domain')}>
-          {screens
-            .filter(({ allowed }) => allowed)
-            .map((screen) => {
-              const { slug, view: screenView, href, setting: section } = screen;
-              const isRoot = slug === 'docs';
-              const destination = isRoot && single ? 'all-articles' : screen.destination;
-              const target = isRoot ? single?.id ?? null : screenView;
-              return (
-                <Item
-                  key={slug}
-                  icon={getPresentation(slug)?.icon || postList}
-                  label={isRoot && single ? __('All articles', '@@text_domain') : screen.title}
-                  count={counts.get(slug)}
-                  destination={destination}
-                  selected={
-                    !href &&
-                    view === target &&
-                    (target !== 'settings' || section === activeSetting) &&
-                    (!isRoot || (!isMobile && !collection))
-                  }
-                  drill={isMobile && !href}
-                  opensEditor={slug === 'templates'}
-                  href={href || undefined}
-                  onClick={
-                    href
-                      ? undefined
-                      : () =>
-                          onSelect({
-                            view: target,
-                            collection: null,
-                            setting: section ?? undefined,
-                            canvas: isRoot,
-                          })
-                  }
-                />
-              );
-            })}
-        </ul>
+        {Object.entries(navigation)
+          .filter(([, items]) => items.length)
+          .map(([group, items]) => (
+            <div className="docspress-manager-nav__section" key={group}>
+              <p className="docspress-manager-nav__group" id={`docspress-nav-${group}`}>
+                {navigationGroups[group]}
+              </p>
+              <ul aria-labelledby={`docspress-nav-${group}`}>
+                {items.map((screen) => {
+                  const { slug, view: screenView, href } = screen;
+                  const isRoot = slug === 'docs';
+                  const destination = isRoot && single ? 'all-articles' : screen.destination;
+                  const target = isRoot ? single?.id ?? null : screenView;
+                  return (
+                    <Item
+                      key={slug}
+                      icon={getPresentation(slug)?.icon || postList}
+                      label={isRoot && single ? __('All articles', '@@text_domain') : screen.title}
+                      count={counts.get(slug)}
+                      destination={destination}
+                      selected={!href && view === target && (!isRoot || (!isMobile && !collection))}
+                      drill={isMobile && !href}
+                      opensEditor={slug === 'templates'}
+                      href={href || undefined}
+                      onClick={
+                        href
+                          ? undefined
+                          : () =>
+                              onSelect({
+                                view: target,
+                                collection: null,
+                                canvas: isRoot,
+                              })
+                      }
+                    />
+                  );
+                })}
+              </ul>
+            </div>
+          ))}
         {tree?.docs.length ? (
           <div className="docspress-manager-nav__separator" aria-hidden="true" />
         ) : null}

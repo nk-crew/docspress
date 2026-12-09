@@ -60,10 +60,11 @@ function CategoriesScreen({ refresh }) {
   return <Categories onChange={refresh} />;
 }
 
-function SettingsScreen({ setting, setFeedback, refresh }) {
+function SettingsScreen({ setting, select, setFeedback, refresh }) {
   return (
     <Settings
       setting={setting}
+      onSelect={(next) => select({ view: 'settings', collection: null, setting: next })}
       onSave={(section, values) => {
         if (section === 'articles') {
           setFeedback(
@@ -83,10 +84,10 @@ function SettingsScreen({ setting, setFeedback, refresh }) {
   );
 }
 
-registerCoreScreen('docs', { component: DocsView, icon: postList });
-registerCoreScreen('shared', { component: SharedView, icon: share });
-registerCoreScreen('feedback', { component: FeedbackScreen, icon: comment });
-registerCoreScreen('categories', { component: CategoriesScreen, icon: category });
+registerCoreScreen('docs', { component: DocsView, icon: postList, group: 'content' });
+registerCoreScreen('shared', { component: SharedView, icon: share, group: 'content' });
+registerCoreScreen('feedback', { component: FeedbackScreen, icon: comment, group: 'inbox' });
+registerCoreScreen('categories', { component: CategoriesScreen, icon: category, group: 'content' });
 registerCoreScreen('settings', { component: SettingsScreen, icon: settings });
 registerCoreScreen('templates', { icon: layout });
 
@@ -773,7 +774,6 @@ export default function App() {
             tree={tree}
             single={single}
             view={loadError && typeof view === 'number' ? null : view}
-            setting={place.setting}
             feedbackCount={feedback?.newCount}
             collection={collection}
             isMobile={isMobile}
