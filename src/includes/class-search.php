@@ -121,7 +121,7 @@ class DocsPress_Search {
             }
         }
 
-        self::prime_ancestors( $posts );
+        DocsPress_Help_Center::prime_ancestors( $posts );
 
         $groups = array();
 
@@ -357,33 +357,6 @@ class DocsPress_Search {
         $words = preg_split( '/\s+/u', mb_strtolower( trim( str_replace( '"', ' ', (string) $search ) ) ) );
 
         return array_values( array_filter( array_unique( $words ), 'strlen' ) );
-    }
-
-    /**
-     * Load the parents of every result in one query per tree level.
-     *
-     * @param WP_Post[] $posts Results.
-     */
-    private static function prime_ancestors( $posts ) {
-        $seen = array();
-        $next = wp_list_pluck( $posts, 'post_parent' );
-
-        while ( $next ) {
-            $ids = array_diff( array_unique( array_filter( array_map( 'intval', $next ) ) ), $seen );
-
-            if ( ! $ids ) {
-                break;
-            }
-
-            _prime_post_caches( $ids, false, false );
-            $seen = array_merge( $seen, $ids );
-            $next = array();
-
-            foreach ( $ids as $id ) {
-                $parent = get_post( $id );
-                $next[] = $parent ? $parent->post_parent : 0;
-            }
-        }
     }
 
     /**

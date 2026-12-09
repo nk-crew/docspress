@@ -42,6 +42,13 @@ class DocsPress_Help_Center {
     private static $children = array();
 
     /**
+     * Documentation IDs whose navigation rows have been loaded.
+     *
+     * @var array
+     */
+    private static $primed_navigation = array();
+
+    /**
      * Built documentation navigation, by documentation ID.
      *
      * @var array
@@ -75,10 +82,11 @@ class DocsPress_Help_Center {
      * Forget everything loaded for this request.
      */
     public static function forget() {
-        self::$context  = null;
-        self::$children = array();
-        self::$nav      = array();
-        self::$content  = array();
+        self::$context           = null;
+        self::$children          = array();
+        self::$primed_navigation = array();
+        self::$nav               = array();
+        self::$content           = array();
     }
 
     /**
@@ -300,7 +308,8 @@ class DocsPress_Help_Center {
                     'meta_value'     => (string) $article_id, // phpcs:ignore WordPress.DB.SlowDBQuery.slow_db_query_meta_value
                 )
             );
-            $roots      = array();
+            self::prime_ancestors( $placements, true );
+            $roots = array();
             foreach ( $placements as $placement ) {
                 $ancestors = DocsPress_Single_Documentation::ancestors( $placement );
                 if ( $ancestors ) {
@@ -447,7 +456,75 @@ class DocsPress_Help_Center {
      * @return int[]
      */
     public static function get_documentation_ids() {
-        return array_values( wp_list_pluck( array_filter( self::get_children( 0 ), array( __CLASS__, 'is_documentation' ) ), 'ID' ) );
+        $ids = wp_list_pluck( array_filter( self::get_children( 0 ), array( __CLASS__, 'is_documentation' ) ), 'ID' );
+        return array_values( array_map( 'intval', $ids ) );
+    }
+
+    /**
+     * Load the ancestors of these posts in one query per tree level.
+     *
+     * @param WP_Post[] $posts Posts whose ancestors will be read.
+     * @param bool      $update_meta_cache Whether to prime ancestor metadata.
+     */
+    public static function prime_ancestors( $posts, $update_meta_cache = false ) {
+        $seen = array();
+        $next = wp_list_pluck( $posts, 'post_parent' );
+
+        while ( $next ) {
+            $ids = array_diff( array_unique( array_filter( array_map( 'intval', $next ) ) ), $seen );
+
+            if ( ! $ids ) {
+                break;
+            }
+
+            _prime_post_caches( $ids, false, $update_meta_cache );
+            $seen = array_merge( $seen, $ids );
+            $next = array();
+
+            foreach ( $ids as $id ) {
+                $parent = get_post( $id );
+                $next[] = $parent ? $parent->post_parent : 0;
+            }
+        }
+    }
+
+    /**
+     * Batch-load navigation for the documentations rendered on the same page.
+     *
+     * @param int[] $documentation_ids Documentation IDs.
+     */
+    public static function prime_navigation( $documentation_ids ) {
+        $parents = array_values( array_diff( array_map( 'intval', $documentation_ids ), array_keys( self::$primed_navigation ) ) );
+        if ( ! $parents ) {
+            return;
+        }
+
+        $visited                  = array_fill_keys( $parents, true );
+        self::$primed_navigation += $visited;
+        $shared                   = array();
+
+        while ( $parents ) {
+            self::prime_children( $parents );
+            $next = array();
+
+            foreach ( $parents as $parent ) {
+                foreach ( self::$children[ $parent ] as $post ) {
+                    $id = (int) $post->ID;
+                    if ( 'docs' === $post->post_type && ! isset( $visited[ $id ] ) ) {
+                        $next[]         = $id;
+                        $visited[ $id ] = true;
+                    } elseif ( DocsPress_Collection_Items::POST_TYPE === $post->post_type ) {
+                        $shared[] = (int) get_post_meta( $post->ID, DocsPress_Collection_Items::ARTICLE_META, true );
+                    }
+                }
+            }
+
+            $parents = $next;
+        }
+
+        $shared = array_unique( array_filter( $shared ) );
+        _prime_post_caches( $shared, false, true );
+        self::prime_ancestors( array_filter( array_map( 'get_post', $shared ) ), true );
     }
 
     /**
@@ -482,29 +559,7 @@ class DocsPress_Help_Center {
             return array();
         }
 
-        $parents = array( $documentation_id );
-        $visited = array( $documentation_id => true );
-        $shared  = array();
-
-        while ( $parents ) {
-            self::prime_children( $parents );
-            $next = array();
-
-            foreach ( $parents as $parent ) {
-                foreach ( self::$children[ $parent ] as $post ) {
-                    if ( 'docs' === $post->post_type && ! isset( $visited[ $post->ID ] ) ) {
-                        $next[]               = $post->ID;
-                        $visited[ $post->ID ] = true;
-                    } elseif ( DocsPress_Collection_Items::POST_TYPE === $post->post_type ) {
-                        $shared[] = (int) get_post_meta( $post->ID, DocsPress_Collection_Items::ARTICLE_META, true );
-                    }
-                }
-            }
-
-            $parents = $next;
-        }
-
-        _prime_post_caches( array_unique( array_filter( $shared ) ), false, true );
+        self::prime_navigation( array( $documentation_id ) );
 
         $groups = array();
         $loose  = null;
@@ -514,7 +569,7 @@ class DocsPress_Help_Center {
                 continue;
             }
 
-            $id    = $post->ID;
+            $id    = (int) $post->ID;
             $items = self::flatten( $id, $documentation_id );
 
             if ( $items || $single ) {
@@ -563,7 +618,7 @@ class DocsPress_Help_Center {
         $items = array();
 
         foreach ( self::get_children( $parent_id ) as $post ) {
-            $id = $post->ID;
+            $id = (int) $post->ID;
 
             if ( 'docs' === $post->post_type ) {
                 $items[] = self::article_item( $id, $documentation_id, false );
