@@ -2162,6 +2162,11 @@ textarea.docspress-input {
 @mixin docspress-balance-saved-article {
   grid-template-columns: minmax(var(--dp-side), 1fr) minmax(0, var(--dp-text)) minmax(var(--dp-side), 1fr);
 
+  > .docspress-main {
+    grid-row: 1;
+    grid-column: 2;
+  }
+
   > .docspress-side {
     width: var(--dp-side);
   }
