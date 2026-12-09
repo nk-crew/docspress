@@ -1,8 +1,9 @@
-const utilityViews = ['feedback', 'categories', 'settings'];
+// eslint-disable-next-line import/extensions -- The routing tests import this module directly in Node.
+import { canOpenDocs, canOpenScreen, screenForLocation, screenForView } from './screens.js';
 
-export const isUtilityView = (view) => utilityViews.includes(view);
+export const opensCanvas = (view) => !!screenForView(view);
 
-export const opensCanvas = (view) => view === 'shared' || isUtilityView(view);
+export const isUtilityView = (view) => view !== 'shared' && opensCanvas(view);
 
 export function readLocation(search, defaultView = null) {
   const params = new URLSearchParams(search);
@@ -11,13 +12,14 @@ export function readLocation(search, defaultView = null) {
   const collection =
     typeof view === 'number' ? parseInt(params.get('collection'), 10) || null : null;
   const focus = opensCanvas(view) ? null : parseInt(params.get('focus'), 10) || null;
+  const setting = params.get('setting');
 
   return {
     view,
     collection,
     canvas: !!(collection || opensCanvas(view) || focus || params.get('canvas') === 'list'),
     focus,
-    ...(view === 'settings' && params.get('setting') === 'feedback' ? { setting: 'feedback' } : {}),
+    ...(view === 'settings' && setting && /^[a-z][a-z0-9_-]*$/.test(setting) ? { setting } : {}),
   };
 }
 
@@ -52,4 +54,23 @@ export function writeLocation(place, push) {
   if (href !== window.location.href) {
     window.history[push ? 'pushState' : 'replaceState'](null, '', href);
   }
+
+  const screen = screenForLocation(place);
+  const canHighlight = screen ? canOpenScreen(screen) : canOpenDocs;
+  const activeView = screen?.view ?? null;
+  document.querySelectorAll('#toplevel_page_docspress .wp-submenu a').forEach((item) => {
+    const params = new URL(item.href).searchParams;
+    const current =
+      canHighlight &&
+      params.get('page') === 'docspress' &&
+      params.get('view') === activeView &&
+      params.get('setting') === (screen?.setting ?? null);
+    item.classList.toggle('current', current);
+    item.parentElement.classList.toggle('current', current);
+    if (current) {
+      item.setAttribute('aria-current', 'page');
+    } else {
+      item.removeAttribute('aria-current');
+    }
+  });
 }

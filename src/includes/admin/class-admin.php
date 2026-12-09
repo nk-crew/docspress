@@ -9,7 +9,12 @@
  * Admin Class
  */
 class DocsPress_Admin {
-    private const CLASSIC_CATEGORIES = 'edit-tags.php?taxonomy=docs_category&post_type=docs';
+    /**
+     * Screen definitions for this admin request.
+     *
+     * @var array|null
+     */
+    private $screens;
 
     /**
      * Construct
@@ -25,6 +30,7 @@ class DocsPress_Admin {
      */
     public function include_dependencies() {
         require_once docspress()->plugin_path . 'includes/admin/class-docs-list-table.php';
+        require_once docspress()->plugin_path . 'includes/admin/class-admin-screens.php';
     }
 
     /**
@@ -33,13 +39,14 @@ class DocsPress_Admin {
      * @return void
      */
     public function init_actions() {
-        add_action( 'admin_enqueue_scripts', array( $this, 'admin_scripts' ) );
+        add_action( 'admin_enqueue_scripts', array( $this, 'admin_scripts' ), 20 );
         add_action( 'load-post.php', array( $this, 'remember_manager_branch' ) );
         add_action( 'load-edit.php', array( $this, 'return_to_manager' ) );
         add_action( 'load-edit-tags.php', array( $this, 'redirect_categories' ) );
 
         add_action( 'admin_menu', array( $this, 'admin_menu' ) );
         add_filter( 'parent_file', array( $this, 'menu_highlight' ) );
+        add_filter( 'submenu_file', array( $this, 'submenu_highlight' ), 10, 2 );
 
         add_filter( 'display_post_states', array( $this, 'display_post_states' ), 10, 2 );
 
@@ -64,8 +71,9 @@ class DocsPress_Admin {
         }
 
         $asset          = include docspress()->plugin_path . 'assets/admin/js/manager.asset.min.php';
-        $can_docs       = current_user_can( get_post_type_object( 'docs' )->cap->edit_posts );
-        $can_categories = $this->can_manage_categories_in_app();
+        $screens        = $this->get_screens();
+        $can_docs       = $screens['docs']['allowed'];
+        $can_feedback   = $screens['feedback']['allowed'];
         $categories_cap = get_taxonomy( 'docs_category' )->cap;
 
         wp_enqueue_script( 'docspress-manager', docspress()->plugin_url . 'assets/admin/js/manager.min.js', $asset['dependencies'], $asset['version'], true );
@@ -74,30 +82,47 @@ class DocsPress_Admin {
             'docspress-manager',
             'docspressManager',
             array(
-                'dashboardUrl'         => admin_url(),
-                'logoTileUrl'          => docspress()->plugin_url . 'assets/admin/images/logo-tile.svg',
-                'logoWordmarkUrl'      => docspress()->plugin_url . 'assets/admin/images/logo-wordmark.svg',
-                'canDocs'              => $can_docs,
-                'canFeedback'          => DocsPress_Feedback::can_manage(),
-                'feedback'             => DocsPress_Feedback::can_manage() ? array(
+                'dashboardUrl'     => admin_url(),
+                'logoTileUrl'      => docspress()->plugin_url . 'assets/admin/images/logo-tile.svg',
+                'logoWordmarkUrl'  => docspress()->plugin_url . 'assets/admin/images/logo-wordmark.svg',
+                'screens'          => array_values(
+                    array_map(
+                        static fn ( $slug, $screen ) => array(
+                            'slug'      => $slug,
+                            'view'      => $screen['view'],
+                            'setting'   => $screen['setting'],
+                            'title'     => $screen['label'] ?? $screen['title'],
+                            'allowed'   => $screen['allowed'],
+                            'href'      => $screen['href'],
+                            'extension' => isset( $screen['script'] ),
+                        ),
+                        array_keys( $screens ),
+                        $screens
+                    )
+                ),
+                'feedback'         => $can_feedback ? array(
                     'buttonsOn'     => (bool) docspress()->get_option( 'show_feedback_buttons', 'docspress_single', true ),
                     'suggestionsOn' => (bool) docspress()->get_option( 'show_feedback_suggestion', 'docspress_single', false ),
                     'newCount'      => DocsPress_Feedback::count_new(),
                 ) : null,
-                'canSettings'          => DocsPress_REST_Settings::can_manage(),
-                'canCategories'        => $can_categories,
-                'classicCategoriesUrl' => ! $can_categories && current_user_can( $categories_cap->manage_terms ) ? admin_url( self::CLASSIC_CATEGORIES ) : '',
-                'canEditTerms'         => current_user_can( $categories_cap->edit_terms ),
-                'canDeleteTerms'       => current_user_can( $categories_cap->delete_terms ),
-                'templatesUrl'         => current_user_can( 'edit_theme_options' ) && ( wp_is_block_theme() || current_theme_supports( 'block-template-parts' ) )
-                    ? admin_url( 'site-editor.php?p=%2Ftemplate&activeView=DocsPress', 'relative' )
-                    : '',
-                'classicUrl'           => admin_url( 'edit.php?post_type=docs' ),
-                'exportUrl'            => $can_docs ? admin_url( 'admin-ajax.php?action=docspress_export_doc' ) : '',
-                'exportNonce'          => $can_docs ? wp_create_nonce( 'docspress-admin-nonce' ) : '',
-                'trashDays'            => EMPTY_TRASH_DAYS,
+                'canEditTerms'     => current_user_can( $categories_cap->edit_terms ),
+                'canDeleteTerms'   => current_user_can( $categories_cap->delete_terms ),
+                'classicUrl'       => admin_url( 'edit.php?post_type=docs' ),
+                'exportUrl'        => $can_docs ? admin_url( 'admin-ajax.php?action=docspress_export_doc' ) : '',
+                'exportNonce'      => $can_docs ? wp_create_nonce( 'docspress-admin-nonce' ) : '',
+                'trashDays'        => EMPTY_TRASH_DAYS,
             )
         );
+
+        foreach ( $screens as $screen ) {
+            if ( $screen['allowed'] && isset( $screen['script'] ) ) {
+                wp_enqueue_script( $screen['script'] );
+            }
+        }
+
+        foreach ( array_filter( array_column( DocsPress_REST_Settings::accessible_extensions(), 'script' ) ) as $script ) {
+            wp_enqueue_script( $script );
+        }
 
         wp_enqueue_style( 'docspress-dataviews', docspress()->plugin_url . 'assets/vendor/dataviews/build-style/style.css', array( 'wp-components' ), '10.1.6' );
         wp_style_add_data( 'docspress-dataviews', 'rtl', 'replace' );
@@ -216,15 +241,13 @@ class DocsPress_Admin {
      * @return void
      */
     public function admin_menu() {
-        $docs_cap       = get_post_type_object( 'docs' )->cap->edit_posts;
-        $categories_cap = get_taxonomy( 'docs_category' )->cap->manage_terms;
-        $capability     = $docs_cap;
-        foreach ( array( $docs_cap, DocsPress_Feedback::capability(), 'manage_options', $categories_cap ) as $candidate ) {
-            if ( current_user_can( $candidate ) ) {
-                $capability = $candidate;
-                break;
-            }
+        $screens = array_filter( $this->get_screens(), static fn ( $screen ) => $screen['allowed'] );
+        if ( ! $screens ) {
+            return;
         }
+        $app_screens = array_filter( $screens, static fn ( $screen ) => ! $screen['href'] );
+        $first       = reset( $screens );
+        $default     = $app_screens ? reset( $app_screens ) : $first;
 
         $menu_icon = file_get_contents( docspress()->plugin_path . 'assets/admin/images/admin-menu-docs.svg' ); // phpcs:ignore WordPress.WP.AlternativeFunctions.file_get_contents_file_get_contents -- Reads a bundled local SVG.
         $menu_icon = 'data:image/svg+xml;base64,' . base64_encode( $menu_icon ); // phpcs:ignore WordPress.PHP.DiscouragedPHPFunctions.obfuscation_base64_encode -- WordPress requires a base64 SVG for menu recoloring.
@@ -232,8 +255,8 @@ class DocsPress_Admin {
         $manager_hook = add_menu_page(
             __( 'Docs', '@@text_domain' ),
             __( 'Docs', '@@text_domain' ),
-            $capability,
-            '@@text_domain',
+            $default['capability'],
+            'docspress',
             array( $this, 'page_index' ),
             $menu_icon,
             $this->get_menu_position()
@@ -259,29 +282,24 @@ class DocsPress_Admin {
             }"
         );
         add_action( 'load-' . $manager_hook, array( $this, 'enable_manager_fullscreen' ) );
-        if ( current_user_can( $docs_cap ) ) {
+        foreach ( $screens as $screen ) {
             add_submenu_page(
-                '@@text_domain',
-                __( 'All docs', '@@text_domain' ),
-                __( 'All docs', '@@text_domain' ),
-                $docs_cap,
-                '@@text_domain',
-                array( $this, 'page_index' )
+                'docspress',
+                esc_html( $screen['title'] ),
+                esc_html( $screen['title'] ),
+                $screen['capability'],
+                $screen['menu']
             );
         }
-        if ( current_user_can( $categories_cap ) && ! $this->can_manage_categories_in_app() ) {
-            add_submenu_page(
-                '@@text_domain',
-                __( 'Categories', '@@text_domain' ),
-                __( 'Categories', '@@text_domain' ),
-                $categories_cap,
-                self::CLASSIC_CATEGORIES
-            );
+
+        if ( ! isset( $screens['docs'] ) && ( ! $app_screens || ! $first['href'] ) ) {
+            // WordPress uses the first submenu link as the top-level destination.
+            remove_submenu_page( 'docspress', 'docspress' );
         }
 
         global $plugin_page, $pagenow;
 
-        if ( 'admin.php' === $pagenow && 'docspress-feedback' === $plugin_page && DocsPress_Feedback::can_manage() ) {
+        if ( 'admin.php' === $pagenow && 'docspress-feedback' === $plugin_page && isset( $screens['feedback'] ) ) {
             // phpcs:disable WordPress.Security.NonceVerification.Recommended -- Read-only inbox location.
             $args = array(
                 'id'     => isset( $_GET['id'] ) ? absint( $_GET['id'] ) : 0,
@@ -290,22 +308,18 @@ class DocsPress_Admin {
             // phpcs:enable WordPress.Security.NonceVerification.Recommended
             $this->redirect_manager_view( 'feedback', array_filter( $args ) );
         }
-        if ( 'admin.php' === $pagenow && 'docspress-settings' === $plugin_page && DocsPress_REST_Settings::can_manage() ) {
+        if ( 'admin.php' === $pagenow && 'docspress-settings' === $plugin_page && isset( $screens['settings'] ) ) {
             $this->redirect_manager_view( 'settings', array() );
         }
     }
 
     /**
-     * Whether the categories view can offer the same term writes as the classic screen.
+     * Use the same screen definitions for menu registration, highlight, and app assets.
      *
-     * @return bool
+     * @return array Screen definitions keyed by slug.
      */
-    private function can_manage_categories_in_app() {
-        $taxonomy = get_taxonomy( 'docs_category' );
-        // The core REST controller requires assign_terms to create a non-hierarchical term.
-        $create_cap = $taxonomy->hierarchical ? $taxonomy->cap->edit_terms : $taxonomy->cap->assign_terms;
-        return current_user_can( get_post_type_object( 'docs' )->cap->edit_posts ) &&
-            current_user_can( $taxonomy->cap->manage_terms ) && current_user_can( $create_cap );
+    private function get_screens() {
+        return $this->screens ??= DocsPress_Admin_Screens::get( DocsPress_REST_Settings::accessible_extensions() );
     }
 
     /**
@@ -325,7 +339,8 @@ class DocsPress_Admin {
         );
         // phpcs:enable WordPress.Security.NonceVerification.Recommended
 
-        if ( $this->can_manage_categories_in_app() ) {
+        $categories = $this->get_screens()['categories'];
+        if ( $categories['allowed'] && ! $categories['href'] ) {
             $this->redirect_manager_view( 'categories', array_filter( $args, static fn ( $value ) => '' !== $value && 0 !== $value ) );
         }
     }
@@ -386,6 +401,48 @@ class DocsPress_Admin {
     }
 
     /**
+     * Highlight the menu entry for the current Docs route.
+     *
+     * @param string|null $submenu_file Current submenu item.
+     * @param string      $parent_file  Current menu item.
+     * @return string|null
+     */
+    public function submenu_highlight( $submenu_file, $parent_file ) {
+        global $plugin_page, $pagenow;
+        if ( 'docspress' !== $parent_file ) {
+            return $submenu_file;
+        }
+
+        $screens = $this->get_screens();
+        if ( 'edit-tags.php' === $pagenow && 'docs_category' === get_current_screen()->taxonomy && $screens['categories']['href'] ) {
+            return DocsPress_Admin_Screens::CLASSIC_CATEGORIES;
+        }
+        if ( 'docspress' !== $plugin_page ) {
+            return $submenu_file;
+        }
+
+        // phpcs:ignore WordPress.Security.NonceVerification.Recommended -- Read-only route, compared to the registry.
+        $view = isset( $_GET['view'] ) && is_string( $_GET['view'] ) ? sanitize_text_field( wp_unslash( $_GET['view'] ) ) : '';
+        if ( isset( $screens[ $view ] ) && $screens[ $view ]['view'] ) {
+            $screen = $screens[ $view ];
+            if ( 'settings' === $view ) {
+                // phpcs:ignore WordPress.Security.NonceVerification.Recommended -- Read-only route, compared to the registry.
+                $setting = isset( $_GET['setting'] ) && is_string( $_GET['setting'] ) ? sanitize_text_field( wp_unslash( $_GET['setting'] ) ) : '';
+                $screen  = $screens[ 'settings:' . $setting ] ?? $screen;
+            }
+            return $screen['allowed'] && ! $screen['href'] ? $screen['menu'] : '';
+        }
+
+        foreach ( $screens as $screen ) {
+            if ( $screen['allowed'] && ! $screen['href'] ) {
+                return $screen['menu'];
+            }
+        }
+
+        return $submenu_file;
+    }
+
+    /**
      * Add a post display state for special Documents in the page list table.
      *
      * @param array   $post_states An array of post display states.
@@ -409,7 +466,7 @@ class DocsPress_Admin {
      */
     public function page_index() {
         echo '<div id="docspress-manager" class="docspress-manager"></div>';
-        if ( current_user_can( get_post_type_object( 'docs' )->cap->edit_posts ) ) {
+        if ( $this->get_screens()['docs']['allowed'] ) {
             printf(
                 '<p class="docspress-manager-fallback"><a href="%s">%s</a></p>',
                 esc_url( admin_url( 'edit.php?post_type=docs' ) ),

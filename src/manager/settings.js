@@ -11,6 +11,7 @@ import {
   ToggleControl,
 } from '@wordpress/components';
 
+import { getSettingsSection } from './screens';
 import { errorMessage, title } from './utils';
 
 const path = '/docspress/v1/manager/settings';
@@ -33,8 +34,8 @@ function showField(name, values) {
   }
 }
 
-function Setting({ field, value, onChange }) {
-  const { type, label, help, options, placeholder, name, readOnly } = field;
+function Setting({ field, value, onChange, id }) {
+  const { type, label, help, options, placeholder, readOnly } = field;
   const props = { label, help, onChange, __nextHasNoMarginBottom: true };
 
   switch (type) {
@@ -62,11 +63,7 @@ function Setting({ field, value, onChange }) {
           type={type}
           value={value}
           placeholder={placeholder}
-          id={
-            name === 'show_feedback_suggestion_email'
-              ? 'docspress-feedback-email-setting'
-              : undefined
-          }
+          id={id}
         />
       );
   }
@@ -96,7 +93,7 @@ function SettingsSection({ name, initial, onSave }) {
     setStatus('saving');
     setError('');
     const data = { values: changes };
-    if ('single_documentation_id' in changes) {
+    if (name === 'documentation' && 'single_documentation_id' in changes) {
       data.expected_layout = saved.single_documentation_id;
     }
     apiFetch({ path: `${path}/${name}`, method: 'PATCH', data })
@@ -118,13 +115,20 @@ function SettingsSection({ name, initial, onSave }) {
 
   return (
     <form className="docspress-manager-settings__section" onSubmit={submit}>
-      <h3 id={`docspress-settings-${name}`}>{section.label}</h3>
+      <h3 id={`docspress-settings-${name}`} tabIndex={-1}>
+        {section.label}
+      </h3>
       <fieldset aria-labelledby={`docspress-settings-${name}`} disabled={status === 'saving'}>
         {section.fields.map((field) =>
-          showField(field.name, draft) ? (
+          name !== 'articles' || showField(field.name, draft) ? (
             <Setting
               key={field.name}
               field={field}
+              id={
+                name === 'articles' && field.name === 'show_feedback_suggestion_email'
+                  ? 'docspress-feedback-email-setting'
+                  : undefined
+              }
               value={draft[field.name]}
               onChange={(value) => {
                 setStatus('idle');
@@ -160,6 +164,14 @@ function SettingsSection({ name, initial, onSave }) {
   );
 }
 
+export function focusSetting(setting) {
+  const id =
+    setting === 'feedback' ? 'docspress-feedback-email-setting' : `docspress-settings-${setting}`;
+  const target = document.getElementById(id);
+  target?.focus({ preventScroll: true });
+  target?.scrollIntoView({ block: 'nearest' });
+}
+
 export default function Settings({ onSave, setting }) {
   const [sections, setSections] = useState(null);
   const [error, setError] = useState('');
@@ -172,8 +184,8 @@ export default function Settings({ onSave, setting }) {
 
   useEffect(load, [load]);
   useEffect(() => {
-    if (sections && setting === 'feedback') {
-      document.getElementById('docspress-feedback-email-setting')?.focus();
+    if (sections && setting) {
+      focusSetting(setting);
     }
   }, [sections, setting]);
 
@@ -184,9 +196,21 @@ export default function Settings({ onSave, setting }) {
       </div>
       {sections ? (
         <div className="docspress-manager-settings">
-          {Object.entries(sections).map(([name, section]) => (
-            <SettingsSection key={name} name={name} initial={section} onSave={onSave} />
-          ))}
+          {Object.entries(sections).map(([name, section]) => {
+            const CustomSection = section.extension && getSettingsSection(name);
+            return CustomSection ? (
+              <section
+                key={name}
+                id={`docspress-settings-${name}`}
+                tabIndex={-1}
+                aria-label={section.label}
+              >
+                <CustomSection name={name} section={section} />
+              </section>
+            ) : (
+              <SettingsSection key={name} name={name} initial={section} onSave={onSave} />
+            );
+          })}
         </div>
       ) : (
         <div className="docspress-manager-empty">

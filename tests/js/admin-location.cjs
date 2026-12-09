@@ -1,6 +1,18 @@
 const assert = require('node:assert/strict');
 const { test } = require('node:test');
 
+globalThis.window = {
+    docspressManager: {
+        screens: [
+            { slug: 'docs', view: null, allowed: true },
+            ...['shared', 'feedback', 'categories', 'settings', 'example-requests'].map((slug) => ({
+                slug, view: slug, allowed: true,
+            })),
+            { slug: 'templates', view: null, allowed: true, href: 'site-editor.php' },
+        ],
+    },
+};
+
 const source = import('../../src/manager/location.js');
 const manager = 'https://example.test/wp-admin/admin.php?page=docspress';
 
@@ -27,7 +39,7 @@ test('docs links to a collection or article still open the existing canvas', asy
 
 test('repeated navigation, reloading and browser history keep the canvas and screen parameters together', async (t) => {
     const { readLocation, locationFor } = await source;
-    const screens = ['feedback', 'categories', 'settings'];
+    const screens = ['feedback', 'categories', 'settings', 'example-requests'];
     const events = [...screens, 'close', 'back', 'forward', 'reload'];
     const initial = manager + '&view=feedback&id=19&status=resolved';
     let visited = 0;
@@ -74,4 +86,22 @@ test('a utility-only landing opens its permitted screen and preserves explicit r
         assert.equal(readLocation('?page=docspress&view=7', screen).view, 7);
         assert.equal(readLocation('?page=docspress').canvas, false);
     }
+});
+
+test('a registered extension screen round-trips through the manager URL', async () => {
+    const { readLocation, locationFor } = await source;
+    const url = manager + '&view=example-requests';
+    const place = readLocation(new URL(url).search);
+    assert.deepEqual(place, { view: 'example-requests', canvas: true, collection: null, focus: null });
+    assert.equal(locationFor(url, place), url);
+    assert.equal(readLocation('?view=unregistered-screen').view, null);
+});
+
+test('a settings section address survives reload and is cleared when leaving Settings', async () => {
+    const { readLocation, locationFor } = await source;
+    const url = manager + '&view=settings&setting=example-preferences';
+    const place = readLocation(new URL(url).search);
+    assert.equal(place.setting, 'example-preferences');
+    assert.equal(locationFor(url, place), url);
+    assert.equal(locationFor(url, { view: 'shared', canvas: true }), manager + '&view=shared');
 });

@@ -15,16 +15,14 @@ import {
   category,
   chevronLeft,
   chevronRight,
-  comment,
   external,
-  layout,
   plus,
   postList,
-  settings,
   share,
 } from '@wordpress/icons';
 
 import { ActionsMenu } from './actions';
+import { canOpenDocs, getPresentation, screenForLocation, screens } from './screens';
 import { config, title } from './utils';
 
 const pathOf = (view) => (typeof view === 'number' ? `/documentation/${view}` : '/');
@@ -121,6 +119,7 @@ export default function Sidebar({
   tree,
   single,
   view,
+  setting,
   collection,
   feedbackCount,
   isMobile,
@@ -142,6 +141,11 @@ export default function Sidebar({
   }
   const documentation = open || last.current;
   const groups = tree ? [{ id: 0, name: '' }, ...tree.groups] : [];
+  const activeSetting = screenForLocation({ view, setting })?.setting ?? null;
+  const counts = new Map([
+    ['shared', tree?.shared],
+    ['feedback', feedbackCount || undefined],
+  ]);
 
   const dropProps = (target) =>
     dragging && dragging.kind !== 'collection' && dragging.kind !== 'documentation'
@@ -222,75 +226,43 @@ export default function Sidebar({
           }
         />
         <ul aria-label={__('DocsPress', '@@text_domain')}>
-          {config.canDocs ? (
-            <>
-              <Item
-                icon={postList}
-                label={
-                  single ? __('All articles', '@@text_domain') : __('All docs', '@@text_domain')
-                }
-                destination={single ? 'all-articles' : 'docs'}
-                selected={!isMobile && !collection && view === (single?.id ?? null)}
-                drill={isMobile}
-                onClick={() =>
-                  onSelect({ view: single?.id ?? null, collection: null, canvas: true })
-                }
-              />
-              <Item
-                icon={share}
-                label={__('Shared articles', '@@text_domain')}
-                count={tree?.shared}
-                destination="shared"
-                selected={view === 'shared'}
-                drill={isMobile}
-                onClick={() => onSelect({ view: 'shared', collection: null })}
-              />
-            </>
-          ) : null}
-          {config.canFeedback ? (
-            <Item
-              icon={comment}
-              label={__('Feedback', '@@text_domain')}
-              count={feedbackCount || undefined}
-              destination="feedback"
-              selected={view === 'feedback'}
-              drill={isMobile}
-              onClick={() => onSelect({ view: 'feedback', collection: null })}
-            />
-          ) : null}
-          {config.canCategories || config.classicCategoriesUrl ? (
-            <Item
-              icon={category}
-              label={__('Categories', '@@text_domain')}
-              destination="categories"
-              selected={view === 'categories'}
-              drill={isMobile && config.canCategories}
-              href={config.classicCategoriesUrl || undefined}
-              onClick={
-                config.canCategories
-                  ? () => onSelect({ view: 'categories', collection: null })
-                  : undefined
-              }
-            />
-          ) : null}
-          {config.canSettings ? (
-            <Item
-              icon={settings}
-              label={__('Settings', '@@text_domain')}
-              destination="settings"
-              selected={view === 'settings'}
-              drill={isMobile}
-              onClick={() => onSelect({ view: 'settings', collection: null })}
-            />
-          ) : null}
-          {config.templatesUrl ? (
-            <Item
-              icon={layout}
-              label={__('Templates', '@@text_domain')}
-              href={config.templatesUrl}
-              opensEditor
-            />
-          ) : null}
+          {screens
+            .filter(({ allowed }) => allowed)
+            .map((screen) => {
+              const { slug, view: screenView, href, setting: section } = screen;
+              const isRoot = slug === 'docs';
+              const destination = isRoot && single ? 'all-articles' : screen.destination;
+              const target = isRoot ? single?.id ?? null : screenView;
+              return (
+                <Item
+                  key={slug}
+                  icon={getPresentation(slug)?.icon || postList}
+                  label={isRoot && single ? __('All articles', '@@text_domain') : screen.title}
+                  count={counts.get(slug)}
+                  destination={destination}
+                  selected={
+                    !href &&
+                    view === target &&
+                    (target !== 'settings' || section === activeSetting) &&
+                    (!isRoot || (!isMobile && !collection))
+                  }
+                  drill={isMobile && !href}
+                  opensEditor={slug === 'templates'}
+                  href={href || undefined}
+                  onClick={
+                    href
+                      ? undefined
+                      : () =>
+                          onSelect({
+                            view: target,
+                            collection: null,
+                            setting: section ?? undefined,
+                            canvas: isRoot,
+                          })
+                  }
+                />
+              );
+            })}
         </ul>
         {tree?.docs.length ? (
           <div className="docspress-manager-nav__separator" aria-hidden="true" />
@@ -322,7 +294,7 @@ export default function Sidebar({
             ];
           })}
         </ul>
-        {config.canDocs ? (
+        {canOpenDocs ? (
           <>
             <div className="docspress-manager-nav__separator" aria-hidden="true" />
             <ul aria-label={__('Other docs screens', '@@text_domain')}>

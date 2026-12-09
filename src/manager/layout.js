@@ -5,6 +5,7 @@ import { Button } from '@wordpress/components';
 import { chevronLeft } from '@wordpress/icons';
 
 import { isUtilityView, opensCanvas } from './location';
+import { screenForLocation } from './screens';
 import { config } from './utils';
 
 export default function Layout({
@@ -39,7 +40,11 @@ export default function Layout({
       return;
     }
 
-    if (from.view !== place.view || from.collection !== place.collection) {
+    if (
+      from.view !== place.view ||
+      from.collection !== place.collection ||
+      from.setting !== place.setting
+    ) {
       list.current.scrollTop = 0;
     }
     const wasUtility = isUtilityView(from.view);
@@ -61,7 +66,7 @@ export default function Layout({
 
     let destination = 'docs';
     if (opensCanvas(from.view)) {
-      destination = from.view;
+      destination = screenForLocation(from)?.destination ?? from.view;
     } else if (from.view === place.view && from.collection) {
       destination = `collection-${from.collection}`;
     } else if (from.view === place.view && from.view) {
