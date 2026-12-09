@@ -1189,7 +1189,7 @@ body:has(.docspress-md[open]) {
   }
 }
 
-.is-dark-theme .docspress-copy .docspress-pop {
+.is-dark-theme :is(.docspress-copy .docspress-pop, .docspress-dialog, .docspress-pager) {
   color-scheme: dark;
 }
 
@@ -1656,7 +1656,7 @@ textarea.docspress-input {
     align-items: center;
     font-size: var(--dp-fs-xs);
     font-weight: 500;
-    color: var(--dp-muted);
+    color: var(--dp-body);
   }
 
   .is-next .docspress-meta {
