@@ -74,9 +74,9 @@ class DocsPress_Collection_Items {
         // The WXR parsers and WordPress can preserve different spellings of XML entities.
         $guid       = html_entity_decode( $source['guid'], ENT_QUOTES | ENT_XML1, 'UTF-8' );
         $normalized = wp_kses_normalize_entities( $guid );
-        $escaped    = str_replace( '&amp;', '&#038;', $normalized );
+        $escaped    = esc_url( $guid );
         // phpcs:ignore WordPress.DB.DirectDatabaseQuery
-        $candidates = $wpdb->get_results( $wpdb->prepare( "SELECT ID, guid FROM {$wpdb->posts} WHERE post_type = %s AND post_date = %s AND guid IN (%s, %s, %s) ORDER BY ID", self::POST_TYPE, $source['post_date'], $guid, $normalized, $escaped ) );
+        $candidates = $wpdb->get_results( $wpdb->prepare( "SELECT ID, guid FROM {$wpdb->posts} WHERE post_type = %s AND guid IN (%s, %s, %s, %s) ORDER BY (post_date = %s) DESC, ID", self::POST_TYPE, $source['guid'], $guid, $normalized, $escaped, $source['post_date'] ) );
         foreach ( $candidates as $candidate ) {
             if ( html_entity_decode( $candidate->guid, ENT_QUOTES | ENT_XML1, 'UTF-8' ) !== $guid ) {
                 continue;

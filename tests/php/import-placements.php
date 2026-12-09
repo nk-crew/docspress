@@ -20,18 +20,19 @@ docspress_test(
         wp_set_current_user( 1 );
         $root       = docspress_doc( 'Imported manual' );
         $collection = docspress_doc( 'Imported collection', $root );
-        $shared = static fn ( $order ) => wp_insert_post(
+        $shared = static fn ( $order, $guid = '' ) => wp_insert_post(
             array(
                 'post_type'   => 'docspress_item',
                 'post_status' => 'publish',
                 'post_parent' => $collection,
                 'post_date'   => '2025-01-01 01:00:00',
+                'guid'        => $guid,
                 'menu_order'  => $order,
                 'meta_input'  => array( 'docspress_item_kind' => 'shared' ),
             )
         );
         $placement = $shared( 7 );
-        $sibling   = $shared( 8 );
+        $sibling   = $shared( 8, home_url( "/?wxr-placement=8&label=guide's" ) );
         $missing = wp_insert_post(
             array(
                 'post_type'   => 'docspress_item',
@@ -104,7 +105,11 @@ docspress_test(
             update_post_meta( $destination_placement, 'docspress_article', $article );
             delete_post_meta( $destination_sibling, 'docspress_article' );
             $sibling_guid = html_entity_decode( get_post_field( 'guid', $destination_sibling, 'raw' ), ENT_QUOTES | ENT_XML1, 'UTF-8' );
-            $wpdb->update( $wpdb->posts, array( 'guid' => str_replace( '&', '&#038;', $sibling_guid ) ), array( 'ID' => $destination_sibling ) );
+            $wpdb->update(
+                $wpdb->posts,
+                array( 'guid' => esc_url( $sibling_guid ), 'post_date' => '2025-01-02 01:00:00' ),
+                array( 'ID' => $destination_sibling )
+            );
             clean_post_cache( $destination_sibling );
             $second = $import();
             docspress_same( $destination_placement, $second[ $placement ], 'WordPress matches the existing placement during reimport' );
