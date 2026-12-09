@@ -34,15 +34,16 @@ export function registerCoreScreen(slug, presentation) {
  * Load the extension script in the footer with docspress-manager as a dependency.
  *
  * @param {string}   slug         The slug registered in docspress_manager_screens.
- * @param {Object}   presentation The component (receives title and view) and optional icon.
+ * @param {Object}   presentation The component (receives title and view), optional icon and
+ *                                sidebar group (content, inbox, or configuration).
  * @return {boolean} Whether the registration was accepted.
  */
-export function registerScreen(slug, { component, icon }) {
+export function registerScreen(slug, { component, icon, group }) {
   const screen = bySlug.get(slug);
   if (!screen?.extension || !canOpenScreen(screen) || !isComponent(component)) {
     return false;
   }
-  presentations.set(slug, { component, icon });
+  presentations.set(slug, { component, icon, group });
   return true;
 }
 

@@ -109,7 +109,7 @@ class DocsPress_REST_Settings {
          * a sanitized partial update or WP_Error. save_callback( array $values,
          * WP_REST_Request ) persists the update and returns a WP_Error on failure.
          * Optional script is a registered handle for a custom section component. Supply
-         * menu_title and position to add a shortcut to this section in Docs navigation.
+         * menu_title and position to add a WordPress submenu shortcut to this tab.
          *
          * @param array $sections Extension section definitions.
          */

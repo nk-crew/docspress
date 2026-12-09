@@ -1,10 +1,23 @@
 # DocsPress design
 
-Rules for the reader side of the help center: the docs index, a documentation home, an article and the
-search page. The styles live in `src/assets/css/help-center.scss`, the markup in
-`src/includes/class-help-center-view.php` and the block templates in
-`src/templates/block-templates/`. The admin manager follows WordPress's Appearance → Editor and is
-not covered here.
+The reader styles live in `src/assets/css/help-center.scss`, with markup in
+`src/includes/class-help-center-view.php` and block templates in `src/templates/block-templates/`.
+The Docs admin styles live in `src/assets/admin/css/manager.scss`.
+
+## Docs admin
+
+- Follow Appearance → Editor for the dark navigation and framed workspace. Group sidebar links
+  under Content, Inbox and Configuration. Omit empty groups, give each screen a recognizable icon
+  and reserve the external arrow for links that leave Docs.
+- Give Settings one sidebar entry and keep it highlighted on all its tabs. Show accessible core
+  and extension sections as URL-backed tabs in the white header. Tabs wrap on narrow screens.
+  WordPress submenu links may open individual tabs directly.
+- Follow Visual Portfolio's settings hierarchy. Group related WordPress controls into white,
+  bordered cards on the light workspace. Use sentence case for labels and keep help text with
+  its field. Let text and select fields stack when the workspace gets narrow.
+- Show one Save changes action per editable tab and keep it reachable on narrow screens. Keep
+  drafts when switching tabs, including values in temporarily hidden fields. Give independent
+  actions, such as a widget test, their own card, label and status.
 
 Use `@wordpress/icons` in `#0B7A75` for DocsPress blocks, matching the 24px grid and line weight when extending the set.
 Use the DocsPress letter mark without a background for the shared DocsPress category.
