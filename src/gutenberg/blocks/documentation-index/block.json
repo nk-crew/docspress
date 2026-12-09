@@ -4,7 +4,6 @@
   "name": "docspress/documentation-index",
   "category": "docspress",
   "title": "Docs index",
-  "icon": "index-card",
   "description": "Lists your docs by category. If there is only one set of docs, lists its collections and articles.",
   "keywords": [
     "docspress",

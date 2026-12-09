@@ -4,7 +4,6 @@
   "name": "docspress/documentation-title",
   "category": "docspress",
   "title": "Documentation title",
-  "icon": "heading",
   "description": "The name of the current documentation.",
   "keywords": [
     "docspress",

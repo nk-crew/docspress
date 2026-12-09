@@ -4,7 +4,6 @@
   "name": "docspress/sidebar",
   "category": "docspress",
   "title": "Docs sidebar",
-  "icon": "align-pull-left",
   "description": "A responsive sidebar for docs blocks, with a menu on narrow screens.",
   "keywords": [
     "docspress",

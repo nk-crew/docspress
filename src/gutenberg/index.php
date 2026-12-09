@@ -43,7 +43,6 @@ class DocsPress_Gutenberg {
             array(
                 array(
                     'slug'  => 'docspress',
-                    'icon'  => 'media-document',
                     'title' => __( 'DocsPress', '@@text_domain' ),
                 ),
             )

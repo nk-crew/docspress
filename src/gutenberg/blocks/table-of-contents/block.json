@@ -4,7 +4,6 @@
   "name": "docspress/table-of-contents",
   "category": "docspress",
   "title": "Table of contents",
-  "icon": "editor-ol",
   "description": "Headings of the article, as links. Collapsible: a closed list for narrow screens, hidden when a table of contents shows beside the article.",
   "keywords": [
     "docspress",

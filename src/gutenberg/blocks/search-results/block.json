@@ -4,7 +4,6 @@
   "name": "docspress/search-results",
   "category": "docspress",
   "title": "Docs search results",
-  "icon": "filter",
   "description": "Breadcrumbs, the search words and the articles that match them.",
   "keywords": [
     "docspress",
