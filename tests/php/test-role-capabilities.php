@@ -433,7 +433,7 @@ docspress_test(
             docspress_same( 0, (int) get_post_field( 'post_parent', $collection ), 'single documentation flattens the collection' );
             list( $pages ) = docspress_capture_export( $root );
             ksort( $pages );
-            docspress_same( array( '1.single-export-collection.html', '1.1.single-export-article.html', 'index.html' ), array_keys( $pages ), 'the ZIP contains only the selected manual, collection and article' );
+            docspress_same( array( '1.1.single-export-article.html', '1.single-export-collection.html', 'index.html' ), array_keys( $pages ), 'the ZIP contains only the selected manual, collection and article' );
             docspress_assert( str_contains( $pages['1.1.single-export-article.html'] ?? '', 'The article stays in the archive when its collection is flat.' ), 'the article body is in the ZIP' );
         } finally {
             docspress_single_setting( 0 );
