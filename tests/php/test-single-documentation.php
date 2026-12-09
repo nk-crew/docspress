@@ -1105,3 +1105,112 @@ docspress_test_single(
         }
     }
 );
+
+docspress_test_single(
+    'a collection trashed just before the cron write keeps its desired slug',
+    function () {
+        global $wpdb;
+
+        $root = docspress_doc( 'Cron Trash Manual' );
+        docspress_single_setting( $root );
+        $lock = DocsPress_Lock::DOCS_WRITE_OPTION;
+        $token = DocsPress_Lock::acquire( $lock );
+        try {
+            $collection = docspress_doc( 'Cron Trash Collection', $root );
+        } finally {
+            DocsPress_Lock::release( $lock, '% ' . $token );
+        }
+
+        $trashed = false;
+        $trash = static function ( $sql ) use ( $wpdb, $collection, &$trashed ) {
+            if ( ! $trashed && str_starts_with( $sql, "UPDATE `{$wpdb->posts}`" ) && str_contains( $sql, "`ID` = $collection" ) ) {
+                $trashed = true;
+                wp_trash_post( $collection );
+            }
+            return $sql;
+        };
+        add_filter( 'query', $trash );
+        try {
+            docspress_run_collection_cron( $collection );
+        } finally {
+            remove_filter( 'query', $trash );
+        }
+        docspress_assert( $trashed, 'trash took place just before the background write' );
+        docspress_same( 'trash', get_post_status( $collection ), 'the trash status survives the lost race' );
+        docspress_same( 'cron-trash-collection', get_post_meta( $collection, '_wp_desired_post_slug', true ), 'WordPress keeps the slug recorded during trash' );
+        docspress_run_collection_cron( $collection );
+        wp_untrash_post( $collection );
+        docspress_same( 'cron-trash-collection', get_post_field( 'post_name', $collection ), 'the restored collection does not get the trash suffix' );
+    }
+);
+
+docspress_test_single(
+    'a concurrent save cannot queue a second retry for the same collection',
+    function () {
+        $root = docspress_doc( 'Retry Scheduling Manual' );
+        docspress_single_setting( $root );
+        $lock = DocsPress_Lock::DOCS_WRITE_OPTION;
+        $token = DocsPress_Lock::acquire( $lock );
+        $collection = docspress_doc( 'Retry Scheduling Collection', $root );
+        $edited = false;
+        $edit = static function ( $pre, $event ) use ( $collection, &$edited ) {
+            if ( ! $edited && DocsPress_Single_Documentation::RETRY_COLLECTION === $event->hook ) {
+                $edited = true;
+                wp_update_post( array( 'ID' => $collection, 'post_title' => 'Edited while scheduling' ) );
+            }
+            return $pre;
+        };
+        add_filter( 'pre_schedule_event', $edit, 10, 2 );
+        try {
+            docspress_run_collection_cron( $collection );
+        } finally {
+            remove_filter( 'pre_schedule_event', $edit, 10 );
+            DocsPress_Lock::release( $lock, '% ' . $token );
+        }
+        docspress_assert( $edited, 'WordPress saved the collection between inspecting and writing the schedule' );
+        docspress_same( 1, array_sum( array_map( 'count', docspress_collection_cron_events( $collection ) ) ), 'a single retry is pending' );
+        docspress_run_collection_cron( $collection );
+        docspress_same( 'Edited while scheduling', get_the_title( $collection ), 'the pending retry preserves the edit' );
+        docspress_same( 0, wp_get_post_parent_id( $collection ), 'the pending retry promotes the collection' );
+    }
+);
+
+docspress_test_single(
+    'an unconfirmed delete keeps the selection when the settings table refuses writes',
+    function () {
+        global $wpdb;
+
+        $root = docspress_doc( 'Delete Rollback Manual' );
+        $collection = docspress_doc( 'Delete Rollback Collection', $root );
+        docspress_single_setting( $root );
+        $reject_delete = static fn ( $sql ) => str_starts_with( $sql, "DELETE FROM `{$wpdb->posts}`" ) && str_contains( $sql, "`ID` = $root" )
+            ? "DELETE FROM {$wpdb->posts} WHERE 1 = 0"
+            : $sql;
+        add_filter( 'query', $reject_delete );
+        try {
+            docspress_same( false, wp_delete_post( $root, true ), 'the database rejects the delete' );
+        } finally {
+            remove_filter( 'query', $reject_delete );
+        }
+
+        $reject_setting = static fn ( $sql ) => str_starts_with( $sql, "UPDATE `{$wpdb->options}`" ) && str_contains( $sql, "'docspress_v3_settings'" )
+            ? "UPDATE {$wpdb->options} SET option_value = option_value WHERE 1 = 0"
+            : $sql;
+        $die = static fn () => static function ( $message ) {
+            throw new RuntimeException( $message );
+        };
+        add_filter( 'wp_die_handler', $die );
+        add_filter( 'query', $reject_setting );
+        try {
+            do_action( 'shutdown' );
+        } catch ( RuntimeException $error ) {
+            docspress_assert( str_contains( $error->getMessage(), 'could not be restored' ), 'the settings write failed' );
+        } finally {
+            remove_filter( 'query', $reject_setting );
+            remove_filter( 'wp_die_handler', $die );
+        }
+        docspress_same( $root, (int) ( get_option( 'docspress_v3_settings' )['single_documentation_id'] ?? 0 ), 'stored selection was never cleared' );
+        docspress_same( $root, DocsPress_Single_Documentation::id(), 'the existing documentation remains selected' );
+        docspress_same( 0, wp_get_post_parent_id( $collection ), 'short URLs stay active' );
+    }
+);
