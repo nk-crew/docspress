@@ -30,11 +30,78 @@ class DocsPress_Collection_Items {
     private static $shared_root_ids = null;
 
     /**
+     * Source docs IDs mapped to local IDs by WordPress Importer.
+     *
+     * @var int[]
+     */
+    private static array $imported_docs = array();
+
+    /**
+     * Newly inserted placements keyed by their local ID, with their source article IDs.
+     *
+     * @var int[]
+     */
+    private static array $imported_placements = array();
+
+    /**
      * Hook the post type.
      */
     public static function init() {
         add_action( 'init', array( __CLASS__, 'register_post_type' ) );
         add_action( 'save_post_docs', array( __CLASS__, 'forget_shared_roots' ) );
+        add_action( 'wp_import_insert_post', array( __CLASS__, 'record_imported_item' ), 10, 3 );
+        add_filter( 'wp_import_post_meta', array( __CLASS__, 'map_imported_post_meta' ), 10, 3 );
+        add_action( 'import_end', array( __CLASS__, 'restore_imported_placements' ) );
+    }
+
+    /**
+     * Record placements created by this import, leaving existing placements alone.
+     *
+     * @param int|WP_Error $post_id Destination post ID or insertion error.
+     * @param int          $source_id Source post ID.
+     * @param array        $postdata Data passed to WordPress for insertion.
+     */
+    public static function record_imported_item( $post_id, $source_id, $postdata ) {
+        if ( self::POST_TYPE === $postdata['post_type'] && is_int( $post_id ) && $post_id > 0 ) {
+            self::$imported_placements[ $post_id ] = 0;
+        }
+    }
+
+    /**
+     * Collect both new and matched docs IDs and keep foreign references out of post meta.
+     *
+     * @param array $metadata Importer's post metadata entries.
+     * @param int   $post_id Destination post ID.
+     * @param array $source Source post from the WXR file.
+     * @return array
+     */
+    public static function map_imported_post_meta( $metadata, $post_id, $source ) {
+        if ( 'docs' === $source['post_type'] ) {
+            self::$imported_docs[ (int) $source['post_id'] ] = $post_id;
+        } elseif ( self::POST_TYPE === $source['post_type'] ) {
+            $values = wp_list_pluck( $metadata, 'value', 'key' );
+            if ( 'shared' === ( $values[ self::KIND_META ] ?? '' ) ) {
+                if ( isset( self::$imported_placements[ $post_id ] ) ) {
+                    self::$imported_placements[ $post_id ] = absint( $values[ self::ARTICLE_META ] ?? 0 );
+                }
+                $metadata = array_filter( $metadata, static fn ( $entry ) => self::ARTICLE_META !== $entry['key'] );
+            }
+        }
+        return $metadata;
+    }
+
+    /**
+     * Restore references once even articles listed after their placements have been imported.
+     */
+    public static function restore_imported_placements() {
+        foreach ( self::$imported_placements as $post_id => $source_id ) {
+            $article_id = self::$imported_docs[ $source_id ] ?? 0;
+            if ( $source_id && $article_id && self::is_shared( $article_id ) ) {
+                add_post_meta( $post_id, self::ARTICLE_META, $article_id, true );
+            }
+        }
+        self::$imported_docs       = array();
+        self::$imported_placements = array();
     }
 
     /**
