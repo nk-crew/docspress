@@ -420,6 +420,32 @@ docspress_test(
 );
 
 docspress_test(
+    'HTML export includes collections and articles in single documentation mode',
+    function () {
+        wp_set_current_user( 1 );
+        $root = docspress_doc( 'Single export manual' );
+        $collection = docspress_doc( 'Single export collection', $root );
+        $article = docspress_doc( 'Single export article', $collection );
+        $other = docspress_doc( 'Unrelated export manual' );
+        wp_update_post( array( 'ID' => $article, 'post_content' => 'The article stays in the archive when its collection is flat.' ) );
+        try {
+            docspress_single_setting( $root );
+            docspress_same( 0, (int) get_post_field( 'post_parent', $collection ), 'single documentation flattens the collection' );
+            list( $pages ) = docspress_capture_export( $root );
+            ksort( $pages );
+            docspress_same( array( '1.single-export-collection.html', '1.1.single-export-article.html', 'index.html' ), array_keys( $pages ), 'the ZIP contains only the selected manual, collection and article' );
+            docspress_assert( str_contains( $pages['1.1.single-export-article.html'] ?? '', 'The article stays in the archive when its collection is flat.' ), 'the article body is in the ZIP' );
+        } finally {
+            docspress_single_setting( 0 );
+            foreach ( array( $article, $collection, $root, $other ) as $post ) {
+                wp_delete_post( $post, true );
+            }
+            wp_set_current_user( 0 );
+        }
+    }
+);
+
+docspress_test(
     'HTML export keeps the classic theme wrapper and module on every page',
     function () {
         $previous_theme = get_stylesheet();
