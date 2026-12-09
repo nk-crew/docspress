@@ -820,3 +820,72 @@ docspress_test(
         }
     }
 );
+
+docspress_test(
+    'legacy comments stay visible when the general settings and role stamp are gone',
+    function () use ( $hc ) {
+        $legacy = array(
+            'docspress_settings'     => false,
+            'docspress_updated_caps' => false,
+            'docspress_single'       => array( 'ajax' => 'off' ),
+            'docspress_v3_single'    => array(),
+        );
+        $saved = array();
+        foreach ( $legacy as $key => $value ) {
+            $saved[ $key ] = get_option( $key );
+            if ( false === $value ) {
+                delete_option( $key );
+            } else {
+                update_option( $key, $value );
+            }
+        }
+
+        try {
+            wp_update_post( array( 'ID' => $hc['a2'], 'comment_status' => 'open' ) );
+            $html = docspress_hc_render( DocsPress_Help_Center_View::COMMENTS_BLOCK, $hc['a2'] );
+            docspress_assert( str_contains( $html, 'wp-block-comments' ), 'the legacy page still renders comments' );
+            docspress_same( array(), get_option( 'docspress_v3_single' ), 'rendering does not save a new preference' );
+        } finally {
+            foreach ( $saved as $key => $value ) {
+                if ( false === $value ) {
+                    delete_option( $key );
+                } else {
+                    update_option( $key, $value );
+                }
+            }
+        }
+    }
+);
+
+docspress_test(
+    'a sidebar-only theme override does not enable comments on a fresh install',
+    function () use ( $hc ) {
+        global $wp_stylesheet_path, $wp_template_path;
+        $saved_paths = array( $wp_stylesheet_path, $wp_template_path );
+        $theme = '/tmp/docspress-reader-comments-theme';
+        $wp_stylesheet_path = $wp_template_path = $theme;
+        wp_mkdir_p( $theme . '/docspress/single' );
+        file_put_contents( $theme . '/docspress/single/sidebar.php', 'Sidebar override fixture' );
+        file_put_contents( $theme . '/comments.php', 'Theme comments fixture' );
+        $comments_template = static fn () => $theme . '/comments.php';
+        add_filter( 'comments_template', $comments_template );
+
+        try {
+            wp_update_post( array( 'ID' => $hc['a2'], 'comment_status' => 'open' ) );
+            docspress_hc_render( '', $hc['a2'] );
+            ob_start();
+            docspress()->get_template_part( 'single/page' );
+            $html = ob_get_clean();
+            docspress_assert( str_contains( $html, 'Sidebar override fixture' ), 'the bundled page runs with the theme sidebar' );
+            docspress_assert( ! str_contains( $html, 'Theme comments fixture' ), 'fresh sites keep comments hidden' );
+        } finally {
+            remove_filter( 'comments_template', $comments_template );
+            list( $wp_stylesheet_path, $wp_template_path ) = $saved_paths;
+            unlink( $theme . '/docspress/single/sidebar.php' );
+            unlink( $theme . '/comments.php' );
+            rmdir( $theme . '/docspress/single' );
+            rmdir( $theme . '/docspress' );
+            rmdir( $theme );
+        }
+    }
+);
