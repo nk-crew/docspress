@@ -44,14 +44,44 @@ class DocsPress_Collection_Items {
     private static array $imported_placements = array();
 
     /**
+     * Destination placement candidates indexed by their decoded GUID.
+     *
+     * @var array<string, object[]>|null
+     */
+    private static ?array $local_placements = null;
+
+    /**
      * Hook the post type.
      */
     public static function init() {
         add_action( 'init', array( __CLASS__, 'register_post_type' ) );
         add_action( 'save_post_docs', array( __CLASS__, 'forget_shared_roots' ) );
+        add_filter( 'wp_import_posts', array( __CLASS__, 'defer_imported_placements' ) );
         add_filter( 'wp_import_existing_post', array( __CLASS__, 'match_imported_placement' ), 10, 2 );
         add_filter( 'wp_import_post_meta', array( __CLASS__, 'map_imported_post_meta' ), 10, 3 );
         add_action( 'import_end', array( __CLASS__, 'restore_imported_placements' ) );
+    }
+
+    /**
+     * Let WordPress resolve collection IDs before matching their shared placements.
+     *
+     * @param array $posts Source posts from the WXR file.
+     * @return array
+     */
+    public static function defer_imported_placements( $posts ) {
+        $other      = array();
+        $placements = array();
+        foreach ( $posts as $source ) {
+            if ( self::POST_TYPE === $source['post_type'] ) {
+                $values = self::import_meta_values( $source['postmeta'] ?? array() );
+                if ( 'shared' === ( $values[ self::KIND_META ] ?? '' ) ) {
+                    $placements[] = $source;
+                    continue;
+                }
+            }
+            $other[] = $source;
+        }
+        return array_merge( $other, $placements );
     }
 
     /**
@@ -71,22 +101,38 @@ class DocsPress_Collection_Items {
         if ( 'shared' !== ( $values[ self::KIND_META ] ?? '' ) ) {
             return $post_id;
         }
-        // The WXR parsers and WordPress can preserve different spellings of XML entities.
-        $guid       = html_entity_decode( $source['guid'], ENT_QUOTES | ENT_XML1, 'UTF-8' );
-        $normalized = wp_kses_normalize_entities( $guid );
-        $escaped    = esc_url( $guid );
-        // phpcs:ignore WordPress.DB.DirectDatabaseQuery
-        $candidates = $wpdb->get_results( $wpdb->prepare( "SELECT ID, guid FROM {$wpdb->posts} WHERE post_type = %s AND guid IN (%s, %s, %s, %s) ORDER BY (post_date = %s) DESC, ID", self::POST_TYPE, $source['guid'], $guid, $normalized, $escaped, $source['post_date'] ) );
-        foreach ( $candidates as $candidate ) {
-            if ( html_entity_decode( $candidate->guid, ENT_QUOTES | ENT_XML1, 'UTF-8' ) !== $guid ) {
-                continue;
-            }
-            $kind = get_post_meta( (int) $candidate->ID, self::KIND_META, true );
-            if ( '' === $kind || 'shared' === $kind ) {
-                return (int) $candidate->ID;
+        if ( null === self::$local_placements ) {
+            self::$local_placements = array();
+            // The importer's XML parsers and WordPress can store different spellings of the same GUID.
+            // phpcs:ignore WordPress.DB.DirectDatabaseQuery
+            $local = $wpdb->get_results( $wpdb->prepare( "SELECT ID, guid, post_parent, post_date FROM {$wpdb->posts} WHERE post_type = %s ORDER BY ID", self::POST_TYPE ) );
+            foreach ( $local as $candidate ) {
+                $guid                              = html_entity_decode( $candidate->guid, ENT_QUOTES | ENT_XML1, 'UTF-8' );
+                self::$local_placements[ $guid ][] = $candidate;
             }
         }
-        return 0;
+
+        $guid         = html_entity_decode( $source['guid'], ENT_QUOTES | ENT_XML1, 'UTF-8' );
+        $parent       = self::$imported_docs[ (int) $source['post_parent'] ] ?? 0;
+        $parent_match = null;
+        $date_match   = null;
+        foreach ( self::$local_placements[ $guid ] ?? array() as $candidate ) {
+            $kind = get_post_meta( (int) $candidate->ID, self::KIND_META, true );
+            if ( '' !== $kind && 'shared' !== $kind ) {
+                continue;
+            }
+            $same_parent = $parent && $parent === (int) $candidate->post_parent;
+            $same_date   = $source['post_date'] === $candidate->post_date;
+            if ( $same_parent && $same_date ) {
+                return (int) $candidate->ID;
+            }
+            if ( $same_parent ) {
+                $parent_match ??= (int) $candidate->ID;
+            } elseif ( $same_date ) {
+                $date_match ??= (int) $candidate->ID;
+            }
+        }
+        return $parent_match ?? $date_match ?? 0;
     }
 
     /**
@@ -134,6 +180,7 @@ class DocsPress_Collection_Items {
         }
         self::$imported_docs       = array();
         self::$imported_placements = array();
+        self::$local_placements    = null;
     }
 
     /**

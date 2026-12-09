@@ -76,6 +76,19 @@ docspress_test(
             )
         );
 
+        $unrelated_root = docspress_doc( 'Unrelated local manual' );
+        $unrelated_collection = docspress_doc( 'Unrelated local collection', $unrelated_root );
+        $unrelated_placement = wp_insert_post(
+            array(
+                'post_type'   => 'docspress_item',
+                'post_status' => 'publish',
+                'post_date'   => '2025-01-03 01:00:00',
+                'post_parent' => $unrelated_collection,
+                'guid'        => $placement_guid,
+                'meta_input'  => array( 'docspress_item_kind' => 'shared', 'docspress_article' => $article ),
+            )
+        );
+
         $import = static function () use ( $file ) {
             $importer = new WP_Import();
             $importer->fetch_attachments = false;
@@ -94,6 +107,7 @@ docspress_test(
             $destination_placement = $ids[ $placement ];
             $destination_sibling = $ids[ $sibling ];
             docspress_assert( $destination_article !== $article, 'the source article ID is occupied on the destination' );
+            docspress_assert( $destination_placement !== $unrelated_placement, 'a placement in another collection does not swallow the imported placement' );
             docspress_assert( $destination_placement !== $local_link, 'a reused GUID does not confuse a local link with a shared placement' );
             docspress_assert( $destination_placement !== $destination_sibling, 'untitled placements created in the same second stay separate' );
             docspress_same( (string) $destination_article, get_post_meta( $destination_placement, 'docspress_article', true ), 'the placement points to the imported shared article' );
@@ -107,7 +121,7 @@ docspress_test(
             $sibling_guid = html_entity_decode( get_post_field( 'guid', $destination_sibling, 'raw' ), ENT_QUOTES | ENT_XML1, 'UTF-8' );
             $wpdb->update(
                 $wpdb->posts,
-                array( 'guid' => esc_url( $sibling_guid ), 'post_date' => '2025-01-02 01:00:00' ),
+                array( 'guid' => str_replace( '&', '&#038;', $sibling_guid ), 'post_date' => '2025-01-02 01:00:00' ),
                 array( 'ID' => $destination_sibling )
             );
             clean_post_cache( $destination_sibling );
