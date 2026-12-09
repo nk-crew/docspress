@@ -780,3 +780,14 @@ docspress_test(
         }
     }
 );
+
+docspress_test(
+    'the article sidebar does not load posts from unrelated documentation',
+    function () use ( $hc ) {
+        wp_cache_delete( $hc['b1'], 'posts' );
+        $html = docspress_hc_render( '<!-- wp:docspress/help-center /-->', $hc['a1'] );
+
+        docspress_assert( str_contains( $html, 'HC Configure' ), 'the sidebar contains a sibling article' );
+        docspress_same( false, wp_cache_get( $hc['b1'], 'posts' ), 'the unrelated article was not loaded' );
+    }
+);
