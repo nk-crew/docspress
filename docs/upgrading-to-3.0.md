@@ -4,7 +4,7 @@ DocsPress 3.0 requires WordPress 6.9 or later and PHP 8.3 or later. Update WordP
 
 1. On the copy, open the documentation archive, the home page of one set of docs, and an article with a nested URL. Note the categories, article order, and any theme customizations you rely on.
 2. Update DocsPress, then open the same URLs. DocsPress keeps your posts, categories, and URLs in place. If you selected a custom documentation archive page, verify that it still opens at the same address.
-3. Open **DocsPress → Settings** and verify your archive page, search, feedback, AJAX navigation, and export settings. The first run copies your 2.x settings. Later page loads leave your 3.0 settings in place.
+3. Open **Docs → Settings** and check the **Documentation**, **Article features** and **HTML export** tabs. The first run copies your 2.x settings. Later page loads leave your 3.0 settings in place.
 4. Check your documentation homepage and an article on desktop and mobile. Test search and links between articles, and check any CSS or theme code that customizes the documentation. On block themes, use **Appearance → Editor → Templates** to edit the DocsPress layouts.
 
 ## Theme customizations
@@ -17,4 +17,4 @@ DocsPress 3.0 requires WordPress 6.9 or later and PHP 8.3 or later. Update WordP
 
 ## Roll back
 
-Reinstall the 2.x version you backed up. It will read the original settings. When you return to 3.0, DocsPress uses the settings it saved in 3.0 before the rollback. If you changed settings while back on 2.x, reapply those changes in 3.0. Any feedback stored in the 3.0 inbox is accessible again after you return to 3.0.
+If you turned on **Single documentation**, choose **Keep documentation in URLs** in **Docs → Settings** and save first. 2.x does not know this layout. Then reinstall the 2.x version you backed up. It will read the original settings. When you return to 3.0, DocsPress uses the settings it saved in 3.0 before the rollback. If you changed settings while back on 2.x, reapply those changes in 3.0. Any feedback stored in the 3.0 inbox is accessible again after you return to 3.0.
