@@ -99,20 +99,6 @@ body {
     public $wp_root_dir;
 
     /**
-     * Export path.
-     *
-     * @var string
-     */
-    public $export_path;
-
-    /**
-     * Export URL.
-     *
-     * @var string
-     */
-    public $export_url;
-
-    /**
      * Construct.
      */
     public function __construct() {
@@ -126,11 +112,6 @@ body {
         $this->wp_content_name = '/' . wp_basename( WP_CONTENT_DIR );
         $this->wp_root_url     = str_replace( $this->wp_content_name, '', $this->wp_content_url );
         $this->wp_root_dir     = str_replace( $this->wp_content_name, '', WP_CONTENT_DIR );
-
-        $export_folder     = 'docspress-export';
-        $wp_upload_dir     = wp_upload_dir();
-        $this->export_path = $wp_upload_dir['basedir'] . '/' . $export_folder;
-        $this->export_url  = $wp_upload_dir['baseurl'] . '/' . $export_folder;
     }
 
     /**
@@ -139,6 +120,13 @@ body {
      * @var array
      */
     protected $saved_urls = array();
+
+    /**
+     * Classic theme parts whose PHP must only execute once.
+     *
+     * @var array<string, array{html: string, classes: string[]}>
+     */
+    private array $classic_parts = array();
 
     /**
      * Save URL.
@@ -177,14 +165,12 @@ body {
     }
 
     /**
-     * Run exporter.
-     *
-     * @param int $doc_id - documenta ID.
+     * Start the Server-Sent Events response.
      */
-    public function run( $doc_id ) {
+    private function start_stream() {
         // Turn off PHP output compression.
         // phpcs:disable
-        $previous = error_reporting( error_reporting() ^ E_WARNING );
+        $previous = error_reporting( error_reporting() & ~E_WARNING );
         ini_set( 'output_buffering', 'off' );
         ini_set( 'zlib.output_compression', false );
         error_reporting( $previous );
@@ -210,8 +196,14 @@ body {
         // Ensure we're not buffered.
         wp_ob_end_flush_all();
         flush();
+    }
 
-        // get all pages.
+    /**
+     * Export a documentation through the authenticated response.
+     *
+     * @param int $doc_id Documentation ID.
+     */
+    public function run( $doc_id ) {
         $docs = get_pages(
             array(
                 'post_type'      => 'docs',
@@ -224,7 +216,6 @@ body {
         );
         $docs = $this->build_tree( $docs, $doc_id );
 
-        // get main doc.
         array_unshift(
             $docs,
             array(
@@ -234,71 +225,383 @@ body {
             )
         );
 
-        // save urls.
-        foreach ( $docs as $doc ) {
-            $this->save_url( $doc['permalink'], $doc['file_name'] );
-        }
-        $this->max_delta += count( $docs );
-
-        // export folder path.
-        $export_path = trailingslashit( $this->export_path . '/' . $this->get_export_folder_name( $doc_id ) );
-
-        // remove export folder.
-        $this->rimraf_dir( $export_path );
-
-        // run export.
-        foreach ( $docs as $doc ) {
-            $this->emit_sse_message( $doc['file_name'] );
-            $this->run_single( $doc['permalink'], $doc['file_name'], $export_path, $doc['id'] );
+        if ( wp_doing_ajax() ) {
+            $this->start_stream();
         }
 
-        // zip.
-        $this->emit_sse_message( 'ZIP Documentation' );
-        $result = $this->zip( $doc_id );
+        $this->saved_urls    = array();
+        $this->classic_parts = array();
+        $this->max_delta     = count( $docs ) + 1;
+        $permalinks          = array_count_values( array_column( $docs, 'permalink' ) );
+        $page_urls           = array();
+        foreach ( $docs as $doc ) {
+            $page_urls[ $doc['id'] ] = add_query_arg( 'p', $doc['id'], home_url( '/' ) );
+            $this->save_url( $page_urls[ $doc['id'] ], $doc['file_name'] );
+            if ( 1 === ( $permalinks[ $doc['permalink'] ] ?? 0 ) ) {
+                $this->save_url( $doc['permalink'], $doc['file_name'] );
+            }
+        }
 
-        $this->emit_sse_message( $result, 'complete' );
+        $reservation = $this->reserve_private_path();
+        if ( false === $reservation ) {
+            $this->emit_sse_message( '', 'error' );
+            return;
+        }
+
+        $directory = $reservation . '-export';
+        $page_link = static fn ( $url, $post ) => $page_urls[ $post->ID ] ?? $url;
+        $abort     = ignore_user_abort( true );
+        try {
+            if ( ! mkdir( $directory, 0700 ) ) { // phpcs:ignore WordPress.WP.AlternativeFunctions.file_system_operations_mkdir
+                $this->emit_sse_message( '', 'error' );
+                return;
+            }
+            add_filter( 'post_type_link', $page_link, PHP_INT_MAX, 2 );
+            try {
+                $pages = $directory . '/pages';
+                foreach ( $docs as $doc ) {
+                    $this->emit_sse_message( $doc['file_name'] );
+                    if ( connection_aborted() || ! $this->run_single( $doc['id'], $doc['file_name'], $pages ) ) {
+                        $this->emit_sse_message( '', 'error' );
+                        return;
+                    }
+                }
+
+                $this->emit_sse_message( 'ZIP Documentation' );
+                $archive = $directory . '/archive.zip';
+                if ( ! $this->zip( $pages, $archive ) || ! $this->stream_archive( $archive ) ) {
+                    $this->emit_sse_message( '', 'error' );
+                    return;
+                }
+                $slug = get_post_field( 'post_name', $doc_id );
+                $this->emit_sse_message( ( '' === $slug ? (string) $doc_id : $slug ) . '.zip', 'complete' );
+            } finally {
+                remove_filter( 'post_type_link', $page_link, PHP_INT_MAX );
+                $this->rimraf_dir( $directory );
+            }
+        } finally {
+            unlink( $reservation ); // phpcs:ignore WordPress.WP.AlternativeFunctions.unlink_unlink
+            ignore_user_abort( $abort );
+        }
+    }
+
+    /**
+     * Reserve a unique path outside the web root, including on hosts with WP_TEMP_DIR.
+     *
+     * @return string|false
+     */
+    private function reserve_private_path() {
+        $web_root = filter_input( INPUT_SERVER, 'DOCUMENT_ROOT' );
+        $roots    = array_filter( array( ABSPATH, WP_CONTENT_DIR, $web_root ) );
+        foreach ( array_unique( array( get_temp_dir(), sys_get_temp_dir() ) ) as $directory ) {
+            $temp = realpath( $directory );
+            if ( ! $temp || ! wp_is_writable( $temp ) ) {
+                continue;
+            }
+            foreach ( $roots as $root ) {
+                $root = realpath( $root );
+                if ( $root && str_starts_with( trailingslashit( wp_normalize_path( $temp ) ), trailingslashit( wp_normalize_path( $root ) ) ) ) {
+                    continue 2;
+                }
+            }
+            $reservation = tempnam( $temp, 'docspress-' );
+            if ( $reservation ) {
+                return $reservation;
+            }
+        }
+        return false;
+    }
+
+    /**
+     * Stream the archive over the request that authorized it.
+     *
+     * @param string $archive Temporary archive path.
+     * @return bool
+     */
+    private function stream_archive( $archive ) {
+        $file = fopen( $archive, 'rb' ); // phpcs:ignore WordPress.WP.AlternativeFunctions.file_system_operations_fopen
+        if ( false === $file ) {
+            return false;
+        }
+        try {
+            while ( ! feof( $file ) && ! connection_aborted() ) {
+                $bytes = fread( $file, 48 * 1024 ); // phpcs:ignore WordPress.WP.AlternativeFunctions.file_system_operations_fread
+                if ( false === $bytes ) {
+                    return false;
+                }
+                if ( '' !== $bytes ) {
+                    $this->emit_sse_message( base64_encode( $bytes ), 'archive' ); // phpcs:ignore WordPress.PHP.DiscouragedPHPFunctions.obfuscation_base64_encode
+                }
+            }
+            return feof( $file );
+        } finally {
+            fclose( $file ); // phpcs:ignore WordPress.WP.AlternativeFunctions.file_system_operations_fclose
+        }
+    }
+
+    /**
+     * Render the same single-post template WordPress uses on the front end.
+     *
+     * @param int $post_id Document ID.
+     * @return string
+     */
+    private function render_page( $post_id ) {
+        global $wp_query, $wp_the_query, $post, $wp_scripts, $wp_styles, $wp_script_modules;
+
+        $document = get_post( $post_id );
+        if ( ! $document || 'docs' !== $document->post_type || ! self::can_read( $document ) ) {
+            return '';
+        }
+
+        $previous_query = $wp_query;
+        $previous_main  = $wp_the_query;
+        $previous_post  = $post;
+        $scripts        = wp_scripts();
+        $styles         = wp_styles();
+        $modules        = wp_script_modules();
+        $context        = DocsPress_Help_Center::get_context();
+        $admin_bar      = is_admin_bar_showing();
+        $exporter       = get_current_user_id();
+
+        $reload_part      = $this->render_classic_part( ... );
+        $block_assets     = static function () {
+            if ( is_admin() ) {
+                wp_enqueue_style( 'wp-block-library' );
+                if ( current_theme_supports( 'wp-block-styles' ) ) {
+                    wp_enqueue_style( 'wp-block-library-theme' );
+                }
+                // AJAX would make core enqueue every registered block instead of only those rendered.
+                $priority = has_action( 'enqueue_block_assets', 'wp_enqueue_registered_block_scripts_and_styles' );
+                if ( false !== $priority ) {
+                    remove_action( 'enqueue_block_assets', 'wp_enqueue_registered_block_scripts_and_styles', $priority );
+                }
+                try {
+                    do_action( 'enqueue_block_assets' ); // phpcs:ignore WordPress.NamingConventions.PrefixAllGlobals.NonPrefixedHooknameFound
+                } finally {
+                    if ( false !== $priority ) {
+                        add_action( 'enqueue_block_assets', 'wp_enqueue_registered_block_scripts_and_styles', $priority );
+                    }
+                }
+            }
+        };
+        $require_password = static fn ( $required, $page ) => $required || ! empty( $page->post_password );
+
+        show_admin_bar( false );
+        // WordPress tracks assets it has already printed on each page.
+        // phpcs:disable WordPress.WP.GlobalVariablesOverride.Prohibited
+        $wp_scripts        = clone $scripts;
+        $wp_styles         = clone $styles;
+        $wp_script_modules = clone $modules; // phpcs:ignore WordPress.NamingConventions.PrefixAllGlobals.NonPrefixedVariableFound
+        $wp_query          = new WP_Query();
+        $wp_the_query      = $wp_query;
+        // phpcs:enable WordPress.WP.GlobalVariablesOverride.Prohibited
+        $this->move_script_module_hooks( $modules, $wp_script_modules );
+        add_action( 'wp_before_load_template', $reload_part, 10, 3 );
+        add_action( 'wp_enqueue_scripts', $block_assets );
+        add_filter( 'post_password_required', $require_password, PHP_INT_MAX, 2 );
+        ob_start();
+        $locale_changed = false;
+        try {
+            $wp_query->query(
+                array(
+                    'post_type'   => 'docs',
+                    'post_status' => $document->post_status,
+                    'p'           => $post_id,
+                )
+            );
+            if ( $post_id !== $wp_query->get_queried_object_id() ) {
+                return '';
+            }
+            $post = $wp_query->post; // phpcs:ignore WordPress.WP.GlobalVariablesOverride.Prohibited
+            $wp_query->setup_postdata( $post );
+            // Authorize the requested post above, then render the theme as a public reader.
+            $locale_changed = switch_to_locale( get_locale() );
+            wp_set_current_user( 0 );
+            DocsPress_Help_Center::forget();
+            $template = get_single_template();
+            if ( ! $template ) {
+                $template = get_singular_template();
+            }
+            if ( ! $template ) {
+                $template = get_index_template();
+            }
+            // The front-end template_redirect hook normally selects the block layout.
+            $use_block_template = ABSPATH . WPINC . '/template-canvas.php' === $template && ! DocsPress_Template_Loader::uses_legacy_templates();
+            $has_block_template = static fn () => true;
+            if ( $use_block_template ) {
+                add_filter( 'docspress_has_block_template', $has_block_template );
+            }
+            try {
+                $template = apply_filters( 'template_include', $template ); // phpcs:ignore WordPress.NamingConventions.PrefixAllGlobals.NonPrefixedHooknameFound
+            } finally {
+                if ( $use_block_template ) {
+                    remove_filter( 'docspress_has_block_template', $has_block_template );
+                }
+            }
+            if ( ! $template ) {
+                return '';
+            }
+            include $template;
+            return (string) ob_get_contents();
+        } finally {
+            ob_end_clean();
+            remove_action( 'wp_before_load_template', $reload_part );
+            remove_action( 'wp_enqueue_scripts', $block_assets );
+            remove_filter( 'post_password_required', $require_password, PHP_INT_MAX );
+            $this->move_script_module_hooks( $wp_script_modules, $modules );
+            // phpcs:disable WordPress.WP.GlobalVariablesOverride.Prohibited
+            $wp_query          = $previous_query;
+            $wp_the_query      = $previous_main;
+            $post              = $previous_post;
+            $wp_scripts        = $scripts;
+            $wp_styles         = $styles;
+            $wp_script_modules = $modules; // phpcs:ignore WordPress.NamingConventions.PrefixAllGlobals.NonPrefixedVariableFound
+            // phpcs:enable WordPress.WP.GlobalVariablesOverride.Prohibited
+            wp_set_current_user( $exporter );
+            if ( $locale_changed ) {
+                restore_previous_locale();
+            }
+            DocsPress_Help_Center::forget();
+            DocsPress_Help_Center::set_context( $context );
+            show_admin_bar( $admin_bar );
+        }
+    }
+
+    /**
+     * Reuse once-only theme parts while still running each page's head and footer hooks.
+     *
+     * @param string $path Theme part path.
+     * @param bool   $load_once Whether WordPress normally skips this part after its first load.
+     * @param array  $args Template arguments.
+     */
+    private function render_classic_part( $path, $load_once, $args ) {
+        if ( ! $load_once || ! preg_match( '/^(?:header|footer|sidebar)(?:-.+)?\.php$/', wp_basename( $path ) ) ) {
+            return;
+        }
+
+        $hooks  = array(
+            'wp_head'      => '<!--docspress-export-head-->',
+            'wp_body_open' => '<!--docspress-export-body-open-->',
+            'wp_footer'    => '<!--docspress-export-footer-->',
+        );
+        $output = array();
+        if ( isset( $this->classic_parts[ $path ] ) ) {
+            $cached = $this->classic_parts[ $path ];
+            $part   = $cached['html'];
+            $body   = new WP_HTML_Tag_Processor( $part );
+            if ( $body->next_tag( 'BODY' ) && is_string( $body->get_attribute( 'class' ) ) ) {
+                $classes = preg_split( '/\s+/', trim( $body->get_attribute( 'class' ) ) );
+                $custom  = array_diff( $classes, $cached['classes'] );
+                $body->set_attribute( 'class', implode( ' ', array_unique( array_merge( get_body_class(), $custom ) ) ) );
+                $part = $body->get_updated_html();
+            }
+            foreach ( $hooks as $hook => $marker ) {
+                if ( str_contains( $part, $marker ) ) {
+                    ob_start();
+                    $hook();
+                    $output[ $marker ] = ob_get_clean();
+                }
+            }
+        } else {
+            $symbol_count = static fn () => count( get_defined_functions()['user'] ) + count( get_declared_classes() ) + count( get_declared_interfaces() ) + count( get_declared_traits() ) + count( get_defined_constants( true )['user'] ?? array() );
+            $before       = $symbol_count();
+            $hook_symbols = 0;
+            $hook_before  = array();
+            $capture      = array();
+            foreach ( $hooks as $hook => $marker ) {
+                $capture[ $hook ]['begin']  = static function () use ( $hook, $symbol_count, &$hook_before ) {
+                    $hook_before[ $hook ] = $symbol_count();
+                    ob_start();
+                };
+                $capture[ $hook ]['finish'] = static function () use ( $hook, $marker, $symbol_count, &$hook_before, &$hook_symbols, &$output ) {
+                    $hook_symbols     += $symbol_count() - $hook_before[ $hook ];
+                    $output[ $marker ] = ob_get_clean();
+                    echo $marker; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- static archive marker.
+                };
+                add_action( $hook, $capture[ $hook ]['begin'], PHP_INT_MIN, 0 );
+                add_action( $hook, $capture[ $hook ]['finish'], PHP_INT_MAX, 0 );
+            }
+            ob_start();
+            try {
+                load_template( $path, false, $args );
+                $part = (string) ob_get_contents();
+            } finally {
+                ob_end_clean();
+                foreach ( $capture as $hook => $handlers ) {
+                    remove_action( $hook, $handlers['begin'], PHP_INT_MIN );
+                    remove_action( $hook, $handlers['finish'], PHP_INT_MAX );
+                }
+            }
+
+            if ( $symbol_count() > $before + $hook_symbols ) {
+                $this->classic_parts[ $path ] = array(
+                    'html'    => $part,
+                    'classes' => get_body_class(),
+                );
+            }
+        }
+        echo strtr( $part, $output ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- theme template output.
+    }
+
+    /**
+     * The script-module hooks hold a reference to the original registry.
+     *
+     * @param WP_Script_Modules $from Original instance.
+     * @param WP_Script_Modules $to Replacement instance.
+     */
+    private function move_script_module_hooks( $from, $to ) {
+        global $wp_filter;
+
+        foreach ( array( 'wp_head', 'wp_footer' ) as $hook ) {
+            foreach ( $wp_filter[ $hook ]->callbacks ?? array() as $priority => $callbacks ) {
+                foreach ( $callbacks as $callback ) {
+                    $function = $callback['function'];
+                    if ( is_array( $function ) && $from === $function[0] ) {
+                        remove_action( $hook, $function, $priority );
+                        add_action( $hook, array( $to, $function[1] ), $priority, $callback['accepted_args'] );
+                    }
+                }
+            }
+        }
+    }
+
+    /**
+     * Whether the current exporter can include this document.
+     *
+     * @param WP_Post $post Document.
+     * @return bool
+     */
+    private static function can_read( $post ) {
+        if ( 'publish' !== $post->post_status ) {
+            return get_current_user_id() === (int) $post->post_author || current_user_can( 'read_post', $post->ID );
+        }
+        if ( DocsPress_Single_Documentation::readable_ancestors( $post, true ) ) {
+            return true;
+        }
+        foreach ( DocsPress_Single_Documentation::ancestors( $post ) as $id ) {
+            $ancestor = get_post( $id );
+            if ( ! $ancestor || '' !== $ancestor->post_password ||
+                ( 'publish' !== $ancestor->post_status && ! self::can_read( $ancestor ) ) ) {
+                return false;
+            }
+        }
+        return true;
     }
 
     /**
      * Run single document.
      *
-     * @param string $permalink - page link.
-     * @param string $file_name - file name.
-     * @param string $export_path - export path.
-     * @param int    $post_id - document ID.
+     * @param int    $post_id Document ID.
+     * @param string $file_name File name.
+     * @param string $export_path Export path.
+     * @return bool
      */
-    public function run_single( $permalink, $file_name, $export_path, $post_id = 0 ) {
-        // request page.
-        $content = wp_remote_get( $permalink );
-
-        if ( $post_id && 404 === wp_remote_retrieve_response_code( $content ) && 'publish' === get_post_status( $post_id ) ) {
-            foreach ( get_post_ancestors( $post_id ) as $ancestor_id ) {
-                if ( '' === get_post_field( 'post_name', $ancestor_id ) ) {
-                    $content = wp_remote_get(
-                        add_query_arg(
-                            array(
-                                'post_type'        => 'docs',
-                                'p'                => $post_id,
-                                'docspress_export' => '1',
-                            ),
-                            home_url( '/' )
-                        )
-                    );
-                    break;
-                }
-            }
-        }
-
-        if ( is_wp_error( $content ) ) {
-            return 'Can\'t get post content.';
-        }
-
-        // get page html content.
-        $content = wp_remote_retrieve_body( $content );
+    private function run_single( $post_id, $file_name, $export_path ) {
+        $content = $this->render_page( $post_id );
 
         // check if html.
         if ( ( ( stripos( $content, '<html' ) === false ) && ( stripos( $content, '<!DOCTYPE html' ) === false ) ) || preg_match( '/<html[^>]*(?:amp|⚡)/', $content ) === 1 || stripos( $content, '<xsl:stylesheet' ) !== false ) {
-            return 'Failed page request.';
+            return false;
         }
 
         // parse and save all js files.
@@ -388,14 +691,7 @@ body {
 
         // save html file.
         $html_path = $export_path . '/' . $file_name;
-        if ( ! file_exists( $html_path ) ) {
-            wp_mkdir_p( pathinfo( $html_path, PATHINFO_DIRNAME ) );
-            file_put_contents( $html_path, $content, 0644 ); // phpcs:ignore
-        }
-
-        unset( $content );
-
-        return 'Exported';
+        return wp_mkdir_p( dirname( $html_path ) ) && false !== file_put_contents( $html_path, $content ); // phpcs:ignore WordPress.WP.AlternativeFunctions.file_system_operations_file_put_contents
     }
 
     /**
@@ -417,10 +713,9 @@ body {
             $children[ (int) $doc->post_parent ][] = $doc;
         }
 
-        $user_id = get_current_user_id();
-        $walk    = static function ( $parent_id, $prefix, &$number ) use ( $children, $user_id, &$walk, &$result ) {
+        $walk   = static function ( $parent_id, $prefix, &$number ) use ( $children, &$walk, &$result ) {
             foreach ( $children[ $parent_id ] ?? array() as $doc ) {
-                if ( 'publish' !== $doc->post_status && (int) $doc->post_author !== $user_id && ! current_user_can( 'read_post', $doc->ID ) ) {
+                if ( ! self::can_read( $doc ) ) {
                     $walk( $doc->ID, $prefix, $number );
                     continue;
                 }
@@ -435,7 +730,7 @@ body {
                 $walk( $doc->ID, $child_prefix, $child_number );
             }
         };
-        $number  = 1;
+        $number = 1;
         $walk( (int) $parent_id, $name_pre, $number );
 
         return $result;
@@ -681,72 +976,30 @@ LOD;
     }
 
     /**
-     * Get the directory and archive name for a document.
-     *
-     * @param int $doc_id - post ID.
-     * @return string
-     */
-    private function get_export_folder_name( $doc_id ) {
-        $slug = get_post_field( 'post_name', $doc_id );
-        return '' === $slug ? (string) $doc_id : $slug;
-    }
-
-    /**
      * Zip document.
      *
-     * @param int $main_doc_id - post id.
-     * @return string
+     * @param string $source Export folder.
+     * @param string $destination Temporary ZIP path.
+     * @return bool
      */
-    public function zip( $main_doc_id ) {
-        $export_folder_name = $this->get_export_folder_name( $main_doc_id );
-        $source             = $this->export_path . '/' . $export_folder_name . '/';
-        $destination        = $this->export_path . '/' . $export_folder_name . '.zip';
-        $dest_url           = $this->export_url . '/' . $export_folder_name . '.zip';
-
-        if ( ! extension_loaded( 'zip' ) || ! file_exists( $source ) ) {
+    private function zip( $source, $destination ) {
+        if ( ! extension_loaded( 'zip' ) || ! is_dir( $source ) ) {
             return false;
-        }
-
-        // remove old zip.
-        if ( file_exists( $destination ) ) {
-            unlink( $destination ); // phpcs:ignore
         }
 
         $zip = new ZipArchive();
-        if ( ! $zip->open( $destination, ZIPARCHIVE::CREATE ) ) {
+        if ( true !== $zip->open( $destination, ZipArchive::CREATE | ZipArchive::EXCL ) ) {
             return false;
         }
-
-        $source = str_replace( '\\', '/', realpath( $source ) );
-
-        if ( is_dir( $source ) === true ) {
-            $files = new RecursiveIteratorIterator( new RecursiveDirectoryIterator( $source ), RecursiveIteratorIterator::SELF_FIRST );
-
-            foreach ( $files as $file ) {
-                $file = str_replace( '\\', '/', $file );
-
-                // Ignore "." and ".." folders.
-                if ( in_array( substr( $file, strrpos( $file, '/' ) + 1 ), array( '.', '..' ), true ) ) {
-                    continue;
-                }
-
-                $file = realpath( $file );
-
-                if ( is_dir( $file ) === true ) {
-                    $zip->addEmptyDir( str_replace( $source . '/', '', $file . '/' ) );
-                } elseif ( is_file( $file ) === true ) {
-                    // phpcs:ignore
-                    $zip->addFromString( str_replace( $source . '/', '', $file ), file_get_contents( $file ) );
-                }
+        $files = new RecursiveIteratorIterator( new RecursiveDirectoryIterator( $source, FilesystemIterator::SKIP_DOTS ) );
+        foreach ( $files as $file ) {
+            $path = $file->getPathname();
+            if ( ! $zip->addFile( $path, wp_normalize_path( substr( $path, strlen( $source ) + 1 ) ) ) ) {
+                $zip->close();
+                return false;
             }
-        } elseif ( is_file( $source ) === true ) {
-            // phpcs:ignore
-            $zip->addFromString( basename( $source ), file_get_contents( $source ) );
         }
-
-        $zip->close();
-
-        return $dest_url;
+        return $zip->close();
     }
 
     /**

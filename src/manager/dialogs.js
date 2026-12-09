@@ -557,6 +557,8 @@ export function ExportDialog({ documentation, onClose }) {
 
   useEffect(() => {
     let steps = 0;
+    let download;
+    const chunks = [];
     const source = new window.EventSource(
       `${config.exportUrl}&doc_id=${documentation.id}&_wpnonce=${encodeURIComponent(
         config.exportNonce
@@ -572,19 +574,31 @@ export function ExportDialog({ documentation, onClose }) {
           message: data.message,
           progress: data.max_delta ? Math.min(100, (100 * steps) / data.max_delta) : 0,
         });
+      } else if (data.action === 'archive') {
+        chunks.push(Uint8Array.from(window.atob(data.message), (byte) => byte.charCodeAt(0)));
       } else if (data.action === 'complete') {
         source.close();
-        setState({ message: '', progress: 100, download: data.message });
+        download = window.URL.createObjectURL(new Blob(chunks, { type: 'application/zip' }));
+        chunks.length = 0;
+        setState({ message: '', progress: 100, download, filename: data.message });
+      } else if (data.action === 'error') {
+        source.onerror();
       }
     };
     source.onerror = () => {
       source.close();
+      chunks.length = 0;
       setState({
         error: __('The export stopped. Reload the page and try again.', '@@text_domain'),
       });
     };
 
-    return () => source.close();
+    return () => {
+      source.close();
+      if (download) {
+        window.URL.revokeObjectURL(download);
+      }
+    };
   }, [documentation.id]);
 
   return (
@@ -596,7 +610,12 @@ export function ExportDialog({ documentation, onClose }) {
     >
       {state.download ? (
         <p>
-          <Button __next40pxDefaultSize variant="primary" href={state.download}>
+          <Button
+            __next40pxDefaultSize
+            variant="primary"
+            href={state.download}
+            download={state.filename}
+          >
             {__('Download ZIP', '@@text_domain')}
           </Button>
         </p>

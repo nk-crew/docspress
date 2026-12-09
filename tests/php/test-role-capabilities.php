@@ -49,7 +49,7 @@ function docspress_export_request( $user, $post ) {
     wp_set_current_user( $user );
     $_GET = array( 'doc_id' => $post );
     $_REQUEST = $_GET + array( '_wpnonce' => wp_create_nonce( 'docspress-admin-nonce' ) );
-    add_filter( 'upload_dir', $start );
+    add_action( 'pre_get_posts', $start );
     add_filter( 'wp_doing_ajax', '__return_true' );
     add_filter( 'wp_die_ajax_handler', $die );
     ob_start();
@@ -60,7 +60,7 @@ function docspress_export_request( $user, $post ) {
         return $e->getMessage();
     } finally {
         ob_end_clean();
-        remove_filter( 'upload_dir', $start );
+        remove_action( 'pre_get_posts', $start );
         remove_filter( 'wp_doing_ajax', '__return_true' );
         remove_filter( 'wp_die_ajax_handler', $die );
         $_GET = $get;
@@ -299,33 +299,86 @@ docspress_test(
     }
 );
 
+function docspress_capture_export( $root, $during = null ) {
+    $export = new class( $during ) extends DocsPress_Export {
+        public string $bytes = '';
+        public string $filename = '';
+        public array $directories = array();
+        private $during;
+
+        public function __construct( $during ) {
+            parent::__construct();
+            $this->during = $during;
+        }
+
+        protected function emit_sse_message( $message, $action = 'message' ) {
+            if ( 'message' === $action && ! $this->directories ) {
+                $this->directories = glob( sys_get_temp_dir() . '/docspress-*-export', GLOB_ONLYDIR );
+                if ( $this->during ) {
+                    ( $this->during )();
+                }
+            } elseif ( 'archive' === $action ) {
+                $this->bytes .= base64_decode( $message, true );
+            } elseif ( 'complete' === $action ) {
+                $this->filename = $message;
+            } elseif ( 'error' === $action ) {
+                throw new RuntimeException( 'Export failed while building or streaming the archive.' );
+            }
+        }
+    };
+    $export->run( $root );
+    $file = tempnam( sys_get_temp_dir(), 'archive-fixture-' );
+    file_put_contents( $file, $export->bytes );
+    $archive = new ZipArchive();
+    try {
+        if ( true !== $archive->open( $file ) ) {
+            throw new RuntimeException( 'The streamed ZIP is missing or invalid.' );
+        }
+        try {
+            $pages = array();
+            for ( $i = 0; $i < $archive->numFiles; ++$i ) {
+                $name = $archive->getNameIndex( $i );
+                if ( str_ends_with( $name, '.html' ) ) {
+                    $pages[ $name ] = $archive->getFromIndex( $i );
+                }
+            }
+            return array( $pages, $export->filename, $export->directories );
+        } finally {
+            $archive->close();
+        }
+    } finally {
+        unlink( $file );
+    }
+}
+
 docspress_test(
-    'HTML export of a slugless draft preserves a separate finished archive',
+    'HTML export includes the permitted draft body and isolates overlapping exports',
     function () {
         wp_set_current_user( docspress_user( 'docs-categories' ) );
         $draft = docspress_doc( 'Slugless export draft', 0, 0, 'draft' );
-        $export = new DocsPress_Export();
-        $export->export_path .= '/admin-app-hardening-slugless';
-        wp_mkdir_p( $export->export_path );
-        $existing = $export->export_path . '/previous-export.zip';
-        $archive = new ZipArchive();
-        $archive->open( $existing, ZipArchive::CREATE );
-        $archive->addFromString( 'index.html', 'Previous finished export' );
-        $archive->close();
-        $previous = file_get_contents( $existing );
-        $http = static fn () => array( 'response' => array( 'code' => 404 ), 'body' => '<html>Not found</html>' );
+        wp_update_post( array( 'ID' => $draft, 'post_content' => 'Readable draft export body.' ) );
+        $inner = null;
+        $http = static function () {
+            throw new RuntimeException( 'HTML export must render inside WordPress.' );
+        };
         add_filter( 'pre_http_request', $http );
         try {
             docspress_same( '', get_post_field( 'post_name', $draft ), 'the draft has no slug' );
-            $export->run( $draft );
-            docspress_assert( is_file( $existing ) && $previous === file_get_contents( $existing ), 'the previous ZIP keeps its original bytes' );
-            if ( true !== $archive->open( $export->export_path . '/' . $draft . '.zip' ) ) {
-                throw new RuntimeException( 'The draft archive is missing under its post ID.' );
-            }
-            $archive->close();
+            list( $outer_pages, $filename, $outer_dirs ) = docspress_capture_export(
+                $draft,
+                static function () use ( $draft, &$inner ) {
+                    $inner = docspress_capture_export( $draft );
+                }
+            );
+            docspress_same( $draft . '.zip', $filename, 'the draft download has a filename' );
+            docspress_assert( str_contains( $outer_pages['index.html'], 'Readable draft export body.' ), 'the outer ZIP contains the draft body' );
+            docspress_assert( str_contains( $inner[0]['index.html'], 'Readable draft export body.' ), 'the concurrent ZIP contains the draft body' );
+            docspress_same( 1, count( $outer_dirs ), 'one temporary directory exists before the second run' );
+            docspress_same( 1, count( array_diff( $inner[2], $outer_dirs ) ), 'the second run uses its own directory' );
+            docspress_same( array(), glob( sys_get_temp_dir() . '/docspress-*-export', GLOB_ONLYDIR ), 'the temporary directories are removed' );
+            docspress_same( false, is_dir( wp_upload_dir()['basedir'] . '/docspress-export' ), 'downloads do not leave drafts in public uploads' );
         } finally {
             remove_filter( 'pre_http_request', $http );
-            $export->rimraf_dir( $export->export_path );
             wp_delete_post( $draft, true );
             wp_set_current_user( 0 );
         }
@@ -333,50 +386,142 @@ docspress_test(
 );
 
 docspress_test(
-    'HTML export archives the published article below another author’s slugless draft',
+    'HTML export omits unreadable drafts and renders each published article by ID',
     function () {
         wp_set_current_user( docspress_user( 'administrator' ) );
         $root = docspress_doc( 'Export article manual' );
         $draft = docspress_doc( 'Slugless parent', $root, 0, 'draft' );
         $article = docspress_doc( 'Published export article', $draft );
-        $content = 'Read the exported article offline.';
-        wp_update_post( array( 'ID' => $article, 'post_content' => $content ) );
+        $same_slug = docspress_doc( 'Published export article', $root, 10 );
+        wp_update_post( array( 'ID' => $draft, 'post_content' => 'Keep this draft out of the ZIP.' ) );
+        wp_update_post( array( 'ID' => $article, 'post_content' => 'Body of the nested published article.' ) );
+        wp_update_post( array( 'ID' => $same_slug, 'post_content' => 'Body of the other published article.' ) );
         wp_set_current_user( docspress_user( 'docs-categories' ) );
-        $export = new DocsPress_Export();
-        $export->export_path .= '/admin-app-hardening-article';
-        $http = static function ( $response, $args, $url ) {
-            $user = get_current_user_id();
-            wp_set_current_user( 0 );
-            try {
-                $post = get_post( url_to_postid( $url ) ?: -1 );
-                $public = $post && 'publish' === $post->post_status;
-                return array(
-                    'response' => array( 'code' => $public ? 200 : 404 ),
-                    'body' => '<html>' . ( $public ? $post->post_content : 'Not found' ) . '</html>',
-                );
-            } finally {
-                wp_set_current_user( $user );
-            }
-        };
-        add_filter( 'pre_http_request', $http, 10, 3 );
         try {
             docspress_same( '', get_post_field( 'post_name', $draft ), 'the parent has no slug' );
             docspress_same( false, current_user_can( 'read_post', $draft ), 'the exporter cannot read the parent draft' );
-            $export->run( $root );
-            $archive = new ZipArchive();
-            if ( true !== $archive->open( $export->export_path . '/export-article-manual.zip' ) ) {
-                throw new RuntimeException( 'Export archive is missing.' );
-            }
-            try {
-                docspress_same( '<html>' . $content . '</html>', $archive->getFromName( '1.published-export-article.html' ), 'the archive contains the published article body' );
-                docspress_same( 2, $archive->numFiles, 'only the published manual and article are archived' );
-            } finally {
-                $archive->close();
+            docspress_same( get_post_field( 'post_name', $article ), get_post_field( 'post_name', $same_slug ), 'the two articles have the same slug' );
+            list( $pages ) = docspress_capture_export( $root );
+            ksort( $pages );
+            docspress_same( array( '1.published-export-article.html', '2.published-export-article.html', 'index.html' ), array_keys( $pages ), 'only the published manual and articles are archived' );
+            docspress_assert( str_contains( $pages['1.published-export-article.html'], 'Body of the nested published article.' ), 'the archive contains the nested article body' );
+            docspress_assert( str_contains( $pages['2.published-export-article.html'], 'Body of the other published article.' ), 'the archive contains the other article body' );
+            docspress_assert( ! str_contains( implode( '', $pages ), 'Keep this draft out of the ZIP.' ), 'the unauthorized draft body never appears in the archive' );
+            foreach ( $pages as $page ) {
+                docspress_assert( str_contains( $page, 'docspress/reader-js-module' ), 'every block-theme page gets the reader module' );
             }
         } finally {
-            remove_filter( 'pre_http_request', $http, 10 );
-            $export->rimraf_dir( $export->export_path );
-            foreach ( array( $article, $draft, $root ) as $post ) {
+            foreach ( array( $same_slug, $article, $draft, $root ) as $post ) {
+                wp_delete_post( $post, true );
+            }
+            wp_set_current_user( 0 );
+        }
+    }
+);
+
+docspress_test(
+    'HTML export keeps the classic theme wrapper and module on every page',
+    function () {
+        $previous_theme = get_stylesheet();
+        $theme = get_theme_root() . '/docspress-export-fixture';
+        wp_mkdir_p( $theme );
+        file_put_contents( $theme . '/style.css', "/*\nTheme Name: DocsPress Export Fixture\n*/" );
+        file_put_contents( $theme . '/index.php', '<?php get_header(); the_content(); get_footer();' );
+        file_put_contents( $theme . '/header.php', '<?php const DOCSPRESS_EXPORT_FIXTURE_HEADER = \'Classic fixture header\'; ?><!DOCTYPE html><html><head><?php wp_head(); ?></head><body <?php body_class( "fixture-class" ); ?>><?php wp_body_open(); ?><header><?php echo DOCSPRESS_EXPORT_FIXTURE_HEADER; ?></header>' );
+        file_put_contents( $theme . '/footer.php', '<footer>Classic fixture footer</footer><?php wp_footer(); ?></body></html>' );
+        switch_theme( 'docspress-export-fixture' );
+        wp_set_current_user( 1 );
+        $root = docspress_doc( 'Classic export manual' );
+        $child = docspress_doc( 'Classic export page', $root );
+        $enqueue = static fn () => wp_enqueue_script_module( 'export-fixture-module', home_url( '/export-fixture-module.js' ) );
+        $head = static function () {
+            echo '<meta name="export-fixture-page" content="' . esc_attr( get_the_title() ) . '">';
+        };
+        $body_open = static function () {
+            echo '<p>Body opening for ' . esc_html( get_the_title() ) . '</p>';
+        };
+        add_action( 'wp_enqueue_scripts', $enqueue );
+        add_action( 'wp_head', $head );
+        add_action( 'wp_body_open', $body_open );
+        try {
+            list( $pages ) = docspress_capture_export( $root );
+            docspress_same( 2, count( $pages ), 'the classic theme exports both pages' );
+            foreach ( $pages as $page ) {
+                docspress_assert( str_contains( $page, 'Classic fixture header' ), 'every page retains the classic header' );
+                docspress_assert( str_contains( $page, 'Classic fixture footer' ), 'every page retains the classic footer' );
+                docspress_assert( str_contains( $page, 'export-fixture-module-js-module' ), 'every page includes the enqueued module' );
+            }
+            docspress_assert( str_contains( $pages['index.html'], 'content="Classic export manual"' ), 'the first page runs its own head hooks' );
+            docspress_assert( str_contains( $pages['1.classic-export-page.html'], 'content="Classic export page"' ), 'the second page runs its own head hooks' );
+            docspress_assert( str_contains( $pages['1.classic-export-page.html'], 'Body opening for Classic export page' ), 'the second page runs its own body opening hooks' );
+            docspress_assert( preg_match( '/<body[^>]*\bpostid-' . $child . '\b/', $pages['1.classic-export-page.html'] ), 'the second page uses its own body classes' );
+        } finally {
+            remove_action( 'wp_enqueue_scripts', $enqueue );
+            remove_action( 'wp_head', $head );
+            remove_action( 'wp_body_open', $body_open );
+            wp_delete_post( $child, true );
+            wp_delete_post( $root, true );
+            switch_theme( $previous_theme );
+            ( new DocsPress_Export() )->rimraf_dir( $theme );
+            wp_set_current_user( 0 );
+        }
+    }
+);
+
+docspress_test(
+    'HTML export rerenders ordinary classic header parts for each document',
+    function () {
+        $previous_theme = get_stylesheet();
+        $theme = get_theme_root() . '/docspress-export-partials';
+        wp_mkdir_p( $theme );
+        file_put_contents( $theme . '/style.css', "/*\nTheme Name: DocsPress Export Partials\n*/" );
+        file_put_contents( $theme . '/index.php', '<?php get_header(); the_content(); get_footer();' );
+        file_put_contents( $theme . '/header.php', '<!DOCTYPE html><html><head><?php wp_head(); ?></head><body><?php get_template_part( "masthead" ); ?>' );
+        file_put_contents( $theme . '/masthead.php', '<header>Classic masthead for <?php the_title(); ?></header>' );
+        file_put_contents( $theme . '/footer.php', '<?php wp_footer(); ?></body></html>' );
+        switch_theme( 'docspress-export-partials' );
+        wp_set_current_user( 1 );
+        $root = docspress_doc( 'Classic partial manual' );
+        $child = docspress_doc( 'Classic partial page', $root );
+        try {
+            list( $pages ) = docspress_capture_export( $root );
+            docspress_assert( str_contains( $pages['index.html'], 'Classic masthead for Classic partial manual' ), 'the first header follows the current page' );
+            docspress_assert( str_contains( $pages['1.classic-partial-page.html'], 'Classic masthead for Classic partial page' ), 'the next header still renders the current page' );
+        } finally {
+            wp_delete_post( $child, true );
+            wp_delete_post( $root, true );
+            switch_theme( $previous_theme );
+            ( new DocsPress_Export() )->rimraf_dir( $theme );
+            wp_set_current_user( 0 );
+        }
+    }
+);
+
+docspress_test(
+    'HTML export omits private navigation and published bodies below locked collections',
+    function () {
+        wp_set_current_user( 1 );
+        $root = docspress_doc( 'Export visibility manual' );
+        $collection = docspress_doc( 'Export visibility collection', $root );
+        $hidden = docspress_doc( 'Private navigation fixture', $collection, 0, 'private' );
+        $article = docspress_doc( 'Protected published fixture', $collection );
+        wp_update_post( array( 'ID' => $article, 'post_content' => 'Body below the locked collection.' ) );
+        try {
+            list( $pages ) = docspress_capture_export( $root );
+            docspress_assert( ! str_contains( implode( '', $pages ), 'Private navigation fixture' ), 'the archive does not reveal a private article through its menus' );
+            docspress_single_setting( $root );
+            wp_update_post( array( 'ID' => $collection, 'post_status' => 'draft' ) );
+            list( $pages ) = docspress_capture_export( $collection );
+            docspress_assert( str_contains( implode( '', $pages ), 'Body below the locked collection.' ), 'an authorized draft collection keeps its published article' );
+            wp_update_post( array( 'ID' => $collection, 'post_status' => 'publish' ) );
+            wp_update_post( array( 'ID' => $collection, 'post_password' => 'fixture-password' ) );
+            docspress_same( $root, DocsPress_Single_Documentation::id(), 'the fixture enabled single documentation mode' );
+            docspress_same( 'fixture-password', get_post_field( 'post_password', $collection ), 'the fixture collection uses a password' );
+            list( $pages ) = docspress_capture_export( $collection );
+            docspress_assert( ! str_contains( implode( '', $pages ), 'Body below the locked collection.' ), 'the archive omits bodies protected by their parent collection' );
+        } finally {
+            docspress_single_setting( 0 );
+            foreach ( array( $article, $hidden, $collection, $root ) as $post ) {
                 wp_delete_post( $post, true );
             }
             wp_set_current_user( 0 );
