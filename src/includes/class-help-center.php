@@ -35,11 +35,11 @@ class DocsPress_Help_Center {
     private static $context = null;
 
     /**
-     * Visible docs and items, loaded once per request.
+     * Visible children grouped by their logical parent.
      *
-     * @var array|null
+     * @var WP_Post[][]
      */
-    private static $tree = null;
+    private static $children = array();
 
     /**
      * Built documentation navigation, by documentation ID.
@@ -75,10 +75,10 @@ class DocsPress_Help_Center {
      * Forget everything loaded for this request.
      */
     public static function forget() {
-        self::$context = null;
-        self::$tree    = null;
-        self::$nav     = array();
-        self::$content = array();
+        self::$context  = null;
+        self::$children = array();
+        self::$nav      = array();
+        self::$content  = array();
     }
 
     /**
@@ -268,13 +268,9 @@ class DocsPress_Help_Center {
      * @return WP_Post|null
      */
     public static function find_documentation( $slug ) {
-        $tree = self::get_tree();
-
-        foreach ( $tree['children'][0] ?? array() as $id ) {
-            $row = $tree['rows'][ $id ];
-
-            if ( $row->post_name === $slug && self::is_documentation( $row ) ) {
-                return get_post( $id );
+        foreach ( self::get_children( 0 ) as $post ) {
+            if ( $post->post_name === $slug && self::is_documentation( $post ) ) {
+                return $post;
             }
         }
 
@@ -293,7 +289,26 @@ class DocsPress_Help_Center {
             return null;
         }
 
-        $docs = $documentation_id ? array( $documentation_id ) : self::get_documentation_ids();
+        $docs = array( $documentation_id );
+        if ( ! $documentation_id ) {
+            $placements = get_posts(
+                array(
+                    'post_type'      => DocsPress_Collection_Items::POST_TYPE,
+                    'post_status'    => array( 'publish', 'private' ),
+                    'posts_per_page' => -1, // phpcs:ignore WordPress.WP.PostsPerPage.posts_per_page_posts_per_page
+                    'meta_key'       => DocsPress_Collection_Items::ARTICLE_META, // phpcs:ignore WordPress.DB.SlowDBQuery.slow_db_query_meta_key
+                    'meta_value'     => (string) $article_id, // phpcs:ignore WordPress.DB.SlowDBQuery.slow_db_query_meta_value
+                )
+            );
+            $roots      = array();
+            foreach ( $placements as $placement ) {
+                $ancestors = DocsPress_Single_Documentation::ancestors( $placement );
+                if ( $ancestors ) {
+                    $roots[] = (int) end( $ancestors );
+                }
+            }
+            $docs = $roots ? array_intersect( self::get_documentation_ids(), $roots ) : array();
+        }
 
         foreach ( $docs as $id ) {
             foreach ( self::get_nav( $id ) as $group ) {
@@ -351,63 +366,79 @@ class DocsPress_Help_Center {
     }
 
     /**
-     * Every readable docs post and collection item, in sidebar order, loaded in two queries.
+     * Load one level of navigation for these parents.
      *
-     * @return array { rows: object[] by ID, children: int[][] by parent ID }
+     * @param int[] $parents Logical parent IDs.
      */
-    public static function get_tree() {
-        if ( null !== self::$tree ) {
-            return self::$tree;
+    private static function prime_children( $parents ) {
+        $parents = array_values( array_diff( $parents, array_keys( self::$children ) ) );
+        if ( ! $parents ) {
+            return;
         }
 
-        global $wpdb;
-
-        // Whole rows, so permalinks and titles below come from the post cache instead of one query per doc.
-        // phpcs:ignore WordPress.DB.DirectDatabaseQuery
-        $rows = $wpdb->get_results(
-            $wpdb->prepare(
-                "SELECT * FROM {$wpdb->posts}
-                WHERE post_type IN ( %s, %s ) AND post_status IN ( 'publish', 'private' )
-                ORDER BY menu_order ASC, post_date DESC, ID ASC",
-                'docs',
-                DocsPress_Collection_Items::POST_TYPE
-            )
+        $args     = array(
+            'post_type'              => array( 'docs', DocsPress_Collection_Items::POST_TYPE ),
+            'post_status'            => array( 'publish', 'private' ),
+            'post_parent__in'        => $parents,
+            'posts_per_page'         => -1, // phpcs:ignore WordPress.WP.PostsPerPage.posts_per_page_posts_per_page
+            'orderby'                => array(
+        'menu_order' => 'ASC',
+        'date'       => 'DESC',
+        'ID'         => 'ASC',
+        ),
+            'update_post_term_cache' => false,
         );
+        $selected = DocsPress_Single_Documentation::id();
+        $flat     = $selected && ( in_array( $selected, $parents, true ) || in_array( 0, $parents, true ) )
+            ? DocsPress_Single_Documentation::collections( $selected )
+            : array();
 
-        update_post_cache( $rows );
+        if ( in_array( 0, $parents, true ) ) {
+            $args['post__not_in'] = array_merge( DocsPress_Collection_Items::get_shared_root_ids(), $flat );
+        }
+        $posts = get_posts( $args );
 
-        $tree = array(
-            'rows'     => array(),
-            'children' => array( 0 => array() ),
-        );
-        $ids  = array();
+        if ( $flat && in_array( $selected, $parents, true ) ) {
+            unset( $args['post_parent__in'], $args['post__not_in'] );
+            $args['post__in'] = $flat;
+            $posts            = array_merge( $posts, get_posts( $args ) );
+            usort(
+                $posts,
+                static function ( $a, $b ) {
+                    $order = (int) $a->menu_order <=> (int) $b->menu_order;
+                    if ( 0 !== $order ) {
+                        return $order;
+                    }
 
-        foreach ( $rows as $row ) {
-            $row->ID          = (int) $row->ID;
-            $row->post_parent = (int) $row->post_parent;
-            $row->menu_order  = (int) $row->menu_order;
-            $row->has_content = '' !== trim( $row->post_content );
+                    $date = strcmp( $b->post_date, $a->post_date );
+                    return 0 !== $date ? $date : $a->ID <=> $b->ID;
+                }
+            );
+        }
 
-            if ( ! self::row_is_readable( $row ) ) {
-                continue;
+        foreach ( $parents as $id ) {
+            self::$children[ $id ] = array();
+        }
+
+        $parent_set = array_fill_keys( $parents, true );
+        foreach ( $posts as $post ) {
+            $parent = DocsPress_Single_Documentation::parent_id( $post );
+            if ( isset( $parent_set[ $parent ] ) && self::row_is_readable( $post ) ) {
+                self::$children[ $parent ][] = $post;
             }
-
-            unset( $row->post_content );
-            $tree['rows'][ $row->ID ] = $row;
-            $ids[]                    = $row->ID;
         }
+    }
 
-        if ( $ids ) {
-            update_meta_cache( 'post', $ids );
-        }
-
-        foreach ( $tree['rows'] as $row ) {
-            $tree['children'][ DocsPress_Single_Documentation::parent_id( $row ) ][] = $row->ID;
-        }
-
-        self::$tree = $tree;
-
-        return $tree;
+    /**
+     * Readable direct children in sidebar order.
+     *
+     * @param int $parent_id Logical parent ID.
+     * @return WP_Post[]
+     */
+    public static function get_children( $parent_id ) {
+        $parent_id = (int) $parent_id;
+        self::prime_children( array( $parent_id ) );
+        return self::$children[ $parent_id ];
     }
 
     /**
@@ -416,16 +447,7 @@ class DocsPress_Help_Center {
      * @return int[]
      */
     public static function get_documentation_ids() {
-        $tree = self::get_tree();
-
-        return array_values(
-            array_filter(
-                $tree['children'][0],
-                static function ( $id ) use ( $tree ) {
-                    return self::is_documentation( $tree['rows'][ $id ] );
-                }
-            )
-        );
+        return array_values( wp_list_pluck( array_filter( self::get_children( 0 ), array( __CLASS__, 'is_documentation' ) ), 'ID' ) );
     }
 
     /**
@@ -460,17 +482,39 @@ class DocsPress_Help_Center {
             return array();
         }
 
-        $tree   = self::get_tree();
+        $parents = array( $documentation_id );
+        $visited = array( $documentation_id => true );
+        $shared  = array();
+
+        while ( $parents ) {
+            self::prime_children( $parents );
+            $next = array();
+
+            foreach ( $parents as $parent ) {
+                foreach ( self::$children[ $parent ] as $post ) {
+                    if ( 'docs' === $post->post_type && ! isset( $visited[ $post->ID ] ) ) {
+                        $next[]               = $post->ID;
+                        $visited[ $post->ID ] = true;
+                    } elseif ( DocsPress_Collection_Items::POST_TYPE === $post->post_type ) {
+                        $shared[] = (int) get_post_meta( $post->ID, DocsPress_Collection_Items::ARTICLE_META, true );
+                    }
+                }
+            }
+
+            $parents = $next;
+        }
+
+        _prime_post_caches( array_unique( array_filter( $shared ) ), false, true );
+
         $groups = array();
         $loose  = null;
 
-        foreach ( $tree['children'][ $documentation_id ] ?? array() as $id ) {
-            $row = $tree['rows'][ $id ];
-
-            if ( 'docs' !== $row->post_type ) {
+        foreach ( self::get_children( $documentation_id ) as $post ) {
+            if ( 'docs' !== $post->post_type ) {
                 continue;
             }
 
+            $id    = $post->ID;
             $items = self::flatten( $id, $documentation_id );
 
             if ( $items || $single ) {
@@ -482,10 +526,10 @@ class DocsPress_Help_Center {
                 $groups[] = array(
                     'collection' => $id,
                     'title'      => self::nav_title( $id ),
-                    'url'        => $single || $row->has_content ? get_permalink( $id ) : '',
+                    'url'        => $single || '' !== trim( $post->post_content ) ? get_permalink( $id ) : '',
                     'items'      => $items,
                 );
-            } elseif ( $row->has_content ) {
+            } elseif ( '' !== trim( $post->post_content ) ) {
                 if ( null === $loose ) {
                     $loose = array(
                         'collection' => 0,
@@ -516,13 +560,12 @@ class DocsPress_Help_Center {
      * @return array[]
      */
     private static function flatten( $parent_id, $documentation_id ) {
-        $tree  = self::get_tree();
         $items = array();
 
-        foreach ( $tree['children'][ $parent_id ] ?? array() as $id ) {
-            $row = $tree['rows'][ $id ];
+        foreach ( self::get_children( $parent_id ) as $post ) {
+            $id = $post->ID;
 
-            if ( 'docs' === $row->post_type ) {
+            if ( 'docs' === $post->post_type ) {
                 $items[] = self::article_item( $id, $documentation_id, false );
                 $items   = array_merge( $items, self::flatten( $id, $documentation_id ) );
                 continue;
@@ -540,25 +583,22 @@ class DocsPress_Help_Center {
                 $items[] = array(
                     'kind'     => 'link',
                     'id'       => $id,
-                    'title'    => $row->post_title,
+                    'title'    => $post->post_title,
                     'url'      => $url,
                     'external' => self::is_external( $url ),
                 );
             } elseif ( 'shared' === $kind ) {
                 $article = (int) get_post_meta( $id, DocsPress_Collection_Items::ARTICLE_META, true );
 
-                if ( ! isset( $tree['rows'][ $article ] ) || 'docs' !== $tree['rows'][ $article ]->post_type || ! DocsPress_Collection_Items::is_shared( $article ) ) {
-                    continue;
-                }
-
-                if ( ! DocsPress_Single_Documentation::readable_ancestors( get_post( $article ) ) ) {
+                $target = $article ? get_post( $article ) : null;
+                if ( ! $target || 'docs' !== $target->post_type || ! self::is_readable( $target ) || ! DocsPress_Collection_Items::is_shared( $article ) ) {
                     continue;
                 }
 
                 $item = self::article_item( $article, $documentation_id, true );
 
-                if ( '' !== $row->post_title ) {
-                    $item['title'] = $row->post_title;
+                if ( '' !== $post->post_title ) {
+                    $item['title'] = $post->post_title;
                 }
 
                 $items[] = $item;

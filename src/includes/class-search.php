@@ -289,40 +289,38 @@ class DocsPress_Search {
     public static function documentation_ids( $root_id ) {
         global $wpdb;
 
-        $children = array();
+        $root_id = (int) $root_id;
+        $single  = $root_id && DocsPress_Single_Documentation::id() === $root_id;
+        $ids     = array( $root_id => true );
+        $parents = array( $root_id );
 
-        // One light query instead of get_pages(), whose status filter cannot follow per-post read rights.
-        // phpcs:ignore WordPress.DB.DirectDatabaseQuery
-        $rows = $wpdb->get_results( $wpdb->prepare( "SELECT ID, post_parent, post_status FROM {$wpdb->posts} WHERE post_type = %s AND post_status IN ( 'publish', 'private' )", 'docs' ) );
-
-        foreach ( $rows as $row ) {
-            $children[ (int) $row->post_parent ][] = $row;
-        }
-
-        if ( $root_id && DocsPress_Single_Documentation::id() === (int) $root_id ) {
+        if ( $single ) {
             foreach ( DocsPress_Single_Documentation::collections( $root_id ) as $id ) {
                 $post = get_post( $id );
                 if ( $post && self::can_read( $post ) ) {
-                    $children[ $root_id ][] = $post;
+                    $ids[ $id ] = true;
+                    $parents[]  = $id;
                 }
             }
         }
 
-        $ids  = array( (int) $root_id => true );
-        $next = array( (int) $root_id );
+        while ( $parents ) {
+            $parent_list = implode( ',', array_map( 'absint', $parents ) );
+            // phpcs:ignore WordPress.DB.DirectDatabaseQuery, WordPress.DB.PreparedSQL.InterpolatedNotPrepared -- The list contains only integers.
+            $rows    = $wpdb->get_results( $wpdb->prepare( "SELECT ID, post_parent, post_status FROM {$wpdb->posts} WHERE post_type = %s AND post_status IN ( 'publish', 'private' ) AND post_parent IN ($parent_list)", 'docs' ) );
+            $parents = array();
 
-        for ( $i = 0; isset( $next[ $i ] ); $i++ ) {
-            foreach ( $children[ $next[ $i ] ] ?? array() as $row ) {
+            foreach ( $rows as $row ) {
                 $id = (int) $row->ID;
 
                 if ( ! isset( $ids[ $id ] ) && ( 'publish' === $row->post_status || current_user_can( 'read_post', $id ) ) ) {
                     $ids[ $id ] = true;
-                    $next[]     = $id;
+                    $parents[]  = $id;
                 }
             }
         }
 
-        if ( $root_id && DocsPress_Single_Documentation::id() === (int) $root_id ) {
+        if ( $single ) {
             unset( $ids[ $root_id ] );
         }
 

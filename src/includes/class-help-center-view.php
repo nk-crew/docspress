@@ -943,10 +943,10 @@ class DocsPress_Help_Center_View {
             $group = DocsPress_Help_Center::get_group( $context['documentation']->ID, $post->ID );
             $items = $group ? $group['items'] : array();
         } else {
-            $tree  = DocsPress_Help_Center::get_tree();
             $items = array();
-            foreach ( $tree['children'][ $post->ID ] ?? array() as $id ) {
-                if ( 'docs' === $tree['rows'][ $id ]->post_type ) {
+            foreach ( DocsPress_Help_Center::get_children( $post->ID ) as $child ) {
+                $id = $child->ID;
+                if ( 'docs' === $child->post_type ) {
                     $items[] = array(
                         'kind'     => 'article',
                         'id'       => $id,
