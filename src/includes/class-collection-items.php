@@ -71,9 +71,22 @@ class DocsPress_Collection_Items {
         if ( 'shared' !== ( $values[ self::KIND_META ] ?? '' ) ) {
             return $post_id;
         }
-        // The WXR parser decodes XML entities, while WordPress can store the normalized GUID.
+        // The WXR parsers and WordPress can preserve different spellings of XML entities.
+        $guid       = html_entity_decode( $source['guid'], ENT_QUOTES | ENT_XML1, 'UTF-8' );
+        $normalized = wp_kses_normalize_entities( $guid );
+        $escaped    = str_replace( '&amp;', '&#038;', $normalized );
         // phpcs:ignore WordPress.DB.DirectDatabaseQuery
-        return (int) $wpdb->get_var( $wpdb->prepare( "SELECT ID FROM {$wpdb->posts} WHERE post_type = %s AND guid IN (%s, %s) ORDER BY ID LIMIT 1", self::POST_TYPE, $source['guid'], wp_kses_normalize_entities( $source['guid'] ) ) );
+        $candidates = $wpdb->get_results( $wpdb->prepare( "SELECT ID, guid FROM {$wpdb->posts} WHERE post_type = %s AND post_date = %s AND guid IN (%s, %s, %s) ORDER BY ID", self::POST_TYPE, $source['post_date'], $guid, $normalized, $escaped ) );
+        foreach ( $candidates as $candidate ) {
+            if ( html_entity_decode( $candidate->guid, ENT_QUOTES | ENT_XML1, 'UTF-8' ) !== $guid ) {
+                continue;
+            }
+            $kind = get_post_meta( (int) $candidate->ID, self::KIND_META, true );
+            if ( '' === $kind || 'shared' === $kind ) {
+                return (int) $candidate->ID;
+            }
+        }
+        return 0;
     }
 
     /**

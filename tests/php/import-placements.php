@@ -15,6 +15,8 @@ require_once '/wordpress/wp-content/plugins/wordpress-importer/wordpress-importe
 docspress_test(
     'WXR import maps shared placements to local article IDs without overwriting existing placements',
     function () {
+        global $wpdb;
+
         wp_set_current_user( 1 );
         $root       = docspress_doc( 'Imported manual' );
         $collection = docspress_doc( 'Imported collection', $root );
@@ -49,6 +51,7 @@ docspress_test(
         add_post_meta( $placement, 'docspress_article', $article );
         add_post_meta( $placement, 'docspress_article', 99999999 );
         add_post_meta( $sibling, 'docspress_article', $other_article );
+        $placement_guid = get_post_field( 'guid', $placement, 'raw' );
 
         $file = wp_tempnam( 'docspress-placements.xml' );
         ob_start();
@@ -61,6 +64,16 @@ docspress_test(
         wp_delete_post( $collection, true );
         wp_delete_post( $root, true );
         wp_update_post( array( 'ID' => $article, 'post_title' => 'Unrelated local shared article' ) );
+        $local_link = wp_insert_post(
+            array(
+                'post_type'   => 'docspress_item',
+                'post_status' => 'publish',
+                'post_title'  => 'Unrelated local link',
+                'post_date'   => '2025-01-01 01:00:00',
+                'guid'        => $placement_guid,
+                'meta_input'  => array( 'docspress_item_kind' => 'link' ),
+            )
+        );
 
         $import = static function () use ( $file ) {
             $importer = new WP_Import();
@@ -80,6 +93,7 @@ docspress_test(
             $destination_placement = $ids[ $placement ];
             $destination_sibling = $ids[ $sibling ];
             docspress_assert( $destination_article !== $article, 'the source article ID is occupied on the destination' );
+            docspress_assert( $destination_placement !== $local_link, 'a reused GUID does not confuse a local link with a shared placement' );
             docspress_assert( $destination_placement !== $destination_sibling, 'untitled placements created in the same second stay separate' );
             docspress_same( (string) $destination_article, get_post_meta( $destination_placement, 'docspress_article', true ), 'the placement points to the imported shared article' );
             docspress_same( (string) $ids[ $other_article ], get_post_meta( $destination_sibling, 'docspress_article', true ), 'the sibling points to a different shared article' );
@@ -89,6 +103,9 @@ docspress_test(
 
             update_post_meta( $destination_placement, 'docspress_article', $article );
             delete_post_meta( $destination_sibling, 'docspress_article' );
+            $sibling_guid = html_entity_decode( get_post_field( 'guid', $destination_sibling, 'raw' ), ENT_QUOTES | ENT_XML1, 'UTF-8' );
+            $wpdb->update( $wpdb->posts, array( 'guid' => str_replace( '&', '&#038;', $sibling_guid ) ), array( 'ID' => $destination_sibling ) );
+            clean_post_cache( $destination_sibling );
             $second = $import();
             docspress_same( $destination_placement, $second[ $placement ], 'WordPress matches the existing placement during reimport' );
             docspress_same( array( (string) $article ), get_post_meta( $destination_placement, 'docspress_article', false ), 'reimport preserves the local placement target' );
