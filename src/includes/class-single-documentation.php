@@ -443,7 +443,7 @@ class DocsPress_Single_Documentation {
      * @param bool       $uninstall Whether the standalone plugin is being deleted.
      * @param array|null $remaining Proposed activation list before WordPress commits it.
      * @param array      $removed Entry points removed from one activation scope.
-     * @return bool Whether a DocsPress core remains available.
+     * @return bool|null Whether a DocsPress core remains available, or null when the activation list cannot be read.
      */
     private static function has_remaining_core( $network_wide, $uninstall, $remaining, $removed ) {
         global $wpdb;
@@ -457,13 +457,24 @@ class DocsPress_Single_Documentation {
             // A request may have cached the other scope before it acquired the lock.
             $plugins = $remaining;
             if ( $network_wide ) {
-                // phpcs:ignore WordPress.DB.DirectDatabaseQuery
-                $site_plugins = $wpdb->get_var( $wpdb->prepare( "SELECT option_value FROM {$wpdb->options} WHERE option_name = %s", 'active_plugins' ) );
-                $plugins      = array_merge( $plugins, (array) maybe_unserialize( $site_plugins ) );
+                $cache_keys = array( 'active_plugins', 'alloptions', 'notoptions' );
+                wp_cache_delete_multiple( $cache_keys, 'options' );
+                $site_plugins = get_option( 'active_plugins', array() );
+                if ( $wpdb->last_error || ! is_array( $site_plugins ) ) {
+                    wp_cache_delete_multiple( $cache_keys, 'options' );
+                    return null;
+                }
+                $plugins = array_merge( $plugins, $site_plugins );
             } elseif ( is_multisite() ) {
-                // phpcs:ignore WordPress.DB.DirectDatabaseQuery
-                $network_plugins = $wpdb->get_var( $wpdb->prepare( "SELECT meta_value FROM {$wpdb->sitemeta} WHERE site_id = %d AND meta_key = %s", get_site()->network_id, 'active_sitewide_plugins' ) );
-                $plugins         = array_merge( $plugins, array_keys( (array) maybe_unserialize( $network_plugins ) ) );
+                $network_id = get_site()->network_id;
+                $cache_keys = array( "$network_id:active_sitewide_plugins", "$network_id:notoptions" );
+                wp_cache_delete_multiple( $cache_keys, 'site-options' );
+                $network_plugins = get_network_option( $network_id, 'active_sitewide_plugins', array() );
+                if ( $wpdb->last_error || ! is_array( $network_plugins ) ) {
+                    wp_cache_delete_multiple( $cache_keys, 'site-options' );
+                    return null;
+                }
+                $plugins = array_merge( $plugins, array_keys( $network_plugins ) );
             }
         }
 
@@ -608,8 +619,14 @@ class DocsPress_Single_Documentation {
                 $operation = self::on_site(
                     $site,
                     static function () use ( $active, $network_wide, $uninstall, $defer_restore_metadata, $remaining, $removed, $renew ) {
-                        if ( $defer_restore_metadata && ( self::has_remaining_core( $network_wide, $uninstall, $remaining, $removed ) || ! self::has_restore_records() ) ) {
-                            return null;
+                        if ( $defer_restore_metadata ) {
+                            $remaining_core = self::has_remaining_core( $network_wide, $uninstall, $remaining, $removed );
+                            if ( null === $remaining_core ) {
+                                return false;
+                            }
+                            if ( $remaining_core || ! self::has_restore_records() ) {
+                                return null;
+                            }
                         }
                         return self::start_site_layout( $active, $renew, $defer_restore_metadata );
                     }

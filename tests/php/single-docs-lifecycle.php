@@ -313,6 +313,99 @@ docspress_test(
 );
 
 docspress_test(
+    'network deactivation respects the effective site activation list',
+    function () {
+        $plugin = 'docspress/docspress.php';
+        list( $site, $root, $collection ) = docspress_network_layout_fixture( 'filtered-site-activation' );
+        update_site_option( 'active_sitewide_plugins', array( $plugin => time() ) );
+        switch_to_blog( $site );
+        try {
+            $permalink = get_permalink( $collection );
+        } finally {
+            restore_current_blog();
+        }
+
+        $activate_here = static fn ( $plugins ) => $site === get_current_blog_id()
+            ? array_merge( $plugins, array( $plugin ) )
+            : $plugins;
+        add_filter( 'option_active_plugins', $activate_here );
+        try {
+            deactivate_plugins( $plugin, false, true );
+            switch_to_blog( $site );
+            try {
+                docspress_assert( is_plugin_active( $plugin ), 'Free remains active through the filter' );
+                docspress_same( 0, wp_get_post_parent_id( $collection ), 'the collection stays flat with filtered Free active' );
+                docspress_same( $permalink, get_permalink( $collection ), 'the original permalink stays in use' );
+                docspress_same( (string) $root, get_post_meta( $collection, '_docspress_previous_parent', true ), 'the restore record remains available' );
+            } finally {
+                restore_current_blog();
+            }
+        } finally {
+            remove_filter( 'option_active_plugins', $activate_here );
+        }
+    }
+);
+
+docspress_test(
+    'network deactivation keeps the hierarchy and activation on a failed site activation read',
+    function () {
+        global $wpdb;
+
+        $plugin = 'docspress/docspress.php';
+        list( $site, $root, $collection ) = docspress_network_layout_fixture( 'failed-activation-read' );
+        update_site_option( 'active_sitewide_plugins', array( $plugin => time() ) );
+        switch_to_blog( $site );
+        try {
+            update_option( 'active_plugins', array( $plugin ), false );
+            $permalink = get_permalink( $collection );
+            $options   = $wpdb->options;
+        } finally {
+            restore_current_blog();
+        }
+
+        $reads     = 0;
+        $reject    = static function ( $query ) use ( $site, $options, &$reads ) {
+            if ( $site === get_current_blog_id() && str_starts_with( $query, 'SELECT option_value FROM ' ) && str_contains( $query, $options ) && str_contains( $query, "'active_plugins'" ) ) {
+                ++$reads;
+                return 'SELECT option_value FROM missing_activation_options';
+            }
+            return $query;
+        };
+        $handler   = static fn () => static function ( $message ) {
+            throw new RuntimeException( $message );
+        };
+        $blocked   = false;
+        $previous  = $wpdb->suppress_errors( true );
+        add_filter( 'query', $reject );
+        add_filter( 'wp_die_handler', $handler );
+        try {
+            deactivate_plugins( $plugin, false, true );
+        } catch ( RuntimeException $error ) {
+            $blocked = str_contains( $error->getMessage(), 'Some collections could not be moved' );
+        } finally {
+            remove_filter( 'wp_die_handler', $handler );
+            remove_filter( 'query', $reject );
+            $wpdb->suppress_errors( $previous );
+        }
+
+        docspress_assert( $reads > 0, 'the database rejected the activation read' );
+        docspress_assert( $blocked, 'WordPress is asked to retry' );
+        docspress_assert( is_plugin_active_for_network( $plugin ), 'the network copy is still active after the failed read' );
+        switch_to_blog( $site );
+        try {
+            docspress_same( 0, wp_get_post_parent_id( $collection ), 'the collection stays flat' );
+            docspress_same( $permalink, get_permalink( $collection ), 'the permalink stays the same' );
+            docspress_same( (string) $root, get_post_meta( $collection, '_docspress_previous_parent', true ), 'the restore record is preserved' );
+        } finally {
+            restore_current_blog();
+        }
+
+        deactivate_plugins( $plugin, false, true );
+        docspress_assert( ! is_plugin_active_for_network( $plugin ), 'ordinary retry deactivates the network copy' );
+    }
+);
+
+docspress_test(
     'a site deactivation keeps its lock until the activation write commits',
     function () {
         $network = 'docspress/docspress.php';
