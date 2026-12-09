@@ -256,7 +256,8 @@ class DocsPress_Single_Documentation {
         }
 
         $id                  = filter_var( $settings[ self::SETTING ], FILTER_VALIDATE_INT, array( 'options' => array( 'min_range' => 0 ) ) );
-        $clearing_deleted_id = ! $old && $id && (int) ( $previous[ self::SETTING ] ?? 0 ) === $id;
+        $stored              = (int) ( $previous[ self::SETTING ] ?? 0 );
+        $clearing_deleted_id = ! $old && $stored && ( 0 === $id || $stored === $id );
         if ( $clearing_deleted_id ) {
             $id                        = 0;
             $settings[ self::SETTING ] = 0;

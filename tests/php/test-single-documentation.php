@@ -1287,9 +1287,8 @@ docspress_test_single(
     }
 );
 
-docspress_test_single(
-    'cleaning a deleted selection cannot overwrite a concurrent layout change',
-    function () {
+$deleted_selection_overlap = static function ( $explicit_off ) {
+    return static function () use ( $explicit_off ) {
         global $wpdb;
 
         $removed = docspress_doc( 'Deleted selection cleanup manual' );
@@ -1326,9 +1325,14 @@ docspress_test_single(
             }
             return $sql;
         };
+        $values = array( 'values' => array( 'docs_page_id' => $archive ) );
+        if ( $explicit_off ) {
+            $values['values']['single_documentation_id'] = 0;
+            $values['expected_layout'] = 0;
+        }
         add_filter( 'query', $overlap );
         try {
-            list( $status ) = docspress_rest( 'PATCH', '/settings/documentation', array( 'values' => array( 'docs_page_id' => $archive ) ), 1 );
+            list( $status ) = docspress_rest( 'PATCH', '/settings/documentation', $values, 1 );
         } finally {
             remove_filter( 'query', $overlap );
         }
@@ -1339,5 +1343,13 @@ docspress_test_single(
         docspress_single_setting( $replacement );
         docspress_same( $replacement, DocsPress_Single_Documentation::id(), 'the layout can be enabled after cleanup' );
         docspress_same( 0, wp_get_post_parent_id( $collection ), 'the collection is flat only after that selection commits' );
-    }
+    };
+};
+docspress_test_single(
+    'cleaning a deleted selection cannot overwrite a concurrent layout change',
+    $deleted_selection_overlap( false )
+);
+docspress_test_single(
+    'explicitly clearing a deleted selection cannot overwrite a concurrent layout change',
+    $deleted_selection_overlap( true )
 );
