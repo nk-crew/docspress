@@ -214,7 +214,7 @@ body {
         $docs = get_pages(
             array(
                 'post_type'      => 'docs',
-                'child_of'       => $doc_id,
+                'child_of'       => DocsPress_Single_Documentation::id() === (int) $doc_id ? 0 : $doc_id,
                 'post_status'    => array( 'publish', 'draft' ),
                 'posts_per_page' => '-1', // phpcs:ignore
                 'sort_column'    => 'menu_order',
@@ -718,9 +718,13 @@ body {
             return $result;
         }
 
-        $children = array();
+        $collections = DocsPress_Single_Documentation::id() === (int) $parent_id && $parent_id
+            ? array_fill_keys( DocsPress_Single_Documentation::collections( $parent_id ), true )
+            : array();
+        $children    = array();
         foreach ( $docs as $doc ) {
-            $children[ (int) $doc->post_parent ][] = $doc;
+            $parent                = isset( $collections[ $doc->ID ] ) ? (int) $parent_id : (int) $doc->post_parent;
+            $children[ $parent ][] = $doc;
         }
 
         $walk   = static function ( $parent_id, $prefix, &$number ) use ( $children, &$walk, &$result ) {

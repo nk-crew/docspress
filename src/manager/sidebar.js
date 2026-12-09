@@ -251,7 +251,7 @@ export default function Sidebar({
                     </MenuGroup>
                   )}
                 </DropdownMenu>
-                {single ? (
+                {single?.caps.edit ? (
                   <DocumentationActions
                     documentation={single}
                     actions={documentationActions.filter(
