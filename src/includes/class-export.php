@@ -124,7 +124,7 @@ body {
     /**
      * Classic theme parts whose PHP must only execute once.
      *
-     * @var array<string, string>
+     * @var array<string, array{html: string, classes: string[]}>
      */
     private array $classic_parts = array();
 
@@ -370,6 +370,18 @@ body {
                 if ( current_theme_supports( 'wp-block-styles' ) ) {
                     wp_enqueue_style( 'wp-block-library-theme' );
                 }
+                // AJAX would make core enqueue every registered block instead of only those rendered.
+                $priority = has_action( 'enqueue_block_assets', 'wp_enqueue_registered_block_scripts_and_styles' );
+                if ( false !== $priority ) {
+                    remove_action( 'enqueue_block_assets', 'wp_enqueue_registered_block_scripts_and_styles', $priority );
+                }
+                try {
+                    do_action( 'enqueue_block_assets' ); // phpcs:ignore WordPress.NamingConventions.PrefixAllGlobals.NonPrefixedHooknameFound
+                } finally {
+                    if ( false !== $priority ) {
+                        add_action( 'enqueue_block_assets', 'wp_enqueue_registered_block_scripts_and_styles', $priority );
+                    }
+                }
             }
         };
         $require_password = static fn ( $required, $page ) => $required || ! empty( $page->post_password );
@@ -468,12 +480,21 @@ body {
         }
 
         $hooks  = array(
-            'wp_head'   => '<!--docspress-export-head-->',
-            'wp_footer' => '<!--docspress-export-footer-->',
+            'wp_head'      => '<!--docspress-export-head-->',
+            'wp_body_open' => '<!--docspress-export-body-open-->',
+            'wp_footer'    => '<!--docspress-export-footer-->',
         );
         $output = array();
         if ( isset( $this->classic_parts[ $path ] ) ) {
-            $part = $this->classic_parts[ $path ];
+            $cached = $this->classic_parts[ $path ];
+            $part   = $cached['html'];
+            $body   = new WP_HTML_Tag_Processor( $part );
+            if ( $body->next_tag( 'BODY' ) && is_string( $body->get_attribute( 'class' ) ) ) {
+                $classes = preg_split( '/\s+/', trim( $body->get_attribute( 'class' ) ) );
+                $custom  = array_diff( $classes, $cached['classes'] );
+                $body->set_attribute( 'class', implode( ' ', array_unique( array_merge( get_body_class(), $custom ) ) ) );
+                $part = $body->get_updated_html();
+            }
             foreach ( $hooks as $hook => $marker ) {
                 if ( str_contains( $part, $marker ) ) {
                     ob_start();
@@ -482,18 +503,23 @@ body {
                 }
             }
         } else {
-            $symbol_count = static fn () => count( get_defined_functions()['user'] ) + count( get_declared_classes() ) + count( get_declared_interfaces() ) + count( get_declared_traits() );
+            $symbol_count = static fn () => count( get_defined_functions()['user'] ) + count( get_declared_classes() ) + count( get_declared_interfaces() ) + count( get_declared_traits() ) + count( get_defined_constants( true )['user'] ?? array() );
             $before       = $symbol_count();
-            $included     = get_included_files();
+            $hook_symbols = 0;
+            $hook_before  = array();
             $capture      = array();
-            $begin        = static fn () => ob_start();
             foreach ( $hooks as $hook => $marker ) {
-                $capture[ $hook ] = static function () use ( $marker, &$output ) {
+                $capture[ $hook ]['begin']  = static function () use ( $hook, $symbol_count, &$hook_before ) {
+                    $hook_before[ $hook ] = $symbol_count();
+                    ob_start();
+                };
+                $capture[ $hook ]['finish'] = static function () use ( $hook, $marker, $symbol_count, &$hook_before, &$hook_symbols, &$output ) {
+                    $hook_symbols     += $symbol_count() - $hook_before[ $hook ];
                     $output[ $marker ] = ob_get_clean();
                     echo $marker; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- static archive marker.
                 };
-                add_action( $hook, $begin, PHP_INT_MIN, 0 );
-                add_action( $hook, $capture[ $hook ], PHP_INT_MAX, 0 );
+                add_action( $hook, $capture[ $hook ]['begin'], PHP_INT_MIN, 0 );
+                add_action( $hook, $capture[ $hook ]['finish'], PHP_INT_MAX, 0 );
             }
             ob_start();
             try {
@@ -501,15 +527,17 @@ body {
                 $part = (string) ob_get_contents();
             } finally {
                 ob_end_clean();
-                foreach ( $capture as $hook => $finish ) {
-                    remove_action( $hook, $begin, PHP_INT_MIN );
-                    remove_action( $hook, $finish, PHP_INT_MAX );
+                foreach ( $capture as $hook => $handlers ) {
+                    remove_action( $hook, $handlers['begin'], PHP_INT_MIN );
+                    remove_action( $hook, $handlers['finish'], PHP_INT_MAX );
                 }
             }
 
-            $path_already_loaded = in_array( realpath( $path ), $included, true );
-            if ( $before !== $symbol_count() || count( get_included_files() ) > count( $included ) + ( $path_already_loaded ? 0 : 1 ) ) {
-                $this->classic_parts[ $path ] = $part;
+            if ( $symbol_count() > $before + $hook_symbols ) {
+                $this->classic_parts[ $path ] = array(
+                    'html'    => $part,
+                    'classes' => get_body_class(),
+                );
             }
         }
         echo strtr( $part, $output ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- theme template output.

@@ -427,7 +427,7 @@ docspress_test(
         wp_mkdir_p( $theme );
         file_put_contents( $theme . '/style.css', "/*\nTheme Name: DocsPress Export Fixture\n*/" );
         file_put_contents( $theme . '/index.php', '<?php get_header(); the_content(); get_footer();' );
-        file_put_contents( $theme . '/header.php', '<?php function docspress_export_fixture_header() { return \'Classic fixture header\'; } ?><!DOCTYPE html><html><head><?php wp_head(); ?></head><body><header><?php echo docspress_export_fixture_header(); ?></header>' );
+        file_put_contents( $theme . '/header.php', '<?php const DOCSPRESS_EXPORT_FIXTURE_HEADER = \'Classic fixture header\'; ?><!DOCTYPE html><html><head><?php wp_head(); ?></head><body <?php body_class( "fixture-class" ); ?>><?php wp_body_open(); ?><header><?php echo DOCSPRESS_EXPORT_FIXTURE_HEADER; ?></header>' );
         file_put_contents( $theme . '/footer.php', '<footer>Classic fixture footer</footer><?php wp_footer(); ?></body></html>' );
         switch_theme( 'docspress-export-fixture' );
         wp_set_current_user( 1 );
@@ -437,8 +437,12 @@ docspress_test(
         $head = static function () {
             echo '<meta name="export-fixture-page" content="' . esc_attr( get_the_title() ) . '">';
         };
+        $body_open = static function () {
+            echo '<p>Body opening for ' . esc_html( get_the_title() ) . '</p>';
+        };
         add_action( 'wp_enqueue_scripts', $enqueue );
         add_action( 'wp_head', $head );
+        add_action( 'wp_body_open', $body_open );
         try {
             list( $pages ) = docspress_capture_export( $root );
             docspress_same( 2, count( $pages ), 'the classic theme exports both pages' );
@@ -449,9 +453,41 @@ docspress_test(
             }
             docspress_assert( str_contains( $pages['index.html'], 'content="Classic export manual"' ), 'the first page runs its own head hooks' );
             docspress_assert( str_contains( $pages['1.classic-export-page.html'], 'content="Classic export page"' ), 'the second page runs its own head hooks' );
+            docspress_assert( str_contains( $pages['1.classic-export-page.html'], 'Body opening for Classic export page' ), 'the second page runs its own body opening hooks' );
+            docspress_assert( preg_match( '/<body[^>]*\bpostid-' . $child . '\b/', $pages['1.classic-export-page.html'] ), 'the second page uses its own body classes' );
         } finally {
             remove_action( 'wp_enqueue_scripts', $enqueue );
             remove_action( 'wp_head', $head );
+            remove_action( 'wp_body_open', $body_open );
+            wp_delete_post( $child, true );
+            wp_delete_post( $root, true );
+            switch_theme( $previous_theme );
+            ( new DocsPress_Export() )->rimraf_dir( $theme );
+            wp_set_current_user( 0 );
+        }
+    }
+);
+
+docspress_test(
+    'HTML export rerenders ordinary classic header parts for each document',
+    function () {
+        $previous_theme = get_stylesheet();
+        $theme = get_theme_root() . '/docspress-export-partials';
+        wp_mkdir_p( $theme );
+        file_put_contents( $theme . '/style.css', "/*\nTheme Name: DocsPress Export Partials\n*/" );
+        file_put_contents( $theme . '/index.php', '<?php get_header(); the_content(); get_footer();' );
+        file_put_contents( $theme . '/header.php', '<!DOCTYPE html><html><head><?php wp_head(); ?></head><body><?php get_template_part( "masthead" ); ?>' );
+        file_put_contents( $theme . '/masthead.php', '<header>Classic masthead for <?php the_title(); ?></header>' );
+        file_put_contents( $theme . '/footer.php', '<?php wp_footer(); ?></body></html>' );
+        switch_theme( 'docspress-export-partials' );
+        wp_set_current_user( 1 );
+        $root = docspress_doc( 'Classic partial manual' );
+        $child = docspress_doc( 'Classic partial page', $root );
+        try {
+            list( $pages ) = docspress_capture_export( $root );
+            docspress_assert( str_contains( $pages['index.html'], 'Classic masthead for Classic partial manual' ), 'the first header follows the current page' );
+            docspress_assert( str_contains( $pages['1.classic-partial-page.html'], 'Classic masthead for Classic partial page' ), 'the next header still renders the current page' );
+        } finally {
             wp_delete_post( $child, true );
             wp_delete_post( $root, true );
             switch_theme( $previous_theme );
