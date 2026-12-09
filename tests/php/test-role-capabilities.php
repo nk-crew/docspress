@@ -415,3 +415,64 @@ docspress_test(
         }
     }
 );
+
+docspress_test(
+    'HTML export keeps the classic theme wrapper and module on every page',
+    function () {
+        $previous_theme = get_stylesheet();
+        $theme = get_theme_root() . '/docspress-export-fixture';
+        wp_mkdir_p( $theme );
+        file_put_contents( $theme . '/style.css', "/*\nTheme Name: DocsPress Export Fixture\n*/" );
+        file_put_contents( $theme . '/index.php', '<?php get_header(); the_content(); get_footer();' );
+        file_put_contents( $theme . '/header.php', '<!DOCTYPE html><html><head><?php wp_head(); ?></head><body><header>Classic fixture header</header>' );
+        file_put_contents( $theme . '/footer.php', '<footer>Classic fixture footer</footer><?php wp_footer(); ?></body></html>' );
+        switch_theme( 'docspress-export-fixture' );
+        wp_set_current_user( 1 );
+        $root = docspress_doc( 'Classic export manual' );
+        $child = docspress_doc( 'Classic export page', $root );
+        $enqueue = static fn () => wp_enqueue_script_module( 'export-fixture-module', home_url( '/export-fixture-module.js' ) );
+        add_action( 'wp_enqueue_scripts', $enqueue );
+        try {
+            list( $pages ) = docspress_capture_export( $root );
+            docspress_same( 2, count( $pages ), 'the classic theme exports both pages' );
+            foreach ( $pages as $page ) {
+                docspress_assert( str_contains( $page, 'Classic fixture header' ), 'every page retains the classic header' );
+                docspress_assert( str_contains( $page, 'Classic fixture footer' ), 'every page retains the classic footer' );
+                docspress_assert( str_contains( $page, 'export-fixture-module-js-module' ), 'every page includes the enqueued module' );
+            }
+        } finally {
+            remove_action( 'wp_enqueue_scripts', $enqueue );
+            wp_delete_post( $child, true );
+            wp_delete_post( $root, true );
+            switch_theme( $previous_theme );
+            ( new DocsPress_Export() )->rimraf_dir( $theme );
+            wp_set_current_user( 0 );
+        }
+    }
+);
+
+docspress_test(
+    'HTML export omits private navigation and published bodies below locked collections',
+    function () {
+        wp_set_current_user( 1 );
+        $root = docspress_doc( 'Export visibility manual' );
+        $collection = docspress_doc( 'Export visibility collection', $root );
+        $hidden = docspress_doc( 'Private navigation fixture', $collection, 0, 'private' );
+        $article = docspress_doc( 'Protected published fixture', $collection );
+        wp_update_post( array( 'ID' => $article, 'post_content' => 'Body below the locked collection.' ) );
+        try {
+            list( $pages ) = docspress_capture_export( $root );
+            docspress_assert( ! str_contains( implode( '', $pages ), 'Private navigation fixture' ), 'the archive does not reveal a private article through its menus' );
+            docspress_single_setting( $root );
+            wp_update_post( array( 'ID' => $collection, 'post_password' => 'fixture-password' ) );
+            list( $pages ) = docspress_capture_export( $collection );
+            docspress_assert( ! str_contains( implode( '', $pages ), 'Body below the locked collection.' ), 'the archive omits bodies protected by their parent collection' );
+        } finally {
+            docspress_single_setting( 0 );
+            foreach ( array( $article, $hidden, $collection, $root ) as $post ) {
+                wp_delete_post( $post, true );
+            }
+            wp_set_current_user( 0 );
+        }
+    }
+);

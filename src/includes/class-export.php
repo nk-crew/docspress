@@ -234,7 +234,7 @@ body {
             }
         }
 
-        $reservation = tempnam( sys_get_temp_dir(), 'docspress-' );
+        $reservation = $this->reserve_private_path();
         if ( false === $reservation ) {
             $this->emit_sse_message( '', 'error' );
             return;
@@ -278,6 +278,28 @@ body {
     }
 
     /**
+     * Reserve a unique path outside the web root, including on hosts with WP_TEMP_DIR.
+     *
+     * @return string|false
+     */
+    private function reserve_private_path() {
+        $temp = realpath( get_temp_dir() );
+        if ( false === $temp ) {
+            return false;
+        }
+
+        $web_root = filter_input( INPUT_SERVER, 'DOCUMENT_ROOT' );
+        $roots    = array( ABSPATH, WP_CONTENT_DIR, $web_root );
+        foreach ( array_filter( $roots ) as $root ) {
+            $root = realpath( $root );
+            if ( $root && str_starts_with( trailingslashit( wp_normalize_path( $temp ) ), trailingslashit( wp_normalize_path( $root ) ) ) ) {
+                return false;
+            }
+        }
+        return tempnam( $temp, 'docspress-' );
+    }
+
+    /**
      * Stream the archive over the request that authorized it.
      *
      * @param string $archive Temporary archive path.
@@ -311,7 +333,7 @@ body {
      * @return string
      */
     private function render_page( $post_id ) {
-        global $wp_query, $wp_the_query, $post, $wp_scripts, $wp_styles;
+        global $wp_query, $wp_the_query, $post, $wp_scripts, $wp_styles, $wp_script_modules;
 
         $document = get_post( $post_id );
         if ( ! $document || 'docs' !== $document->post_type || ! self::can_read( $document ) ) {
@@ -323,19 +345,42 @@ body {
         $previous_post  = $post;
         $scripts        = wp_scripts();
         $styles         = wp_styles();
+        $modules        = wp_script_modules();
         $context        = DocsPress_Help_Center::get_context();
         $admin_bar      = is_admin_bar_showing();
+        $exporter       = get_current_user_id();
+
+        $reload_part  = static function ( $path, $load_once, $args ) {
+            if ( $load_once &&
+                preg_match( '/^(?:header|footer|sidebar)(?:-.+)?\.php$/', wp_basename( $path ) ) &&
+                in_array( realpath( $path ), get_included_files(), true ) ) {
+                load_template( $path, false, $args );
+            }
+        };
+        $block_assets = static function () {
+            if ( is_admin() ) {
+                wp_enqueue_style( 'wp-block-library' );
+                if ( current_theme_supports( 'wp-block-styles' ) ) {
+                    wp_enqueue_style( 'wp-block-library-theme' );
+                }
+                do_action( 'enqueue_block_assets' ); // phpcs:ignore WordPress.NamingConventions.PrefixAllGlobals.NonPrefixedHooknameFound
+            }
+        };
 
         show_admin_bar( false );
         // WordPress tracks assets it has already printed on each page.
         // phpcs:disable WordPress.WP.GlobalVariablesOverride.Prohibited
-        $wp_scripts   = clone $scripts;
-        $wp_styles    = clone $styles;
-        $wp_query     = new WP_Query();
-        $wp_the_query = $wp_query;
+        $wp_scripts        = clone $scripts;
+        $wp_styles         = clone $styles;
+        $wp_script_modules = clone $modules; // phpcs:ignore WordPress.NamingConventions.PrefixAllGlobals.NonPrefixedVariableFound
+        $wp_query          = new WP_Query();
+        $wp_the_query      = $wp_query;
         // phpcs:enable WordPress.WP.GlobalVariablesOverride.Prohibited
-        DocsPress_Help_Center::forget();
+        $this->move_script_module_hooks( $modules, $wp_script_modules );
+        add_action( 'wp_before_load_template', $reload_part, 10, 3 );
+        add_action( 'wp_enqueue_scripts', $block_assets );
         ob_start();
+        $locale_changed = false;
         try {
             $wp_query->query(
                 array(
@@ -349,6 +394,10 @@ body {
             }
             $post = $wp_query->post; // phpcs:ignore WordPress.WP.GlobalVariablesOverride.Prohibited
             $wp_query->setup_postdata( $post );
+            // Authorize the requested post above, then render the theme as a public reader.
+            wp_set_current_user( 0 );
+            $locale_changed = switch_to_locale( get_locale() );
+            DocsPress_Help_Center::forget();
             $template = get_single_template();
             if ( ! $template ) {
                 $template = get_singular_template();
@@ -358,14 +407,15 @@ body {
             }
             // The front-end template_redirect hook normally selects the block layout.
             $use_block_template = ABSPATH . WPINC . '/template-canvas.php' === $template && ! DocsPress_Template_Loader::uses_legacy_templates();
+            $has_block_template = static fn () => true;
             if ( $use_block_template ) {
-                add_filter( 'docspress_has_block_template', '__return_true' );
+                add_filter( 'docspress_has_block_template', $has_block_template );
             }
             try {
                 $template = apply_filters( 'template_include', $template ); // phpcs:ignore WordPress.NamingConventions.PrefixAllGlobals.NonPrefixedHooknameFound
             } finally {
                 if ( $use_block_template ) {
-                    remove_filter( 'docspress_has_block_template', '__return_true' );
+                    remove_filter( 'docspress_has_block_template', $has_block_template );
                 }
             }
             if ( ! $template ) {
@@ -375,15 +425,46 @@ body {
             return (string) ob_get_contents();
         } finally {
             ob_end_clean();
+            remove_action( 'wp_before_load_template', $reload_part );
+            remove_action( 'wp_enqueue_scripts', $block_assets );
+            $this->move_script_module_hooks( $wp_script_modules, $modules );
             // phpcs:disable WordPress.WP.GlobalVariablesOverride.Prohibited
-            $wp_query     = $previous_query;
-            $wp_the_query = $previous_main;
-            $post         = $previous_post;
-            $wp_scripts   = $scripts;
-            $wp_styles    = $styles;
+            $wp_query          = $previous_query;
+            $wp_the_query      = $previous_main;
+            $post              = $previous_post;
+            $wp_scripts        = $scripts;
+            $wp_styles         = $styles;
+            $wp_script_modules = $modules; // phpcs:ignore WordPress.NamingConventions.PrefixAllGlobals.NonPrefixedVariableFound
             // phpcs:enable WordPress.WP.GlobalVariablesOverride.Prohibited
+            if ( $locale_changed ) {
+                restore_previous_locale();
+            }
+            wp_set_current_user( $exporter );
+            DocsPress_Help_Center::forget();
             DocsPress_Help_Center::set_context( $context );
             show_admin_bar( $admin_bar );
+        }
+    }
+
+    /**
+     * The script-module hooks hold a reference to the original registry.
+     *
+     * @param WP_Script_Modules $from Original instance.
+     * @param WP_Script_Modules $to Replacement instance.
+     */
+    private function move_script_module_hooks( $from, $to ) {
+        global $wp_filter;
+
+        foreach ( array( 'wp_head', 'wp_footer' ) as $hook ) {
+            foreach ( $wp_filter[ $hook ]->callbacks ?? array() as $priority => $callbacks ) {
+                foreach ( $callbacks as $callback ) {
+                    $function = $callback['function'];
+                    if ( is_array( $function ) && $from === $function[0] ) {
+                        remove_action( $hook, $function, $priority );
+                        add_action( $hook, array( $to, $function[1] ), $priority, $callback['accepted_args'] );
+                    }
+                }
+            }
         }
     }
 
@@ -394,7 +475,10 @@ body {
      * @return bool
      */
     private static function can_read( $post ) {
-        return 'publish' === $post->post_status || get_current_user_id() === (int) $post->post_author || current_user_can( 'read_post', $post->ID );
+        if ( 'publish' === $post->post_status ) {
+            return DocsPress_Single_Documentation::readable_ancestors( $post );
+        }
+        return get_current_user_id() === (int) $post->post_author || current_user_can( 'read_post', $post->ID );
     }
 
     /**
