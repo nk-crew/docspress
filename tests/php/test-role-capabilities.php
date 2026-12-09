@@ -465,6 +465,8 @@ docspress_test(
             docspress_assert( ! str_contains( implode( '', $pages ), 'Private navigation fixture' ), 'the archive does not reveal a private article through its menus' );
             docspress_single_setting( $root );
             wp_update_post( array( 'ID' => $collection, 'post_password' => 'fixture-password' ) );
+            docspress_same( $root, DocsPress_Single_Documentation::id(), 'the fixture enabled single documentation mode' );
+            docspress_same( 'fixture-password', get_post_field( 'post_password', $collection ), 'the fixture collection uses a password' );
             list( $pages ) = docspress_capture_export( $collection );
             docspress_assert( ! str_contains( implode( '', $pages ), 'Body below the locked collection.' ), 'the archive omits bodies protected by their parent collection' );
         } finally {

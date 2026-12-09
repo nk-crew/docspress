@@ -350,14 +350,14 @@ body {
         $admin_bar      = is_admin_bar_showing();
         $exporter       = get_current_user_id();
 
-        $reload_part  = static function ( $path, $load_once, $args ) {
+        $reload_part      = static function ( $path, $load_once, $args ) {
             if ( $load_once &&
                 preg_match( '/^(?:header|footer|sidebar)(?:-.+)?\.php$/', wp_basename( $path ) ) &&
                 in_array( realpath( $path ), get_included_files(), true ) ) {
                 load_template( $path, false, $args );
             }
         };
-        $block_assets = static function () {
+        $block_assets     = static function () {
             if ( is_admin() ) {
                 wp_enqueue_style( 'wp-block-library' );
                 if ( current_theme_supports( 'wp-block-styles' ) ) {
@@ -366,6 +366,7 @@ body {
                 do_action( 'enqueue_block_assets' ); // phpcs:ignore WordPress.NamingConventions.PrefixAllGlobals.NonPrefixedHooknameFound
             }
         };
+        $require_password = static fn ( $required, $page ) => $required || ! empty( $page->post_password );
 
         show_admin_bar( false );
         // WordPress tracks assets it has already printed on each page.
@@ -379,6 +380,7 @@ body {
         $this->move_script_module_hooks( $modules, $wp_script_modules );
         add_action( 'wp_before_load_template', $reload_part, 10, 3 );
         add_action( 'wp_enqueue_scripts', $block_assets );
+        add_filter( 'post_password_required', $require_password, PHP_INT_MAX, 2 );
         ob_start();
         $locale_changed = false;
         try {
@@ -427,6 +429,7 @@ body {
             ob_end_clean();
             remove_action( 'wp_before_load_template', $reload_part );
             remove_action( 'wp_enqueue_scripts', $block_assets );
+            remove_filter( 'post_password_required', $require_password, PHP_INT_MAX );
             $this->move_script_module_hooks( $wp_script_modules, $modules );
             // phpcs:disable WordPress.WP.GlobalVariablesOverride.Prohibited
             $wp_query          = $previous_query;
@@ -476,7 +479,7 @@ body {
      */
     private static function can_read( $post ) {
         if ( 'publish' === $post->post_status ) {
-            return DocsPress_Single_Documentation::readable_ancestors( $post );
+            return DocsPress_Single_Documentation::readable_ancestors( $post, true );
         }
         return get_current_user_id() === (int) $post->post_author || current_user_can( 'read_post', $post->ID );
     }
