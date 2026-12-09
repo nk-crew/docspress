@@ -59,10 +59,11 @@ If you need to run JavaScript after AJAX navigation, use **Docs > Settings > Art
 
 ## Screenshots
 
-1. The help center index with search and separate sets of documentation.
-2. A documentation home that groups related articles into collections.
-3. An article with collection navigation and a table of contents.
+1. The help center home with search, popular articles, and an icon card for each collection.
+2. Search opens in a dialog and lists matching articles as you type.
+3. An article with collection navigation, a table of contents, and Copy page.
 4. The Docs manager in WordPress, where editors organize collections and articles.
+5. The help center article template in the Site Editor, built from DocsPress blocks such as Feedback.
 
 ## Changelog
 
