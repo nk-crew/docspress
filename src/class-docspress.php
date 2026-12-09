@@ -118,9 +118,6 @@ class DocsPress {
         add_action( 'wp_enqueue_scripts', array( $this, 'enqueue_scripts' ) );
         add_action( 'wp_ajax_docspress_ajax_custom_script', array( $this, 'output_ajax_custom_script' ) );
         add_action( 'wp_ajax_nopriv_docspress_ajax_custom_script', array( $this, 'output_ajax_custom_script' ) );
-
-        register_deactivation_hook( __DIR__ . '/docspress.php', array( $this, 'deactivation_hook' ) );
-        register_activation_hook( __DIR__ . '/docspress.php', array( $this, 'activation_hook' ) );
     }
 
     /**
@@ -130,6 +127,40 @@ class DocsPress {
      */
     public function activation_hook( $network_wide = false ) {
         DocsPress_Single_Documentation::apply_saved_layout( true, $network_wide );
+
+        if ( ! $network_wide || ! is_multisite() ) {
+            $this->setup_site_on_activation();
+            return;
+        }
+
+        $offset = 0;
+        do {
+            $sites = get_sites(
+                array(
+                    'fields'     => 'ids',
+                    'network_id' => get_current_network_id(),
+                    'number'     => 100,
+                    'offset'     => $offset,
+                )
+            );
+            foreach ( $sites as $site ) {
+                switch_to_blog( $site );
+                try {
+                    $this->setup_site_on_activation();
+                } finally {
+                    restore_current_blog();
+                }
+            }
+            $count   = count( $sites );
+            $offset += $count;
+        } while ( 100 === $count );
+    }
+
+    /**
+     * Create the site's page and queue a flush after WordPress loads its permalink settings.
+     */
+    private function setup_site_on_activation() {
+        DocsPress_Settings_Upgrade::migrate();
 
         // Create Docs page if not created.
         $settings = (array) get_option( 'docspress_v3_settings', array() );
@@ -153,15 +184,6 @@ class DocsPress {
 
         // need to flush rules to reset permalinks.
         add_option( 'docspress_setup', 'pending' );
-    }
-
-    /**
-     * Deactivation hook.
-     *
-     * @param bool $network_wide Whether deactivation applies to the network.
-     */
-    public function deactivation_hook( $network_wide = false ) {
-        DocsPress_Single_Documentation::deactivate( $network_wide );
     }
 
     /**

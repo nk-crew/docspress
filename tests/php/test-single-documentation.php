@@ -621,13 +621,13 @@ docspress_test_single(
         docspress_single_setting( $root );
 
         for ( $attempt = 0; $attempt < 2; ++$attempt ) {
-            do_action( 'deactivate_docspress/docspress.php', false );
+            deactivate_plugins( 'docspress/docspress.php' );
             docspress_same( $original, get_permalink( $collection ), 'deactivation restores the nested URL' );
             docspress_same( $root, DocsPress_Single_Documentation::id(), 'deactivation keeps the selection for next activation' );
         }
 
         for ( $attempt = 0; $attempt < 2; ++$attempt ) {
-            do_action( 'activate_docspress/docspress.php', false );
+            docspress_same( null, activate_plugin( 'docspress/docspress.php' ), 'WordPress can activate the plugin again' );
             docspress_same( 0, wp_get_post_parent_id( $collection ), 'activation re-applies the flat layout' );
         }
 

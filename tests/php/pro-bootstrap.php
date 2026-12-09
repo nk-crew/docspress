@@ -15,7 +15,7 @@ $free     = 'docspress/docspress.php';
 $pro      = 'docspress-pro/docspress-pro.php';
 
 $active_plugins = 'activate-free' === $scenario ? array( $pro ) : array( $free );
-if ( in_array( $scenario, array( 'free-first', 'pro-first', 'missing-pro', 'paused-pro' ), true ) ) {
+if ( in_array( $scenario, array( 'free-first', 'pro-first', 'missing-pro', 'paused-pro', 'unsupported-pro' ), true ) ) {
     $active_plugins[] = $pro;
 }
 
@@ -39,13 +39,25 @@ function wp_is_recovery_mode() {
     return 'paused-pro' === $GLOBALS['scenario'];
 }
 
-function is_plugin_paused( $plugin ) {
-    return $GLOBALS['pro'] === $plugin && 'paused-pro' === $GLOBALS['scenario'];
+function wp_paused_plugins() {
+    return new class() {
+        public function get( $plugin ) {
+            return 'docspress-pro' === $plugin && 'paused-pro' === $GLOBALS['scenario'] ? array( 'type' => E_ERROR ) : null;
+        }
+    };
 }
 
 function get_bloginfo( $option ) {
     return 'version' === $option ? '6.8.9' : '';
 }
+
+function is_wp_version_compatible( $required ) {
+    return 'unsupported-pro' !== $GLOBALS['scenario'];
+}
+
+function register_activation_hook( $file, $callback ) {}
+
+function register_deactivation_hook( $file, $callback ) {}
 
 function add_action( $hook, $callback ) {}
 
