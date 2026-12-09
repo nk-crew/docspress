@@ -591,7 +591,7 @@
 
   // Twenty Twenty-One applies foreground and background colors to resting buttons.
   label,
-  button.docspress-search-open[type="button"] {
+  button.docspress-search-open[type="button"][aria-haspopup="dialog"] {
     color: var(--dp-muted);
     background: var(--dp-base);
   }
@@ -665,6 +665,11 @@
   &.is-large :is(.docspress-search-field, .docspress-search-open) {
     font-size: 1rem;
   }
+}
+
+// Classic Twenty Twenty-One uses a theme background without setting the browser color scheme.
+.wp-theme-twentytwentyone :is(.docspress-help-center, .docspress-part) .docspress-search {
+  --dp-base: var(--local--color-background, var(--wp--preset--color--base, var(--global--color-background, canvas)));
 }
 
 .docspress-js :is(.docspress-help-center, .docspress-part) .docspress-search {
@@ -1145,7 +1150,7 @@ body:has(.docspress-md[open]) {
 }
 
 // Twenty Twenty-One applies foreground and background colors to resting buttons.
-:is(.docspress-help-center, .docspress-part) .docspress-copy > button.docspress-textbtn:not(:hover, :active, [aria-pressed="true"]) {
+:is(.docspress-help-center, .docspress-part) .docspress-copy > button.docspress-textbtn[type="button"]:not(:hover, :active, [aria-pressed="true"]) {
   color: inherit;
   background: none;
 }
