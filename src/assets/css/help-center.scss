@@ -1973,8 +1973,12 @@ textarea.docspress-input {
   }
 }
 
-.docspress-docs-group {
+.docspress-docs-group,
+.docspress-help-center[data-view] .docspress-docs + .docspress-docs-group {
   margin: 56px 0 0;
+}
+
+.docspress-docs-group {
   font-size: var(--dp-fs-s);
   font-weight: 600;
   color: var(--dp-strong);
