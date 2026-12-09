@@ -4,7 +4,6 @@
   "name": "docspress/search",
   "category": "docspress",
   "title": "Docs search",
-  "icon": "search",
   "description": "A search field for all docs, or for the documentation the reader is in.",
   "keywords": [
     "docspress",

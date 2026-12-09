@@ -4,7 +4,6 @@
   "name": "docspress/collections-index",
   "category": "docspress",
   "title": "Collections index",
-  "icon": "grid-view",
   "description": "The documentation’s collections and their articles in two columns.",
   "keywords": [
     "docspress",

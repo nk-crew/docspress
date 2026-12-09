@@ -43,7 +43,6 @@ class DocsPress_Gutenberg {
             array(
                 array(
                     'slug'  => 'docspress',
-                    'icon'  => 'media-document',
                     'title' => __( 'DocsPress', '@@text_domain' ),
                 ),
             )
@@ -327,6 +326,15 @@ class DocsPress_Gutenberg {
      */
     public function enqueue_block_editor_assets() {
         $search_mode = docspress()->get_option( 'sidebar_show_search', 'docspress_single', true );
+
+        wp_add_inline_style(
+            'wp-block-editor',
+            '.block-editor-list-view-leaf.is-selected .docspress-block-icon,
+            .block-editor-autocompleters__block[aria-selected="true"] .docspress-block-icon {
+                background: #fff;
+                border-radius: 2px;
+            }'
+        );
 
         wp_add_inline_script(
             'docspress-help-center-editor',

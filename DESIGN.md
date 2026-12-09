@@ -19,6 +19,9 @@ The Docs admin styles live in `src/assets/admin/css/manager.scss`.
   drafts when switching tabs, including values in temporarily hidden fields. Give independent
   actions, such as a widget test, their own card, label and status.
 
+Use `@wordpress/icons` in `#0B7A75` for DocsPress blocks, matching the 24px grid and line weight when extending the set.
+Use the DocsPress letter mark without a background for the shared DocsPress category.
+
 ## Direction
 
 - The reference is a modern documentation site, such as the Polar docs

@@ -4,7 +4,6 @@
   "name": "docspress/documentation-switcher",
   "category": "docspress",
   "title": "Documentation switcher",
-  "icon": "sort",
   "description": "The title of the current documentation, with a menu to switch to another set of docs.",
   "keywords": [
     "docspress",

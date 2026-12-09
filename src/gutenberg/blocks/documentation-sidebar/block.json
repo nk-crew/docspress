@@ -4,7 +4,6 @@
   "name": "docspress/documentation-sidebar",
   "category": "docspress",
   "title": "Documentation sidebar",
-  "icon": "layout",
   "description": "The docs switcher, search and navigation through collections and articles.",
   "keywords": [
     "docspress",

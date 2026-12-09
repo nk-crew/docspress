@@ -4,7 +4,6 @@
   "name": "docspress/article-navigation",
   "category": "docspress",
   "title": "Docs article navigation",
-  "icon": "menu",
   "description": "Collections and their articles in reading order.",
   "keywords": [
     "docspress",

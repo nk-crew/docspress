@@ -4,7 +4,6 @@
   "name": "docspress/archive",
   "category": "docspress",
   "title": "DocsPress Archive",
-  "icon": "archive",
   "description": "FullSite Editing template for DocsPress Archive",
   "keywords": ["docspress"],
   "usesContext": ["postId", "postType", "query"],
