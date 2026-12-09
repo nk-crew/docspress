@@ -32,10 +32,14 @@ class DocsPress_Settings_Upgrade {
      * @return bool
      */
     public static function has_legacy_settings() {
-        $role_stamp = get_option( 'docspress_updated_caps' );
+        foreach ( array_keys( self::OPTIONS ) as $legacy ) {
+            if ( is_array( get_option( $legacy ) ) ) {
+                return true;
+            }
+        }
 
-        return is_array( get_option( 'docspress_settings' ) )
-            || ( is_string( $role_stamp ) && preg_match( '/^Plugin: 2\.\S+ WP: \S+$/D', $role_stamp ) );
+        $role_stamp = get_option( 'docspress_updated_caps' );
+        return is_string( $role_stamp ) && preg_match( '/^Plugin: 2\.\S+ WP: \S+$/D', $role_stamp );
     }
 
     /**

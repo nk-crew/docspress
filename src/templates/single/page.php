@@ -52,7 +52,7 @@ while ( have_posts() ) :
 
             docspress()->get_template_part( 'single/feedback-suggestion' );
 
-            if ( docspress()->get_option( 'show_comments', 'docspress_single', true ) ) {
+            if ( docspress()->get_option( 'show_comments', 'docspress_single', DocsPress_Settings_Upgrade::has_legacy_settings() ) ) {
                 docspress()->get_template_part( 'single/comments' );
             }
 

@@ -15,7 +15,7 @@ after(async () => {
     await browser?.close();
 });
 
-test('saved Single and Help Center article widths match master', async (t) => {
+test('saved Single and Help Center articles stay centered without losing width', async (t) => {
     const referenceUrl = process.env.DOCSPRESS_LAYOUT_REFERENCE_URL;
     const candidateUrl = process.env.DOCSPRESS_LAYOUT_URL;
     assert.ok(referenceUrl && candidateUrl, 'Set the reference and candidate URLs for the reader-polish blueprint');
@@ -24,14 +24,14 @@ test('saved Single and Help Center article widths match master', async (t) => {
     const candidate = await browser.newPage({ viewport });
     t.after(() => Promise.all([reference.close(), candidate.close()]));
 
-    const widths = [600, 900, 920, 1024, 1056, 1440, 1752, 1800];
+    const widths = [600, 900, 920, 1024, 1056, 1280, 1366, 1440, 1752, 1800];
     const articles = {
         true: '/docs/acme-widget/getting-started/install-the-widget/',
         false: '/docs/acme-widget/getting-started/configure-the-widget/',
     };
     const mismatches = [];
     let points = 0;
-    let maxDifference = 0;
+    let largestLoss = 0;
 
     for (const block of ['single', 'help-center']) {
         for (const sidebar of [true, false]) {
@@ -61,17 +61,24 @@ test('saved Single and Help Center article widths match master', async (t) => {
                     ` });
                 }));
 
-                for (const fontSize of [16, 28]) {
+                for (const fontSize of [16, 28, 44]) {
                     for (const width of widths) {
                         const [master, actual] = await Promise.all([reference, candidate].map(async (page) => page.evaluate(
                             ({ width, fontSize }) => {
                                 document.documentElement.style.setProperty('--reader-font-size', `${fontSize}px`);
                                 document.documentElement.style.setProperty('--reader-width', `${width}px`);
                                 const container = document.querySelector('.docspress-help-center[data-width]');
+                                const outer = container.getBoundingClientRect();
+                                const article = container.querySelector('.docspress-main .docspress-content').getBoundingClientRect();
+                                const contents = container.querySelector('.docspress-toc');
+                                const navigation = container.querySelector('.docspress-side');
                                 return {
-                                    containerWidth: container.getBoundingClientRect().width,
+                                    containerWidth: outer.width,
                                     fontSize: getComputedStyle(document.documentElement).fontSize,
-                                    articleWidth: container.querySelector('.docspress-main .docspress-content').getBoundingClientRect().width,
+                                    articleWidth: article.width,
+                                    centerOffset: article.x + article.width / 2 - outer.x - outer.width / 2,
+                                    showsContents: Boolean(contents?.getClientRects().length),
+                                    showsNavigation: Boolean(navigation?.getClientRects().length),
                                 };
                             },
                             { width, fontSize }
@@ -82,10 +89,16 @@ test('saved Single and Help Center article widths match master', async (t) => {
                             assert.equal(measured.fontSize, `${fontSize}px`, label);
                         }
                         points++;
-                        const difference = Math.abs(master.articleWidth - actual.articleWidth);
-                        maxDifference = Math.max(maxDifference, difference);
-                        if (difference > 1) {
-                            mismatches.push(`${label}: master ${master.articleWidth}px, candidate ${actual.articleWidth}px`);
+                        const loss = master.articleWidth - actual.articleWidth;
+                        largestLoss = Math.max(largestLoss, loss);
+                        if (loss > 1) {
+                            mismatches.push(`${label}: reference ${master.articleWidth}px, candidate ${actual.articleWidth}px`);
+                        }
+                        if (!actual.showsContents && Math.abs(actual.centerOffset) > 2) {
+                            mismatches.push(`${label}: center offset ${actual.centerOffset}px`);
+                        }
+                        if (sidebar && !actual.showsContents && width >= 74 * fontSize + 128 && !actual.showsNavigation) {
+                            mismatches.push(`${label}: the sidebar is hidden despite enough room for both rails and the default reading width`);
                         }
                     }
                 }
@@ -93,7 +106,7 @@ test('saved Single and Help Center article widths match master', async (t) => {
         }
     }
 
-    t.diagnostic(`${points} points checked, maximum difference from master ${maxDifference}px`);
+    t.diagnostic(`${points} points checked, greatest width loss ${largestLoss}px`);
     assert.deepEqual(mismatches, []);
 });
 
@@ -184,4 +197,40 @@ test('on phones the navigation opens as a menu that Escape closes, and nothing s
     assert.equal(await menu.getAttribute('aria-expanded'), 'false');
     assert.ok(!(await close.isVisible()), 'Escape closes the menu');
     assert.ok(await menu.evaluate((el) => el === document.activeElement), 'Focus returns to the Menu button');
+});
+
+test('large type folds the article rails into compact navigation', async (t) => {
+    assert.ok(composedUrl, 'Set DOCSPRESS_COMPOSED_ARTICLE_URL to an article with headings');
+    const page = await browser.newPage({ viewport: { width: 1024, height: 900 } });
+    t.after(() => page.close());
+    await page.goto(composedUrl);
+    await page.addStyleTag({ content: 'html { font-size: 44px !important; }' });
+
+    const article = await page.locator('.docspress-col-main .docspress-content').boundingBox();
+    assert.ok(article.width >= 850, `The article has room for large text (${article.width}px)`);
+    assert.ok(await page.getByRole('button', { name: 'Menu', exact: true }).isVisible());
+    assert.ok(await page.locator('.docspress-otp > summary').isVisible());
+});
+
+test('a saved article stays centered when the window widens with its menu open', async (t) => {
+    const base = process.env.DOCSPRESS_LAYOUT_URL;
+    assert.ok(base, 'Set DOCSPRESS_LAYOUT_URL to the reader-polish blueprint');
+    const page = await browser.newPage({ viewport: { width: 1280, height: 900 } });
+    t.after(() => page.close());
+    await page.goto(new URL('/docs/acme-widget/getting-started/configure-the-widget/?reader_polish_legacy_single=1', base).href);
+    await page.addStyleTag({ content: `
+        html { font-size: 16px !important; }
+        .docspress-help-center[data-width] { width: 100vw !important; max-width: none !important; }
+    ` });
+
+    const container = page.locator('.docspress-help-center[data-width]');
+    const menu = container.getByRole('button', { name: 'Menu', exact: true });
+    await menu.click();
+    assert.equal(await menu.getAttribute('aria-expanded'), 'true');
+
+    await page.setViewportSize({ width: 1440, height: 900 });
+    const main = await container.locator('.docspress-main .docspress-content').boundingBox();
+    const outer = await container.boundingBox();
+    const offset = main.x + main.width / 2 - outer.x - outer.width / 2;
+    assert.ok(Math.abs(offset) <= 2, `The article stays centered after resize (offset ${offset}px)`);
 });
