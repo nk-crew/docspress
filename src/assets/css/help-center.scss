@@ -765,7 +765,12 @@ $docspress-reading-widths: (
     background: rgba(0, 0, 0, 18%);
   }
 
-  :where(:focus-visible) {
+  .docspress-textbtn:focus:not(:focus-visible) {
+    outline: none;
+  }
+
+  :where(:focus-visible),
+  .docspress-textbtn:focus-visible {
     outline: 2px solid var(--dp-strong);
     outline-offset: -2px;
   }
@@ -1115,7 +1120,8 @@ body:has(.docspress-md[open]) {
   }
 }
 
-:is(.docspress-help-center, .docspress-part) .docspress-textbtn {
+:is(.docspress-help-center, .docspress-part) .docspress-textbtn,
+.docspress-md > header > button.docspress-textbtn[type="button"] {
   display: inline-flex;
   gap: 8px;
   align-items: center;
@@ -2094,6 +2100,11 @@ textarea.docspress-input {
     justify-content: space-between;
     padding: 8px 8px 8px 16px;
     border-bottom: 1px solid var(--dp-line);
+
+    .docspress-textbtn {
+      font-family: inherit;
+      cursor: pointer;
+    }
   }
 
   pre {
@@ -2107,6 +2118,10 @@ textarea.docspress-input {
     overflow-wrap: anywhere;
     white-space: pre-wrap;
   }
+}
+
+.is-dark-theme .docspress-md {
+  color-scheme: dark;
 }
 
 .docspress-md-status {
