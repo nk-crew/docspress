@@ -115,24 +115,22 @@ class DocsPress_Collection_Items {
         $guid         = html_entity_decode( $source['guid'], ENT_QUOTES | ENT_XML1, 'UTF-8' );
         $parent       = self::$imported_docs[ (int) $source['post_parent'] ] ?? 0;
         $parent_match = null;
-        $date_match   = null;
         foreach ( self::$local_placements[ $guid ] ?? array() as $candidate ) {
+            if ( $parent && $parent !== (int) $candidate->post_parent ) {
+                continue;
+            }
             $kind = get_post_meta( (int) $candidate->ID, self::KIND_META, true );
             if ( '' !== $kind && 'shared' !== $kind ) {
                 continue;
             }
-            $same_parent = $parent && $parent === (int) $candidate->post_parent;
-            $same_date   = $source['post_date'] === $candidate->post_date;
-            if ( $same_parent && $same_date ) {
+            if ( $source['post_date'] === $candidate->post_date ) {
                 return (int) $candidate->ID;
             }
-            if ( $same_parent ) {
+            if ( $parent ) {
                 $parent_match ??= (int) $candidate->ID;
-            } elseif ( $same_date ) {
-                $date_match ??= (int) $candidate->ID;
             }
         }
-        return $parent_match ?? $date_match ?? 0;
+        return $parent_match ?? 0;
     }
 
     /**

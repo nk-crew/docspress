@@ -82,7 +82,7 @@ docspress_test(
             array(
                 'post_type'   => 'docspress_item',
                 'post_status' => 'publish',
-                'post_date'   => '2025-01-03 01:00:00',
+                'post_date'   => '2025-01-01 01:00:00',
                 'post_parent' => $unrelated_collection,
                 'guid'        => $placement_guid,
                 'meta_input'  => array( 'docspress_item_kind' => 'shared', 'docspress_article' => $article ),
