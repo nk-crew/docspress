@@ -4,6 +4,14 @@
  * help center's own (see DESIGN.md). Lines and quiet text mix the text color, so any theme fits.
  */
 
+@use "sass:map";
+
+$docspress-reading-widths: (
+  default: 44rem,
+  narrow: 600px,
+  wide: 800px
+);
+
 .docspress-help-center,
 .docspress-part,
 .docspress-dialog {
@@ -29,7 +37,7 @@
   --dp-shadow: 0 1px 2px rgba(0, 0, 0, 4%), 0 8px 24px -12px rgba(0, 0, 0, 16%);
   --dp-dialog-shadow: 0 4px 8px rgba(0, 0, 0, 4%), 0 16px 32px rgba(0, 0, 0, 7%);
   --dp-top: var(--wp-admin--admin-bar--height, 0px);
-  --dp-text: 44rem;
+  --dp-text: #{map.get($docspress-reading-widths, default)};
   --dp-side: 19rem;
   --dp-toc: 19rem;
   --dp-gutter: clamp(20px, 4.5vw, 64px);
@@ -52,12 +60,10 @@
   container: docspress / inline-size;
   position: relative;
 
-  &[data-width="narrow"] {
-    --dp-text: 600px;
-  }
-
-  &[data-width="wide"] {
-    --dp-text: 800px;
+  @each $preset, $width in $docspress-reading-widths {
+    &[data-width="#{$preset}"] {
+      --dp-text: #{$width};
+    }
   }
 
   &[data-width] {
@@ -190,15 +196,25 @@
   }
 }
 
-@container docspress (width < max(1201px, 62rem)) {
-  .docspress-help-center .wp-block-columns.docspress-layout > .docspress-col-toc {
-    > .wp-block-docspress-table-of-contents {
-      display: none;
-    }
+@mixin docspress-hide-contents-rail {
+  > .wp-block-docspress-table-of-contents {
+    display: none;
+  }
 
-    &:not(:has(> :not(.wp-block-docspress-table-of-contents))) {
-      display: none;
-    }
+  &:not(:has(> :not(.wp-block-docspress-table-of-contents))) {
+    display: none;
+  }
+}
+
+@media (max-width: 1200px) {
+  .docspress-help-center .wp-block-columns.docspress-layout > .docspress-col-toc {
+    @include docspress-hide-contents-rail;
+  }
+}
+
+@container docspress (width < max(1201px, 62rem)) {
+  .docspress-help-center:has(.docspress-otp) .wp-block-columns.docspress-layout > .docspress-col-toc {
+    @include docspress-hide-contents-rail;
   }
 }
 
@@ -218,7 +234,7 @@
   }
 }
 
-@container docspress (width < max(1024px, 62rem)) {
+@mixin docspress-compact-columns {
   .docspress-help-center .wp-block-columns.docspress-layout {
     flex-wrap: wrap !important;
 
@@ -248,6 +264,15 @@
   .docspress-help-center:not(.is-menu-open) .wp-block-columns.docspress-layout .docspress-sidebar:not(.is-menu-open) .docspress-side {
     display: none;
   }
+}
+
+// The editor canvas does not get the reader's data-view container.
+@media (max-width: 1023px) {
+  @include docspress-compact-columns;
+}
+
+@container docspress (width < max(1024px, 62rem)) {
+  @include docspress-compact-columns;
 }
 
 .docspress-classic {
@@ -2134,26 +2159,17 @@ textarea.docspress-input {
   }
 }
 
-// Reserve matching space for both rails only when the full reading width still fits.
-@container docspress (width >= calc(30rem + 128px + max(44rem, 800px))) {
-  :where([data-view="article"][data-width]) .docspress-body[data-cols="side-main"] {
-    grid-template-columns: minmax(var(--dp-side), 1fr) minmax(0, var(--dp-text)) minmax(var(--dp-side), 1fr);
+@mixin docspress-balance-saved-article {
+  grid-template-columns: minmax(var(--dp-side), 1fr) minmax(0, var(--dp-text)) minmax(var(--dp-side), 1fr);
 
-    > .docspress-side {
-      width: var(--dp-side);
-    }
-  }
-}
-
-@container docspress (width < calc(30rem + 128px + max(44rem, 800px))) {
-  :where([data-view="article"][data-width]) .docspress-body[data-cols="side-main"] {
-    @include docspress-saved-article-menu;
+  > .docspress-side {
+    width: var(--dp-side);
   }
 }
 
 @container docspress (max-width: 1080px) {
   .docspress-body[data-cols="side-main-toc"] {
-    @include docspress-saved-article-menu;
+    grid-template-columns: var(--dp-side) minmax(0, 1fr);
   }
 
   .docspress-body[data-cols="main-toc"] {
@@ -2167,6 +2183,35 @@ textarea.docspress-input {
 
   [data-toc="on"] .docspress-otp {
     display: block;
+  }
+}
+
+@each $preset, $width in $docspress-reading-widths {
+  // A saved article needs two 15rem rails and two 64px gaps alongside its chosen reading width.
+  $balanced-width: calc(30rem + 128px + #{$width});
+
+  @container docspress (width >= #{$balanced-width}) and (width > 900px) {
+    :where([data-view="article"][data-width="#{$preset}"]) .docspress-body[data-cols="side-main"] {
+      @include docspress-balance-saved-article;
+    }
+
+    @container docspress (max-width: 1080px) {
+      :where([data-view="article"][data-width="#{$preset}"]) .docspress-body[data-cols="side-main-toc"] {
+        @include docspress-balance-saved-article;
+      }
+    }
+  }
+
+  @container docspress (width < #{$balanced-width}) {
+    :where([data-view="article"][data-width="#{$preset}"]) .docspress-body[data-cols="side-main"] {
+      @include docspress-saved-article-menu;
+    }
+
+    @container docspress (max-width: 1080px) {
+      :where([data-view="article"][data-width="#{$preset}"]) .docspress-body[data-cols="side-main-toc"] {
+        @include docspress-saved-article-menu;
+      }
+    }
   }
 }
 

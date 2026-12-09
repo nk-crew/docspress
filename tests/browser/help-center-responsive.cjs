@@ -24,7 +24,7 @@ test('saved Single and Help Center articles stay centered without losing width',
     const candidate = await browser.newPage({ viewport });
     t.after(() => Promise.all([reference.close(), candidate.close()]));
 
-    const widths = [600, 900, 920, 1024, 1056, 1440, 1752, 1800];
+    const widths = [600, 900, 920, 1024, 1056, 1280, 1366, 1440, 1752, 1800];
     const articles = {
         true: '/docs/acme-widget/getting-started/install-the-widget/',
         false: '/docs/acme-widget/getting-started/configure-the-widget/',
@@ -71,12 +71,14 @@ test('saved Single and Help Center articles stay centered without losing width',
                                 const outer = container.getBoundingClientRect();
                                 const article = container.querySelector('.docspress-main .docspress-content').getBoundingClientRect();
                                 const contents = container.querySelector('.docspress-toc');
+                                const navigation = container.querySelector('.docspress-side');
                                 return {
                                     containerWidth: outer.width,
                                     fontSize: getComputedStyle(document.documentElement).fontSize,
                                     articleWidth: article.width,
                                     centerOffset: article.x + article.width / 2 - outer.x - outer.width / 2,
                                     showsContents: Boolean(contents?.getClientRects().length),
+                                    showsNavigation: Boolean(navigation?.getClientRects().length),
                                 };
                             },
                             { width, fontSize }
@@ -94,6 +96,9 @@ test('saved Single and Help Center articles stay centered without losing width',
                         }
                         if (!actual.showsContents && Math.abs(actual.centerOffset) > 2) {
                             mismatches.push(`${label}: center offset ${actual.centerOffset}px`);
+                        }
+                        if (sidebar && !actual.showsContents && width >= 74 * fontSize + 128 && !actual.showsNavigation) {
+                            mismatches.push(`${label}: the sidebar is hidden despite enough room for both rails and the default reading width`);
                         }
                     }
                 }
