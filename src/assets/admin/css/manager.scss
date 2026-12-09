@@ -449,7 +449,7 @@ body.toplevel_page_docspress:has(.docspress-manager:not(:empty)) {
   }
 
   .components-base-control__label,
-  .components-select-control .components-input-control__label,
+  .components-select-control label.components-input-control__label,
   .components-toggle-control__label {
     font-size: 13px;
     font-weight: 500;

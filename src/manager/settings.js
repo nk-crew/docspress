@@ -11,7 +11,7 @@ import {
   ToggleControl,
 } from '@wordpress/components';
 
-import { locationFor } from './location';
+import { locationFor, settingsFragment } from './location';
 import { getSettingsSection } from './screens';
 import { errorMessage, title } from './utils';
 
@@ -281,15 +281,15 @@ export default function Settings({ onSave, onSelect, setting }) {
                 hidden={name !== active}
                 aria-label={section.label}
                 onClick={(event) => {
-                  // Existing extensions use these fragments to link to another section.
-                  const href = event.target.closest('a')?.getAttribute('href');
-                  const prefix = '#docspress-settings-';
-                  if (!event.defaultPrevented && isPlainClick(event) && href?.startsWith(prefix)) {
-                    const target = href.slice(prefix.length);
-                    if (Object.hasOwn(sections, target)) {
-                      event.preventDefault();
-                      onSelect(target);
-                    }
+                  const target = settingsFragment(event.target.closest('a')?.getAttribute('href'));
+                  if (
+                    !event.defaultPrevented &&
+                    isPlainClick(event) &&
+                    target &&
+                    Object.hasOwn(sections, target)
+                  ) {
+                    event.preventDefault();
+                    onSelect(target);
                   }
                 }}
               >

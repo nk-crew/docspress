@@ -139,7 +139,9 @@ function TitleDialog({ row, onClose, onDone }) {
 }
 
 export default function App() {
-  const initial = useRef(readLocation(window.location.search, defaultView)).current;
+  const initial = useRef(
+    readLocation(window.location.search, defaultView, window.location.hash)
+  ).current;
   const [tree, setTree] = useState(null);
   const [loadError, setLoadError] = useState('');
   const [viewError, setViewError] = useState(null);
@@ -239,7 +241,7 @@ export default function App() {
 
   useEffect(() => {
     const onPop = () => {
-      const next = readLocation(window.location.search);
+      const next = readLocation(window.location.search, null, window.location.hash);
       setDialog(null);
       setFocus(null);
       setPlace(next);

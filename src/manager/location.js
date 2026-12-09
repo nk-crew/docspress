@@ -1,18 +1,21 @@
 // eslint-disable-next-line import/extensions -- The routing tests import this module directly in Node.
 import { canOpenDocs, canOpenScreen, screenForLocation, screenForView } from './screens.js';
 
+export const settingsFragment = (hash) =>
+  /^#docspress-settings-([a-z][a-z0-9_-]*)$/.exec(hash)?.[1];
+
 export const opensCanvas = (view) => !!screenForView(view);
 
 export const isUtilityView = (view) => view !== 'shared' && opensCanvas(view);
 
-export function readLocation(search, defaultView = null) {
+export function readLocation(search, defaultView = null, hash = '') {
   const params = new URLSearchParams(search);
   const target = params.get('view');
   const view = opensCanvas(target) ? target : parseInt(target, 10) || defaultView;
   const collection =
     typeof view === 'number' ? parseInt(params.get('collection'), 10) || null : null;
   const focus = opensCanvas(view) ? null : parseInt(params.get('focus'), 10) || null;
-  const setting = params.get('setting');
+  const setting = settingsFragment(hash) ?? params.get('setting');
 
   return {
     view,
@@ -25,6 +28,9 @@ export function readLocation(search, defaultView = null) {
 
 export function locationFor(href, { view, collection, canvas, setting }) {
   const url = new URL(href);
+  if (settingsFragment(url.hash)) {
+    url.hash = '';
+  }
   ['view', 'collection', 'canvas', 'focus', 'setting'].forEach((key) =>
     url.searchParams.delete(key)
   );

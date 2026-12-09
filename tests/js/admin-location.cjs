@@ -105,3 +105,11 @@ test('a settings section address survives reload and is cleared when leaving Set
     assert.equal(locationFor(url, place), url);
     assert.equal(locationFor(url, { view: 'shared', canvas: true }), manager + '&view=shared');
 });
+
+test('a legacy settings fragment opens its tab and becomes a settings URL', async () => {
+    const { readLocation, locationFor } = await source;
+    const url = new URL(manager + '&view=settings&setting=help-widget#docspress-settings-license');
+    const place = readLocation(url.search, null, url.hash);
+    assert.equal(place.setting, 'license');
+    assert.equal(locationFor(url, place), manager + '&view=settings&setting=license');
+});
