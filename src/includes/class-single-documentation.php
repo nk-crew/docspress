@@ -362,18 +362,15 @@ class DocsPress_Single_Documentation {
     }
 
     /**
-     * Wait for WordPress to decide which multisite activation records it removes.
+     * Wait for WordPress to decide which activation records it removes.
      *
-     * @param bool $network_wide Whether network activation is being removed.
+     * @param bool   $network_wide Whether network activation is being removed.
+     * @param string $plugin Basename of the Free or Pro entry point being deactivated.
      */
-    public static function deactivate( $network_wide ) {
-        if ( ! is_multisite() ) {
-            self::apply_saved_layout( false, false );
-            return;
-        }
+    public static function deactivate( $network_wide, $plugin ) {
+        static $pending = array();
 
-        $plugin = plugin_basename( dirname( __DIR__ ) . '/docspress.php' );
-        if ( ! $network_wide && is_plugin_active_for_network( $plugin ) ) {
+        if ( is_multisite() && ! $network_wide && is_plugin_active_for_network( $plugin ) ) {
             return;
         }
 
@@ -381,20 +378,29 @@ class DocsPress_Single_Documentation {
         $option  = $network_wide ? 'site_option_active_sitewide_plugins' : 'option_active_plugins';
         $hook    = 'pre_update_' . $option;
         $site    = get_current_blog_id();
-        $network = get_current_network_id();
-        $restore = static function ( $plugins, $previous, $name = null, $network_id = null ) use ( $plugin, $network_wide, $hook, $option, $site, $network, &$restore ) {
+        $network = $network_wide ? get_current_network_id() : 0;
+        $key     = "$option:$network:$site";
+
+        // Bulk deactivation sends both hooks before WordPress writes a single activation list.
+        if ( isset( $pending[ $key ] ) ) {
+            $pending[ $key ][] = $plugin;
+            return;
+        }
+        $pending[ $key ] = array( $plugin );
+
+        $restore = static function ( $plugins, $previous, $name = null, $network_id = null ) use ( $key, $network_wide, $hook, $option, $site, $network, &$pending, &$restore ) {
             if ( get_current_blog_id() !== $site || ( $network_wide && $network_id !== $network ) ) {
                 return $plugins;
             }
-            $removed = $network_wide
-                ? isset( $previous[ $plugin ] ) && ! isset( $plugins[ $plugin ] )
-                : in_array( $plugin, $previous, true ) && ! in_array( $plugin, $plugins, true );
+            $remaining = $network_wide ? array_keys( $plugins ) : $plugins;
+            $removed   = array_intersect( $pending[ $key ], array_diff( $network_wide ? array_keys( $previous ) : $previous, $remaining ) );
             if ( ! $removed ) {
                 return $plugins;
             }
 
             remove_filter( $hook, $restore, PHP_INT_MAX );
-            $finish = self::prepare_saved_layout( false, $network_wide, $network_wide );
+            unset( $pending[ $key ] );
+            $finish = self::prepare_saved_layout( false, $network_wide, true, $remaining, $removed );
             if ( ! $finish ) {
                 wp_die( esc_html__( 'Some collections could not be moved. Try again.', '@@text_domain' ) );
             }
@@ -406,8 +412,8 @@ class DocsPress_Single_Documentation {
                 $finish( $committed );
             };
             $commit   = $network_wide
-                ? static fn ( $key, $value, $old, $id ) => $network === $id && ! isset( $value[ $plugin ] ) && $settle( true )
-                : static fn ( $old, $value ) => get_current_blog_id() === $site && ! in_array( $plugin, $value, true ) && $settle( true );
+                ? static fn ( $name, $value, $old, $id ) => $network === $id && ! array_intersect( $removed, array_keys( $value ) ) && $settle( true )
+                : static fn ( $old, $value ) => get_current_blog_id() === $site && ! array_intersect( $removed, $value ) && $settle( true );
             $rollback = static fn () => $settle( false );
             add_action( $updated, $commit, PHP_INT_MIN, $network_wide ? 4 : 2 );
             add_action( 'shutdown', $rollback );
@@ -431,16 +437,42 @@ class DocsPress_Single_Documentation {
     }
 
     /**
+     * Check both activation scopes on the site being changed.
+     *
+     * @param bool       $network_wide Whether the network activation list is changing.
+     * @param bool       $uninstall Whether the standalone plugin is being deleted.
+     * @param array|null $remaining Proposed activation list before WordPress commits it.
+     * @param array      $removed Entry points removed from one activation scope.
+     * @return bool Whether a DocsPress core remains available.
+     */
+    private static function has_remaining_core( $network_wide, $uninstall, $remaining, $removed ) {
+        $plugins = ! $network_wide && null !== $remaining ? $remaining : (array) get_option( 'active_plugins' );
+        if ( is_multisite() ) {
+            $network_plugins = $network_wide && null !== $remaining
+                ? $remaining
+                : array_keys( (array) get_network_option( get_site()->network_id, 'active_sitewide_plugins', array() ) );
+            $plugins         = array_merge( $plugins, $network_plugins );
+        }
+
+        $free = 'docspress/docspress.php';
+        $pro  = 'docspress-pro/docspress-pro.php';
+        return array_intersect( $removed, $plugins )
+            || ( ! $uninstall && in_array( $free, $plugins, true ) && is_file( WP_PLUGIN_DIR . '/' . $free ) )
+            || ( in_array( $pro, $plugins, true ) && is_wp_version_compatible( '7.0' ) && is_file( WP_PLUGIN_DIR . '/' . $pro ) );
+    }
+
+    /**
      * Lock all affected sites before moving any collections.
      *
-     * @param bool $active Whether DocsPress is being activated.
-     * @param bool $network_wide Whether the operation affects the network.
-     * @param bool $defer_restore_metadata Keep restore records until deactivation is committed.
+     * @param bool       $active Whether DocsPress is being activated.
+     * @param bool       $network_wide Whether the operation affects the network.
+     * @param bool       $defer_restore_metadata Keep restore records until deactivation is committed.
+     * @param array|null $remaining Proposed activation list before WordPress commits it.
+     * @param array      $removed Entry points removed from one activation scope.
      * @return Closure|false Finish the operation, or false if it could not be prepared.
      */
-    private static function prepare_saved_layout( $active, $network_wide, $defer_restore_metadata = false ) {
+    private static function prepare_saved_layout( $active, $network_wide, $defer_restore_metadata = false, $remaining = null, $removed = array() ) {
         $uninstall  = defined( 'WP_UNINSTALL_PLUGIN' );
-        $plugin     = plugin_basename( dirname( __DIR__ ) . '/docspress.php' );
         $lock       = DocsPress_Lock::DOCS_WRITE_OPTION;
         $locks      = array();
         $operations = array();
@@ -514,8 +546,8 @@ class DocsPress_Single_Documentation {
                     }
                     $token = self::on_site(
                         (int) $site,
-                        static function () use ( $active, $network_wide, $uninstall, $plugin, $lock ) {
-                            if ( ( $network_wide && ! $active && ! $uninstall && in_array( $plugin, (array) get_option( 'active_plugins' ), true ) )
+                        static function () use ( $active, $network_wide, $uninstall, $remaining, $removed, $lock ) {
+                            if ( ( ! $active && self::has_remaining_core( $network_wide, $uninstall, $remaining, $removed ) )
                                 || ( $active ? ! self::stored_id() : ! self::has_restore_records() ) ) {
                                 return null;
                             }
