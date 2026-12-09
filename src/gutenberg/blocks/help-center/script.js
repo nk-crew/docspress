@@ -10,18 +10,17 @@ import {
   comment,
   copy,
   drawerLeft,
-  filter,
   grid,
-  heading,
+  headingLevel1,
   lifesaver,
-  listView,
+  list,
   navigation,
   page,
   pages,
   postList,
-  queryPagination,
   search as searchIcon,
   sidebar as sidebarIcon,
+  tableOfContents as tableOfContentsIcon,
   title,
 } from '@wordpress/icons';
 
@@ -80,7 +79,10 @@ function blockIcon(icon) {
   return {
     foreground: iconForeground,
     // Gutenberg's toolbar skips the block icon's foreground setting.
-    src: cloneElement(icon, { style: { color: iconForeground } }),
+    src: cloneElement(icon, {
+      className: 'docspress-block-icon',
+      style: { color: iconForeground },
+    }),
   };
 }
 
@@ -94,6 +96,12 @@ updateCategory('docspress', {
     </svg>
   ),
 });
+
+const prevNextIcon = (
+  <svg viewBox="0 0 24 24">
+    <path d="M10.6 7l-1.2-1L4 12l5.4 6 1.2-1L6 12l4.6-5zm4-1-1.2 1 4.6 5-4.6 5 1.2 1 5.4-6-5.4-6z" />
+  </svg>
+);
 
 [
   [archive, archiveIcon, ArchiveEdit],
@@ -123,17 +131,17 @@ registerBlockType(sidebar.name, {
   [documentationSwitcher, chevronUpDown, DocumentationSwitcherEdit],
   [documentationTitle, title, DocumentationTitleEdit],
   [breadcrumbs, breadcrumbsIcon, BreadcrumbsEdit],
-  [tableOfContents, listView, TableOfContentsEdit],
+  [tableOfContents, tableOfContentsIcon, TableOfContentsEdit],
   [copyPage, copy, CopyPageEdit],
   [feedback, comment, FeedbackEdit],
-  [prevNext, queryPagination, PrevNextEdit],
+  [prevNext, prevNextIcon, PrevNextEdit],
   [collectionsIndex, grid, CollectionsIndexEdit],
   [search, searchIcon, SearchEdit],
   [documentationIndex, pages, DocumentationIndexEdit],
-  [docsTitle, heading, DocsTitleEdit],
+  [docsTitle, headingLevel1, DocsTitleEdit],
   [updatedDate, calendar, UpdatedDateEdit],
   [childArticles, postList, ChildArticlesEdit],
-  [searchResults, filter, SearchResultsEdit],
+  [searchResults, list, SearchResultsEdit],
 ].forEach(([metadata, icon, edit]) => {
   registerBlockType(metadata.name, {
     icon: blockIcon(icon),

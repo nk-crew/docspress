@@ -327,6 +327,11 @@ class DocsPress_Gutenberg {
     public function enqueue_block_editor_assets() {
         $search_mode = docspress()->get_option( 'sidebar_show_search', 'docspress_single', true );
 
+        wp_add_inline_style(
+            'wp-block-editor',
+            '.block-editor-list-view-leaf.is-selected .docspress-block-icon { background: #fff; border-radius: 2px; }'
+        );
+
         wp_add_inline_script(
             'docspress-help-center-editor',
             'window.docspressBlockEditor = ' . wp_json_encode(

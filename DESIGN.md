@@ -6,7 +6,7 @@ search page. The styles live in `src/assets/css/help-center.scss`, the markup in
 `src/templates/block-templates/`. The admin manager follows WordPress's Appearance → Editor and is
 not covered here.
 
-In the block editor, use `@wordpress/icons` at 24px in `#0B7A75` for DocsPress blocks.
+Use `@wordpress/icons` in `#0B7A75` for DocsPress blocks, matching the 24px grid and line weight when extending the set.
 Use the DocsPress letter mark without a background for the shared DocsPress category.
 
 ## Direction
