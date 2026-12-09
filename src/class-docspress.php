@@ -271,19 +271,6 @@ class DocsPress {
         if ( defined( 'DOING_AJAX' ) && DOING_AJAX ) {
             include_once docspress()->plugin_path . 'includes/class-ajax.php';
         }
-
-        if ( isset( $_GET['docspress_export'] ) ) { // phpcs:ignore WordPress.Security.NonceVerification.Recommended
-            add_filter(
-                'redirect_canonical',
-                static function ( $redirect ) {
-                    // WordPress redirects an ID lookup back to the broken permalink when a parent has no slug.
-                    if ( is_singular( 'docs' ) && get_query_var( 'p' ) && 'publish' === get_post_status( get_queried_object_id() ) ) {
-                        return false;
-                    }
-                    return $redirect;
-                }
-            );
-        }
     }
 
     /**
