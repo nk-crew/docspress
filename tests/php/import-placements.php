@@ -18,16 +18,18 @@ docspress_test(
         wp_set_current_user( 1 );
         $root       = docspress_doc( 'Imported manual' );
         $collection = docspress_doc( 'Imported collection', $root );
-        $placement  = wp_insert_post(
+        $shared = static fn ( $order ) => wp_insert_post(
             array(
                 'post_type'   => 'docspress_item',
                 'post_status' => 'publish',
-                'post_title'  => 'Imported placement',
                 'post_parent' => $collection,
-                'menu_order'  => 7,
+                'post_date'   => '2025-01-01 01:00:00',
+                'menu_order'  => $order,
                 'meta_input'  => array( 'docspress_item_kind' => 'shared' ),
             )
         );
+        $placement = $shared( 7 );
+        $sibling   = $shared( 8 );
         $missing = wp_insert_post(
             array(
                 'post_type'   => 'docspress_item',
@@ -41,8 +43,12 @@ docspress_test(
             )
         );
         $article = docspress_doc( 'Imported shared article' );
+        $other_article = docspress_doc( 'Another imported shared article' );
         add_post_meta( $article, 'docspress_shared', '1' );
+        add_post_meta( $other_article, 'docspress_shared', '1' );
         add_post_meta( $placement, 'docspress_article', $article );
+        add_post_meta( $placement, 'docspress_article', 99999999 );
+        add_post_meta( $sibling, 'docspress_article', $other_article );
 
         $file = wp_tempnam( 'docspress-placements.xml' );
         ob_start();
@@ -50,6 +56,7 @@ docspress_test(
         file_put_contents( $file, ob_get_clean() );
 
         wp_delete_post( $placement, true );
+        wp_delete_post( $sibling, true );
         wp_delete_post( $missing, true );
         wp_delete_post( $collection, true );
         wp_delete_post( $root, true );
@@ -71,16 +78,22 @@ docspress_test(
             $ids = $import();
             $destination_article = $ids[ $article ];
             $destination_placement = $ids[ $placement ];
+            $destination_sibling = $ids[ $sibling ];
             docspress_assert( $destination_article !== $article, 'the source article ID is occupied on the destination' );
+            docspress_assert( $destination_placement !== $destination_sibling, 'untitled placements created in the same second stay separate' );
             docspress_same( (string) $destination_article, get_post_meta( $destination_placement, 'docspress_article', true ), 'the placement points to the imported shared article' );
+            docspress_same( (string) $ids[ $other_article ], get_post_meta( $destination_sibling, 'docspress_article', true ), 'the sibling points to a different shared article' );
             docspress_same( '', get_post_meta( $ids[ $missing ], 'docspress_article', true ), 'an unmapped foreign article ID is not saved' );
             docspress_same( $ids[ $collection ], (int) get_post_field( 'post_parent', $destination_placement ), 'WordPress still maps the placement to its collection' );
             docspress_same( 7, (int) get_post_field( 'menu_order', $destination_placement ), 'the placement keeps its order' );
 
             update_post_meta( $destination_placement, 'docspress_article', $article );
+            delete_post_meta( $destination_sibling, 'docspress_article' );
             $second = $import();
             docspress_same( $destination_placement, $second[ $placement ], 'WordPress matches the existing placement during reimport' );
             docspress_same( array( (string) $article ), get_post_meta( $destination_placement, 'docspress_article', false ), 'reimport preserves the local placement target' );
+            docspress_same( $destination_sibling, $second[ $sibling ], 'reimport finds the other untitled placement' );
+            docspress_same( (string) $ids[ $other_article ], get_post_meta( $destination_sibling, 'docspress_article', true ), 'reimport completes a placement left without a target' );
         } finally {
             unlink( $file );
             wp_set_current_user( 0 );

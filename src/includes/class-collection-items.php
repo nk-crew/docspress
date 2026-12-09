@@ -37,7 +37,7 @@ class DocsPress_Collection_Items {
     private static array $imported_docs = array();
 
     /**
-     * Newly inserted placements keyed by their local ID, with their source article IDs.
+     * Placements missing a target, keyed by local ID, with their source article IDs.
      *
      * @var int[]
      */
@@ -49,22 +49,41 @@ class DocsPress_Collection_Items {
     public static function init() {
         add_action( 'init', array( __CLASS__, 'register_post_type' ) );
         add_action( 'save_post_docs', array( __CLASS__, 'forget_shared_roots' ) );
-        add_action( 'wp_import_insert_post', array( __CLASS__, 'record_imported_item' ), 10, 3 );
+        add_filter( 'wp_import_existing_post', array( __CLASS__, 'match_imported_placement' ), 10, 2 );
         add_filter( 'wp_import_post_meta', array( __CLASS__, 'map_imported_post_meta' ), 10, 3 );
         add_action( 'import_end', array( __CLASS__, 'restore_imported_placements' ) );
     }
 
     /**
-     * Record placements created by this import, leaving existing placements alone.
+     * Identify shared placements by GUID because they can have the same title and date.
      *
-     * @param int|WP_Error $post_id Destination post ID or insertion error.
-     * @param int          $source_id Source post ID.
-     * @param array        $postdata Data passed to WordPress for insertion.
+     * @param int   $post_id Post WordPress matched by title and date, or zero.
+     * @param array $source Source post from the WXR file.
+     * @return int
      */
-    public static function record_imported_item( $post_id, $source_id, $postdata ) {
-        if ( self::POST_TYPE === $postdata['post_type'] && is_int( $post_id ) && $post_id > 0 ) {
-            self::$imported_placements[ $post_id ] = 0;
+    public static function match_imported_placement( $post_id, $source ) {
+        global $wpdb;
+
+        if ( self::POST_TYPE !== $source['post_type'] || empty( $source['guid'] ) ) {
+            return $post_id;
         }
+        $values = self::import_meta_values( $source['postmeta'] ?? array() );
+        if ( 'shared' !== ( $values[ self::KIND_META ] ?? '' ) ) {
+            return $post_id;
+        }
+        // The WXR parser decodes XML entities, while WordPress can store the normalized GUID.
+        // phpcs:ignore WordPress.DB.DirectDatabaseQuery
+        return (int) $wpdb->get_var( $wpdb->prepare( "SELECT ID FROM {$wpdb->posts} WHERE post_type = %s AND guid IN (%s, %s) ORDER BY ID LIMIT 1", self::POST_TYPE, $source['guid'], wp_kses_normalize_entities( $source['guid'] ) ) );
+    }
+
+    /**
+     * WordPress reads the first value when a placement has duplicate meta entries.
+     *
+     * @param array $metadata Importer's post metadata entries.
+     * @return array
+     */
+    private static function import_meta_values( $metadata ) {
+        return wp_list_pluck( array_reverse( $metadata ), 'value', 'key' );
     }
 
     /**
@@ -79,9 +98,9 @@ class DocsPress_Collection_Items {
         if ( 'docs' === $source['post_type'] ) {
             self::$imported_docs[ (int) $source['post_id'] ] = $post_id;
         } elseif ( self::POST_TYPE === $source['post_type'] ) {
-            $values = wp_list_pluck( $metadata, 'value', 'key' );
+            $values = self::import_meta_values( $metadata );
             if ( 'shared' === ( $values[ self::KIND_META ] ?? '' ) ) {
-                if ( isset( self::$imported_placements[ $post_id ] ) ) {
+                if ( ! metadata_exists( 'post', $post_id, self::ARTICLE_META ) ) {
                     self::$imported_placements[ $post_id ] = absint( $values[ self::ARTICLE_META ] ?? 0 );
                 }
                 $metadata = array_filter( $metadata, static fn ( $entry ) => self::ARTICLE_META !== $entry['key'] );
