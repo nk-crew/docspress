@@ -780,3 +780,43 @@ docspress_test(
         }
     }
 );
+
+docspress_test(
+    'the article sidebar does not load posts from unrelated documentation',
+    function () use ( $hc ) {
+        wp_cache_delete( $hc['b1'], 'posts' );
+        $html = docspress_hc_render( '<!-- wp:docspress/help-center /-->', $hc['a1'] );
+
+        docspress_assert( str_contains( $html, 'HC Configure' ), 'the sidebar contains a sibling article' );
+        docspress_same( false, wp_cache_get( $hc['b1'], 'posts' ), 'the unrelated article was not loaded' );
+    }
+);
+
+docspress_test(
+    'the docs index batches article counts across documentation sets',
+    static function () {
+        for ( $i = 1; $i <= 8; ++$i ) {
+            $documentation = docspress_doc( "Navigation batch $i" );
+            $collection    = docspress_doc( "Batch collection $i", $documentation );
+            docspress_doc( "Batch article $i", $collection );
+        }
+
+        DocsPress_Help_Center::forget();
+        wp_cache_flush();
+        $lookups = 0;
+        $listener = static function ( $sql ) use ( &$lookups ) {
+            $lookups += (int) ( false !== stripos( $sql, 'post_parent IN' ) );
+            return $sql;
+        };
+        add_filter( 'query', $listener );
+
+        try {
+            $html = DocsPress_Help_Center_View::documentation_index();
+            docspress_assert( str_contains( $html, 'Navigation batch 8' ), 'the docs index lists the last documentation' );
+            docspress_assert( str_contains( $html, '1 article' ), 'the index still shows an article count' );
+            docspress_assert( $lookups <= 7, "parent lookups are batched by level, got $lookups" );
+        } finally {
+            remove_filter( 'query', $listener );
+        }
+    }
+);

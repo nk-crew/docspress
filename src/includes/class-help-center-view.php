@@ -943,10 +943,10 @@ class DocsPress_Help_Center_View {
             $group = DocsPress_Help_Center::get_group( $context['documentation']->ID, $post->ID );
             $items = $group ? $group['items'] : array();
         } else {
-            $tree  = DocsPress_Help_Center::get_tree();
             $items = array();
-            foreach ( $tree['children'][ $post->ID ] ?? array() as $id ) {
-                if ( 'docs' === $tree['rows'][ $id ]->post_type ) {
+            foreach ( DocsPress_Help_Center::get_children( $post->ID ) as $child ) {
+                $id = (int) $child->ID;
+                if ( 'docs' === $child->post_type ) {
                     $items[] = array(
                         'kind'     => 'article',
                         'id'       => $id,
@@ -1030,6 +1030,8 @@ class DocsPress_Help_Center_View {
         if ( 1 === count( $docs ) ) {
             return self::collections_index( get_post( $docs[0] ) );
         }
+
+        DocsPress_Help_Center::prime_navigation( $docs );
 
         // Docs without a group come first, then each group in term order, as on the 2.x docs home.
         $groups = array(
