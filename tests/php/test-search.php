@@ -172,12 +172,18 @@ docspress_test(
             )
         );
 
-        $data = docspress_search( array( 's' => 'quartz', 'format' => 'json' ) );
-        docspress_same(
-            'One two three four five six seven eight nine ten eleven twelve thirteen fourteen fifteen sixteen seventeen eighteen nineteen twenty twenty-one twenty-two twenty-three twenty-four…',
-            $data['groups'][0]['items'][0]['excerpt'],
-            'the REST response uses a literal ellipsis after 24 words'
-        );
+        $expected = 'One two three four five six seven eight nine ten eleven twelve thirteen fourteen fifteen sixteen seventeen eighteen nineteen twenty twenty-one twenty-two twenty-three twenty-four';
+        $query    = array( 's' => 'quartz', 'format' => 'json' );
+        $data     = docspress_search( $query );
+        docspress_same( $expected . '…', $data['groups'][0]['items'][0]['excerpt'], 'the REST response uses a literal ellipsis after 24 words' );
+
+        $localize = static function ( $translation, $text ) {
+            return '&hellip;' === $text ? ' [continued]&hellip;' : $translation;
+        };
+        add_filter( 'gettext_default', $localize, 10, 2 );
+        $data = docspress_search( $query );
+        remove_filter( 'gettext_default', $localize );
+        docspress_same( $expected . ' [continued]…', $data['groups'][0]['items'][0]['excerpt'], 'the REST response preserves the translated suffix as plain text' );
         wp_delete_post( $post, true );
     }
 );

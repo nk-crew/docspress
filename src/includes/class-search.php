@@ -495,7 +495,9 @@ class DocsPress_Search {
      */
     private static function excerpt( $post, $terms ) {
         $text  = trim( preg_replace( '/\s+/u', ' ', html_entity_decode( wp_strip_all_tags( str_replace( '<', ' <', strip_shortcodes( $post->post_content ) ) ), ENT_QUOTES, 'UTF-8' ) ) );
-        $intro = '' !== $post->post_excerpt ? self::plain( wp_strip_all_tags( $post->post_excerpt ) ) : wp_trim_words( $text, 24, '…' );
+        $intro = '' !== $post->post_excerpt
+            ? self::plain( wp_strip_all_tags( $post->post_excerpt ) )
+            : wp_trim_words( $text, 24, self::plain( __( '&hellip;', 'default' ) ) ); // phpcs:ignore WordPress.WP.I18n.TextDomainMismatch -- Use the WordPress core trim suffix.
         $at    = mb_stripos( $text, $terms[0] );
 
         if ( false === $at || false !== mb_stripos( self::title( $post ), $terms[0] ) ) {
