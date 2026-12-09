@@ -536,6 +536,15 @@ docspress_test(
         $root = docspress_doc( 'Export feedback manual' );
         $collection = docspress_doc( 'Export feedback collection', $root );
         $article = docspress_doc( 'Export feedback article', $collection );
+        $previous = get_option( 'docspress_v3_export', null );
+        $legacy = '.docspress-single-feedback,
+.docspress-search-form,
+.docspress-search-form-result {
+    display: none;
+}
+body {
+    background-color: #fff;
+}';
         try {
             list( $pages ) = docspress_capture_export( $root );
             $page = $pages['1.1.export-feedback-article.html'];
@@ -545,7 +554,20 @@ docspress_test(
                 $rule = '/' . preg_quote( $selector, '/' ) . '(?=\s*[,\x7b])[^{}]*\{\s*display:\s*none;/';
                 docspress_assert( preg_match( $rule, $styles[1] ?? '' ), "$selector is hidden by the exported defaults" );
             }
+            update_option( 'docspress_v3_export', array( 'custom_css' => str_replace( "\n", "\r\n", $legacy ) ) );
+            list( $pages ) = docspress_capture_export( $root );
+            docspress_assert( str_contains( $pages['1.1.export-feedback-article.html'], ".docspress-feedback,\n.docspress-single-feedback," ), 'a saved copy of the legacy default also hides current feedback' );
+            docspress_same( str_replace( "\n", "\r\n", $legacy ), get_option( 'docspress_v3_export' )['custom_css'], 'export never writes the CSS setting' );
+
+            update_option( 'docspress_v3_export', array( 'custom_css' => '.custom-export { color: blue; }' ) );
+            list( $pages ) = docspress_capture_export( $root );
+            docspress_assert( str_contains( $pages['1.1.export-feedback-article.html'], '<style type="text/css">.custom-export { color: blue; }</style>' ), 'custom CSS still controls the export' );
         } finally {
+            if ( null === $previous ) {
+                delete_option( 'docspress_v3_export' );
+            } else {
+                update_option( 'docspress_v3_export', $previous );
+            }
             wp_delete_post( $article, true );
             wp_delete_post( $collection, true );
             wp_delete_post( $root, true );
