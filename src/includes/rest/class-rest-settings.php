@@ -87,10 +87,8 @@ class DocsPress_REST_Settings {
      */
     public static function read( $request ) {
         $sections = array_map( array( __CLASS__, 'describe' ), self::sections() );
-        foreach ( self::extensions() as $slug => $section ) {
-            if ( true === $section['permission_callback']( $request ) ) {
-                $sections[ $slug ] = array( 'extension' => true ) + $section['read_callback']( $request );
-            }
+        foreach ( self::accessible_extensions( $request ) as $slug => $section ) {
+            $sections[ $slug ] = array( 'extension' => true ) + $section['read_callback']( $request );
         }
         return $sections;
     }
@@ -110,7 +108,8 @@ class DocsPress_REST_Settings {
          * label and fields. sanitize_callback( array $values, WP_REST_Request ) returns
          * a sanitized partial update or WP_Error. save_callback( array $values,
          * WP_REST_Request ) persists the update and returns a WP_Error on failure.
-         * Optional script is a registered handle for a custom section component.
+         * Optional script is a registered handle for a custom section component. Supply
+         * menu_title and position to add a shortcut to this section in Docs navigation.
          *
          * @param array $sections Extension section definitions.
          */
@@ -119,6 +118,7 @@ class DocsPress_REST_Settings {
             $sections,
             static fn ( $section, $slug ) =>
                 preg_match( '/^[a-z][a-z0-9_-]*$/D', $slug ) &&
+                'feedback' !== $slug &&
                 ! preg_match( '/^(?:' . self::CORE_SECTIONS . ')$/D', $slug ) &&
                 is_callable( $section['permission_callback'] ?? null ) &&
                 is_callable( $section['read_callback'] ?? null ) &&
@@ -129,21 +129,18 @@ class DocsPress_REST_Settings {
     }
 
     /**
-     * Get the scripts for accessible extension sections on the Docs app page.
+     * Get accessible extension sections for the REST list or the Docs admin page.
      *
-     * @return array Script handles.
+     * @param WP_REST_Request|null $request Settings list request.
+     * @return array Allowed extension definitions keyed by slug.
      */
-    public static function extension_scripts() {
-        $request = new WP_REST_Request( 'GET', '/docspress/v1/manager/settings' );
-        $scripts = array();
-
-        foreach ( self::extensions() as $section ) {
-            if ( ! empty( $section['script'] ) && true === $section['permission_callback']( $request ) ) {
-                $scripts[] = $section['script'];
-            }
+    public static function accessible_extensions( $request = null ) {
+        if ( ! self::can_manage() ) {
+            return array();
         }
 
-        return $scripts;
+        $request = $request ?? new WP_REST_Request( 'GET', '/docspress/v1/manager/settings' );
+        return array_filter( self::extensions(), static fn ( $section ) => true === $section['permission_callback']( $request ) );
     }
 
     /**

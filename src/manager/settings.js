@@ -119,7 +119,9 @@ function SettingsSection({ name, initial, onSave }) {
 
   return (
     <form className="docspress-manager-settings__section" onSubmit={submit}>
-      <h3 id={`docspress-settings-${name}`}>{section.label}</h3>
+      <h3 id={`docspress-settings-${name}`} tabIndex={-1}>
+        {section.label}
+      </h3>
       <fieldset aria-labelledby={`docspress-settings-${name}`} disabled={status === 'saving'}>
         {section.fields.map((field) =>
           name !== 'articles' || showField(field.name, draft) ? (
@@ -173,8 +175,12 @@ export default function Settings({ onSave, setting }) {
 
   useEffect(load, [load]);
   useEffect(() => {
-    if (sections && setting === 'feedback') {
-      document.getElementById('docspress-feedback-email-setting')?.focus();
+    if (sections && setting) {
+      const id =
+        setting === 'feedback'
+          ? 'docspress-feedback-email-setting'
+          : `docspress-settings-${setting}`;
+      document.getElementById(id)?.focus();
     }
   }, [sections, setting]);
 
@@ -188,7 +194,14 @@ export default function Settings({ onSave, setting }) {
           {Object.entries(sections).map(([name, section]) => {
             const CustomSection = section.extension && getSettingsSection(name);
             return CustomSection ? (
-              <CustomSection key={name} name={name} section={section} />
+              <section
+                key={name}
+                id={`docspress-settings-${name}`}
+                tabIndex={-1}
+                aria-label={section.label}
+              >
+                <CustomSection name={name} section={section} />
+              </section>
             ) : (
               <SettingsSection key={name} name={name} initial={section} onSave={onSave} />
             );

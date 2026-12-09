@@ -771,6 +771,7 @@ export default function App() {
             tree={tree}
             single={single}
             view={loadError && typeof view === 'number' ? null : view}
+            setting={place.setting}
             feedbackCount={feedback?.newCount}
             collection={collection}
             isMobile={isMobile}

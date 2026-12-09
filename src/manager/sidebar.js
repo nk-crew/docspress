@@ -22,7 +22,7 @@ import {
 } from '@wordpress/icons';
 
 import { ActionsMenu } from './actions';
-import { canOpenDocs, getPresentation, screens } from './screens';
+import { canOpenDocs, getPresentation, screenForLocation, screens } from './screens';
 import { config, title } from './utils';
 
 const pathOf = (view) => (typeof view === 'number' ? `/documentation/${view}` : '/');
@@ -119,6 +119,7 @@ export default function Sidebar({
   tree,
   single,
   view,
+  setting,
   collection,
   feedbackCount,
   isMobile,
@@ -140,6 +141,7 @@ export default function Sidebar({
   }
   const documentation = open || last.current;
   const groups = tree ? [{ id: 0, name: '' }, ...tree.groups] : [];
+  const activeSetting = screenForLocation({ view, setting })?.setting ?? null;
   const counts = new Map([
     ['shared', tree?.shared],
     ['feedback', feedbackCount || undefined],
@@ -227,7 +229,7 @@ export default function Sidebar({
           {screens
             .filter(({ allowed }) => allowed)
             .map((screen) => {
-              const { slug, view: screenView, href } = screen;
+              const { slug, view: screenView, href, setting: section } = screen;
               const isRoot = slug === 'docs';
               const destination = isRoot && single ? 'all-articles' : slug;
               const target = isRoot ? single?.id ?? null : screenView;
@@ -238,7 +240,12 @@ export default function Sidebar({
                   label={isRoot && single ? __('All articles', '@@text_domain') : screen.title}
                   count={counts.get(slug)}
                   destination={destination}
-                  selected={!href && view === target && (!isRoot || (!isMobile && !collection))}
+                  selected={
+                    !href &&
+                    view === target &&
+                    (target !== 'settings' || section === activeSetting) &&
+                    (!isRoot || (!isMobile && !collection))
+                  }
                   drill={isMobile && !href}
                   opensEditor={slug === 'templates'}
                   href={href || undefined}
@@ -249,6 +256,7 @@ export default function Sidebar({
                           onSelect({
                             view: target,
                             collection: null,
+                            setting: section ?? undefined,
                             canvas: isRoot,
                           })
                   }

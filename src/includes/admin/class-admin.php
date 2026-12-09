@@ -17,6 +17,13 @@ class DocsPress_Admin {
     private $screens;
 
     /**
+     * Extension settings sections the current user can access.
+     *
+     * @var array|null
+     */
+    private $settings_extensions;
+
+    /**
      * Construct
      */
     public function __construct() {
@@ -90,6 +97,7 @@ class DocsPress_Admin {
                         static fn ( $slug, $screen ) => array(
                             'slug'      => $slug,
                             'view'      => $screen['view'],
+                            'setting'   => $screen['setting'],
                             'title'     => $screen['label'] ?? $screen['title'],
                             'allowed'   => $screen['allowed'],
                             'href'      => $screen['href'],
@@ -119,10 +127,8 @@ class DocsPress_Admin {
             }
         }
 
-        if ( $screens['settings']['allowed'] ) {
-            foreach ( DocsPress_REST_Settings::extension_scripts() as $script ) {
-                wp_enqueue_script( $script );
-            }
+        foreach ( array_filter( array_column( $this->get_settings_extensions(), 'script' ) ) as $script ) {
+            wp_enqueue_script( $script );
         }
 
         wp_enqueue_style( 'docspress-dataviews', docspress()->plugin_url . 'assets/vendor/dataviews/build-style/style.css', array( 'wp-components' ), '10.1.6' );
@@ -247,7 +253,8 @@ class DocsPress_Admin {
             return;
         }
         $app_screens = array_filter( $screens, static fn ( $screen ) => ! $screen['href'] );
-        $default     = $app_screens ? reset( $app_screens ) : reset( $screens );
+        $first       = reset( $screens );
+        $default     = $app_screens ? reset( $app_screens ) : $first;
 
         $menu_icon = file_get_contents( docspress()->plugin_path . 'assets/admin/images/admin-menu-docs.svg' ); // phpcs:ignore WordPress.WP.AlternativeFunctions.file_get_contents_file_get_contents -- Reads a bundled local SVG.
         $menu_icon = 'data:image/svg+xml;base64,' . base64_encode( $menu_icon ); // phpcs:ignore WordPress.PHP.DiscouragedPHPFunctions.obfuscation_base64_encode -- WordPress requires a base64 SVG for menu recoloring.
@@ -292,8 +299,8 @@ class DocsPress_Admin {
             );
         }
 
-        if ( ! isset( $screens['docs'] ) ) {
-            // WordPress inserts a duplicate parent entry when the first link has a different slug.
+        if ( ! isset( $screens['docs'] ) && ( ! $app_screens || ! $first['href'] ) ) {
+            // WordPress uses the first submenu link as the top-level destination.
             remove_submenu_page( 'docspress', 'docspress' );
         }
 
@@ -319,7 +326,16 @@ class DocsPress_Admin {
      * @return array Screen definitions keyed by slug.
      */
     private function get_screens() {
-        return $this->screens ??= DocsPress_Admin_Screens::get();
+        return $this->screens ??= DocsPress_Admin_Screens::get( $this->get_settings_extensions() );
+    }
+
+    /**
+     * Reuse the allowed settings definitions for shortcuts and script loading.
+     *
+     * @return array Settings definitions keyed by slug.
+     */
+    private function get_settings_extensions() {
+        return $this->settings_extensions ??= DocsPress_REST_Settings::accessible_extensions();
     }
 
     /**
@@ -425,6 +441,11 @@ class DocsPress_Admin {
         $view = isset( $_GET['view'] ) && is_string( $_GET['view'] ) ? sanitize_text_field( wp_unslash( $_GET['view'] ) ) : '';
         if ( isset( $screens[ $view ] ) && $screens[ $view ]['view'] ) {
             $screen = $screens[ $view ];
+            if ( 'settings' === $view ) {
+                // phpcs:ignore WordPress.Security.NonceVerification.Recommended -- Read-only route, compared to the registry.
+                $setting = isset( $_GET['setting'] ) && is_string( $_GET['setting'] ) ? sanitize_text_field( wp_unslash( $_GET['setting'] ) ) : '';
+                $screen  = $screens[ 'settings:' . $setting ] ?? $screen;
+            }
             return $screen['allowed'] && ! $screen['href'] ? $screen['menu'] : '';
         }
 

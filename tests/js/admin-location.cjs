@@ -96,3 +96,12 @@ test('a registered extension screen round-trips through the manager URL', async 
     assert.equal(locationFor(url, place), url);
     assert.equal(readLocation('?view=unregistered-screen').view, null);
 });
+
+test('a settings section address survives reload and is cleared when leaving Settings', async () => {
+    const { readLocation, locationFor } = await source;
+    const url = manager + '&view=settings&setting=example-preferences';
+    const place = readLocation(new URL(url).search);
+    assert.equal(place.setting, 'example-preferences');
+    assert.equal(locationFor(url, place), url);
+    assert.equal(locationFor(url, { view: 'shared', canvas: true }), manager + '&view=shared');
+});

@@ -135,6 +135,27 @@ docspress_test(
 );
 
 docspress_test(
+    'the Docs menu opens the app when a settings specialist uses classic categories',
+    function () {
+        require_once ABSPATH . 'wp-admin/includes/plugin.php';
+        $user = new WP_User( docspress_user( 'subscriber' ) );
+        $user->add_cap( 'manage_categories' );
+        $user->add_cap( 'manage_options' );
+        try {
+            list( , $links ) = docspress_admin_menu_for( $user->ID );
+            docspress_same(
+                array( 'docspress', 'edit-tags.php?taxonomy=docs_category&post_type=docs', 'admin.php?page=docspress&view=settings' ),
+                $links,
+                'the first link opens the app and both settings destinations are present'
+            );
+        } finally {
+            $user->remove_cap( 'manage_options' );
+            $user->remove_cap( 'manage_categories' );
+        }
+    }
+);
+
+docspress_test(
     'the Docs submenu lists its screens in order and includes only permitted extensions',
     function () {
         require_once ABSPATH . 'wp-admin/includes/plugin.php';
@@ -144,7 +165,21 @@ docspress_test(
             $screens['example-requests'] = array( 'title' => 'Requests', 'capability' => 'manage_options', 'position' => 10, 'script' => 'example-requests' );
             return $screens;
         };
+        $register_settings = static function ( $sections ) {
+            $section = array(
+                'permission_callback' => '__return_true',
+                'read_callback'       => '__return_empty_array',
+                'sanitize_callback'   => '__return_empty_array',
+                'save_callback'       => '__return_null',
+                'menu_title'          => 'Preferences',
+                'position'            => 15,
+            );
+            $sections['example-preferences'] = $section;
+            $sections['example-denied'] = array( 'permission_callback' => '__return_false' ) + $section;
+            return $sections;
+        };
         add_filter( 'docspress_manager_screens', $register );
+        add_filter( 'docspress_manager_settings_sections', $register_settings );
         try {
             list( , $links ) = docspress_admin_menu_for( docspress_user( 'administrator' ) );
             docspress_same(
@@ -156,6 +191,7 @@ docspress_test(
                     'admin.php?page=docspress&view=settings',
                     'site-editor.php?p=%2Ftemplate&activeView=DocsPress',
                     'admin.php?page=docspress&view=example-requests',
+                    'admin.php?page=docspress&view=settings&setting=example-preferences',
                     'admin.php?page=docspress&view=example-reports',
                 ),
                 $links,
@@ -165,11 +201,13 @@ docspress_test(
             list( , $links ) = docspress_admin_menu_for( docspress_user( 'editor' ) );
             docspress_assert(
                 ! in_array( 'admin.php?page=docspress&view=settings', $links, true ) &&
-                ! in_array( 'admin.php?page=docspress&view=example-requests', $links, true ),
+                ! in_array( 'admin.php?page=docspress&view=example-requests', $links, true ) &&
+                ! in_array( 'admin.php?page=docspress&view=settings&setting=example-preferences', $links, true ),
                 'the submenu omits settings and extensions the editor cannot open'
             );
         } finally {
             remove_filter( 'docspress_manager_screens', $register );
+            remove_filter( 'docspress_manager_settings_sections', $register_settings );
             remove_theme_support( 'block-template-parts' );
         }
     }

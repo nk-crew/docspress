@@ -14,9 +14,10 @@ class DocsPress_Admin_Screens {
     /**
      * Resolve screen availability and destinations for the current user.
      *
+     * @param array $settings Accessible extension settings sections.
      * @return array Screen definitions keyed by slug.
      */
-    public static function get() {
+    public static function get( $settings ) {
         $docs_cap = get_post_type_object( 'docs' )->cap->edit_posts;
         $taxonomy = get_taxonomy( 'docs_category' );
         // Creating a term in the non-hierarchical REST controller also requires assign_terms.
@@ -68,7 +69,7 @@ class DocsPress_Admin_Screens {
          * @param array $extensions Screen definitions keyed by slug.
          */
         $extensions = apply_filters( 'docspress_manager_screens', array() );
-        uasort( $extensions, static fn ( $left, $right ) => (int) ( $left['position'] ?? 10 ) <=> (int) ( $right['position'] ?? 10 ) );
+        $registered = array();
 
         foreach ( $extensions as $slug => $screen ) {
             if ( isset( $screens[ $slug ] ) || ! preg_match( '/^[a-z][a-z0-9_-]*$/D', $slug ) ||
@@ -76,19 +77,39 @@ class DocsPress_Admin_Screens {
                 continue;
             }
 
-            $screens[ $slug ] = array(
+            $registered[ $slug ] = array(
                 'title'      => $screen['title'],
                 'capability' => $screen['capability'],
                 'view'       => $slug,
                 'script'     => $screen['script'],
+                'position'   => (int) ( $screen['position'] ?? 10 ),
             );
         }
 
+        foreach ( $settings as $slug => $section ) {
+            if ( ! empty( $section['menu_title'] ) ) {
+                $registered[ 'settings:' . $slug ] = array(
+                    'title'      => $section['menu_title'],
+                    'capability' => DocsPress_REST_Settings::CAPABILITY,
+                    'view'       => 'settings',
+                    'setting'    => $slug,
+                    'position'   => (int) ( $section['position'] ?? 10 ),
+                );
+            }
+        }
+
+        uasort( $registered, static fn ( $left, $right ) => $left['position'] <=> $right['position'] );
+        $screens += $registered;
+
         foreach ( $screens as $slug => &$screen ) {
             $screen['view']    = $screen['view'] ?? null;
+            $screen['setting'] = $screen['setting'] ?? null;
             $screen['href']    = $screen['href'] ?? '';
             $screen['allowed'] = ( $screen['available'] ?? true ) && current_user_can( $screen['capability'] );
             $screen['menu']    = $screen['href'] ? $screen['href'] : ( 'docs' === $slug ? 'docspress' : 'admin.php?page=docspress&view=' . $screen['view'] );
+            if ( $screen['setting'] ) {
+                $screen['menu'] .= '&setting=' . $screen['setting'];
+            }
         }
 
         return $screens;

@@ -94,6 +94,7 @@ checks to any REST routes or actions the screen uses.
 
 Use `docspress_manager_settings_sections` to add sections to Settings. The filter
 receives an array keyed by section slug, using the same slug format as screens.
+The slugs `documentation`, `articles`, `export`, and `feedback` are reserved.
 Register the filter before `rest_api_init`. Each entry supplies these callbacks.
 
 | Key | Contract |
@@ -103,6 +104,8 @@ Register the filter before `rest_api_init`. Each entry supplies these callbacks.
 | `sanitize_callback` | Receives the submitted partial `$values` array and the request. Validate field names and values. Return the sanitized array or a `WP_Error` with a REST status. |
 | `save_callback` | Receives the sanitized partial `$values` and the request. Store the submitted keys and preserve other values. Return a `WP_Error` on failure. DocsPress calls `read_callback` again after a successful save. |
 | `script` | Optional registered footer script handle for a custom section. Use `docspress-manager` as a dependency. DocsPress checks the section permission with a Settings list request before enqueuing it on the app page. |
+| `menu_title` | Optional localized label for a shortcut to this section in the Docs sidebar and WordPress submenu. A shortcut appears only for users who can access the section. |
+| `position` | Optional numeric order for the shortcut among extension items. Defaults to `10`. |
 
 The default form uses `GET /docspress/v1/manager/settings` and
 `PATCH /docspress/v1/manager/settings/<slug>` with a `values` object containing changed
@@ -110,3 +113,6 @@ fields. A script can call
 `window.docspress.manager.registerSettingsSection(slug, Component)` to replace the
 default form for its section. The custom component receives `{ name, section }` and can
 use `wp.apiFetch` with the same PATCH contract.
+
+Use `wp-admin/admin.php?page=docspress&view=settings&setting=<slug>` to open a
+registered section directly, for example when redirecting from an older admin page.
