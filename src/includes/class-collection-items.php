@@ -22,6 +22,9 @@ class DocsPress_Collection_Items {
     const ARTICLE_META = 'docspress_article';
     const REQUEST_META = '_docspress_request_id';
 
+    private const WXR_SOURCE_META = '_docspress_wxr_source_article';
+    private const WXR_TARGET_META = '_docspress_wxr_target_article';
+
     /**
      * IDs of shared articles stored at the root of the docs tree.
      *
@@ -37,9 +40,16 @@ class DocsPress_Collection_Items {
     private static array $imported_docs = array();
 
     /**
-     * Placements missing a target, keyed by local ID, with their source article IDs.
+     * Shared article keys by local article ID.
      *
-     * @var int[]
+     * @var string[]
+     */
+    private static array $imported_articles = array();
+
+    /**
+     * Placements missing a target, keyed by local ID.
+     *
+     * @var array<int, array{id:int, key:string}>
      */
     private static array $imported_placements = array();
 
@@ -56,10 +66,53 @@ class DocsPress_Collection_Items {
     public static function init() {
         add_action( 'init', array( __CLASS__, 'register_post_type' ) );
         add_action( 'save_post_docs', array( __CLASS__, 'forget_shared_roots' ) );
+        add_filter( 'wxr_export_skip_postmeta', array( __CLASS__, 'export_article_reference' ), 20, 3 );
         add_filter( 'wp_import_posts', array( __CLASS__, 'defer_imported_placements' ) );
         add_filter( 'wp_import_existing_post', array( __CLASS__, 'match_imported_placement' ), 10, 2 );
         add_filter( 'wp_import_post_meta', array( __CLASS__, 'map_imported_post_meta' ), 10, 3 );
         add_action( 'import_end', array( __CLASS__, 'restore_imported_placements' ) );
+    }
+
+    /**
+     * Write a stable target alongside the numeric reference without changing stored placements.
+     *
+     * @param bool   $skip Whether WordPress should omit the current metadata entry.
+     * @param string $key Current metadata key.
+     * @param object $meta Current metadata entry.
+     * @return bool
+     */
+    public static function export_article_reference( $skip, $key, $meta ) {
+        if ( self::WXR_SOURCE_META === $key ) {
+            return true;
+        }
+        if ( self::WXR_TARGET_META === $key && metadata_exists( 'post', $meta->post_id, self::ARTICLE_META ) ) {
+            return true;
+        }
+        if ( $skip || self::ARTICLE_META !== $key || self::POST_TYPE !== get_post_type( $meta->post_id ) ||
+            'shared' !== get_post_meta( $meta->post_id, self::KIND_META, true ) ||
+            get_post_meta( $meta->post_id, self::ARTICLE_META, true ) !== $meta->meta_value ) {
+            return $skip;
+        }
+
+        $article = get_post( (int) $meta->meta_value );
+        if ( $article && 'docs' === $article->post_type && self::is_shared( $article->ID ) ) {
+            $reference = self::wxr_article_key( $article->guid );
+            if ( $reference ) {
+                echo '<wp:postmeta><wp:meta_key>' . esc_xml( self::WXR_TARGET_META ) . '</wp:meta_key><wp:meta_value>' . esc_xml( $reference ) . "</wp:meta_value></wp:postmeta>\n";
+            }
+        }
+        return $skip;
+    }
+
+    /**
+     * XML parsers and WordPress may use different spellings of the same GUID.
+     *
+     * @param string $guid Post GUID.
+     * @return string
+     */
+    private static function wxr_article_key( $guid ) {
+        $guid = html_entity_decode( $guid, ENT_QUOTES | ENT_XML1, 'UTF-8' );
+        return '' === $guid ? '' : hash( 'sha256', $guid );
     }
 
     /**
@@ -152,33 +205,126 @@ class DocsPress_Collection_Items {
      * @return array
      */
     public static function map_imported_post_meta( $metadata, $post_id, $source ) {
+        $values = self::import_meta_values( $metadata );
         if ( 'docs' === $source['post_type'] ) {
             self::$imported_docs[ (int) $source['post_id'] ] = $post_id;
+            if ( '1' === ( $values[ self::SHARED_META ] ?? '' ) && ! empty( $source['guid'] ) ) {
+                self::$imported_articles[ $post_id ] = self::wxr_article_key( $source['guid'] );
+            }
         } elseif ( self::POST_TYPE === $source['post_type'] ) {
-            $values = self::import_meta_values( $metadata );
             if ( 'shared' === ( $values[ self::KIND_META ] ?? '' ) ) {
                 if ( ! metadata_exists( 'post', $post_id, self::ARTICLE_META ) ) {
-                    self::$imported_placements[ $post_id ] = absint( $values[ self::ARTICLE_META ] ?? 0 );
+                    $reference                             = $values[ self::WXR_TARGET_META ] ?? '';
+                    self::$imported_placements[ $post_id ] = array(
+                        'id'  => absint( $values[ self::ARTICLE_META ] ?? 0 ),
+                        'key' => preg_match( '/^[a-f0-9]{64}$/D', $reference ) ? $reference : '',
+                    );
                 }
                 $metadata = array_filter( $metadata, static fn ( $entry ) => self::ARTICLE_META !== $entry['key'] );
             }
         }
-        return $metadata;
+        return array_filter( $metadata, static fn ( $entry ) => ! in_array( $entry['key'], array( self::WXR_SOURCE_META, self::WXR_TARGET_META ), true ) );
     }
 
     /**
      * Restore references once even articles listed after their placements have been imported.
      */
     public static function restore_imported_placements() {
-        foreach ( self::$imported_placements as $post_id => $source_id ) {
-            $article_id = self::$imported_docs[ $source_id ] ?? 0;
-            if ( $source_id && $article_id && self::is_shared( $article_id ) ) {
-                add_post_meta( $post_id, self::ARTICLE_META, $article_id, true );
+        $keys = array();
+        foreach ( self::$imported_articles as $post_id => $key ) {
+            if ( self::is_shared( $post_id ) && self::wxr_article_key( get_post_field( 'guid', $post_id, 'raw' ) ) === $key ) {
+                add_post_meta( $post_id, self::WXR_SOURCE_META, $key, true );
+                $keys[ $key ] = true;
             }
         }
+
+        foreach ( self::$imported_placements as $post_id => $reference ) {
+            $article_id = self::$imported_docs[ $reference['id'] ] ?? 0;
+            $key        = $reference['key'];
+            if ( $article_id && self::is_shared( $article_id ) &&
+                ( ! $key || ( self::$imported_articles[ $article_id ] ?? '' ) === $key ) ) {
+                add_post_meta( $post_id, self::ARTICLE_META, $article_id, true );
+            } elseif ( $key ) {
+                add_post_meta( $post_id, self::WXR_TARGET_META, $key, true );
+                $keys[ $key ] = true;
+            }
+        }
+
+        if ( $keys ) {
+            self::resolve_wxr_articles( array_keys( $keys ) );
+        }
         self::$imported_docs       = array();
+        self::$imported_articles   = array();
         self::$imported_placements = array();
         self::$local_placements    = null;
+    }
+
+    /**
+     * Complete new or previously imported placements for unambiguous article keys.
+     *
+     * @param string[] $keys Stable WXR references.
+     */
+    private static function resolve_wxr_articles( $keys ) {
+        $placements = get_posts(
+            array(
+                'post_type'      => self::POST_TYPE,
+                'post_status'    => 'any',
+                'posts_per_page' => -1,
+                'meta_query'     => array( // phpcs:ignore WordPress.DB.SlowDBQuery.slow_db_query_meta_query
+                    array(
+            'key'     => self::WXR_TARGET_META,
+            'value'   => $keys,
+            'compare' => 'IN',
+                ),
+                    array(
+                'key'   => self::KIND_META,
+                'value' => 'shared',
+                ),
+                    array(
+                'key'     => self::ARTICLE_META,
+                'compare' => 'NOT EXISTS',
+                ),
+                ),
+            )
+        );
+        if ( ! $placements ) {
+            return;
+        }
+
+        $pending = array();
+        foreach ( $placements as $placement ) {
+            $pending[ get_post_meta( $placement->ID, self::WXR_TARGET_META, true ) ][] = $placement->ID;
+        }
+        $articles = get_posts(
+            array(
+                'post_type'      => 'docs',
+                'post_status'    => 'any',
+                'posts_per_page' => -1,
+                'meta_query'     => array( // phpcs:ignore WordPress.DB.SlowDBQuery.slow_db_query_meta_query
+                    array(
+            'key'     => self::WXR_SOURCE_META,
+            'value'   => array_keys( $pending ),
+            'compare' => 'IN',
+                ),
+                    array(
+                'key'   => self::SHARED_META,
+                'value' => '1',
+                ),
+                ),
+            )
+        );
+        $matches  = array();
+        foreach ( $articles as $article ) {
+            $key             = get_post_meta( $article->ID, self::WXR_SOURCE_META, true );
+            $matches[ $key ] = isset( $matches[ $key ] ) ? 0 : $article->ID;
+        }
+        foreach ( $matches as $key => $article_id ) {
+            if ( $article_id ) {
+                foreach ( $pending[ $key ] as $post_id ) {
+                    add_post_meta( $post_id, self::ARTICLE_META, $article_id, true );
+                }
+            }
+        }
     }
 
     /**
