@@ -118,7 +118,6 @@ class DocsPress_REST_Settings {
             $sections,
             static fn ( $section, $slug ) =>
                 preg_match( '/^[a-z][a-z0-9_-]*$/D', $slug ) &&
-                'feedback' !== $slug &&
                 ! preg_match( '/^(?:' . self::CORE_SECTIONS . ')$/D', $slug ) &&
                 is_callable( $section['permission_callback'] ?? null ) &&
                 is_callable( $section['read_callback'] ?? null ) &&

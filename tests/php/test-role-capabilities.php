@@ -74,6 +74,7 @@ $specialists = array(
     'categories-only'   => array( 'manage_categories' => true ),
     'docs-categories'   => array( 'edit_docs' => true, 'manage_categories' => true ),
     'settings-only'     => array( 'manage_options' => true ),
+    'templates-only'    => array( 'edit_theme_options' => true ),
 );
 foreach ( $specialists as $role => $caps ) {
     add_role( $role, $role, $caps );
@@ -88,6 +89,7 @@ $matrix = array(
     'categories-only' => array( false, false, false, true,  false, false ),
     'docs-categories'  => array( true,  false, false, true,  false, false ),
     'settings-only'    => array( false, false, true,  false, false, false ),
+    'templates-only'    => array( false, false, false, false, false, false ),
 );
 
 foreach ( $matrix as $role => list( $docs, $feedback, $settings, $categories, $rest_create, $templates ) ) {

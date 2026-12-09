@@ -94,7 +94,8 @@ checks to any REST routes or actions the screen uses.
 
 Use `docspress_manager_settings_sections` to add sections to Settings. The filter
 receives an array keyed by section slug, using the same slug format as screens.
-The slugs `documentation`, `articles`, `export`, and `feedback` are reserved.
+The slugs `documentation`, `articles`, and `export` are reserved. Use a slug other than
+`feedback` for a shortcut because that address opens the built-in feedback email field.
 Register the filter when your plugin loads or on `init` so DocsPress has the
 sections when WordPress builds its admin menu and REST routes.
 

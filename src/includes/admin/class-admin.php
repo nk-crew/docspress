@@ -17,13 +17,6 @@ class DocsPress_Admin {
     private $screens;
 
     /**
-     * Extension settings sections the current user can access.
-     *
-     * @var array|null
-     */
-    private $settings_extensions;
-
-    /**
      * Construct
      */
     public function __construct() {
@@ -46,7 +39,7 @@ class DocsPress_Admin {
      * @return void
      */
     public function init_actions() {
-        add_action( 'admin_enqueue_scripts', array( $this, 'admin_scripts' ) );
+        add_action( 'admin_enqueue_scripts', array( $this, 'admin_scripts' ), 20 );
         add_action( 'load-post.php', array( $this, 'remember_manager_branch' ) );
         add_action( 'load-edit.php', array( $this, 'return_to_manager' ) );
         add_action( 'load-edit-tags.php', array( $this, 'redirect_categories' ) );
@@ -127,7 +120,7 @@ class DocsPress_Admin {
             }
         }
 
-        foreach ( array_filter( array_column( $this->get_settings_extensions(), 'script' ) ) as $script ) {
+        foreach ( array_filter( array_column( DocsPress_REST_Settings::accessible_extensions(), 'script' ) ) as $script ) {
             wp_enqueue_script( $script );
         }
 
@@ -326,16 +319,7 @@ class DocsPress_Admin {
      * @return array Screen definitions keyed by slug.
      */
     private function get_screens() {
-        return $this->screens ??= DocsPress_Admin_Screens::get( $this->get_settings_extensions() );
-    }
-
-    /**
-     * Reuse the allowed settings definitions for shortcuts and script loading.
-     *
-     * @return array Settings definitions keyed by slug.
-     */
-    private function get_settings_extensions() {
-        return $this->settings_extensions ??= DocsPress_REST_Settings::accessible_extensions();
+        return $this->screens ??= DocsPress_Admin_Screens::get( DocsPress_REST_Settings::accessible_extensions() );
     }
 
     /**

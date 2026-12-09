@@ -66,7 +66,7 @@ export default function Layout({
 
     let destination = 'docs';
     if (opensCanvas(from.view)) {
-      destination = screenForLocation(from)?.slug ?? from.view;
+      destination = screenForLocation(from)?.destination ?? from.view;
     } else if (from.view === place.view && from.collection) {
       destination = `collection-${from.collection}`;
     } else if (from.view === place.view && from.view) {

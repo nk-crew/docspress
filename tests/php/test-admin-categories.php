@@ -75,6 +75,9 @@ function docspress_admin_menu_for( $user ) {
     try {
         $admin = ( new ReflectionClass( DocsPress_Admin::class ) )->newInstanceWithoutConstructor();
         $admin->admin_menu();
+        if ( ! isset( $GLOBALS['menu'][48] ) ) {
+            return array( false, array() );
+        }
         $slug = $GLOBALS['menu'][48][2];
         $hook = get_plugin_page_hookname( $slug, '' );
         return array(

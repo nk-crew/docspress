@@ -1,4 +1,7 @@
-export const screens = window.docspressManager?.screens ?? [];
+export const screens = (window.docspressManager?.screens ?? []).map((screen) => ({
+  ...screen,
+  destination: screen.extension ? `screen:${screen.slug}` : screen.slug,
+}));
 
 const bySlug = new Map(screens.map((screen) => [screen.slug, screen]));
 const byView = new Map(

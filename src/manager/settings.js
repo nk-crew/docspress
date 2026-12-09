@@ -34,8 +34,8 @@ function showField(name, values) {
   }
 }
 
-function Setting({ field, value, onChange }) {
-  const { type, label, help, options, placeholder, name, readOnly } = field;
+function Setting({ field, value, onChange, id }) {
+  const { type, label, help, options, placeholder, readOnly } = field;
   const props = { label, help, onChange, __nextHasNoMarginBottom: true };
 
   switch (type) {
@@ -63,11 +63,7 @@ function Setting({ field, value, onChange }) {
           type={type}
           value={value}
           placeholder={placeholder}
-          id={
-            name === 'show_feedback_suggestion_email'
-              ? 'docspress-feedback-email-setting'
-              : undefined
-          }
+          id={id}
         />
       );
   }
@@ -128,6 +124,11 @@ function SettingsSection({ name, initial, onSave }) {
             <Setting
               key={field.name}
               field={field}
+              id={
+                name === 'articles' && field.name === 'show_feedback_suggestion_email'
+                  ? 'docspress-feedback-email-setting'
+                  : undefined
+              }
               value={draft[field.name]}
               onChange={(value) => {
                 setStatus('idle');
@@ -163,6 +164,14 @@ function SettingsSection({ name, initial, onSave }) {
   );
 }
 
+export function focusSetting(setting) {
+  const id =
+    setting === 'feedback' ? 'docspress-feedback-email-setting' : `docspress-settings-${setting}`;
+  const target = document.getElementById(id);
+  target?.focus({ preventScroll: true });
+  target?.scrollIntoView({ block: 'nearest' });
+}
+
 export default function Settings({ onSave, setting }) {
   const [sections, setSections] = useState(null);
   const [error, setError] = useState('');
@@ -176,11 +185,7 @@ export default function Settings({ onSave, setting }) {
   useEffect(load, [load]);
   useEffect(() => {
     if (sections && setting) {
-      const id =
-        setting === 'feedback'
-          ? 'docspress-feedback-email-setting'
-          : `docspress-settings-${setting}`;
-      document.getElementById(id)?.focus();
+      focusSetting(setting);
     }
   }, [sections, setting]);
 

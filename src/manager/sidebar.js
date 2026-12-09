@@ -231,7 +231,7 @@ export default function Sidebar({
             .map((screen) => {
               const { slug, view: screenView, href, setting: section } = screen;
               const isRoot = slug === 'docs';
-              const destination = isRoot && single ? 'all-articles' : slug;
+              const destination = isRoot && single ? 'all-articles' : screen.destination;
               const target = isRoot ? single?.id ?? null : screenView;
               return (
                 <Item

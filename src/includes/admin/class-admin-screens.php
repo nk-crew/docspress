@@ -87,7 +87,7 @@ class DocsPress_Admin_Screens {
         }
 
         foreach ( $settings as $slug => $section ) {
-            if ( ! empty( $section['menu_title'] ) ) {
+            if ( 'feedback' !== $slug && ! empty( $section['menu_title'] ) ) {
                 $registered[ 'settings:' . $slug ] = array(
                     'title'      => $section['menu_title'],
                     'capability' => DocsPress_REST_Settings::CAPABILITY,
@@ -110,6 +110,12 @@ class DocsPress_Admin_Screens {
             if ( $screen['setting'] ) {
                 $screen['menu'] .= '&setting=' . $screen['setting'];
             }
+        }
+
+        // Access to the Site Editor alone does not grant access to the Docs admin page.
+        if ( $screens['templates']['allowed'] ) {
+            $allowed                         = array_filter( $screens, static fn ( $screen ) => $screen['allowed'] );
+            $screens['templates']['allowed'] = count( $allowed ) > 1;
         }
 
         return $screens;

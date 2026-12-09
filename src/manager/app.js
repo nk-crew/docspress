@@ -24,7 +24,7 @@ import {
 import Categories from './categories';
 import Layout from './layout';
 import { isUtilityView, opensCanvas, readLocation, writeLocation } from './location';
-import Settings from './settings';
+import Settings, { focusSetting } from './settings';
 import DocumentationView from './documentation-view';
 import DocsView from './docs-view';
 import SharedView from './shared-view';
@@ -305,6 +305,8 @@ export default function App() {
       const next = { view: nextView, collection: nextCollection, canvas: nextCanvas, setting };
       writeLocation(next, true);
       setPlace(next);
+    } else if (nextView === 'settings' && setting) {
+      focusSetting(setting);
     }
   };
 
