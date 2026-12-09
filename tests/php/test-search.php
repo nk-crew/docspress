@@ -162,6 +162,27 @@ docspress_test(
 );
 
 docspress_test(
+    'a trimmed search result ends in a plain-text ellipsis',
+    function () use ( $sr ) {
+        $post = docspress_doc( 'S Quartz guide', $sr['setup'], 9 );
+        wp_update_post(
+            array(
+                'ID'           => $post,
+                'post_content' => '<p>One two three four five six seven eight nine ten eleven twelve thirteen fourteen fifteen sixteen seventeen eighteen nineteen twenty twenty-one twenty-two twenty-three twenty-four twenty-five.</p>',
+            )
+        );
+
+        $data = docspress_search( array( 's' => 'quartz', 'format' => 'json' ) );
+        docspress_same(
+            'One two three four five six seven eight nine ten eleven twelve thirteen fourteen fifteen sixteen seventeen eighteen nineteen twenty twenty-one twenty-two twenty-three twenty-four…',
+            $data['groups'][0]['items'][0]['excerpt'],
+            'the REST response uses a literal ellipsis after 24 words'
+        );
+        wp_delete_post( $post, true );
+    }
+);
+
+docspress_test(
     'an author finds their own protected article, and readers never get articles under a private collection',
     function () use ( $sr ) {
         add_role( 'docs_writer', 'Docs writer', array( 'read' => true, 'edit_docs' => true, 'edit_published_docs' => true, 'publish_docs' => true ) );
