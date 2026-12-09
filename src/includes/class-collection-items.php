@@ -30,11 +30,155 @@ class DocsPress_Collection_Items {
     private static $shared_root_ids = null;
 
     /**
+     * Source docs IDs mapped to local IDs by WordPress Importer.
+     *
+     * @var int[]
+     */
+    private static array $imported_docs = array();
+
+    /**
+     * Placements missing a target, keyed by local ID, with their source article IDs.
+     *
+     * @var int[]
+     */
+    private static array $imported_placements = array();
+
+    /**
+     * Destination placement candidates indexed by their decoded GUID.
+     *
+     * @var array<string, object[]>|null
+     */
+    private static ?array $local_placements = null;
+
+    /**
      * Hook the post type.
      */
     public static function init() {
         add_action( 'init', array( __CLASS__, 'register_post_type' ) );
         add_action( 'save_post_docs', array( __CLASS__, 'forget_shared_roots' ) );
+        add_filter( 'wp_import_posts', array( __CLASS__, 'defer_imported_placements' ) );
+        add_filter( 'wp_import_existing_post', array( __CLASS__, 'match_imported_placement' ), 10, 2 );
+        add_filter( 'wp_import_post_meta', array( __CLASS__, 'map_imported_post_meta' ), 10, 3 );
+        add_action( 'import_end', array( __CLASS__, 'restore_imported_placements' ) );
+    }
+
+    /**
+     * Let WordPress resolve collection IDs before matching their shared placements.
+     *
+     * @param array $posts Source posts from the WXR file.
+     * @return array
+     */
+    public static function defer_imported_placements( $posts ) {
+        $other      = array();
+        $placements = array();
+        foreach ( $posts as $source ) {
+            if ( self::POST_TYPE === $source['post_type'] ) {
+                $values = self::import_meta_values( $source['postmeta'] ?? array() );
+                if ( 'shared' === ( $values[ self::KIND_META ] ?? '' ) ) {
+                    $placements[] = $source;
+                    continue;
+                }
+            }
+            $other[] = $source;
+        }
+        return array_merge( $other, $placements );
+    }
+
+    /**
+     * Identify shared placements by GUID because they can have the same title and date.
+     *
+     * @param int   $post_id Post WordPress matched by title and date, or zero.
+     * @param array $source Source post from the WXR file.
+     * @return int
+     */
+    public static function match_imported_placement( $post_id, $source ) {
+        global $wpdb;
+
+        if ( self::POST_TYPE !== $source['post_type'] || empty( $source['guid'] ) ) {
+            return $post_id;
+        }
+        $values = self::import_meta_values( $source['postmeta'] ?? array() );
+        if ( 'shared' !== ( $values[ self::KIND_META ] ?? '' ) ) {
+            return $post_id;
+        }
+        if ( null === self::$local_placements ) {
+            self::$local_placements = array();
+            // The importer's XML parsers and WordPress can store different spellings of the same GUID.
+            // phpcs:ignore WordPress.DB.DirectDatabaseQuery
+            $local = $wpdb->get_results( $wpdb->prepare( "SELECT ID, guid, post_parent, post_date FROM {$wpdb->posts} WHERE post_type = %s ORDER BY ID", self::POST_TYPE ) );
+            foreach ( $local as $candidate ) {
+                $guid                              = html_entity_decode( $candidate->guid, ENT_QUOTES | ENT_XML1, 'UTF-8' );
+                self::$local_placements[ $guid ][] = $candidate;
+            }
+        }
+
+        $guid         = html_entity_decode( $source['guid'], ENT_QUOTES | ENT_XML1, 'UTF-8' );
+        $parent       = self::$imported_docs[ (int) $source['post_parent'] ] ?? 0;
+        $parent_match = null;
+        foreach ( self::$local_placements[ $guid ] ?? array() as $candidate ) {
+            if ( $parent && $parent !== (int) $candidate->post_parent ) {
+                continue;
+            }
+            $kind = get_post_meta( (int) $candidate->ID, self::KIND_META, true );
+            if ( '' !== $kind && 'shared' !== $kind ) {
+                continue;
+            }
+            if ( $source['post_date'] === $candidate->post_date ) {
+                return (int) $candidate->ID;
+            }
+            if ( $parent ) {
+                $parent_match ??= (int) $candidate->ID;
+            }
+        }
+        return $parent_match ?? 0;
+    }
+
+    /**
+     * WordPress reads the first value when a placement has duplicate meta entries.
+     *
+     * @param array $metadata Importer's post metadata entries.
+     * @return array
+     */
+    private static function import_meta_values( $metadata ) {
+        return wp_list_pluck( array_reverse( $metadata ), 'value', 'key' );
+    }
+
+    /**
+     * Collect both new and matched docs IDs and keep foreign references out of post meta.
+     *
+     * @param array $metadata Importer's post metadata entries.
+     * @param int   $post_id Destination post ID.
+     * @param array $source Source post from the WXR file.
+     * @return array
+     */
+    public static function map_imported_post_meta( $metadata, $post_id, $source ) {
+        if ( 'docs' === $source['post_type'] ) {
+            self::$imported_docs[ (int) $source['post_id'] ] = $post_id;
+        } elseif ( self::POST_TYPE === $source['post_type'] ) {
+            $values = self::import_meta_values( $metadata );
+            if ( 'shared' === ( $values[ self::KIND_META ] ?? '' ) ) {
+                if ( ! metadata_exists( 'post', $post_id, self::ARTICLE_META ) ) {
+                    self::$imported_placements[ $post_id ] = absint( $values[ self::ARTICLE_META ] ?? 0 );
+                }
+                $metadata = array_filter( $metadata, static fn ( $entry ) => self::ARTICLE_META !== $entry['key'] );
+            }
+        }
+        return $metadata;
+    }
+
+    /**
+     * Restore references once even articles listed after their placements have been imported.
+     */
+    public static function restore_imported_placements() {
+        foreach ( self::$imported_placements as $post_id => $source_id ) {
+            $article_id = self::$imported_docs[ $source_id ] ?? 0;
+            if ( $source_id && $article_id && self::is_shared( $article_id ) ) {
+                add_post_meta( $post_id, self::ARTICLE_META, $article_id, true );
+            }
+        }
+        self::$imported_docs       = array();
+        self::$imported_placements = array();
+        self::$local_placements    = null;
     }
 
     /**
