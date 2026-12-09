@@ -1214,3 +1214,75 @@ docspress_test_single(
         docspress_same( 0, wp_get_post_parent_id( $collection ), 'short URLs stay active' );
     }
 );
+
+docspress_test_single(
+    'a failed final settings write lets WordPress finish deleting the selected documentation',
+    function () {
+        global $wpdb;
+
+        $root = docspress_doc( 'Confirmed Delete Manual' );
+        $collection = docspress_doc( 'Confirmed Delete Collection', $root );
+        $archive = wp_insert_post( array( 'post_type' => 'page', 'post_status' => 'publish', 'post_title' => 'New docs archive' ) );
+        docspress_single_setting( $root );
+
+        $writes = 0;
+        $reject_final_write = static function ( $sql ) use ( $wpdb, &$writes ) {
+            if ( str_starts_with( $sql, "UPDATE `{$wpdb->options}`" ) && str_contains( $sql, "'docspress_v3_settings'" ) && ++$writes > 1 ) {
+                return "UPDATE {$wpdb->options} SET option_value = option_value WHERE 1 = 0";
+            }
+            return $sql;
+        };
+        $completed = false;
+        $after_delete = static function ( $id ) use ( $root, &$completed ) {
+            $completed = $root === $id;
+        };
+        $die = static fn () => static function ( $message ) {
+            throw new RuntimeException( $message );
+        };
+        add_filter( 'query', $reject_final_write );
+        add_filter( 'wp_die_handler', $die );
+        add_action( 'after_delete_post', $after_delete );
+        try {
+            try {
+                $deleted = wp_delete_post( $root, true );
+            } catch ( RuntimeException $error ) {
+                $deleted = false;
+            }
+            docspress_assert( $deleted instanceof WP_Post, 'the successful deletion is reported to WordPress' );
+            docspress_assert( $completed, 'the rest of the WordPress deletion path runs' );
+            docspress_same( 2, $writes, 'the initial marker write succeeds but the final reset is refused' );
+        } finally {
+            remove_filter( 'query', $reject_final_write );
+            remove_filter( 'wp_die_handler', $die );
+            remove_action( 'after_delete_post', $after_delete );
+        }
+        docspress_same( null, get_post( $root ), 'the database committed the delete' );
+        docspress_same( 0, DocsPress_Single_Documentation::id(), 'the deleted documentation is no longer selected' );
+        docspress_same( 0, wp_get_post_parent_id( $collection ), 'the surviving collection stays at the root' );
+        list( $status ) = docspress_rest( 'PATCH', '/settings/documentation', array( 'values' => array( 'docs_page_id' => $archive ) ), 1 );
+        docspress_same( 200, $status, 'the archive page can be updated afterwards' );
+        docspress_same( 0, (int) get_option( 'docspress_v3_settings' )['single_documentation_id'], 'the unrelated save clears the obsolete selection' );
+    }
+);
+
+docspress_test_single(
+    'a leftover expired scheduling lock does not drop the collection retry',
+    function () {
+        $root = docspress_doc( 'Expired Retry Lock Manual' );
+        docspress_single_setting( $root );
+        $lock = DocsPress_Lock::DOCS_WRITE_OPTION;
+        $token = DocsPress_Lock::acquire( $lock );
+        $collection = docspress_doc( 'Expired Retry Lock Collection', $root );
+        try {
+            add_option( 'docspress_collection_retry_' . $collection, ( time() - 31 ) . ' expired-token', '', false );
+            docspress_run_collection_cron( $collection );
+            docspress_same( 1, array_sum( array_map( 'count', docspress_collection_cron_events( $collection ) ) ), 'the abandoned scheduling lock is replaced and the next retry queued' );
+        } finally {
+            DocsPress_Lock::release( $lock, '% ' . $token );
+        }
+        if ( docspress_collection_cron_events( $collection ) ) {
+            docspress_run_collection_cron( $collection );
+        }
+        docspress_same( 0, wp_get_post_parent_id( $collection ), 'the collection is promoted without another save' );
+    }
+);

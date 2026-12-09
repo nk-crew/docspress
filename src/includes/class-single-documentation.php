@@ -255,7 +255,12 @@ class DocsPress_Single_Documentation {
             return self::save_error( $previous, __( 'The documentation mode changed. Reload settings and try again.', '@@text_domain' ) );
         }
 
-        $id  = filter_var( $settings[ self::SETTING ], FILTER_VALIDATE_INT, array( 'options' => array( 'min_range' => 0 ) ) );
+        $id = filter_var( $settings[ self::SETTING ], FILTER_VALIDATE_INT, array( 'options' => array( 'min_range' => 0 ) ) );
+        if ( ! $old && $id && (int) ( $previous[ self::SETTING ] ?? 0 ) === $id ) {
+            $id                        = 0;
+            $settings[ self::SETTING ] = 0;
+            unset( $settings[ self::PENDING_DELETION ] );
+        }
         $doc = $id ? get_post( $id ) : null;
 
         if ( false === $id || ( $id && $id !== $old && ( ! DocsPress_Markdown::is_public( $doc ) || ! DocsPress_Help_Center::is_documentation( $doc ) ) ) ) {
@@ -773,7 +778,11 @@ class DocsPress_Single_Documentation {
         $lock  = 'docspress_collection_retry_' . $id;
         $token = DocsPress_Lock::acquire( $lock, 0 );
         if ( ! $token ) {
-            return;
+            // A nonblocking acquisition can remove an expired lock without taking it.
+            $token = DocsPress_Lock::acquire( $lock, 0 );
+            if ( ! $token ) {
+                return;
+            }
         }
         try {
             wp_cache_delete( 'cron', 'options' );
@@ -935,9 +944,9 @@ class DocsPress_Single_Documentation {
                             }
                             if ( $reset ) {
                                 $restored = $committed
-                                    ? $operation->apply( false ) && $operation->finish( true, false ) && self::store_deletion_selection( 0 )
+                                    ? $operation->apply( false ) && $operation->finish( true, false )
                                     : self::store_deletion_selection( $id );
-                                if ( $committed && ! $restored ) {
+                                if ( $committed && $restored && ! self::store_deletion_selection( 0 ) ) {
                                     clean_post_cache( $id );
                                 }
                             } else {
