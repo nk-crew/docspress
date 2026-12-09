@@ -329,7 +329,11 @@ class DocsPress_Gutenberg {
 
         wp_add_inline_style(
             'wp-block-editor',
-            '.block-editor-list-view-leaf.is-selected .docspress-block-icon { background: #fff; border-radius: 2px; }'
+            '.block-editor-list-view-leaf.is-selected .docspress-block-icon,
+            .block-editor-autocompleters__block[aria-selected="true"] .docspress-block-icon {
+                background: #fff;
+                border-radius: 2px;
+            }'
         );
 
         wp_add_inline_script(
