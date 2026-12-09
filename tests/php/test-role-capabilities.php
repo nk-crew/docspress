@@ -407,6 +407,9 @@ docspress_test(
             docspress_assert( str_contains( $pages['1.published-export-article.html'], 'Body of the nested published article.' ), 'the archive contains the nested article body' );
             docspress_assert( str_contains( $pages['2.published-export-article.html'], 'Body of the other published article.' ), 'the archive contains the other article body' );
             docspress_assert( ! str_contains( implode( '', $pages ), 'Keep this draft out of the ZIP.' ), 'the unauthorized draft body never appears in the archive' );
+            foreach ( $pages as $page ) {
+                docspress_assert( str_contains( $page, 'docspress/reader-js-module' ), 'every block-theme page gets the reader module' );
+            }
         } finally {
             foreach ( array( $same_slug, $article, $draft, $root ) as $post ) {
                 wp_delete_post( $post, true );
@@ -424,14 +427,18 @@ docspress_test(
         wp_mkdir_p( $theme );
         file_put_contents( $theme . '/style.css', "/*\nTheme Name: DocsPress Export Fixture\n*/" );
         file_put_contents( $theme . '/index.php', '<?php get_header(); the_content(); get_footer();' );
-        file_put_contents( $theme . '/header.php', '<!DOCTYPE html><html><head><?php wp_head(); ?></head><body><header>Classic fixture header</header>' );
+        file_put_contents( $theme . '/header.php', '<?php function docspress_export_fixture_header() { return \'Classic fixture header\'; } ?><!DOCTYPE html><html><head><?php wp_head(); ?></head><body><header><?php echo docspress_export_fixture_header(); ?></header>' );
         file_put_contents( $theme . '/footer.php', '<footer>Classic fixture footer</footer><?php wp_footer(); ?></body></html>' );
         switch_theme( 'docspress-export-fixture' );
         wp_set_current_user( 1 );
         $root = docspress_doc( 'Classic export manual' );
         $child = docspress_doc( 'Classic export page', $root );
         $enqueue = static fn () => wp_enqueue_script_module( 'export-fixture-module', home_url( '/export-fixture-module.js' ) );
+        $head = static function () {
+            echo '<meta name="export-fixture-page" content="' . esc_attr( get_the_title() ) . '">';
+        };
         add_action( 'wp_enqueue_scripts', $enqueue );
+        add_action( 'wp_head', $head );
         try {
             list( $pages ) = docspress_capture_export( $root );
             docspress_same( 2, count( $pages ), 'the classic theme exports both pages' );
@@ -440,8 +447,11 @@ docspress_test(
                 docspress_assert( str_contains( $page, 'Classic fixture footer' ), 'every page retains the classic footer' );
                 docspress_assert( str_contains( $page, 'export-fixture-module-js-module' ), 'every page includes the enqueued module' );
             }
+            docspress_assert( str_contains( $pages['index.html'], 'content="Classic export manual"' ), 'the first page runs its own head hooks' );
+            docspress_assert( str_contains( $pages['1.classic-export-page.html'], 'content="Classic export page"' ), 'the second page runs its own head hooks' );
         } finally {
             remove_action( 'wp_enqueue_scripts', $enqueue );
+            remove_action( 'wp_head', $head );
             wp_delete_post( $child, true );
             wp_delete_post( $root, true );
             switch_theme( $previous_theme );
@@ -464,6 +474,10 @@ docspress_test(
             list( $pages ) = docspress_capture_export( $root );
             docspress_assert( ! str_contains( implode( '', $pages ), 'Private navigation fixture' ), 'the archive does not reveal a private article through its menus' );
             docspress_single_setting( $root );
+            wp_update_post( array( 'ID' => $collection, 'post_status' => 'draft' ) );
+            list( $pages ) = docspress_capture_export( $collection );
+            docspress_assert( str_contains( implode( '', $pages ), 'Body below the locked collection.' ), 'an authorized draft collection keeps its published article' );
+            wp_update_post( array( 'ID' => $collection, 'post_status' => 'publish' ) );
             wp_update_post( array( 'ID' => $collection, 'post_password' => 'fixture-password' ) );
             docspress_same( $root, DocsPress_Single_Documentation::id(), 'the fixture enabled single documentation mode' );
             docspress_same( 'fixture-password', get_post_field( 'post_password', $collection ), 'the fixture collection uses a password' );

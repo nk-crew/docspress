@@ -122,6 +122,13 @@ body {
     protected $saved_urls = array();
 
     /**
+     * Classic theme parts whose PHP must only execute once.
+     *
+     * @var array<string, string>
+     */
+    private array $classic_parts = array();
+
+    /**
      * Save URL.
      *
      * @param string $old_url - old URL.
@@ -222,10 +229,11 @@ body {
             $this->start_stream();
         }
 
-        $this->saved_urls = array();
-        $this->max_delta  = count( $docs ) + 1;
-        $permalinks       = array_count_values( array_column( $docs, 'permalink' ) );
-        $page_urls        = array();
+        $this->saved_urls    = array();
+        $this->classic_parts = array();
+        $this->max_delta     = count( $docs ) + 1;
+        $permalinks          = array_count_values( array_column( $docs, 'permalink' ) );
+        $page_urls           = array();
         foreach ( $docs as $doc ) {
             $page_urls[ $doc['id'] ] = add_query_arg( 'p', $doc['id'], home_url( '/' ) );
             $this->save_url( $page_urls[ $doc['id'] ], $doc['file_name'] );
@@ -283,20 +291,25 @@ body {
      * @return string|false
      */
     private function reserve_private_path() {
-        $temp = realpath( get_temp_dir() );
-        if ( false === $temp ) {
-            return false;
-        }
-
         $web_root = filter_input( INPUT_SERVER, 'DOCUMENT_ROOT' );
-        $roots    = array( ABSPATH, WP_CONTENT_DIR, $web_root );
-        foreach ( array_filter( $roots ) as $root ) {
-            $root = realpath( $root );
-            if ( $root && str_starts_with( trailingslashit( wp_normalize_path( $temp ) ), trailingslashit( wp_normalize_path( $root ) ) ) ) {
-                return false;
+        $roots    = array_filter( array( ABSPATH, WP_CONTENT_DIR, $web_root ) );
+        foreach ( array_unique( array( get_temp_dir(), sys_get_temp_dir() ) ) as $directory ) {
+            $temp = realpath( $directory );
+            if ( ! $temp || ! wp_is_writable( $temp ) ) {
+                continue;
+            }
+            foreach ( $roots as $root ) {
+                $root = realpath( $root );
+                if ( $root && str_starts_with( trailingslashit( wp_normalize_path( $temp ) ), trailingslashit( wp_normalize_path( $root ) ) ) ) {
+                    continue 2;
+                }
+            }
+            $reservation = tempnam( $temp, 'docspress-' );
+            if ( $reservation ) {
+                return $reservation;
             }
         }
-        return tempnam( $temp, 'docspress-' );
+        return false;
     }
 
     /**
@@ -350,20 +363,13 @@ body {
         $admin_bar      = is_admin_bar_showing();
         $exporter       = get_current_user_id();
 
-        $reload_part      = static function ( $path, $load_once, $args ) {
-            if ( $load_once &&
-                preg_match( '/^(?:header|footer|sidebar)(?:-.+)?\.php$/', wp_basename( $path ) ) &&
-                in_array( realpath( $path ), get_included_files(), true ) ) {
-                load_template( $path, false, $args );
-            }
-        };
+        $reload_part      = $this->render_classic_part( ... );
         $block_assets     = static function () {
             if ( is_admin() ) {
                 wp_enqueue_style( 'wp-block-library' );
                 if ( current_theme_supports( 'wp-block-styles' ) ) {
                     wp_enqueue_style( 'wp-block-library-theme' );
                 }
-                do_action( 'enqueue_block_assets' ); // phpcs:ignore WordPress.NamingConventions.PrefixAllGlobals.NonPrefixedHooknameFound
             }
         };
         $require_password = static fn ( $required, $page ) => $required || ! empty( $page->post_password );
@@ -397,8 +403,8 @@ body {
             $post = $wp_query->post; // phpcs:ignore WordPress.WP.GlobalVariablesOverride.Prohibited
             $wp_query->setup_postdata( $post );
             // Authorize the requested post above, then render the theme as a public reader.
-            wp_set_current_user( 0 );
             $locale_changed = switch_to_locale( get_locale() );
+            wp_set_current_user( 0 );
             DocsPress_Help_Center::forget();
             $template = get_single_template();
             if ( ! $template ) {
@@ -439,14 +445,74 @@ body {
             $wp_styles         = $styles;
             $wp_script_modules = $modules; // phpcs:ignore WordPress.NamingConventions.PrefixAllGlobals.NonPrefixedVariableFound
             // phpcs:enable WordPress.WP.GlobalVariablesOverride.Prohibited
+            wp_set_current_user( $exporter );
             if ( $locale_changed ) {
                 restore_previous_locale();
             }
-            wp_set_current_user( $exporter );
             DocsPress_Help_Center::forget();
             DocsPress_Help_Center::set_context( $context );
             show_admin_bar( $admin_bar );
         }
+    }
+
+    /**
+     * Reuse once-only theme parts while still running each page's head and footer hooks.
+     *
+     * @param string $path Theme part path.
+     * @param bool   $load_once Whether WordPress normally skips this part after its first load.
+     * @param array  $args Template arguments.
+     */
+    private function render_classic_part( $path, $load_once, $args ) {
+        if ( ! $load_once || ! preg_match( '/^(?:header|footer|sidebar)(?:-.+)?\.php$/', wp_basename( $path ) ) ) {
+            return;
+        }
+
+        $hooks  = array(
+            'wp_head'   => '<!--docspress-export-head-->',
+            'wp_footer' => '<!--docspress-export-footer-->',
+        );
+        $output = array();
+        if ( isset( $this->classic_parts[ $path ] ) ) {
+            $part = $this->classic_parts[ $path ];
+            foreach ( $hooks as $hook => $marker ) {
+                if ( str_contains( $part, $marker ) ) {
+                    ob_start();
+                    $hook();
+                    $output[ $marker ] = ob_get_clean();
+                }
+            }
+        } else {
+            $symbol_count = static fn () => count( get_defined_functions()['user'] ) + count( get_declared_classes() ) + count( get_declared_interfaces() ) + count( get_declared_traits() );
+            $before       = $symbol_count();
+            $included     = get_included_files();
+            $capture      = array();
+            $begin        = static fn () => ob_start();
+            foreach ( $hooks as $hook => $marker ) {
+                $capture[ $hook ] = static function () use ( $marker, &$output ) {
+                    $output[ $marker ] = ob_get_clean();
+                    echo $marker; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- static archive marker.
+                };
+                add_action( $hook, $begin, PHP_INT_MIN, 0 );
+                add_action( $hook, $capture[ $hook ], PHP_INT_MAX, 0 );
+            }
+            ob_start();
+            try {
+                load_template( $path, false, $args );
+                $part = (string) ob_get_contents();
+            } finally {
+                ob_end_clean();
+                foreach ( $capture as $hook => $finish ) {
+                    remove_action( $hook, $begin, PHP_INT_MIN );
+                    remove_action( $hook, $finish, PHP_INT_MAX );
+                }
+            }
+
+            $path_already_loaded = in_array( realpath( $path ), $included, true );
+            if ( $before !== $symbol_count() || count( get_included_files() ) > count( $included ) + ( $path_already_loaded ? 0 : 1 ) ) {
+                $this->classic_parts[ $path ] = $part;
+            }
+        }
+        echo strtr( $part, $output ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- theme template output.
     }
 
     /**
@@ -478,10 +544,20 @@ body {
      * @return bool
      */
     private static function can_read( $post ) {
-        if ( 'publish' === $post->post_status ) {
-            return DocsPress_Single_Documentation::readable_ancestors( $post, true );
+        if ( 'publish' !== $post->post_status ) {
+            return get_current_user_id() === (int) $post->post_author || current_user_can( 'read_post', $post->ID );
         }
-        return get_current_user_id() === (int) $post->post_author || current_user_can( 'read_post', $post->ID );
+        if ( DocsPress_Single_Documentation::readable_ancestors( $post, true ) ) {
+            return true;
+        }
+        foreach ( DocsPress_Single_Documentation::ancestors( $post ) as $id ) {
+            $ancestor = get_post( $id );
+            if ( ! $ancestor || '' !== $ancestor->post_password ||
+                ( 'publish' !== $ancestor->post_status && ! self::can_read( $ancestor ) ) ) {
+                return false;
+            }
+        }
+        return true;
     }
 
     /**
