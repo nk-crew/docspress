@@ -589,6 +589,13 @@
   position: relative;
   margin-bottom: var(--dp-s40);
 
+  // Twenty Twenty-One applies foreground and background colors to resting buttons.
+  label,
+  button.docspress-search-open[type="button"][aria-haspopup="dialog"] {
+    color: var(--dp-muted);
+    background: var(--dp-base);
+  }
+
   label,
   .docspress-search-open {
     display: flex;
@@ -602,12 +609,10 @@
     font: inherit;
     font-size: var(--dp-fs-s);
     font-weight: 400;
-    color: var(--dp-muted);
     text-align: left;
     text-transform: none;
     letter-spacing: normal;
     cursor: text;
-    background: var(--dp-base);
     border: 1px solid var(--dp-line-strong);
     border-radius: var(--dp-radius);
     box-shadow: 0 1px 2px rgba(0, 0, 0, 4%);
@@ -660,6 +665,11 @@
   &.is-large :is(.docspress-search-field, .docspress-search-open) {
     font-size: 1rem;
   }
+}
+
+// Classic Twenty Twenty-One uses a theme background without setting the browser color scheme.
+.wp-theme-twentytwentyone :is(.docspress-help-center, .docspress-part) .docspress-search {
+  --dp-base: var(--local--color-background, var(--wp--preset--color--base, var(--global--color-background, canvas)));
 }
 
 .docspress-js :is(.docspress-help-center, .docspress-part) .docspress-search {
@@ -1137,6 +1147,12 @@ body:has(.docspress-md[open]) {
       align-items: center;
     }
   }
+}
+
+// Twenty Twenty-One applies foreground and background colors to resting buttons.
+:is(.docspress-help-center, .docspress-part) .docspress-copy > button.docspress-textbtn[type="button"]:not(:hover, :active, [aria-pressed="true"]) {
+  color: inherit;
+  background: none;
 }
 
 .docspress-part .docspress-copy {
