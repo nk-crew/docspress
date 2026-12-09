@@ -13,7 +13,7 @@ define( 'WP_LOAD_IMPORTERS', true );
 require_once '/wordpress/wp-content/plugins/wordpress-importer/wordpress-importer.php';
 
 docspress_test(
-    'WXR import maps shared placements to local article IDs without overwriting existing placements',
+    'WXR import restores shared placements across files without overwriting existing placements',
     function () {
         global $wpdb;
 
@@ -89,12 +89,28 @@ docspress_test(
             )
         );
 
-        $import = static function () use ( $file ) {
+        $split = static function ( $remove ) use ( $file ) {
+            $xml = new DOMDocument();
+            $xml->load( $file, LIBXML_NONET );
+            foreach ( iterator_to_array( $xml->getElementsByTagName( 'item' ) ) as $item ) {
+                $id = (int) $item->getElementsByTagNameNS( 'http://wordpress.org/export/1.2/', 'post_id' )->item( 0 )->textContent;
+                if ( in_array( $id, $remove, true ) ) {
+                    $item->parentNode->removeChild( $item );
+                }
+            }
+            $part = wp_tempnam( 'docspress-split.xml' );
+            $xml->save( $part );
+            return $part;
+        };
+        $first_part = $split( array( $article, $sibling ) );
+        $second_part = $split( array( $placement, $other_article, $missing ) );
+
+        $import = static function ( $part = null ) use ( $file ) {
             $importer = new WP_Import();
             $importer->fetch_attachments = false;
             ob_start();
             try {
-                $importer->import( $file );
+                $importer->import( $part ?? $file );
             } finally {
                 ob_end_clean();
             }
@@ -102,6 +118,12 @@ docspress_test(
         };
 
         try {
+            $first = $import( $first_part );
+            docspress_same( '', get_post_meta( $first[ $placement ], 'docspress_article', true ), 'the missing article never binds to an occupied destination ID' );
+            $second = $import( $second_part );
+            docspress_same( (string) $second[ $article ], get_post_meta( $first[ $placement ], 'docspress_article', true ), 'the placement resolves when the article arrives in a later file' );
+            docspress_same( (string) $first[ $other_article ], get_post_meta( $second[ $sibling ], 'docspress_article', true ), 'the placement also resolves when the article arrived first' );
+
             $ids = $import();
             $destination_article = $ids[ $article ];
             $destination_placement = $ids[ $placement ];
@@ -132,6 +154,8 @@ docspress_test(
             docspress_same( (string) $ids[ $other_article ], get_post_meta( $destination_sibling, 'docspress_article', true ), 'reimport completes a placement left without a target' );
         } finally {
             unlink( $file );
+            unlink( $first_part );
+            unlink( $second_part );
             wp_set_current_user( 0 );
         }
     }
