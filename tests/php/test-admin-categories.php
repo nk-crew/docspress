@@ -177,7 +177,7 @@ docspress_test(
                 'menu_title'          => 'Preferences',
                 'position'            => 15,
             );
-            $sections['example-preferences'] = $section;
+            $sections['feedback'] = $section;
             $sections['example-denied'] = array( 'permission_callback' => '__return_false' ) + $section;
             return $sections;
         };
@@ -194,7 +194,7 @@ docspress_test(
                     'admin.php?page=docspress&view=settings',
                     'site-editor.php?p=%2Ftemplate&activeView=DocsPress',
                     'admin.php?page=docspress&view=example-requests',
-                    'admin.php?page=docspress&view=settings&setting=example-preferences',
+                    'admin.php?page=docspress&view=settings&setting=feedback',
                     'admin.php?page=docspress&view=example-reports',
                 ),
                 $links,
@@ -205,7 +205,7 @@ docspress_test(
             docspress_assert(
                 ! in_array( 'admin.php?page=docspress&view=settings', $links, true ) &&
                 ! in_array( 'admin.php?page=docspress&view=example-requests', $links, true ) &&
-                ! in_array( 'admin.php?page=docspress&view=settings&setting=example-preferences', $links, true ),
+                ! in_array( 'admin.php?page=docspress&view=settings&setting=feedback', $links, true ),
                 'the submenu omits settings and extensions the editor cannot open'
             );
         } finally {

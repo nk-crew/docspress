@@ -23,7 +23,13 @@ import {
 } from './dialogs';
 import Categories from './categories';
 import Layout from './layout';
-import { isUtilityView, opensCanvas, readLocation, writeLocation } from './location';
+import {
+  feedbackEmailSetting,
+  isUtilityView,
+  opensCanvas,
+  readLocation,
+  writeLocation,
+} from './location';
 import Settings, { focusSetting } from './settings';
 import DocumentationView from './documentation-view';
 import DocsView from './docs-view';
@@ -49,7 +55,7 @@ function FeedbackScreen({ feedback, updateFeedbackCount, select }) {
       onCountChange={updateFeedbackCount}
       onSettings={
         canOpenScreen(screenForView('settings'))
-          ? () => select({ view: 'settings', collection: null, setting: 'feedback' })
+          ? () => select({ view: 'settings', collection: null, setting: feedbackEmailSetting })
           : null
       }
     />
@@ -60,10 +66,13 @@ function CategoriesScreen({ refresh }) {
   return <Categories onChange={refresh} />;
 }
 
-function SettingsScreen({ setting, setFeedback, refresh }) {
+function SettingsScreen({ setting, select, setFeedback, refresh }) {
   return (
     <Settings
       setting={setting}
+      onSelect={(next, replaceHash) =>
+        select({ view: 'settings', collection: null, setting: next, replaceHash })
+      }
       onSave={(section, values) => {
         if (section === 'articles') {
           setFeedback(
@@ -83,10 +92,10 @@ function SettingsScreen({ setting, setFeedback, refresh }) {
   );
 }
 
-registerCoreScreen('docs', { component: DocsView, icon: postList });
-registerCoreScreen('shared', { component: SharedView, icon: share });
-registerCoreScreen('feedback', { component: FeedbackScreen, icon: comment });
-registerCoreScreen('categories', { component: CategoriesScreen, icon: category });
+registerCoreScreen('docs', { component: DocsView, icon: postList, group: 'content' });
+registerCoreScreen('shared', { component: SharedView, icon: share, group: 'content' });
+registerCoreScreen('feedback', { component: FeedbackScreen, icon: comment, group: 'inbox' });
+registerCoreScreen('categories', { component: CategoriesScreen, icon: category, group: 'content' });
 registerCoreScreen('settings', { component: SettingsScreen, icon: settings });
 registerCoreScreen('templates', { icon: layout });
 
@@ -289,7 +298,13 @@ export default function App() {
   const clearFocus = useCallback(() => setFocus(null), []);
 
   // A new panel is a new history entry, as in Appearance → Editor.
-  const select = ({ view: nextView, collection: nextCollection, canvas: openList, setting }) => {
+  const select = ({
+    view: nextView,
+    collection: nextCollection,
+    canvas: openList,
+    setting,
+    replaceHash,
+  }) => {
     setFocus(null);
     if (nextView !== view) {
       setDocumentationData(null);
@@ -300,10 +315,11 @@ export default function App() {
       (nextView ?? single?.id ?? null) !== view ||
       nextCollection !== collection ||
       nextCanvas !== canvas ||
-      setting !== place.setting
+      setting !== place.setting ||
+      replaceHash
     ) {
       const next = { view: nextView, collection: nextCollection, canvas: nextCanvas, setting };
-      writeLocation(next, true);
+      writeLocation(next, !replaceHash, replaceHash);
       setPlace(next);
     } else if (nextView === 'settings' && setting) {
       focusSetting(setting);
@@ -773,7 +789,6 @@ export default function App() {
             tree={tree}
             single={single}
             view={loadError && typeof view === 'number' ? null : view}
-            setting={place.setting}
             feedbackCount={feedback?.newCount}
             collection={collection}
             isMobile={isMobile}
