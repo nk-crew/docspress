@@ -233,21 +233,24 @@ class DocsPress {
 			}
 		);
 
-		// on state change
-		// we have to check the hash change and prevent render doc,
-		// because for some reason `popstate` event fires on hash change.
-		let popOld = document.location.pathname;
-		let popNew = '';
+		this.address = this.stripHash(window.location.href);
 
-		on(window, 'popstate', (e) => {
-			popNew = document.location.pathname;
+		on(window, 'popstate', () => {
+			const { href } = window.location;
+			const address = this.stripHash(href);
 
-			// Path changed.
-			if (popNew !== popOld) {
-				this.renderDoc(e.delegateTarget.location.href);
+			// A hash change fires popstate too.
+			if (address === this.address) {
+				return;
 			}
 
-			popOld = popNew;
+			this.address = address;
+
+			if (this.getCache(href)) {
+				this.renderDoc(href);
+			} else {
+				window.location.reload();
+			}
 		});
 	}
 
@@ -531,6 +534,7 @@ class DocsPress {
 
 		if (updateHistory) {
 			window.history.pushState(null, cached.title, href);
+			this.address = this.stripHash(href);
 		}
 		this.$singleAjax.classList.remove('docspress-single-ajax-loading');
 	}

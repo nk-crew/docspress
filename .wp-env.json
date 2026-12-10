@@ -11,6 +11,9 @@
 	},
 	"env": {
 		"tests": {
+			"mappings": {
+				"wp-content/themes/docspress-2x": "./tests/themes/docspress-2x"
+			},
 			"config": {
 				"WP_DEBUG": true
 			}

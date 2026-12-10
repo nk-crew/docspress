@@ -1,0 +1,61 @@
+import { expect, test } from '@wordpress/e2e-test-utils-playwright';
+import { ARTICLE } from '../utils/docs';
+
+// Readers have no WordPress account.
+test.use({ storageState: { cookies: [], origins: [] } });
+
+test.describe('DocsPress 2.x templates', () => {
+	test.beforeAll(async ({ requestUtils }) => {
+		await requestUtils.activateTheme('docspress-2x');
+	});
+
+	test.afterAll(async ({ requestUtils }) => {
+		await requestUtils.activateTheme('twentytwentyfive');
+	});
+
+	const title = (page, name) => page.getByRole('heading', { name, level: 1 });
+	const openArticle = (page, name) =>
+		page
+			.locator('.docspress-nav-list')
+			.getByRole('link', { name, exact: true })
+			.click();
+
+	test('switch articles without a page load and follow Back and Forward', async ({
+		page,
+	}) => {
+		const loads = [];
+		page.on('load', () => loads.push(page.url()));
+
+		await page.goto(ARTICLE);
+		await openArticle(page, 'Configure the widget');
+		await expect(title(page, 'Configure the widget')).toBeVisible();
+		await expect(page).toHaveURL(/configure-the-widget/);
+
+		await page.goBack();
+		await expect(title(page, 'Install the widget')).toBeVisible();
+		await page.goForward();
+		await expect(title(page, 'Configure the widget')).toBeVisible();
+		expect(loads).toHaveLength(1);
+
+		await page.reload();
+		await page.goBack();
+		await expect(page).toHaveURL(/install-the-widget/);
+		await expect(title(page, 'Install the widget')).toBeVisible();
+	});
+
+	test('search the docs and take a vote', async ({ page }) => {
+		await page.goto(ARTICLE);
+		await page.getByRole('searchbox').fill('Configure');
+		await page
+			.locator('.docspress-search-form-result')
+			.getByRole('link', { name: /Configure the widget/ })
+			.click();
+		await expect(title(page, 'Configure the widget')).toBeVisible();
+
+		await page
+			.locator('.docspress-single-feedback')
+			.getByRole('link', { name: 'Yes' })
+			.click();
+		await expect(page.getByText('Thank you for feedback!')).toBeVisible();
+	});
+});
