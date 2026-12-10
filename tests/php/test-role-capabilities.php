@@ -370,6 +370,7 @@ docspress_test(
         add_action( 'deprecated_function_run', $record );
         try {
             list( $pages ) = docspress_capture_export( $root );
+            ksort( $pages );
 
             docspress_same( array(), $deprecated, 'no deprecated functions run during export' );
             docspress_same( array( '1.emoji-export-article.html', 'index.html' ), array_keys( $pages ), 'the ZIP contains the manual and article' );
