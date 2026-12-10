@@ -798,7 +798,7 @@ JS;
 					}
 
 					$relative_path = $this->get_assets_relative_path( $path );
-					if ( ! str_contains( $relative_path, '/../' ) ) {
+					if ( ! str_contains( wp_normalize_path( $relative_path ), '/../' ) ) {
 						$copy_to = $export_path . '/' . $relative_path;
 
 						$this->copy_file( $path, $copy_to );
