@@ -363,11 +363,13 @@ docspress_test(
         $record = static function ( $name ) use ( &$deprecated ) {
             $deprecated[] = $name;
         };
+        $theme_styles = static fn () => wp_add_inline_style( 'wp-emoji-styles', 'img.emoji { height: 1.4em !important; }' );
         $root = docspress_doc( 'Emoji export manual' );
         $child = docspress_doc( 'Emoji export article', $root );
         wp_set_current_user( 1 );
         $GLOBALS['current_screen'] = $admin_screen;
         add_action( 'deprecated_function_run', $record );
+        add_action( 'wp_enqueue_scripts', $theme_styles );
         try {
             list( $pages ) = docspress_capture_export( $root );
             ksort( $pages );
@@ -376,10 +378,12 @@ docspress_test(
             docspress_same( array( '1.emoji-export-article.html', 'index.html' ), array_keys( $pages ), 'the ZIP contains the manual and article' );
             foreach ( $pages as $page ) {
                 docspress_assert( preg_match( '/<style id=[\'\"]wp-emoji-styles-inline-css[\'\"]/', $page ), 'every page retains the front-end emoji styles' );
+                docspress_assert( str_contains( $page, 'img.emoji { height: 1.4em !important; }' ), 'every page retains the theme emoji override' );
             }
             docspress_same( $admin_screen, get_current_screen(), 'export restores the admin screen' );
         } finally {
             remove_action( 'deprecated_function_run', $record );
+            remove_action( 'wp_enqueue_scripts', $theme_styles );
             $GLOBALS['current_screen'] = $previous_screen;
             wp_delete_post( $child, true );
             wp_delete_post( $root, true );
