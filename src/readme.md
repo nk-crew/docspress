@@ -47,8 +47,8 @@ The [DocsPress documentation](https://docspress.org/docs/) runs on the plugin, s
 
 ### Export and move your docs
 
-* Save a set of docs as static HTML for an offline copy or an archive.
-* Move docs to another site with the WordPress export and import tools. Collections and their order move too. The DocsPress settings do not, so you set them up again.
+* Save a set of docs as static HTML for an offline copy or an archive. Articles shared from outside that set are not included.
+* Move docs to another site with the WordPress export and import tools. Collections and their order move too. Settings and reader notes do not, and if you use Single documentation, turn it off before you export.
 
 ### DocsPress Pro: feedback board, roadmap, and AI chat widget
 
@@ -111,7 +111,7 @@ Yes, with the AI help widget in DocsPress Pro. It searches your published articl
 
 ### Can AI tools such as Claude or Cursor work with my docs?
 
-Yes, in the free plugin. Add `.md` to the address of a public article to read it as Markdown. To let an agent search your docs and write drafts, install the WordPress MCP Adapter plugin and [connect the agent](https://docspress.org/docs/ai-agents/connect-an-ai-agent/).
+Yes, in the free plugin. To read a public article as Markdown, replace the slash at the end of its address with `.md`, or use the Copy page button. To let an agent search your docs and write drafts, install the WordPress MCP Adapter plugin and [connect the agent](https://docspress.org/docs/ai-agents/connect-an-ai-agent/).
 
 ### Will it work with my theme?
 
@@ -131,7 +131,7 @@ Yes. Write the questions in one article and put each answer in a Details block, 
 
 ### What happens when I update from an earlier DocsPress?
 
-Your articles, settings, and addresses stay, but the help center and the admin screens look different. Try the update on a staging copy first and read [what to check](https://docspress.org/docs/upgrade/move-from-docspress-2/).
+Your articles and their addresses stay, and DocsPress copies your settings. The help center and the admin screens look different, and a few older sidebar settings no longer apply. Try the update on a staging copy first and read [what to check](https://docspress.org/docs/upgrade/move-from-docspress-2/).
 
 ### How do I run JavaScript after AJAX navigation?
 
