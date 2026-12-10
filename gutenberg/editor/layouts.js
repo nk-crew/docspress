@@ -56,7 +56,7 @@ import {
 	SearchResultsEdit,
 } from './indexes';
 
-const sidebarTemplate = [
+export const sidebarTemplate = [
 	['docspress/documentation-switcher'],
 	['docspress/search', { compact: true }],
 	['docspress/article-navigation'],
@@ -404,7 +404,9 @@ export function SidebarEdit({ clientId, context }) {
 			'data-docspress-sidebar': preview.documentation?.id || 0,
 			'data-docspress-editor-sidebar': '',
 		},
-		{ template: sidebarTemplate }
+		editorSettings.usesBlockTypeTemplate
+			? {}
+			: { template: sidebarTemplate }
 	);
 	const { hasSwitcher, hasSearch } = useSelect(
 		(select) => {

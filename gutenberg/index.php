@@ -346,6 +346,8 @@ class DocsPress_Gutenberg {
 					'canEditDocs'           => current_user_can( get_post_type_object( 'docs' )->cap->edit_posts ),
 					'searchMode'            => $search_mode ? $search_mode : false,
 					'showFeedback'          => (bool) docspress()->get_option( 'show_feedback_buttons', 'docspress_single', true ),
+					// Older versions read the inner blocks only from the edit component, which 7.2 deprecates.
+					'usesBlockTypeTemplate' => is_wp_version_compatible( '7.2' ),
 					'icons'                 => DocsPress_Help_Center_View::ICONS,
 				),
 				JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT
