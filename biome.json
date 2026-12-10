@@ -1,0 +1,30 @@
+{
+	"extends": ["@nk-crew/plugin-toolkit/biome"],
+	"files": {
+		"includes": ["!src/assets/collection-icons"]
+	},
+	"javascript": {
+		"globals": ["wp"],
+		"jsxRuntime": "reactClassic"
+	},
+	"linter": {
+		"rules": {
+			"correctness": {
+				"noUndeclaredVariables": "error",
+				"noUnusedImports": "error",
+				"noUnusedVariables": "error",
+				"useJsxKeyInIterable": "error"
+			},
+			"style": {
+				"noRestrictedImports": {
+					"level": "error",
+					"options": {
+						"paths": {
+							"@wordpress/dataviews": "Import @wordpress/dataviews/wp. This entry needs the wp-theme script, which WordPress 6.9 does not have."
+						}
+					}
+				}
+			}
+		}
+	}
+}

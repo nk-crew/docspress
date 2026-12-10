@@ -10,16 +10,16 @@
  */
 
 if ( ! defined( 'ABSPATH' ) ) {
-    exit;
+	exit;
 }
 
 ?>
 
 <header class="page-header">
-    <h1 class="page-title">
-        <?php
-        // phpcs:ignore
-        echo docspress()->get_docs_page_title();
-        ?>
-    </h1>
+	<h1 class="page-title">
+		<?php
+		// phpcs:ignore
+		echo docspress()->get_docs_page_title();
+		?>
+	</h1>
 </header><!-- .page-header -->

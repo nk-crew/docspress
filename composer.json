@@ -1,32 +1,32 @@
 {
-  "name": "nk-crew/docspress",
-  "description": "Online documentation engine for WordPress.",
-  "license": "GPL-2.0-or-later",
-  "require": {
-    "php": ">=8.3",
-    "league/html-to-markdown": "^5.1"
-  },
-  "require-dev": {
-    "wp-coding-standards/wpcs": "^3.3",
-    "phpcompatibility/phpcompatibility-wp": "^2.1",
-    "wp-cli/i18n-command": "^2.7",
-    "dealerdirect/phpcodesniffer-composer-installer": "^1.2",
-    "php-stubs/wordpress-stubs": "^6.9",
-    "phpunit/phpunit": "^9.6",
-    "yoast/phpunit-polyfills": "^1.1"
-  },
-  "scripts": {
-    "phpcs": "@php ./vendor/squizlabs/php_codesniffer/bin/phpcs",
-    "phpcbf": "@php ./vendor/squizlabs/php_codesniffer/bin/phpcbf",
-    "wp": "\"vendor/wp-cli/wp-cli/bin/wp\"",
-    "post-autoload-dump": "@php scripts/prefix-markdown.php"
-  },
-  "config": {
-    "platform": {
-      "php": "8.3.0"
-    },
-    "allow-plugins": {
-      "dealerdirect/phpcodesniffer-composer-installer": true
-    }
-  }
+	"name": "nk-crew/docspress",
+	"description": "Online documentation engine for WordPress.",
+	"license": "GPL-2.0-or-later",
+	"require": {
+		"php": ">=8.3",
+		"league/html-to-markdown": "^5.1"
+	},
+	"require-dev": {
+		"wp-coding-standards/wpcs": "^3.3",
+		"phpcompatibility/phpcompatibility-wp": "^2.1",
+		"wp-cli/i18n-command": "^2.7",
+		"dealerdirect/phpcodesniffer-composer-installer": "^1.2",
+		"php-stubs/wordpress-stubs": "^6.9",
+		"phpunit/phpunit": "^9.6",
+		"yoast/phpunit-polyfills": "^1.1"
+	},
+	"scripts": {
+		"lint": "phpcs --standard=phpcs.xml.dist",
+		"format": "phpcbf --standard=phpcs.xml.dist --report-summary --report-source",
+		"wp": "\"vendor/wp-cli/wp-cli/bin/wp\"",
+		"post-autoload-dump": "@php scripts/prefix-markdown.php"
+	},
+	"config": {
+		"platform": {
+			"php": "8.3.0"
+		},
+		"allow-plugins": {
+			"dealerdirect/phpcodesniffer-composer-installer": true
+		}
+	}
 }

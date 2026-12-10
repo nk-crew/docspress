@@ -3,16 +3,18 @@ import { RequestUtils } from '@wordpress/e2e-test-utils-playwright';
 import { createDocs, deleteAllDocs } from '../utils/docs';
 
 export default async function globalSetup(config) {
-  const { storageState, baseURL } = config.projects[0].use;
-  const requestContext = await request.newContext({ baseURL });
-  const requestUtils = new RequestUtils(requestContext, { storageStatePath: storageState });
+	const { storageState, baseURL } = config.projects[0].use;
+	const requestContext = await request.newContext({ baseURL });
+	const requestUtils = new RequestUtils(requestContext, {
+		storageStatePath: storageState,
+	});
 
-  await requestUtils.setupRest();
-  await requestUtils.activatePlugin('docspress');
-  await requestUtils.activateTheme('twentytwentyfive');
-  await requestUtils.deleteAllTemplates('wp_template');
-  await deleteAllDocs(requestUtils);
-  await createDocs(requestUtils);
+	await requestUtils.setupRest();
+	await requestUtils.activatePlugin('docspress');
+	await requestUtils.activateTheme('twentytwentyfive');
+	await requestUtils.deleteAllTemplates('wp_template');
+	await deleteAllDocs(requestUtils);
+	await createDocs(requestUtils);
 
-  await requestContext.dispose();
+	await requestContext.dispose();
 }

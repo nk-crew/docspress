@@ -10,17 +10,17 @@
  */
 
 if ( ! defined( 'ABSPATH' ) ) {
-    exit;
+	exit;
 }
 
 $docspress_description = docspress()->get_docs_page_content();
 
 if ( $docspress_description ) : ?>
-    <div class="docspress-archive-description">
-        <?php
-        // phpcs:ignore
-        echo $docspress_description;
-        ?>
-    </div>
-    <?php
+	<div class="docspress-archive-description">
+		<?php
+		// phpcs:ignore
+		echo $docspress_description;
+		?>
+	</div>
+	<?php
 endif;

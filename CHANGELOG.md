@@ -26,6 +26,8 @@ Read [what to check before updating from 2.x](https://docspress.org/docs/upgrade
 * removed the reader's IP address from feedback emails
 * fixed blocks and shortcodes not working in the content of the documentation page
 * fixed missing styles when a reader switched to another article without a page reload
+* fixed the Back button leaving the wrong article on the page with 2.x PHP templates
+* fixed DocSearch disappearing when a reader switched to another article with 2.x PHP templates
 * fixed search not finding nested articles on block themes
 * fixed documentation not fitting narrow screens
 * fixed most of the Docs menu missing on the first page after the plugin is activated

@@ -6,13 +6,13 @@
  */
 
 if ( ! defined( 'ABSPATH' ) ) {
-    exit;
+	exit;
 }
 
 $docspress_context = DocsPress_Help_Center::get_context();
 
 if ( 'none' === $docspress_context['view'] || ( $attributes['requireDocumentation'] && ! $docspress_context['documentation'] ) ) {
-    return;
+	return;
 }
 
 // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- The view escapes its values when building the markup.

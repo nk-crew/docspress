@@ -10,7 +10,7 @@
  */
 
 if ( ! defined( 'ABSPATH' ) ) {
-    exit;
+	exit;
 }
 
 // phpcs:ignore
@@ -18,13 +18,13 @@ $breadcrumbs = docspress()->get_breadcrumbs_array();
 ?>
 
 <ul class="docspress-single-breadcrumbs" itemscope itemtype="http://schema.org/BreadcrumbList">
-    <?php foreach ( $breadcrumbs as $k => $crumb ) : // phpcs:ignore ?>
-        <?php if ( $k > 0 ) : ?>
-            <li class="delimiter"> / </li>
-        <?php endif; ?>
-        <li itemprop="itemListElement" itemscope itemtype="http://schema.org/ListItem">
-            <a itemprop="item" href="<?php echo esc_url( $crumb['url'] ); ?>"><span itemprop="name"><?php echo esc_html( $crumb['label'] ); ?></span></a>
-            <meta itemprop="position" content="<?php echo esc_attr( $k + 1 ); ?>" />
-        </li>
-    <?php endforeach; ?>
+	<?php foreach ( $breadcrumbs as $k => $crumb ) : // phpcs:ignore ?>
+		<?php if ( $k > 0 ) : ?>
+			<li class="delimiter"> / </li>
+		<?php endif; ?>
+		<li itemprop="itemListElement" itemscope itemtype="http://schema.org/ListItem">
+			<a itemprop="item" href="<?php echo esc_url( $crumb['url'] ); ?>"><span itemprop="name"><?php echo esc_html( $crumb['label'] ); ?></span></a>
+			<meta itemprop="position" content="<?php echo esc_attr( $k + 1 ); ?>" />
+		</li>
+	<?php endforeach; ?>
 </ul>

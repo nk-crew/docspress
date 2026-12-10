@@ -7,40 +7,41 @@
 @use "sass:map";
 
 $docspress-reading-widths: (
-  default: 44rem,
-  narrow: 600px,
-  wide: 800px
+	default: 44rem,
+	narrow: 600px,
+	wide: 800px
 );
 
 .docspress-help-center,
 .docspress-part,
 .docspress-dialog {
-  --dp-strong: var(--wp--preset--color--contrast, currentcolor);
-  --dp-body: color-mix(in srgb, currentcolor 88%, transparent);
-  --dp-muted: color-mix(in srgb, currentcolor 72%, transparent);
-  --dp-line: color-mix(in srgb, currentcolor 11%, transparent);
-  --dp-line-strong: color-mix(in srgb, currentcolor 22%, transparent);
-  --dp-surface: color-mix(in srgb, currentcolor 4%, transparent);
-  --dp-surface-strong: color-mix(in srgb, currentcolor 7%, transparent);
-  --dp-base: var(--wp--preset--color--base, canvas);
-  --dp-accent: var(--wp--preset--color--primary, var(--dp-strong));
-  --dp-fs-xs: 0.8125rem;
-  --dp-fs-s: 0.875rem;
-  --dp-fs-m: 1.125rem;
-  --dp-s20: 8px;
-  --dp-s30: 16px;
-  --dp-s40: 24px;
-  --dp-s50: 40px;
-  --dp-s60: 64px;
-  --dp-radius: 10px;
-  --dp-radius-l: 14px;
-  --dp-shadow: 0 1px 2px rgba(0, 0, 0, 4%), 0 8px 24px -12px rgba(0, 0, 0, 16%);
-  --dp-dialog-shadow: 0 4px 8px rgba(0, 0, 0, 4%), 0 16px 32px rgba(0, 0, 0, 7%);
-  --dp-top: var(--wp-admin--admin-bar--height, 0px);
-  --dp-text: #{map.get($docspress-reading-widths, default)};
-  --dp-side: 19rem;
-  --dp-toc: 19rem;
-  --dp-gutter: clamp(20px, 4.5vw, 64px);
+	--dp-strong: var(--wp--preset--color--contrast, currentcolor);
+	--dp-body: color-mix(in srgb, currentcolor 88%, transparent);
+	--dp-muted: color-mix(in srgb, currentcolor 72%, transparent);
+	--dp-line: color-mix(in srgb, currentcolor 11%, transparent);
+	--dp-line-strong: color-mix(in srgb, currentcolor 22%, transparent);
+	--dp-surface: color-mix(in srgb, currentcolor 4%, transparent);
+	--dp-surface-strong: color-mix(in srgb, currentcolor 7%, transparent);
+	--dp-base: var(--wp--preset--color--base, canvas);
+	--dp-accent: var(--wp--preset--color--primary, var(--dp-strong));
+	--dp-fs-xs: 0.8125rem;
+	--dp-fs-s: 0.875rem;
+	--dp-fs-m: 1.125rem;
+	--dp-s20: 8px;
+	--dp-s30: 16px;
+	--dp-s40: 24px;
+	--dp-s50: 40px;
+	--dp-s60: 64px;
+	--dp-radius: 10px;
+	--dp-radius-l: 14px;
+	--dp-shadow: 0 1px 2px rgba(0, 0, 0, 4%), 0 8px 24px -12px rgba(0, 0, 0, 16%);
+	--dp-dialog-shadow: 0 4px 8px rgba(0, 0, 0, 4%), 0 16px 32px rgba(0, 0, 0, 7%);
+	// stylelint-disable-next-line length-zero-no-unit -- calc() needs the unit.
+	--dp-top: var(--wp-admin--admin-bar--height, 0px);
+	--dp-text: #{map.get($docspress-reading-widths, default)};
+	--dp-side: 19rem;
+	--dp-toc: 19rem;
+	--dp-gutter: clamp(20px, 4.5vw, 64px);
 }
 
 .docspress-help-center *,
@@ -48,2381 +49,2381 @@ $docspress-reading-widths: (
 .docspress-help-center *::after,
 .docspress-part *,
 .docspress-dialog * {
-  box-sizing: border-box;
+	box-sizing: border-box;
 }
 
 .docspress-help-center :focus-visible {
-  outline: 2px solid var(--dp-strong);
-  outline-offset: 2px;
+	outline: 2px solid var(--dp-strong);
+	outline-offset: 2px;
 }
 
 .docspress-help-center[data-view] {
-  container: docspress / inline-size;
-  position: relative;
+	container: docspress / inline-size;
+	position: relative;
 
-  @each $preset, $width in $docspress-reading-widths {
-    &[data-width="#{$preset}"] {
-      --dp-text: #{$width};
-    }
-  }
+	@each $preset, $width in $docspress-reading-widths {
+		&[data-width="#{$preset}"] {
+			--dp-text: #{$width};
+		}
+	}
 
-  &[data-width] {
-    --dp-side: 15rem;
-    --dp-toc: 13rem;
-  }
+	&[data-width] {
+		--dp-side: 15rem;
+		--dp-toc: 13rem;
+	}
 
-  :where(h1, h2, p, ul, ol) {
-    margin-top: 0;
-  }
+	:where(h1, h2, p, ul, ol) {
+		margin-top: 0;
+	}
 }
 
 .docspress-help-center .wp-block-column {
-  &:not(:has(*)) {
-    display: none;
-  }
+	&:not(:has(*)) {
+		display: none;
+	}
 
-  > :is(.wp-block-docspress-documentation-sidebar, .wp-block-docspress-sidebar),
-  > .wp-block-docspress-table-of-contents:has(> .docspress-toc) {
-    position: sticky;
-    top: var(--dp-top);
-  }
+	> :is(.wp-block-docspress-documentation-sidebar, .wp-block-docspress-sidebar),
+	> .wp-block-docspress-table-of-contents:has(> .docspress-toc) {
+		position: sticky;
+		top: var(--dp-top);
+	}
 }
 
 // The docs templates: navigation on the left edge, contents on the right edge, the text centered between.
 .docspress-help-center .wp-block-columns.docspress-layout {
-  gap: 0;
-  width: 100%;
-  max-width: none;
-  margin: 0;
-  border-top: 1px solid var(--dp-line);
-  border-bottom: 1px solid var(--dp-line);
+	gap: 0;
+	width: 100%;
+	max-width: none;
+	margin: 0;
+	border-top: 1px solid var(--dp-line);
+	border-bottom: 1px solid var(--dp-line);
 
-  > .docspress-col-side {
-    flex: 0 0 var(--dp-side);
-    min-width: 0;
-    border-right: 1px solid var(--dp-line);
-  }
+	> .docspress-col-side {
+		flex: 0 0 var(--dp-side);
+		min-width: 0;
+		border-right: 1px solid var(--dp-line);
+	}
 
-  > .docspress-col-toc {
-    flex: 0 0 var(--dp-toc);
-    min-width: 0;
-  }
+	> .docspress-col-toc {
+		flex: 0 0 var(--dp-toc);
+		min-width: 0;
+	}
 
-  > .docspress-col-main {
-    flex: 1 1 0;
-    min-width: 0;
-    padding: 48px var(--dp-gutter) 96px;
-  }
+	> .docspress-col-main {
+		flex: 1 1 0;
+		min-width: 0;
+		padding: 48px var(--dp-gutter) 96px;
+	}
 }
 
 @container docspress (width >= max(1024px, 62rem)) {
-  .docspress-help-center[data-view="article"] .wp-block-columns.docspress-layout {
-    --dp-rail: clamp(12rem, 21vw, var(--dp-side));
+	.docspress-help-center[data-view="article"] .wp-block-columns.docspress-layout {
+		--dp-rail: clamp(12rem, 21vw, var(--dp-side));
 
-    display: grid;
-    grid-template-columns: var(--dp-rail) minmax(0, 1fr) var(--dp-rail);
+		display: grid;
+		grid-template-columns: var(--dp-rail) minmax(0, 1fr) var(--dp-rail);
 
-    > .docspress-col-main {
-      grid-row: 1;
-      grid-column: 2;
-    }
+		> .docspress-col-main {
+			grid-row: 1;
+			grid-column: 2;
+		}
 
-    > .docspress-col-toc {
-      grid-row: 1;
-      grid-column: 3;
-    }
-  }
+		> .docspress-col-toc {
+			grid-row: 1;
+			grid-column: 3;
+		}
+	}
 }
 
 // Classic themes space and pad every column child (Twenty Twenty-One), so the rhythm is set at this weight.
 .docspress-help-center .wp-block-columns.docspress-layout > .wp-block-column {
-  > * {
-    margin-block: 0;
-  }
+	> * {
+		margin-block: 0;
+	}
 
-  > .docspress-lead {
-    margin-top: 12px;
-  }
+	> .docspress-lead {
+		margin-top: 12px;
+	}
 
-  > .docspress-info {
-    margin-top: 20px;
-  }
+	> .docspress-info {
+		margin-top: 20px;
+	}
 
-  > .docspress-content {
-    margin-top: 32px;
-  }
+	> .docspress-content {
+		margin-top: 32px;
+	}
 
-  > .docspress-end {
-    margin-top: 56px;
-  }
+	> .docspress-end {
+		margin-top: 56px;
+	}
 
-  > .docspress-comments {
-    margin-top: var(--dp-s60);
-  }
+	> .docspress-comments {
+		margin-top: var(--dp-s60);
+	}
 
-  :is(p, h1, h2, h3, h4, h5, h6):not(.has-background) {
-    padding-inline: 0;
-  }
+	:is(p, h1, h2, h3, h4, h5, h6):not(.has-background) {
+		padding-inline: 0;
+	}
 }
 
 .docspress-col-side .docspress-side {
-  padding: 24px 24px 48px 28px;
-  margin: 0;
+	padding: 24px 24px 48px 28px;
+	margin: 0;
 }
 
 .docspress-col-toc .docspress-toc {
-  padding: 48px 40px 48px 0;
+	padding: 48px 40px 48px 0;
 }
 
 .docspress-part .docspress-otp {
-  display: block;
+	display: block;
 }
 
 @media (min-width: 1081px) {
-  .docspress-help-center:has(.docspress-toc):not(:has(.docspress-col-toc .docspress-toc, .docspress-body)) .docspress-otp {
-    display: none;
-  }
+	.docspress-help-center:has(.docspress-toc):not(:has(.docspress-col-toc .docspress-toc, .docspress-body)) .docspress-otp {
+		display: none;
+	}
 }
 
 @container docspress (width >= max(1201px, 62rem)) {
-  .docspress-help-center:has(.docspress-col-toc .docspress-toc) .docspress-otp {
-    display: none;
-  }
+	.docspress-help-center:has(.docspress-col-toc .docspress-toc) .docspress-otp {
+		display: none;
+	}
 }
 
 @media (max-width: 1080px) {
-  .docspress-help-center .wp-block-column:has(> .wp-block-docspress-table-of-contents .docspress-toc):not(:has(> :not(.wp-block-docspress-table-of-contents))) {
-    display: none;
-  }
+	.docspress-help-center .wp-block-column:has(> .wp-block-docspress-table-of-contents .docspress-toc):not(:has(> :not(.wp-block-docspress-table-of-contents))) {
+		display: none;
+	}
 }
 
 @mixin docspress-hide-contents-rail {
-  > .wp-block-docspress-table-of-contents {
-    display: none;
-  }
+	> .wp-block-docspress-table-of-contents {
+		display: none;
+	}
 
-  &:not(:has(> :not(.wp-block-docspress-table-of-contents))) {
-    display: none;
-  }
+	&:not(:has(> :not(.wp-block-docspress-table-of-contents))) {
+		display: none;
+	}
 }
 
 @media (max-width: 1200px) {
-  .docspress-help-center .wp-block-columns.docspress-layout > .docspress-col-toc {
-    @include docspress-hide-contents-rail;
-  }
+	.docspress-help-center .wp-block-columns.docspress-layout > .docspress-col-toc {
+		@include docspress-hide-contents-rail;
+	}
 }
 
 @container docspress (width < max(1201px, 62rem)) {
-  .docspress-help-center:has(.docspress-otp) .wp-block-columns.docspress-layout > .docspress-col-toc {
-    @include docspress-hide-contents-rail;
-  }
+	.docspress-help-center:has(.docspress-otp) .wp-block-columns.docspress-layout > .docspress-col-toc {
+		@include docspress-hide-contents-rail;
+	}
 }
 
 // Templates saved before the full-width layout keep the phone row below core's column breakpoint.
 @media (max-width: 781px) {
-  .docspress-help-center .wp-block-column > :is(.wp-block-docspress-documentation-sidebar, .wp-block-docspress-sidebar) {
-    position: static;
-  }
+	.docspress-help-center .wp-block-column > :is(.wp-block-docspress-documentation-sidebar, .wp-block-docspress-sidebar) {
+		position: static;
+	}
 
-  .docspress-sidebar .docspress-bar {
-    display: flex;
-    margin-bottom: 0;
-  }
+	.docspress-sidebar .docspress-bar {
+		display: flex;
+		margin-bottom: 0;
+	}
 
-  .docspress-sidebar .docspress-side {
-    display: none;
-  }
+	.docspress-sidebar .docspress-side {
+		display: none;
+	}
 }
 
 @mixin docspress-compact-columns {
-  .docspress-help-center .wp-block-columns.docspress-layout {
-    flex-wrap: wrap !important;
+	.docspress-help-center .wp-block-columns.docspress-layout {
+		flex-wrap: wrap !important;
 
-    > .wp-block-column {
-      flex-basis: 100% !important;
-    }
+		> .wp-block-column {
+			flex-basis: 100% !important;
+		}
 
-    > .docspress-col-side {
-      border-right: 0;
-    }
+		> .docspress-col-side {
+			border-right: 0;
+		}
 
-    > .docspress-col-main {
-      padding-top: 32px;
-      padding-bottom: 64px;
-    }
+		> .docspress-col-main {
+			padding-top: 32px;
+			padding-bottom: 64px;
+		}
 
-    :is(.wp-block-docspress-documentation-sidebar, .wp-block-docspress-sidebar) {
-      position: static;
-    }
+		:is(.wp-block-docspress-documentation-sidebar, .wp-block-docspress-sidebar) {
+			position: static;
+		}
 
-    .docspress-sidebar .docspress-bar {
-      display: flex;
-      margin-bottom: 0;
-    }
-  }
+		.docspress-sidebar .docspress-bar {
+			display: flex;
+			margin-bottom: 0;
+		}
+	}
 
-  .docspress-help-center:not(.is-menu-open) .wp-block-columns.docspress-layout .docspress-sidebar:not(.is-menu-open) .docspress-side {
-    display: none;
-  }
+	.docspress-help-center:not(.is-menu-open) .wp-block-columns.docspress-layout .docspress-sidebar:not(.is-menu-open) .docspress-side {
+		display: none;
+	}
 }
 
 // The editor canvas does not get the reader's data-view container.
 @media (max-width: 1023px) {
-  @include docspress-compact-columns;
+	@include docspress-compact-columns;
 }
 
 @container docspress (width < max(1024px, 62rem)) {
-  @include docspress-compact-columns;
+	@include docspress-compact-columns;
 }
 
 .docspress-classic {
-  flex: 1 1 100%;
-  width: 100%;
-  min-width: 0;
-  padding: 0;
+	flex: 1 1 100%;
+	width: 100%;
+	min-width: 0;
+	padding: 0;
 }
 
 .docspress-classic .docspress-help-center {
-  width: 100%;
-  max-width: none;
-  margin: 0;
+	width: 100%;
+	max-width: none;
+	margin: 0;
 }
 
 // Classic themes cap `.entry-content` children (the post content block carries it) through long :not() chains.
 .docspress-classic .docspress-help-center .docspress-content > :not(.alignleft, .alignright) {
-  max-width: 100% !important;
+	max-width: 100% !important;
 }
 
 // Classic themes put a group's children in an inner container and give it the theme's width.
 .docspress-help-center > .wp-block-group__inner-container {
-  width: 100%;
-  max-width: none;
-  margin: 0;
+	width: 100%;
+	max-width: none;
+	margin: 0;
 }
 
 :where(.docspress-help-center, .docspress-part, .docspress-dialog) .docspress-meta {
-  font-size: var(--dp-fs-s);
-  font-weight: 600;
-  line-height: 1.45;
+	font-size: var(--dp-fs-s);
+	font-weight: 600;
+	line-height: 1.45;
 }
 
 :where(.docspress-help-center, .docspress-part) {
-  .docspress-icon {
-    display: block;
-    flex: none;
-  }
+	.docspress-icon {
+		display: block;
+		flex: none;
+	}
 
-  .docspress-quiet {
-    font-weight: 400;
-    color: var(--dp-muted);
-  }
+	.docspress-quiet {
+		font-weight: 400;
+		color: var(--dp-muted);
+	}
 
-  :where(button, summary) {
-    font: inherit;
-    color: inherit;
-    cursor: pointer;
-  }
+	:where(button, summary) {
+		font: inherit;
+		color: inherit;
+		cursor: pointer;
+	}
 
-  summary {
-    list-style: none;
+	summary {
+		list-style: none;
 
-    &::-webkit-details-marker {
-      display: none;
-    }
-  }
+		&::-webkit-details-marker {
+			display: none;
+		}
+	}
 }
 
 .docspress-body {
-  display: grid;
-  gap: var(--dp-s60);
-  align-items: start;
+	display: grid;
+	gap: var(--dp-s60);
+	align-items: start;
 
-  &[data-cols="side-main-toc"] {
-    grid-template-columns: var(--dp-side) minmax(0, 1fr) var(--dp-toc);
-  }
+	&[data-cols="side-main-toc"] {
+		grid-template-columns: var(--dp-side) minmax(0, 1fr) var(--dp-toc);
+	}
 
-  &[data-cols="side-main"] {
-    grid-template-columns: var(--dp-side) minmax(0, 1fr);
-  }
+	&[data-cols="side-main"] {
+		grid-template-columns: var(--dp-side) minmax(0, 1fr);
+	}
 
-  &[data-cols="main-toc"] {
-    grid-template-columns: minmax(0, 1fr) var(--dp-toc);
-    max-width: calc(var(--dp-text) + var(--dp-toc) + var(--dp-s60));
-    margin: 0 auto;
-  }
+	&[data-cols="main-toc"] {
+		grid-template-columns: minmax(0, 1fr) var(--dp-toc);
+		max-width: calc(var(--dp-text) + var(--dp-toc) + var(--dp-s60));
+		margin: 0 auto;
+	}
 
-  &[data-cols="main"] {
-    grid-template-columns: minmax(0, 1fr);
-    max-width: var(--dp-text);
-    margin: 0 auto;
-  }
+	&[data-cols="main"] {
+		grid-template-columns: minmax(0, 1fr);
+		max-width: var(--dp-text);
+		margin: 0 auto;
+	}
 }
 
 .docspress-main {
-  min-width: 0;
+	min-width: 0;
 
-  > * {
-    max-width: var(--dp-text);
-    margin-right: auto;
-    margin-left: auto;
-  }
+	> * {
+		max-width: var(--dp-text);
+		margin-right: auto;
+		margin-left: auto;
+	}
 }
 
 [data-view="home"] .docspress-main > * {
-  max-width: 760px;
+	max-width: 760px;
 }
 
 .docspress-side {
-  position: sticky;
-  top: var(--dp-top);
-  max-height: calc(100vh - var(--dp-top));
-  max-height: calc(100dvh - var(--dp-top));
-  padding: 4px 4px var(--dp-s50);
-  margin: 0 -4px;
-  overflow-y: auto;
-  overscroll-behavior: contain;
-  scrollbar-width: none;
+	position: sticky;
+	top: var(--dp-top);
+	max-height: calc(100vh - var(--dp-top));
+	max-height: calc(100dvh - var(--dp-top));
+	padding: 4px 4px var(--dp-s50);
+	margin: 0 -4px;
+	overflow-y: auto;
+	overscroll-behavior: contain;
+	scrollbar-width: none;
 
-  &:hover {
-    scrollbar-width: thin;
-  }
+	&:hover {
+		scrollbar-width: thin;
+	}
 }
 
 [data-sidebar="off"] .docspress-side {
-  display: none;
+	display: none;
 }
 
 .docspress-side-head {
-  display: flex;
-  gap: var(--dp-s20);
-  align-items: center;
-  justify-content: space-between;
-  min-height: 32px;
-  margin-bottom: 12px;
+	display: flex;
+	gap: var(--dp-s20);
+	align-items: center;
+	justify-content: space-between;
+	min-height: 32px;
+	margin-bottom: 12px;
 
-  &.is-titleless {
-    display: none;
-  }
+	&.is-titleless {
+		display: none;
+	}
 }
 
 .docspress-sidebar-composed .docspress-side-head + .wp-block-docspress-documentation-switcher {
-  display: flex;
-  align-items: center;
-  min-height: 32px;
-  margin-bottom: 12px;
+	display: flex;
+	align-items: center;
+	min-height: 32px;
+	margin-bottom: 12px;
 }
 
 .docspress-side > .wp-block-docspress-search {
-  max-width: none;
+	max-width: none;
 }
 
 :is(.docspress-help-center, .docspress-sidebar) .docspress-side .docspress-side-close {
-  display: none;
+	display: none;
 }
 
 .docspress-nav {
-  display: grid;
-  gap: 28px;
-  margin-top: 24px;
+	display: grid;
+	gap: 28px;
+	margin-top: 24px;
 
-  h2 {
-    margin: 0 0 8px;
-    font-size: var(--dp-fs-s);
-    font-weight: 600;
-    line-height: 20px;
-    color: var(--dp-strong);
-    text-transform: none;
-    letter-spacing: normal;
-    overflow-wrap: anywhere;
-  }
+	h2 {
+		margin: 0 0 8px;
+		font-size: var(--dp-fs-s);
+		font-weight: 600;
+		line-height: 20px;
+		color: var(--dp-strong);
+		text-transform: none;
+		letter-spacing: normal;
+		overflow-wrap: anywhere;
+	}
 
-  ul {
-    display: grid;
-    padding: 0;
-    margin: 0;
-    list-style: none;
-    border-left: 1px solid var(--dp-line);
-  }
+	ul {
+		display: grid;
+		padding: 0;
+		margin: 0;
+		list-style: none;
+		border-left: 1px solid var(--dp-line);
+	}
 
-  li {
-    margin: 0;
-  }
+	li {
+		margin: 0;
+	}
 
-  ul a {
-    display: block;
-    padding: 6px 0 6px 16px;
-    margin-left: -1px;
-    font-size: var(--dp-fs-s);
-    line-height: 20px;
-    color: var(--dp-muted);
-    text-decoration: none;
-    overflow-wrap: anywhere;
-    border-left: 1px solid transparent;
+	ul a {
+		display: block;
+		padding: 6px 0 6px 16px;
+		margin-left: -1px;
+		font-size: var(--dp-fs-s);
+		line-height: 20px;
+		color: var(--dp-muted);
+		text-decoration: none;
+		overflow-wrap: anywhere;
+		border-left: 1px solid transparent;
 
-    &:hover {
-      color: var(--dp-strong);
-      border-left-color: var(--dp-line-strong);
-    }
+		&:hover {
+			color: var(--dp-strong);
+			border-left-color: var(--dp-line-strong);
+		}
 
-    &[aria-current="page"] {
-      font-weight: 500;
-      color: var(--dp-strong);
-      border-left-color: var(--dp-accent);
-    }
-  }
+		&[aria-current="page"] {
+			font-weight: 500;
+			color: var(--dp-strong);
+			border-left-color: var(--dp-accent);
+		}
+	}
 }
 
 .docspress-nav h2 a,
 .docspress-cols h2 a {
-  display: inline;
-  padding: 0;
-  font-size: inherit;
-  font-weight: inherit;
-  color: inherit;
-  text-decoration: none;
+	display: inline;
+	padding: 0;
+	font-size: inherit;
+	font-weight: inherit;
+	color: inherit;
+	text-decoration: none;
 
-  &:hover {
-    text-decoration: underline;
-    text-underline-offset: 0.2em;
-  }
+	&:hover {
+		text-decoration: underline;
+		text-underline-offset: 0.2em;
+	}
 }
 
 .docspress-ext {
-  display: inline-block;
-  margin-left: 6px;
-  vertical-align: middle;
-  opacity: 0.7;
+	display: inline-block;
+	margin-left: 6px;
+	vertical-align: middle;
+	opacity: 0.7;
 }
 
 .docspress-dialog .screen-reader-text,
 .docspress-help-center .screen-reader-text,
 .docspress-part .screen-reader-text {
-  position: absolute;
-  width: 1px;
-  height: 1px;
-  overflow: hidden;
-  clip: rect(0 0 0 0);
-  white-space: nowrap;
+	position: absolute;
+	width: 1px;
+	height: 1px;
+	overflow: hidden;
+	clip: rect(0 0 0 0);
+	white-space: nowrap;
 }
 
 :is(.docspress-help-center, .docspress-part) .docspress-switcher {
-  position: relative;
-  min-width: 0;
+	position: relative;
+	min-width: 0;
 
-  > summary,
-  .docspress-switcher-current {
-    display: flex;
-    gap: 6px;
-    align-items: center;
-    padding: 4px 0;
-    font-size: 0.9375rem;
-    font-weight: 600;
-    line-height: 1.3;
-    color: var(--dp-strong);
-    text-decoration: none;
-    letter-spacing: -0.01em;
-    overflow-wrap: anywhere;
-  }
+	> summary,
+	.docspress-switcher-current {
+		display: flex;
+		gap: 6px;
+		align-items: center;
+		padding: 4px 0;
+		font-size: 0.9375rem;
+		font-weight: 600;
+		line-height: 1.3;
+		color: var(--dp-strong);
+		text-decoration: none;
+		letter-spacing: -0.01em;
+		overflow-wrap: anywhere;
+	}
 
-  > summary .docspress-icon {
-    opacity: 0.6;
-  }
+	> summary .docspress-icon {
+		opacity: 0.6;
+	}
 
-  > summary:hover .docspress-icon {
-    opacity: 1;
-  }
+	> summary:hover .docspress-icon {
+		opacity: 1;
+	}
 }
 
 :is(.docspress-help-center, .docspress-part) .docspress-pop {
-  position: absolute;
-  top: calc(100% + 6px);
-  left: -12px;
-  z-index: 30;
-  width: 18rem;
-  max-width: calc(100vw - 32px);
-  padding: 6px;
-  background: var(--dp-base);
-  border: 1px solid var(--dp-line);
-  border-radius: var(--dp-radius-l);
-  box-shadow: var(--dp-shadow);
+	position: absolute;
+	top: calc(100% + 6px);
+	left: -12px;
+	z-index: 30;
+	width: 18rem;
+	max-width: calc(100vw - 32px);
+	padding: 6px;
+	background: var(--dp-base);
+	border: 1px solid var(--dp-line);
+	border-radius: var(--dp-radius-l);
+	box-shadow: var(--dp-shadow);
 
-  a,
-  button {
-    display: grid;
-    grid-template-columns: 1fr 16px;
-    gap: 2px 8px;
-    width: 100%;
-    padding: 8px 10px;
-    font-size: var(--dp-fs-s);
-    color: inherit;
-    text-align: left;
-    text-decoration: none;
-    background: none;
-    border: 0;
-    border-radius: 8px;
+	a,
+	button {
+		display: grid;
+		grid-template-columns: 1fr 16px;
+		gap: 2px 8px;
+		width: 100%;
+		padding: 8px 10px;
+		font-size: var(--dp-fs-s);
+		color: inherit;
+		text-align: left;
+		text-decoration: none;
+		background: none;
+		border: 0;
+		border-radius: 8px;
 
-    &:hover,
-    &:focus-visible {
-      background: var(--dp-surface-strong);
-      outline: none;
-    }
-  }
+		&:hover,
+		&:focus-visible {
+			background: var(--dp-surface-strong);
+			outline: none;
+		}
+	}
 
-  b {
-    font-weight: 600;
-    color: var(--dp-strong);
-  }
+	b {
+		font-weight: 600;
+		color: var(--dp-strong);
+	}
 
-  small {
-    grid-column: 1;
-    font-size: 0.8125rem;
-    line-height: 1.4;
-    color: var(--dp-muted);
-  }
+	small {
+		grid-column: 1;
+		font-size: 0.8125rem;
+		line-height: 1.4;
+		color: var(--dp-muted);
+	}
 
-  .docspress-icon {
-    grid-row: 1;
-    grid-column: 2;
-    align-self: center;
-  }
+	.docspress-icon {
+		grid-row: 1;
+		grid-column: 2;
+		align-self: center;
+	}
 
-  hr {
-    margin: 6px 4px;
-    border: 0;
-    border-top: 1px solid var(--dp-line);
-  }
+	hr {
+		margin: 6px 4px;
+		border: 0;
+		border-top: 1px solid var(--dp-line);
+	}
 
-  .is-all {
-    display: block;
-    color: var(--dp-muted);
-  }
+	.is-all {
+		display: block;
+		color: var(--dp-muted);
+	}
 }
 
 // The scrolling sidebar would cut off a floating menu, so there it opens in place.
 .docspress-side .docspress-switcher {
-  flex: 1;
+	flex: 1;
 }
 
 .docspress-side .docspress-pop {
-  position: static;
-  width: auto;
-  margin-top: 6px;
-  box-shadow: none;
+	position: static;
+	width: auto;
+	margin-top: 6px;
+	box-shadow: none;
 }
 
 :is(.docspress-help-center, .docspress-part) .docspress-search {
-  position: relative;
-  margin-bottom: var(--dp-s40);
+	position: relative;
+	margin-bottom: var(--dp-s40);
 
-  // Twenty Twenty-One applies foreground and background colors to resting buttons.
-  label,
-  button.docspress-search-open[type="button"][aria-haspopup="dialog"] {
-    color: var(--dp-muted);
-    background: var(--dp-base);
-  }
+	// Twenty Twenty-One applies foreground and background colors to resting buttons.
+	label,
+	button.docspress-search-open[type="button"][aria-haspopup="dialog"] {
+		color: var(--dp-muted);
+		background: var(--dp-base);
+	}
 
-  label,
-  .docspress-search-open {
-    display: flex;
-    gap: 8px;
-    align-items: center;
-    width: 100%;
-    height: 38px;
-    min-height: 0;
-    padding: 0 10px 0 12px;
-    margin: 0;
-    font: inherit;
-    font-size: var(--dp-fs-s);
-    font-weight: 400;
-    text-align: left;
-    text-transform: none;
-    letter-spacing: normal;
-    cursor: text;
-    border: 1px solid var(--dp-line-strong);
-    border-radius: var(--dp-radius);
-    box-shadow: 0 1px 2px rgba(0, 0, 0, 4%);
+	label,
+	.docspress-search-open {
+		display: flex;
+		gap: 8px;
+		align-items: center;
+		width: 100%;
+		height: 38px;
+		min-height: 0;
+		padding: 0 10px 0 12px;
+		margin: 0;
+		font: inherit;
+		font-size: var(--dp-fs-s);
+		font-weight: 400;
+		text-align: left;
+		text-transform: none;
+		letter-spacing: normal;
+		cursor: text;
+		border: 1px solid var(--dp-line-strong);
+		border-radius: var(--dp-radius);
+		box-shadow: 0 1px 2px rgba(0, 0, 0, 4%);
 
-    &:hover,
-    &:focus-within {
-      border-color: color-mix(in srgb, currentcolor 40%, transparent);
-    }
-  }
+		&:hover,
+		&:focus-within {
+			border-color: color-mix(in srgb, currentcolor 40%, transparent);
+		}
+	}
 
-  .docspress-search-open {
-    display: none;
-    cursor: pointer;
+	.docspress-search-open {
+		display: none;
+		cursor: pointer;
 
-    > span {
-      flex: 1;
-      min-width: 0;
-      overflow: hidden;
-      text-overflow: ellipsis;
-      white-space: nowrap;
-    }
-  }
+		> span {
+			flex: 1;
+			min-width: 0;
+			overflow: hidden;
+			text-overflow: ellipsis;
+			white-space: nowrap;
+		}
+	}
 
-  &.is-large :is(label, .docspress-search-open) {
-    gap: 10px;
-    height: 52px;
-    padding: 0 14px 0 16px;
-    border-radius: var(--dp-radius-l);
-    box-shadow: var(--dp-shadow);
-  }
+	&.is-large :is(label, .docspress-search-open) {
+		gap: 10px;
+		height: 52px;
+		padding: 0 14px 0 16px;
+		border-radius: var(--dp-radius-l);
+		box-shadow: var(--dp-shadow);
+	}
 
-  .docspress-search-field {
-    flex: 1;
-    min-width: 0;
-    height: 100%;
-    min-height: 0;
-    padding: 0;
-    margin: 0;
-    font: inherit;
-    font-size: var(--dp-fs-s);
-    color: var(--dp-strong);
-    background: none;
-    border: 0;
-    border-radius: 0;
-    outline: none;
-    box-shadow: none;
-    appearance: none;
-  }
+	.docspress-search-field {
+		flex: 1;
+		min-width: 0;
+		height: 100%;
+		min-height: 0;
+		padding: 0;
+		margin: 0;
+		font: inherit;
+		font-size: var(--dp-fs-s);
+		color: var(--dp-strong);
+		background: none;
+		border: 0;
+		border-radius: 0;
+		outline: none;
+		box-shadow: none;
+		appearance: none;
+	}
 
-  &.is-large :is(.docspress-search-field, .docspress-search-open) {
-    font-size: 1rem;
-  }
+	&.is-large :is(.docspress-search-field, .docspress-search-open) {
+		font-size: 1rem;
+	}
 }
 
 // Classic Twenty Twenty-One uses a theme background without setting the browser color scheme.
 .wp-theme-twentytwentyone :is(.docspress-help-center, .docspress-part) .docspress-search {
-  --dp-base: var(--local--color-background, var(--wp--preset--color--base, var(--global--color-background, canvas)));
+	--dp-base: var(--local--color-background, var(--wp--preset--color--base, var(--global--color-background, canvas)));
 }
 
 // On its own, such as in a theme header, the field sits on colors and spacing the help center does not set.
 .wp-block-docspress-search:not(.docspress-help-center *, .docspress-side *) > .docspress-search {
-  --dp-strong: currentcolor;
-  --dp-base: transparent;
+	--dp-strong: currentcolor;
+	--dp-base: transparent;
 
-  margin-bottom: 0;
+	margin-bottom: 0;
 }
 
 .docspress-js :is(.docspress-help-center, .docspress-part) .docspress-search {
-  .docspress-search-open {
-    display: flex;
-  }
+	.docspress-search-open {
+		display: flex;
+	}
 
-  .docspress-search-form {
-    display: none;
-  }
+	.docspress-search-form {
+		display: none;
+	}
 }
 
 .docspress-kbd {
-  display: inline-flex;
-  gap: 3px;
-  align-items: center;
-  height: 20px;
-  padding: 0 5px;
-  font: inherit;
-  font-size: 0.6875rem;
-  font-weight: 600;
-  line-height: 1;
-  color: var(--dp-muted);
-  white-space: nowrap;
-  background: none;
-  border: 1px solid var(--dp-line);
-  border-radius: 6px;
+	display: inline-flex;
+	gap: 3px;
+	align-items: center;
+	height: 20px;
+	padding: 0 5px;
+	font: inherit;
+	font-size: 0.6875rem;
+	font-weight: 600;
+	line-height: 1;
+	color: var(--dp-muted);
+	white-space: nowrap;
+	background: none;
+	border: 1px solid var(--dp-line);
+	border-radius: 6px;
 }
 
 .docspress-kbd-cmd,
 .docspress-mac .docspress-kbd-ctrl {
-  display: none;
+	display: none;
 }
 
 .docspress-mac .docspress-kbd-cmd {
-  display: inline;
+	display: inline;
 }
 
 @media (hover: none) {
-  .docspress-kbd {
-    display: none;
-  }
+	.docspress-kbd {
+		display: none;
+	}
 }
 
 .docspress-dialog {
-  position: fixed;
-  inset: calc(var(--dp-top) + 12vh) auto auto 50%;
-  width: min(640px, calc(100% - 32px));
-  max-width: none;
-  max-height: 72vh;
-  max-height: 72dvh;
-  padding: 0;
-  margin: 0;
-  overflow: hidden;
-  color: var(--dp-strong);
-  background: var(--dp-base);
-  border: 1px solid color-mix(in srgb, currentcolor 8%, transparent);
-  border-radius: var(--dp-radius-l);
-  box-shadow: var(--dp-dialog-shadow);
-  transform: translateX(-50%);
+	position: fixed;
+	inset: calc(var(--dp-top) + 12vh) auto auto 50%;
+	width: min(640px, calc(100% - 32px));
+	max-width: none;
+	max-height: 72vh;
+	max-height: 72dvh;
+	padding: 0;
+	margin: 0;
+	overflow: hidden;
+	color: var(--dp-strong);
+	background: var(--dp-base);
+	border: 1px solid color-mix(in srgb, currentcolor 8%, transparent);
+	border-radius: var(--dp-radius-l);
+	box-shadow: var(--dp-dialog-shadow);
+	transform: translateX(-50%);
 
-  &[open] {
-    display: flex;
-    flex-direction: column;
-  }
+	&[open] {
+		display: flex;
+		flex-direction: column;
+	}
 
-  &::backdrop {
-    background: rgba(0, 0, 0, 18%);
-  }
+	&::backdrop {
+		background: rgba(0, 0, 0, 18%);
+	}
 
-  .docspress-textbtn:focus:not(:focus-visible) {
-    outline: none;
-  }
+	.docspress-textbtn:focus:not(:focus-visible) {
+		outline: none;
+	}
 
-  :where(:focus-visible),
-  .docspress-textbtn:focus-visible {
-    outline: 2px solid var(--dp-strong);
-    outline-offset: -2px;
-  }
+	:where(:focus-visible),
+	.docspress-textbtn:focus-visible {
+		outline: 2px solid var(--dp-strong);
+		outline-offset: -2px;
+	}
 }
 
 .docspress-search-dialog {
-  font-size: 1rem;
-  line-height: 1.5;
+	font-size: 1rem;
+	line-height: 1.5;
 
-  a {
-    color: inherit;
-    text-decoration: none;
-  }
+	a {
+		color: inherit;
+		text-decoration: none;
+	}
 
-  mark {
-    font-weight: 600;
-    color: inherit;
-    background: none;
-  }
+	mark {
+		font-weight: 600;
+		color: inherit;
+		background: none;
+	}
 }
 
 .docspress-search-input {
-  display: flex;
-  flex: none;
-  gap: 10px;
-  align-items: center;
-  height: 56px;
-  padding: 0 8px 0 16px;
-  color: var(--dp-muted);
+	display: flex;
+	flex: none;
+	gap: 10px;
+	align-items: center;
+	height: 56px;
+	padding: 0 8px 0 16px;
+	color: var(--dp-muted);
 
-  input {
-    flex: 1;
-    min-width: 0;
-    height: 100%;
-    min-height: 0;
-    padding: 0;
-    margin: 0;
-    font: inherit;
-    font-size: 1.0625rem;
-    color: var(--dp-strong);
-    background: none;
-    border: 0;
-    border-radius: 0;
-    outline: 0;
-    box-shadow: none;
-    appearance: none;
+	input {
+		flex: 1;
+		min-width: 0;
+		height: 100%;
+		min-height: 0;
+		padding: 0;
+		margin: 0;
+		font: inherit;
+		font-size: 1.0625rem;
+		color: var(--dp-strong);
+		background: none;
+		border: 0;
+		border-radius: 0;
+		outline: 0;
+		box-shadow: none;
+		appearance: none;
 
-    &::-webkit-search-cancel-button {
-      appearance: none;
-    }
-  }
+		&::-webkit-search-cancel-button {
+			appearance: none;
+		}
+	}
 }
 
 .docspress-search-progress {
-  flex: none;
-  width: 16px;
-  height: 16px;
-  border: 2px solid var(--dp-line);
-  border-top-color: var(--dp-muted);
-  border-radius: 50%;
-  animation: docspress-spin 0.7s linear infinite;
+	flex: none;
+	width: 16px;
+	height: 16px;
+	border: 2px solid var(--dp-line);
+	border-top-color: var(--dp-muted);
+	border-radius: 50%;
+	animation: docspress-spin 0.7s linear infinite;
 }
 
 @keyframes docspress-spin {
-  to {
-    transform: rotate(1turn);
-  }
+	to {
+		transform: rotate(1turn);
+	}
 }
 
 .docspress-search-close {
-  display: inline-grid;
-  flex: none;
-  place-items: center;
-  width: 36px;
-  height: 36px;
-  min-height: 0;
-  padding: 0;
-  color: var(--dp-strong);
-  background: none;
-  border: 0;
-  border-radius: var(--dp-radius);
-  box-shadow: none;
+	display: inline-grid;
+	flex: none;
+	place-items: center;
+	width: 36px;
+	height: 36px;
+	min-height: 0;
+	padding: 0;
+	color: var(--dp-strong);
+	background: none;
+	border: 0;
+	border-radius: var(--dp-radius);
+	box-shadow: none;
 
-  &:hover {
-    background: var(--dp-surface);
-  }
+	&:hover {
+		background: var(--dp-surface);
+	}
 }
 
 .docspress-search-body {
-  flex: 1 1 auto;
-  min-height: 0;
-  padding: 8px;
-  overflow-y: auto;
-  overscroll-behavior: contain;
-  border-top: 1px solid var(--dp-line);
+	flex: 1 1 auto;
+	min-height: 0;
+	padding: 8px;
+	overflow-y: auto;
+	overscroll-behavior: contain;
+	border-top: 1px solid var(--dp-line);
 }
 
 .docspress-search-dialog [hidden],
 .docspress-search-status:empty {
-  display: none;
+	display: none;
 }
 
 .docspress-search-group + .docspress-search-group {
-  margin-top: 8px;
+	margin-top: 8px;
 }
 
 .docspress-search-group-label {
-  padding: 8px 10px 4px;
-  font-size: var(--dp-fs-s);
-  font-weight: 500;
-  color: var(--dp-muted);
+	padding: 8px 10px 4px;
+	font-size: var(--dp-fs-s);
+	font-weight: 500;
+	color: var(--dp-muted);
 }
 
 .docspress-search-option {
-  display: block;
-  padding: 8px 10px;
-  border-radius: var(--dp-radius);
+	display: block;
+	padding: 8px 10px;
+	border-radius: var(--dp-radius);
 
-  b {
-    display: block;
-    font-weight: 500;
-    line-height: 1.4;
-    overflow-wrap: anywhere;
-  }
+	b {
+		display: block;
+		font-weight: 500;
+		line-height: 1.4;
+		overflow-wrap: anywhere;
+	}
 
-  small {
-    display: -webkit-box;
-    margin-top: 2px;
-    overflow: hidden;
-    font-size: var(--dp-fs-s);
-    line-height: 1.45;
-    color: var(--dp-muted);
-    overflow-wrap: anywhere;
-    -webkit-line-clamp: 2;
-    -webkit-box-orient: vertical;
-  }
+	small {
+		display: -webkit-box;
+		margin-top: 2px;
+		overflow: hidden;
+		font-size: var(--dp-fs-s);
+		line-height: 1.45;
+		color: var(--dp-muted);
+		overflow-wrap: anywhere;
+		-webkit-line-clamp: 2;
+		-webkit-box-orient: vertical;
+	}
 
-  &:hover,
-  &[aria-selected="true"] {
-    background: var(--dp-surface);
-  }
+	&:hover,
+	&[aria-selected="true"] {
+		background: var(--dp-surface);
+	}
 }
 
 .docspress-search-heading {
-  font-weight: 400;
-  color: var(--dp-muted);
+	font-weight: 400;
+	color: var(--dp-muted);
 }
 
 .docspress-search-status {
-  padding: var(--dp-s30) 10px;
-  font-size: var(--dp-fs-s);
-  color: var(--dp-muted);
-  overflow-wrap: anywhere;
+	padding: var(--dp-s30) 10px;
+	font-size: var(--dp-fs-s);
+	color: var(--dp-muted);
+	overflow-wrap: anywhere;
 
-  p {
-    margin: 0;
-  }
+	p {
+		margin: 0;
+	}
 
-  p + p {
-    margin-top: 8px;
-  }
+	p + p {
+		margin-top: 8px;
+	}
 
-  .docspress-search-none {
-    font-size: 1rem;
-    font-weight: 500;
-    color: var(--dp-strong);
-  }
+	.docspress-search-none {
+		font-size: 1rem;
+		font-weight: 500;
+		color: var(--dp-strong);
+	}
 
-  a {
-    color: var(--dp-strong);
-    text-decoration: underline dotted 1px;
-    text-underline-offset: 0.15em;
-  }
+	a {
+		color: var(--dp-strong);
+		text-decoration: underline dotted 1px;
+		text-underline-offset: 0.15em;
+	}
 }
 
 .docspress-search-foot {
-  display: flex;
-  flex: none;
-  flex-wrap: wrap;
-  gap: 4px 12px;
-  padding: 7px 12px;
-  font-size: 0.8125rem;
-  font-weight: 500;
-  color: var(--dp-muted);
-  border-top: 1px solid var(--dp-line);
+	display: flex;
+	flex: none;
+	flex-wrap: wrap;
+	gap: 4px 12px;
+	padding: 7px 12px;
+	font-size: 0.8125rem;
+	font-weight: 500;
+	color: var(--dp-muted);
+	border-top: 1px solid var(--dp-line);
 
-  kbd {
-    padding: 0 4px;
-    margin-right: 2px;
-    font: inherit;
-    border: 1px solid var(--dp-line);
-    border-radius: 4px;
-  }
+	kbd {
+		padding: 0 4px;
+		margin-right: 2px;
+		font: inherit;
+		border: 1px solid var(--dp-line);
+		border-radius: 4px;
+	}
 }
 
 body.docspress-search-open,
 body:has(.docspress-md[open]) {
-  overflow: hidden;
+	overflow: hidden;
 }
 
 @media (hover: none) {
-  .docspress-search-foot {
-    display: none;
-  }
+	.docspress-search-foot {
+		display: none;
+	}
 }
 
 .docspress-bar {
-  display: none;
-  gap: 12px;
-  align-items: center;
-  min-height: 52px;
-  padding-bottom: var(--dp-s30);
-  margin-bottom: var(--dp-s50);
-  border-bottom: 1px solid var(--dp-line);
+	display: none;
+	gap: 12px;
+	align-items: center;
+	min-height: 52px;
+	padding-bottom: var(--dp-s30);
+	margin-bottom: var(--dp-s50);
+	border-bottom: 1px solid var(--dp-line);
 }
 
 .docspress-col-side .docspress-bar {
-  padding: 0 var(--dp-gutter);
+	padding: 0 var(--dp-gutter);
 }
 
 [data-sidebar="off"] .docspress-bar {
-  display: flex;
+	display: flex;
 }
 
 :is(.docspress-help-center, .docspress-part) .docspress-menubtn {
-  display: inline-flex;
-  gap: 6px;
-  align-items: center;
-  height: 36px;
-  min-height: 0;
-  padding: 0;
-  font-size: var(--dp-fs-s);
-  font-weight: 600;
-  color: var(--dp-strong);
-  background: none;
-  border: 0;
-  box-shadow: none;
+	display: inline-flex;
+	gap: 6px;
+	align-items: center;
+	height: 36px;
+	min-height: 0;
+	padding: 0;
+	font-size: var(--dp-fs-s);
+	font-weight: 600;
+	color: var(--dp-strong);
+	background: none;
+	border: 0;
+	box-shadow: none;
 }
 
 .docspress-bar-sep {
-  width: 1px;
-  height: 18px;
-  background: var(--dp-line);
+	width: 1px;
+	height: 18px;
+	background: var(--dp-line);
 }
 
 :is(.docspress-help-center, .docspress-part) .docspress-iconbtn {
-  display: inline-grid;
-  place-items: center;
-  width: 36px;
-  height: 36px;
-  min-height: 0;
-  padding: 0;
-  color: var(--dp-strong);
-  background: none;
-  border: 0;
-  border-radius: var(--dp-radius);
-  box-shadow: none;
+	display: inline-grid;
+	place-items: center;
+	width: 36px;
+	height: 36px;
+	min-height: 0;
+	padding: 0;
+	color: var(--dp-strong);
+	background: none;
+	border: 0;
+	border-radius: var(--dp-radius);
+	box-shadow: none;
 
-  &:hover {
-    background: var(--dp-surface-strong);
-  }
+	&:hover {
+		background: var(--dp-surface-strong);
+	}
 }
 
 .docspress-bar-search {
-  margin-left: auto;
+	margin-left: auto;
 }
 
 .docspress-breadcrumbs ol {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 4px 8px;
-  align-items: center;
-  padding: 0;
-  margin: 0 0 12px;
-  font-size: var(--dp-fs-s);
-  line-height: 20px;
-  color: var(--dp-muted);
-  list-style: none;
+	display: flex;
+	flex-wrap: wrap;
+	gap: 4px 8px;
+	align-items: center;
+	padding: 0;
+	margin: 0 0 12px;
+	font-size: var(--dp-fs-s);
+	line-height: 20px;
+	color: var(--dp-muted);
+	list-style: none;
 
-  li {
-    margin: 0;
-  }
+	li {
+		margin: 0;
+	}
 
-  li:last-child {
-    font-weight: 500;
-    color: var(--dp-strong);
-  }
+	li:last-child {
+		font-weight: 500;
+		color: var(--dp-strong);
+	}
 
-  a {
-    color: inherit;
-    text-decoration: none;
+	a {
+		color: inherit;
+		text-decoration: none;
 
-    &:hover {
-      color: var(--dp-strong);
-    }
-  }
+		&:hover {
+			color: var(--dp-strong);
+		}
+	}
 }
 
 .docspress-breadcrumbs-sep {
-  display: flex;
-  opacity: 0.5;
+	display: flex;
+	opacity: 0.5;
 }
 
 [dir="rtl"] :is(.docspress-breadcrumbs-sep, .docspress-pager) .docspress-icon {
-  transform: scaleX(-1);
+	transform: scaleX(-1);
 }
 
 // Script focuses the title after an in-place load; mouse users get no ring.
 .docspress-help-center :is(.docspress-title, h1):focus:not(:focus-visible) {
-  outline: none;
+	outline: none;
 }
 
 .docspress-help-center :is(.docspress-title, .wp-block-post-title) {
-  margin: 0;
-  font-size: clamp(1.875rem, 1.5rem + 1vw, 2.25rem);
-  font-weight: 600;
-  line-height: 1.15;
-  color: var(--dp-strong);
-  text-wrap: balance;
-  letter-spacing: -0.025em;
-  overflow-wrap: anywhere;
+	margin: 0;
+	font-size: clamp(1.875rem, 1.5rem + 1vw, 2.25rem);
+	font-weight: 600;
+	line-height: 1.15;
+	color: var(--dp-strong);
+	text-wrap: balance;
+	letter-spacing: -0.025em;
+	overflow-wrap: anywhere;
 }
 
 .docspress-documentation-title {
-  margin: 0;
-  overflow-wrap: anywhere;
+	margin: 0;
+	overflow-wrap: anywhere;
 }
 
 .docspress-help-center .docspress-lead {
-  margin: 12px 0 0;
-  font-size: var(--dp-fs-m);
-  line-height: 1.6;
-  color: var(--dp-muted);
-  text-wrap: pretty;
+	margin: 12px 0 0;
+	font-size: var(--dp-fs-m);
+	line-height: 1.6;
+	color: var(--dp-muted);
+	text-wrap: pretty;
 }
 
 .docspress-help-center .docspress-info {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 8px var(--dp-s30);
-  align-items: center;
-  margin-top: 20px;
-  color: var(--dp-muted);
+	display: flex;
+	flex-wrap: wrap;
+	gap: 8px var(--dp-s30);
+	align-items: center;
+	margin-top: 20px;
+	color: var(--dp-muted);
 
-  .docspress-meta {
-    font-weight: 400;
-  }
+	.docspress-meta {
+		font-weight: 400;
+	}
 }
 
 :is(.docspress-help-center, .docspress-part) .docspress-textbtn,
 .docspress-md > header > button.docspress-textbtn[type="button"] {
-  display: inline-flex;
-  gap: 8px;
-  align-items: center;
-  height: 32px;
-  min-height: 0;
-  padding: 0 12px;
-  font-size: var(--dp-fs-s);
-  font-weight: 500;
-  line-height: 1;
-  color: inherit;
-  text-transform: none;
-  letter-spacing: normal;
-  background: none;
-  border: 1px solid var(--dp-line-strong);
-  border-radius: var(--dp-radius);
-  box-shadow: none;
+	display: inline-flex;
+	gap: 8px;
+	align-items: center;
+	height: 32px;
+	min-height: 0;
+	padding: 0 12px;
+	font-size: var(--dp-fs-s);
+	font-weight: 500;
+	line-height: 1;
+	color: inherit;
+	text-transform: none;
+	letter-spacing: normal;
+	background: none;
+	border: 1px solid var(--dp-line-strong);
+	border-radius: var(--dp-radius);
+	box-shadow: none;
 
-  &:hover {
-    color: var(--dp-strong);
-    background: var(--dp-surface);
-  }
+	&:hover {
+		color: var(--dp-strong);
+		background: var(--dp-surface);
+	}
 
-  &[aria-pressed="true"] {
-    color: var(--dp-strong);
-    background: var(--dp-surface-strong);
-    border-color: color-mix(in srgb, currentcolor 45%, transparent);
-  }
+	&[aria-pressed="true"] {
+		color: var(--dp-strong);
+		background: var(--dp-surface-strong);
+		border-color: color-mix(in srgb, currentcolor 45%, transparent);
+	}
 }
 
 .docspress-copy {
-  position: relative;
-  display: flex;
-  margin-left: auto;
-  color: var(--dp-strong);
+	position: relative;
+	display: flex;
+	margin-left: auto;
+	color: var(--dp-strong);
 
-  > .docspress-textbtn {
-    border-radius: var(--dp-radius) 0 0 var(--dp-radius);
-  }
+	> .docspress-textbtn {
+		border-radius: var(--dp-radius) 0 0 var(--dp-radius);
+	}
 
-  .docspress-copy-menu > summary {
-    padding: 0 8px;
-    margin-left: -1px;
-    border-radius: 0 var(--dp-radius) var(--dp-radius) 0;
-  }
+	.docspress-copy-menu > summary {
+		padding: 0 8px;
+		margin-left: -1px;
+		border-radius: 0 var(--dp-radius) var(--dp-radius) 0;
+	}
 
-  .docspress-copy-menu .docspress-pop {
-    right: 0;
-    left: auto;
-    width: 15rem;
+	.docspress-copy-menu .docspress-pop {
+		right: 0;
+		left: auto;
+		width: 15rem;
 
-    button[type="button"] {
-      display: flex;
-      gap: 10px;
-      align-items: center;
-      color: inherit;
+		button[type="button"] {
+			display: flex;
+			gap: 10px;
+			align-items: center;
+			color: inherit;
 
-      &:not(:hover, :focus-visible, :active) {
-        background: none;
-      }
+			&:not(:hover, :focus-visible, :active) {
+				background: none;
+			}
 
-      &:focus-visible {
-        background: var(--dp-surface-strong);
-      }
-    }
-  }
+			&:focus-visible {
+				background: var(--dp-surface-strong);
+			}
+		}
+	}
 }
 
 .is-dark-theme :is(.docspress-copy .docspress-pop, .docspress-dialog, .docspress-pager) {
-  color-scheme: dark;
+	color-scheme: dark;
 }
 
 // Twenty Twenty-One applies foreground and background colors to resting buttons.
 :is(.docspress-help-center, .docspress-part) .docspress-copy > button.docspress-textbtn[type="button"]:not(:hover, :active, [aria-pressed="true"]) {
-  color: inherit;
-  background: none;
+	color: inherit;
+	background: none;
 }
 
 .docspress-part .docspress-copy {
-  margin-left: 0;
+	margin-left: 0;
 }
 
 .docspress-content {
-  margin-top: 32px;
-  overflow-wrap: break-word;
+	margin-top: 32px;
+	overflow-wrap: break-word;
 
-  :where(h2, h3, h4) {
-    scroll-margin-top: calc(var(--dp-top) + 24px);
-  }
+	:where(h2, h3, h4) {
+		scroll-margin-top: calc(var(--dp-top) + 24px);
+	}
 
-  .anchorjs-link {
-    padding-inline: 0.1875em;
-    margin-inline-start: 0.1875em;
-    color: var(--dp-line-strong);
-    text-decoration: none;
-    opacity: 0;
+	.anchorjs-link {
+		padding-inline: 0.1875em;
+		margin-inline-start: 0.1875em;
+		color: var(--dp-line-strong);
+		text-decoration: none;
+		opacity: 0;
 
-    &::after {
-      content: attr(data-anchorjs-icon);
-    }
-  }
+		&::after {
+			content: attr(data-anchorjs-icon);
+		}
+	}
 
-  :hover > .anchorjs-link,
-  .anchorjs-link:focus {
-    opacity: 1;
-  }
+	:hover > .anchorjs-link,
+	.anchorjs-link:focus {
+		opacity: 1;
+	}
 }
 
 // Article text: the theme's fonts and link color, the help center's sizes, rhythm and blocks.
 .docspress-help-center .docspress-content {
-  font-size: 1rem;
-  line-height: 1.75;
-  color: var(--dp-body);
+	font-size: 1rem;
+	line-height: 1.75;
+	color: var(--dp-body);
 
-  > * {
-    margin-block: 0;
-  }
+	> * {
+		margin-block: 0;
+	}
 
-  > * + * {
-    margin-top: 1.25rem;
-  }
+	> * + * {
+		margin-top: 1.25rem;
+	}
 
-  :where(h2, h3, h4, h5, h6) {
-    font-weight: 600;
-    color: var(--dp-strong);
-    text-wrap: balance;
-    letter-spacing: -0.02em;
-  }
+	:where(h2, h3, h4, h5, h6) {
+		font-weight: 600;
+		color: var(--dp-strong);
+		text-wrap: balance;
+		letter-spacing: -0.02em;
+	}
 
-  > h2 {
-    margin-top: 2.5rem;
-    font-size: 1.5rem;
-    line-height: 1.35;
-  }
+	> h2 {
+		margin-top: 2.5rem;
+		font-size: 1.5rem;
+		line-height: 1.35;
+	}
 
-  > h3 {
-    margin-top: 2rem;
-    font-size: 1.25rem;
-    line-height: 1.4;
-  }
+	> h3 {
+		margin-top: 2rem;
+		font-size: 1.25rem;
+		line-height: 1.4;
+	}
 
-  > :is(h4, h5, h6) {
-    margin-top: 1.75rem;
-    font-size: 1.0625rem;
-    line-height: 1.5;
-  }
+	> :is(h4, h5, h6) {
+		margin-top: 1.75rem;
+		font-size: 1.0625rem;
+		line-height: 1.5;
+	}
 
-  > :is(h2, h3, h4, h5, h6) + * {
-    margin-top: 0.75rem;
-  }
+	> :is(h2, h3, h4, h5, h6) + * {
+		margin-top: 0.75rem;
+	}
 
-  > :first-child {
-    margin-top: 0;
-  }
+	> :first-child {
+		margin-top: 0;
+	}
 
-  :where(ul, ol) {
-    padding-left: 1.375rem;
-  }
+	:where(ul, ol) {
+		padding-left: 1.375rem;
+	}
 
-  li {
-    margin: 0;
-  }
+	li {
+		margin: 0;
+	}
 
-  li + li,
-  li > :where(ul, ol) {
-    margin-top: 0.5rem;
-  }
+	li + li,
+	li > :where(ul, ol) {
+		margin-top: 0.5rem;
+	}
 
-  li::marker {
-    color: var(--dp-muted);
-  }
+	li::marker {
+		color: var(--dp-muted);
+	}
 
-  a:where(:not(.anchorjs-link)) {
-    text-decoration-thickness: 1px;
-    text-underline-offset: 0.2em;
-  }
+	a:where(:not(.anchorjs-link)) {
+		text-decoration-thickness: 1px;
+		text-underline-offset: 0.2em;
+	}
 
-  :where(strong, b) {
-    font-weight: 600;
-    color: var(--dp-strong);
-  }
+	:where(strong, b) {
+		font-weight: 600;
+		color: var(--dp-strong);
+	}
 
-  :not(pre) > code {
-    padding: 0.15em 0.4em;
-    font-size: 0.875em;
-    color: var(--dp-strong);
-    overflow-wrap: anywhere;
-    background: var(--dp-surface-strong);
-    border-radius: 6px;
-  }
+	:not(pre) > code {
+		padding: 0.15em 0.4em;
+		font-size: 0.875em;
+		color: var(--dp-strong);
+		overflow-wrap: anywhere;
+		background: var(--dp-surface-strong);
+		border-radius: 6px;
+	}
 
-  pre {
-    padding: 14px 18px;
-    overflow-x: auto;
-    font-family: var(--wp--preset--font-family--monospace, ui-monospace, sfmono-regular, menlo, monospace);
-    font-size: var(--dp-fs-s);
-    line-height: 1.7;
-    color: var(--dp-strong);
-    white-space: pre;
-    background: var(--dp-surface);
-    border: 1px solid var(--dp-line);
-    border-radius: var(--dp-radius-l);
+	pre {
+		padding: 14px 18px;
+		overflow-x: auto;
+		font-family: var(--wp--preset--font-family--monospace, ui-monospace, sfmono-regular, menlo, monospace);
+		font-size: var(--dp-fs-s);
+		line-height: 1.7;
+		color: var(--dp-strong);
+		white-space: pre;
+		background: var(--dp-surface);
+		border: 1px solid var(--dp-line);
+		border-radius: var(--dp-radius-l);
 
-    code {
-      padding: 0;
-      font-size: inherit;
-      overflow-wrap: normal;
-      white-space: inherit;
-      background: none;
-    }
-  }
+		code {
+			padding: 0;
+			font-size: inherit;
+			overflow-wrap: normal;
+			white-space: inherit;
+			background: none;
+		}
+	}
 
-  .wp-block-table {
-    overflow-x: auto;
+	.wp-block-table {
+		overflow-x: auto;
 
-    table {
-      width: 100%;
-      font-size: var(--dp-fs-s);
-      line-height: 1.5;
-      border-collapse: collapse;
-    }
+		table {
+			width: 100%;
+			font-size: var(--dp-fs-s);
+			line-height: 1.5;
+			border-collapse: collapse;
+		}
 
-    :is(thead, tfoot) {
-      border: 0;
-    }
+		:is(thead, tfoot) {
+			border: 0;
+		}
 
-    :is(th, td) {
-      padding: 10px 16px 10px 0;
-      text-align: left;
-      vertical-align: top;
-      border: 0;
-      border-bottom: 1px solid var(--dp-line);
-    }
+		:is(th, td) {
+			padding: 10px 16px 10px 0;
+			text-align: left;
+			vertical-align: top;
+			border: 0;
+			border-bottom: 1px solid var(--dp-line);
+		}
 
-    th {
-      padding-top: 0;
-      font-weight: 600;
-      color: var(--dp-strong);
-    }
+		th {
+			padding-top: 0;
+			font-weight: 600;
+			color: var(--dp-strong);
+		}
 
-    :is(th, td):last-child {
-      padding-right: 0;
-    }
+		:is(th, td):last-child {
+			padding-right: 0;
+		}
 
-    figcaption {
-      margin-top: 8px;
-      font-size: var(--dp-fs-xs);
-      color: var(--dp-muted);
-    }
-  }
+		figcaption {
+			margin-top: 8px;
+			font-size: var(--dp-fs-xs);
+			color: var(--dp-muted);
+		}
+	}
 
-  :not(.wp-block-pullquote) > blockquote {
-    padding: 16px 20px;
-    margin-inline: 0;
-    font-size: 1rem;
-    font-style: normal;
-    line-height: 1.75;
-    color: var(--dp-body);
-    background: var(--dp-surface);
-    border: 1px solid var(--dp-line);
-    border-radius: var(--dp-radius-l);
+	:not(.wp-block-pullquote) > blockquote {
+		padding: 16px 20px;
+		margin-inline: 0;
+		font-size: 1rem;
+		font-style: normal;
+		line-height: 1.75;
+		color: var(--dp-body);
+		background: var(--dp-surface);
+		border: 1px solid var(--dp-line);
+		border-radius: var(--dp-radius-l);
 
-    > * {
-      margin-block: 0;
-    }
+		> * {
+			margin-block: 0;
+		}
 
-    > * + * {
-      margin-top: 0.75rem;
-    }
+		> * + * {
+			margin-top: 0.75rem;
+		}
 
-    cite {
-      font-size: var(--dp-fs-s);
-      font-style: normal;
-      color: var(--dp-muted);
-    }
-  }
+		cite {
+			font-size: var(--dp-fs-s);
+			font-style: normal;
+			color: var(--dp-muted);
+		}
+	}
 
-  details {
-    padding: 0 18px;
-    border: 1px solid var(--dp-line);
-    border-radius: var(--dp-radius-l);
+	details {
+		padding: 0 18px;
+		border: 1px solid var(--dp-line);
+		border-radius: var(--dp-radius-l);
 
-    > summary {
-      padding: 14px 0;
-      font-weight: 500;
-      color: var(--dp-strong);
-      cursor: pointer;
-    }
+		> summary {
+			padding: 14px 0;
+			font-weight: 500;
+			color: var(--dp-strong);
+			cursor: pointer;
+		}
 
-    > :not(summary) {
-      margin-block: 0 14px;
-    }
-  }
+		> :not(summary) {
+			margin-block: 0 14px;
+		}
+	}
 
-  details + details {
-    margin-top: 8px;
-  }
+	details + details {
+		margin-top: 8px;
+	}
 
-  hr {
-    margin-block: 2.5rem;
-    border: 0;
-    border-top: 1px solid var(--dp-line);
-    opacity: 1;
-  }
+	hr {
+		margin-block: 2.5rem;
+		border: 0;
+		border-top: 1px solid var(--dp-line);
+		opacity: 1;
+	}
 
-  figure:where(.wp-block-image) img {
-    border-radius: 12px;
-  }
+	figure:where(.wp-block-image) img {
+		border-radius: 12px;
+	}
 
-  figcaption {
-    font-size: var(--dp-fs-xs);
-    color: var(--dp-muted);
-  }
+	figcaption {
+		font-size: var(--dp-fs-xs);
+		color: var(--dp-muted);
+	}
 }
 
 .docspress-children {
-  padding: var(--dp-s30) 0 0;
-  margin: var(--dp-s40) 0 0;
-  list-style: none;
-  border-top: 1px solid var(--dp-line);
+	padding: var(--dp-s30) 0 0;
+	margin: var(--dp-s40) 0 0;
+	list-style: none;
+	border-top: 1px solid var(--dp-line);
 
-  a {
-    display: block;
-    padding: 6px 0;
-    font-weight: 500;
-    text-decoration: none;
+	a {
+		display: block;
+		padding: 6px 0;
+		font-weight: 500;
+		text-decoration: none;
 
-    &:hover {
-      text-decoration: underline;
-      text-underline-offset: 0.2em;
-    }
-  }
+		&:hover {
+			text-decoration: underline;
+			text-underline-offset: 0.2em;
+		}
+	}
 }
 
 .docspress-end {
-  display: grid;
-  gap: 48px;
-  margin-top: 56px;
+	display: grid;
+	gap: 48px;
+	margin-top: 56px;
 }
 
 .docspress-help-center .docspress-end {
-  margin-top: 56px;
+	margin-top: 56px;
 }
 
 .docspress-end > .wp-block-group__inner-container {
-  display: grid;
-  gap: 48px;
-  width: 100%;
+	display: grid;
+	gap: 48px;
+	width: 100%;
 }
 
 .docspress-help-center .docspress-end > *,
 .docspress-help-center .docspress-end > .wp-block-group__inner-container > * {
-  margin-block: 0;
+	margin-block: 0;
 }
 
 .docspress-feedback {
-  h2.docspress-meta {
-    margin: 0;
-    font-size: var(--dp-fs-s);
-    font-weight: 400;
-    color: var(--dp-muted);
-    letter-spacing: normal;
-  }
+	h2.docspress-meta {
+		margin: 0;
+		font-size: var(--dp-fs-s);
+		font-weight: 400;
+		color: var(--dp-muted);
+		letter-spacing: normal;
+	}
 
-  .docspress-actions {
-    gap: 12px;
-  }
+	.docspress-actions {
+		gap: 12px;
+	}
 
-  .docspress-textbtn {
-    height: 36px;
-    padding: 0 14px;
-    font-weight: 400;
-    color: var(--dp-muted);
-  }
+	.docspress-textbtn {
+		height: 36px;
+		padding: 0 14px;
+		font-weight: 400;
+		color: var(--dp-muted);
+	}
 
-  form:where(:not([hidden])) {
-    display: grid;
-    gap: 12px;
-    margin-top: var(--dp-s30);
-  }
+	form:where(:not([hidden])) {
+		display: grid;
+		gap: 12px;
+		margin-top: var(--dp-s30);
+	}
 }
 
 .docspress-feedback-row {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 12px 18px;
-  align-items: center;
+	display: flex;
+	flex-wrap: wrap;
+	gap: 12px 18px;
+	align-items: center;
 }
 
 .docspress-feedback-status {
-  margin: 0;
+	margin: 0;
 
-  &:empty {
-    display: none;
-  }
+	&:empty {
+		display: none;
+	}
 
-  &:not(:empty) {
-    margin-top: var(--dp-s30);
-    font-weight: 500;
-    color: var(--dp-strong);
-  }
+	&:not(:empty) {
+		margin-top: var(--dp-s30);
+		font-weight: 500;
+		color: var(--dp-strong);
+	}
 }
 
 .docspress-actions {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 8px;
-  align-items: center;
+	display: flex;
+	flex-wrap: wrap;
+	gap: 8px;
+	align-items: center;
 }
 
 .docspress-field {
-  display: grid;
-  gap: 6px;
+	display: grid;
+	gap: 6px;
 
-  > span {
-    font-size: var(--dp-fs-s);
-    font-weight: 600;
-    color: var(--dp-strong);
-  }
+	> span {
+		font-size: var(--dp-fs-s);
+		font-weight: 600;
+		color: var(--dp-strong);
+	}
 }
 
 :is(.docspress-help-center, .docspress-part) .docspress-input {
-  width: 100%;
-  min-height: 40px;
-  padding: 8px 12px;
-  font: inherit;
-  font-size: 1rem;
-  line-height: 1.5;
-  color: inherit;
-  background: var(--dp-base);
-  border: 1px solid var(--dp-line);
-  border-radius: var(--dp-radius);
+	width: 100%;
+	min-height: 40px;
+	padding: 8px 12px;
+	font: inherit;
+	font-size: 1rem;
+	line-height: 1.5;
+	color: inherit;
+	background: var(--dp-base);
+	border: 1px solid var(--dp-line);
+	border-radius: var(--dp-radius);
 
-  &:hover {
-    border-color: currentcolor;
-  }
+	&:hover {
+		border-color: currentcolor;
+	}
 
-  &:focus {
-    border-color: var(--dp-strong);
-    outline: none;
-  }
+	&:focus {
+		border-color: var(--dp-strong);
+		outline: none;
+	}
 }
 
 textarea.docspress-input {
-  min-height: 96px;
-  resize: vertical;
+	min-height: 96px;
+	resize: vertical;
 }
 
 .docspress-fields {
-  display: grid;
-  grid-template-columns: 1fr 1fr;
-  gap: 12px;
+	display: grid;
+	grid-template-columns: 1fr 1fr;
+	gap: 12px;
 }
 
 .docspress-help {
-  margin: 0;
-  font-size: var(--dp-fs-s);
-  color: var(--dp-muted);
+	margin: 0;
+	font-size: var(--dp-fs-s);
+	color: var(--dp-muted);
 }
 
 .docspress-hp {
-  position: absolute;
-  left: -9999px;
+	position: absolute;
+	left: -9999px;
 }
 
 :is(.docspress-help-center, .docspress-part) .docspress-btn {
-  display: inline-flex;
-  gap: 8px;
-  align-items: center;
-  justify-content: center;
-  min-height: 40px;
-  padding: 8px 20px;
-  font-size: var(--dp-fs-s);
-  font-weight: 600;
-  line-height: 1;
-  color: var(--dp-base);
-  background: var(--dp-strong);
-  border: 1px solid var(--dp-strong);
-  border-radius: var(--dp-radius);
+	display: inline-flex;
+	gap: 8px;
+	align-items: center;
+	justify-content: center;
+	min-height: 40px;
+	padding: 8px 20px;
+	font-size: var(--dp-fs-s);
+	font-weight: 600;
+	line-height: 1;
+	color: var(--dp-base);
+	background: var(--dp-strong);
+	border: 1px solid var(--dp-strong);
+	border-radius: var(--dp-radius);
 
-  &.is-ghost {
-    color: inherit;
-    background: none;
-    border-color: transparent;
+	&.is-ghost {
+		color: inherit;
+		background: none;
+		border-color: transparent;
 
-    &:hover {
-      background: var(--dp-surface);
-    }
-  }
+		&:hover {
+			background: var(--dp-surface);
+		}
+	}
 
-  &:disabled {
-    cursor: default;
-    opacity: 0.6;
-  }
+	&:disabled {
+		cursor: default;
+		opacity: 0.6;
+	}
 }
 
 .docspress-pager {
-  display: flex;
-  gap: 4px;
-  padding: 4px;
-  background: var(--dp-surface);
-  border-radius: calc(var(--dp-radius-l) + 4px);
+	display: flex;
+	gap: 4px;
+	padding: 4px;
+	background: var(--dp-surface);
+	border-radius: calc(var(--dp-radius-l) + 4px);
 
-  a {
-    display: grid;
-    flex: 1 1 0;
-    gap: 2px;
-    align-content: center;
-    min-width: 0;
-    min-height: 64px;
-    padding: 10px 18px;
-    color: inherit;
-    text-decoration: none;
-    border: 1px solid transparent;
-    border-radius: var(--dp-radius-l);
-    transition: background-color 0.15s, border-color 0.15s;
+	a {
+		display: grid;
+		flex: 1 1 0;
+		gap: 2px;
+		align-content: center;
+		min-width: 0;
+		min-height: 64px;
+		padding: 10px 18px;
+		color: inherit;
+		text-decoration: none;
+		border: 1px solid transparent;
+		border-radius: var(--dp-radius-l);
+		transition: background-color 0.15s, border-color 0.15s;
 
-    &:hover {
-      background: var(--dp-base);
-      border-color: var(--dp-line-strong);
-    }
-  }
+		&:hover {
+			background: var(--dp-base);
+			border-color: var(--dp-line-strong);
+		}
+	}
 
-  .is-next {
-    text-align: right;
-    background: var(--dp-base);
-    border-color: var(--dp-line);
-  }
+	.is-next {
+		text-align: right;
+		background: var(--dp-base);
+		border-color: var(--dp-line);
+	}
 
-  .docspress-meta {
-    display: flex;
-    gap: 4px;
-    align-items: center;
-    font-size: var(--dp-fs-xs);
-    font-weight: 500;
-    color: var(--dp-muted);
-  }
+	.docspress-meta {
+		display: flex;
+		gap: 4px;
+		align-items: center;
+		font-size: var(--dp-fs-xs);
+		font-weight: 500;
+		color: var(--dp-muted);
+	}
 
-  .is-next .docspress-meta {
-    justify-content: flex-end;
-  }
+	.is-next .docspress-meta {
+		justify-content: flex-end;
+	}
 
-  b {
-    font-size: 0.9375rem;
-    font-weight: 600;
-    line-height: 1.4;
-    color: var(--dp-strong);
-    text-wrap: balance;
-    overflow-wrap: anywhere;
-  }
+	b {
+		font-size: 0.9375rem;
+		font-weight: 600;
+		line-height: 1.4;
+		color: var(--dp-strong);
+		text-wrap: balance;
+		overflow-wrap: anywhere;
+	}
 }
 
 .wp-theme-twentytwentyfive .docspress-pager {
-  --dp-muted: var(--dp-body);
+	--dp-muted: var(--dp-body);
 }
 
 .docspress-comments {
-  margin-top: var(--dp-s60);
+	margin-top: var(--dp-s60);
 }
 
 .docspress-toc {
-  position: sticky;
-  top: var(--dp-top);
-  max-height: calc(100vh - var(--dp-top));
-  max-height: calc(100dvh - var(--dp-top));
-  padding: 4px 0 var(--dp-s50);
-  overflow-y: auto;
-  overscroll-behavior: contain;
-  scrollbar-width: none;
+	position: sticky;
+	top: var(--dp-top);
+	max-height: calc(100vh - var(--dp-top));
+	max-height: calc(100dvh - var(--dp-top));
+	padding: 4px 0 var(--dp-s50);
+	overflow-y: auto;
+	overscroll-behavior: contain;
+	scrollbar-width: none;
 
-  h2 {
-    display: flex;
-    gap: 8px;
-    align-items: center;
-    margin: 0 0 12px;
-    font-size: var(--dp-fs-s);
-    font-weight: 500;
-    line-height: 20px;
-    color: var(--dp-strong);
-    text-transform: none;
-    letter-spacing: normal;
-  }
+	h2 {
+		display: flex;
+		gap: 8px;
+		align-items: center;
+		margin: 0 0 12px;
+		font-size: var(--dp-fs-s);
+		font-weight: 500;
+		line-height: 20px;
+		color: var(--dp-strong);
+		text-transform: none;
+		letter-spacing: normal;
+	}
 }
 
 .docspress-toc,
 .docspress-otp {
-  ul {
-    padding: 0;
-    margin: 0;
-    list-style: none;
-    border-left: 1px solid var(--dp-line);
-  }
+	ul {
+		padding: 0;
+		margin: 0;
+		list-style: none;
+		border-left: 1px solid var(--dp-line);
+	}
 
-  li {
-    margin: 0;
-  }
+	li {
+		margin: 0;
+	}
 
-  a {
-    display: block;
-    padding: 5px 0 5px 16px;
-    margin-left: -1px;
-    font-size: var(--dp-fs-s);
-    line-height: 22px;
-    color: var(--dp-muted);
-    text-decoration: none;
-    overflow-wrap: anywhere;
-    border-left: 1px solid transparent;
+	a {
+		display: block;
+		padding: 5px 0 5px 16px;
+		margin-left: -1px;
+		font-size: var(--dp-fs-s);
+		line-height: 22px;
+		color: var(--dp-muted);
+		text-decoration: none;
+		overflow-wrap: anywhere;
+		border-left: 1px solid transparent;
 
-    &:hover,
-    &[aria-current="true"] {
-      color: var(--dp-strong);
-    }
+		&:hover,
+		&[aria-current="true"] {
+			color: var(--dp-strong);
+		}
 
-    &[aria-current="true"] {
-      font-weight: 500;
-      border-left-color: var(--dp-accent);
-    }
+		&[aria-current="true"] {
+			font-weight: 500;
+			border-left-color: var(--dp-accent);
+		}
 
-    &.is-h3 {
-      padding-left: 28px;
-    }
-  }
+		&.is-h3 {
+			padding-left: 28px;
+		}
+	}
 }
 
 .docspress-otp {
-  display: none;
-  padding: 0 16px;
-  margin-top: 24px;
-  border: 1px solid var(--dp-line);
-  border-radius: var(--dp-radius-l);
+	display: none;
+	padding: 0 16px;
+	margin-top: 24px;
+	border: 1px solid var(--dp-line);
+	border-radius: var(--dp-radius-l);
 
-  summary {
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    height: 46px;
-    font-size: var(--dp-fs-s);
-    font-weight: 500;
-    color: var(--dp-strong);
-  }
+	summary {
+		display: flex;
+		align-items: center;
+		justify-content: space-between;
+		height: 46px;
+		font-size: var(--dp-fs-s);
+		font-weight: 500;
+		color: var(--dp-strong);
+	}
 
-  &[open] summary .docspress-icon {
-    transform: rotate(180deg);
-  }
+	&[open] summary .docspress-icon {
+		transform: rotate(180deg);
+	}
 
-  ul {
-    margin-bottom: var(--dp-s30);
-  }
+	ul {
+		margin-bottom: var(--dp-s30);
+	}
 }
 
 // Collections, and docs on the docs home, as cards.
 .docspress-cols,
 .docspress-docs {
-  display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(min(100%, 17rem), 1fr));
-  gap: 16px;
-  padding: 0;
-  margin: 40px 0 0;
-  list-style: none;
+	display: grid;
+	grid-template-columns: repeat(auto-fill, minmax(min(100%, 17rem), 1fr));
+	gap: 16px;
+	padding: 0;
+	margin: 40px 0 0;
+	list-style: none;
 }
 
 .docspress-cols > section,
 .docspress-docs a {
-  display: flex;
-  flex-direction: column;
-  min-width: 0;
-  padding: 20px 22px;
-  color: inherit;
-  text-decoration: none;
-  border: 1px solid var(--dp-line);
-  border-radius: var(--dp-radius-l);
+	display: flex;
+	flex-direction: column;
+	min-width: 0;
+	padding: 20px 22px;
+	color: inherit;
+	text-decoration: none;
+	border: 1px solid var(--dp-line);
+	border-radius: var(--dp-radius-l);
 }
 
 .docspress-cols > section:has(.docspress-collection-link) {
-  position: relative;
-  align-self: start;
-  border-radius: calc(var(--dp-radius-l) + 2px);
-  transition: border-color 0.15s, box-shadow 0.15s;
+	position: relative;
+	align-self: start;
+	border-radius: calc(var(--dp-radius-l) + 2px);
+	transition: border-color 0.15s, box-shadow 0.15s;
 
-  &:hover,
-  &:focus-within {
-    border-color: var(--dp-line-strong);
-    box-shadow: var(--dp-shadow);
-  }
+	&:hover,
+	&:focus-within {
+		border-color: var(--dp-line-strong);
+		box-shadow: var(--dp-shadow);
+	}
 
-  &:has(.docspress-collection-link:focus-visible) {
-    outline: 2px solid var(--dp-strong);
-    outline-offset: 2px;
-  }
+	&:has(.docspress-collection-link:focus-visible) {
+		outline: 2px solid var(--dp-strong);
+		outline-offset: 2px;
+	}
 
-  .docspress-collection-link {
-    text-decoration: none;
+	.docspress-collection-link {
+		text-decoration: none;
 
-    &::after {
-      position: absolute;
-      inset: 0;
-      content: "";
-    }
+		&::after {
+			position: absolute;
+			inset: 0;
+			content: "";
+		}
 
-    &:focus-visible {
-      outline: 0;
-    }
-  }
+		&:focus-visible {
+			outline: 0;
+		}
+	}
 
-  a:not(.docspress-collection-link) {
-    position: relative;
-  }
+	a:not(.docspress-collection-link) {
+		position: relative;
+	}
 }
 
 .docspress-collection-icon {
-  display: grid;
-  flex: none;
-  place-items: center;
-  width: 48px;
-  height: 48px;
-  margin-bottom: 20px;
-  color: var(--dp-accent);
-  background-color: color-mix(in srgb, currentcolor 12%, transparent);
-  border-radius: 12px;
+	display: grid;
+	flex: none;
+	place-items: center;
+	width: 48px;
+	height: 48px;
+	margin-bottom: 20px;
+	color: var(--dp-accent);
+	background-color: color-mix(in srgb, currentcolor 12%, transparent);
+	border-radius: 12px;
 
-  svg:not([fill]),
-  [fill]:not([fill="none"]) {
-    fill: currentcolor;
-  }
+	svg:not([fill]),
+	[fill]:not([fill="none"]) {
+		fill: currentcolor;
+	}
 
-  [stroke]:not([stroke="none"]) {
-    stroke: currentcolor;
-  }
+	[stroke]:not([stroke="none"]) {
+		stroke: currentcolor;
+	}
 }
 
 @media (max-width: 600px) {
-  .docspress-cols > section:has(> .docspress-collection-icon) {
-    display: grid;
-    grid-template-columns: auto minmax(0, 1fr);
-    column-gap: 16px;
+	.docspress-cols > section:has(> .docspress-collection-icon) {
+		display: grid;
+		grid-template-columns: auto minmax(0, 1fr);
+		column-gap: 16px;
 
-    .docspress-collection-icon {
-      width: 44px;
-      height: 44px;
-      margin-bottom: 0;
+		.docspress-collection-icon {
+			width: 44px;
+			height: 44px;
+			margin-bottom: 0;
 
-      svg {
-        width: 22px;
-        height: 22px;
-      }
-    }
+			svg {
+				width: 22px;
+				height: 22px;
+			}
+		}
 
-    > ul {
-      grid-column: 1 / -1;
-    }
-  }
+		> ul {
+			grid-column: 1 / -1;
+		}
+	}
 }
 
 :is(.docspress-help-center, .docspress-part) .docspress-cols {
-  h2 {
-    margin: 0;
-    font-size: 1.0625rem;
-    font-weight: 600;
-    line-height: 1.4;
-    color: var(--dp-strong);
-    letter-spacing: -0.01em;
-    overflow-wrap: anywhere;
-  }
+	h2 {
+		margin: 0;
+		font-size: 1.0625rem;
+		font-weight: 600;
+		line-height: 1.4;
+		color: var(--dp-strong);
+		letter-spacing: -0.01em;
+		overflow-wrap: anywhere;
+	}
 
-  p {
-    margin: 6px 0 0;
-    font-size: var(--dp-fs-s);
-    line-height: 1.55;
-    color: var(--dp-muted);
-  }
+	p {
+		margin: 6px 0 0;
+		font-size: var(--dp-fs-s);
+		line-height: 1.55;
+		color: var(--dp-muted);
+	}
 
-  .docspress-meta {
-    margin-top: 4px;
-    font-size: var(--dp-fs-xs);
-    font-weight: 400;
-    color: var(--dp-muted);
-  }
+	.docspress-meta {
+		margin-top: 4px;
+		font-size: var(--dp-fs-xs);
+		font-weight: 400;
+		color: var(--dp-muted);
+	}
 
-  ul {
-    padding: 12px 0 0;
-    margin: 14px 0 0;
-    list-style: none;
-    border-top: 1px solid var(--dp-line);
-  }
+	ul {
+		padding: 12px 0 0;
+		margin: 14px 0 0;
+		list-style: none;
+		border-top: 1px solid var(--dp-line);
+	}
 
-  > section > ul:first-child {
-    padding-top: 0;
-    margin-top: 0;
-    border-top: 0;
-  }
+	> section > ul:first-child {
+		padding-top: 0;
+		margin-top: 0;
+		border-top: 0;
+	}
 
-  li {
-    margin: 0;
-  }
+	li {
+		margin: 0;
+	}
 
-  ul a {
-    display: block;
-    padding: 5px 0;
-    font-size: var(--dp-fs-s);
-    line-height: 1.5;
-    color: var(--dp-body);
-    text-decoration: none;
-    overflow-wrap: anywhere;
+	ul a {
+		display: block;
+		padding: 5px 0;
+		font-size: var(--dp-fs-s);
+		line-height: 1.5;
+		color: var(--dp-body);
+		text-decoration: none;
+		overflow-wrap: anywhere;
 
-    &:hover {
-      color: var(--dp-strong);
-      text-decoration: underline;
-      text-underline-offset: 0.2em;
-    }
-  }
+		&:hover {
+			color: var(--dp-strong);
+			text-decoration: underline;
+			text-underline-offset: 0.2em;
+		}
+	}
 }
 
 .docspress-docs {
-  grid-template-columns: repeat(auto-fit, minmax(min(100%, 20rem), 1fr));
+	grid-template-columns: repeat(auto-fit, minmax(min(100%, 20rem), 1fr));
 
-  li {
-    display: flex;
-    margin: 0;
-  }
+	li {
+		display: flex;
+		margin: 0;
+	}
 
-  a {
-    display: grid;
-    grid-template-rows: auto auto 1fr auto;
-    grid-template-columns: minmax(0, 1fr) auto;
-    gap: 6px 12px;
-    width: 100%;
-    transition: border-color 0.15s, box-shadow 0.15s;
+	a {
+		display: grid;
+		grid-template-rows: auto auto 1fr auto;
+		grid-template-columns: minmax(0, 1fr) auto;
+		gap: 6px 12px;
+		width: 100%;
+		transition: border-color 0.15s, box-shadow 0.15s;
 
-    &:hover {
-      border-color: var(--dp-line-strong);
-      box-shadow: var(--dp-shadow);
-    }
+		&:hover {
+			border-color: var(--dp-line-strong);
+			box-shadow: var(--dp-shadow);
+		}
 
-    &:hover .docspress-icon {
-      color: var(--dp-strong);
-      transform: translateX(2px);
-    }
-  }
+		&:hover .docspress-icon {
+			color: var(--dp-strong);
+			transform: translateX(2px);
+		}
+	}
 
-  b {
-    font-size: 1.0625rem;
-    font-weight: 600;
-    line-height: 1.4;
-    color: var(--dp-strong);
-    letter-spacing: -0.01em;
-    overflow-wrap: anywhere;
-  }
+	b {
+		font-size: 1.0625rem;
+		font-weight: 600;
+		line-height: 1.4;
+		color: var(--dp-strong);
+		letter-spacing: -0.01em;
+		overflow-wrap: anywhere;
+	}
 
-  p {
-    grid-column: 1 / -1;
-    margin: 0;
-    font-size: var(--dp-fs-s);
-    line-height: 1.55;
-    color: var(--dp-muted);
-  }
+	p {
+		grid-column: 1 / -1;
+		margin: 0;
+		font-size: var(--dp-fs-s);
+		line-height: 1.55;
+		color: var(--dp-muted);
+	}
 
-  .docspress-meta {
-    grid-row: 4;
-    grid-column: 1 / -1;
-    padding-top: 10px;
-    font-size: var(--dp-fs-xs);
-    font-weight: 400;
-    color: var(--dp-muted);
-  }
+	.docspress-meta {
+		grid-row: 4;
+		grid-column: 1 / -1;
+		padding-top: 10px;
+		font-size: var(--dp-fs-xs);
+		font-weight: 400;
+		color: var(--dp-muted);
+	}
 
-  .docspress-icon {
-    grid-row: 1;
-    grid-column: 2;
-    align-self: start;
-    margin-top: 3px;
-    color: var(--dp-muted);
-    transition: transform 0.15s;
-  }
+	.docspress-icon {
+		grid-row: 1;
+		grid-column: 2;
+		align-self: start;
+		margin-top: 3px;
+		color: var(--dp-muted);
+		transition: transform 0.15s;
+	}
 }
 
 .docspress-docs-group,
 .docspress-help-center[data-view] .docspress-docs + .docspress-docs-group {
-  margin: 56px 0 0;
+	margin: 56px 0 0;
 }
 
 .docspress-docs-group {
-  font-size: var(--dp-fs-s);
-  font-weight: 600;
-  color: var(--dp-strong);
-  text-transform: none;
-  letter-spacing: normal;
+	font-size: var(--dp-fs-s);
+	font-weight: 600;
+	color: var(--dp-strong);
+	text-transform: none;
+	letter-spacing: normal;
 
-  + .docspress-docs {
-    margin-top: 14px;
-  }
+	+ .docspress-docs {
+		margin-top: 14px;
+	}
 }
 
 .docspress-help-center .docspress-home-description {
-  margin-top: 12px;
-  font-size: var(--dp-fs-m);
-  line-height: 1.6;
-  color: var(--dp-muted);
+	margin-top: 12px;
+	font-size: var(--dp-fs-m);
+	line-height: 1.6;
+	color: var(--dp-muted);
 }
 
 .docspress-home .docspress-search,
 .docspress-search-page .docspress-search,
 .docspress-help-center .wp-block-docspress-search:not(:where(.docspress-side *)) {
-  margin-top: 28px;
+	margin-top: 28px;
 }
 
 .docspress-hero .docspress-search {
-  margin-bottom: 0;
+	margin-bottom: 0;
 }
 
 // Docs home: a quiet band with the title and search, then the cards.
 .docspress-help-center .docspress-hero {
-  width: auto;
-  max-width: none;
-  padding: clamp(48px, 7vw, 88px) var(--dp-gutter) clamp(40px, 5vw, 64px);
-  margin: 0;
-  text-align: center;
-  background: var(--dp-surface);
-  border-top: 1px solid var(--dp-line);
-  border-bottom: 1px solid var(--dp-line);
+	width: auto;
+	max-width: none;
+	padding: clamp(48px, 7vw, 88px) var(--dp-gutter) clamp(40px, 5vw, 64px);
+	margin: 0;
+	text-align: center;
+	background: var(--dp-surface);
+	border-top: 1px solid var(--dp-line);
+	border-bottom: 1px solid var(--dp-line);
 
-  .docspress-title {
-    font-size: clamp(2rem, 1.5rem + 2vw, 3rem);
-    letter-spacing: -0.03em;
-  }
+	.docspress-title {
+		font-size: clamp(2rem, 1.5rem + 2vw, 3rem);
+		letter-spacing: -0.03em;
+	}
 
-  .docspress-search-open {
-    text-align: left;
-  }
+	.docspress-search-open {
+		text-align: left;
+	}
 
-  ~ * {
-    margin-top: 0;
-  }
+	~ * {
+		margin-top: 0;
+	}
 }
 
 .docspress-help-center .docspress-hero > .wp-block-group__inner-container {
-  max-width: 40rem;
-  margin: 0 auto;
+	max-width: 40rem;
+	margin: 0 auto;
 }
 
 [data-view="home"] .docspress-hero ~ .wp-block-docspress-documentation-index > :first-child {
-  margin-top: 48px;
+	margin-top: 48px;
 }
 
 .docspress-results {
-  padding: 0;
-  margin: var(--dp-s40) 0 0;
-  list-style: none;
+	padding: 0;
+	margin: var(--dp-s40) 0 0;
+	list-style: none;
 
-  li {
-    margin: 0;
-  }
+	li {
+		margin: 0;
+	}
 
-  a {
-    display: block;
-    padding: 14px 0;
-    color: inherit;
-    text-decoration: none;
-    border-bottom: 1px solid var(--dp-line);
+	a {
+		display: block;
+		padding: 14px 0;
+		color: inherit;
+		text-decoration: none;
+		border-bottom: 1px solid var(--dp-line);
 
-    &:hover b {
-      text-decoration: underline;
-      text-underline-offset: 0.2em;
-    }
-  }
+		&:hover b {
+			text-decoration: underline;
+			text-underline-offset: 0.2em;
+		}
+	}
 
-  b {
-    display: block;
-    font-weight: 600;
-    color: var(--dp-strong);
-  }
+	b {
+		display: block;
+		font-weight: 600;
+		color: var(--dp-strong);
+	}
 
-  small {
-    display: block;
-    margin-top: 4px;
-    font-size: var(--dp-fs-s);
-    line-height: 1.55;
-    color: var(--dp-muted);
-  }
+	small {
+		display: block;
+		margin-top: 4px;
+		font-size: var(--dp-fs-s);
+		line-height: 1.55;
+		color: var(--dp-muted);
+	}
 }
 
 .docspress-empty {
-  margin-top: var(--dp-s50);
-  color: var(--dp-muted);
+	margin-top: var(--dp-s50);
+	color: var(--dp-muted);
 }
 
 .docspress-md {
-  width: min(760px, calc(100% - 32px));
+	width: min(760px, calc(100% - 32px));
 
-  header {
-    display: flex;
-    flex: none;
-    gap: 12px;
-    align-items: center;
-    justify-content: space-between;
-    padding: 8px 8px 8px 16px;
-    border-bottom: 1px solid var(--dp-line);
+	header {
+		display: flex;
+		flex: none;
+		gap: 12px;
+		align-items: center;
+		justify-content: space-between;
+		padding: 8px 8px 8px 16px;
+		border-bottom: 1px solid var(--dp-line);
 
-    .docspress-textbtn {
-      font-family: inherit;
-      cursor: pointer;
-    }
-  }
+		.docspress-textbtn {
+			font-family: inherit;
+			cursor: pointer;
+		}
+	}
 
-  pre {
-    min-height: 0;
-    padding: 16px;
-    margin: 0;
-    overflow: auto;
-    font-family: var(--wp--preset--font-family--monospace, ui-monospace, monospace);
-    font-size: 0.8125rem;
-    line-height: 1.6;
-    overflow-wrap: anywhere;
-    white-space: pre-wrap;
-  }
+	pre {
+		min-height: 0;
+		padding: 16px;
+		margin: 0;
+		overflow: auto;
+		font-family: var(--wp--preset--font-family--monospace, ui-monospace, monospace);
+		font-size: 0.8125rem;
+		line-height: 1.6;
+		overflow-wrap: anywhere;
+		white-space: pre-wrap;
+	}
 }
 
 .is-dark-theme .docspress-md {
-  color-scheme: dark;
+	color-scheme: dark;
 }
 
 .docspress-md-status {
-  padding: 16px;
-  margin: 0;
-  font-size: var(--dp-fs-s);
-  color: var(--dp-muted);
+	padding: 16px;
+	margin: 0;
+	font-size: var(--dp-fs-s);
+	color: var(--dp-muted);
 
-  &:empty {
-    display: none;
-  }
+	&:empty {
+		display: none;
+	}
 }
 
 .docspress-md-skeleton {
-  display: grid;
-  gap: 12px;
-  padding: 20px 16px;
+	display: grid;
+	gap: 12px;
+	padding: 20px 16px;
 
-  span {
-    width: 100%;
-    height: 10px;
-    background: var(--dp-surface-strong);
-    border-radius: 5px;
-    animation: docspress-skeleton 1.5s ease-in-out infinite alternate;
-  }
+	span {
+		width: 100%;
+		height: 10px;
+		background: var(--dp-surface-strong);
+		border-radius: 5px;
+		animation: docspress-skeleton 1.5s ease-in-out infinite alternate;
+	}
 
-  span:first-child {
-    width: 36%;
-    margin-bottom: 6px;
-  }
+	span:first-child {
+		width: 36%;
+		margin-bottom: 6px;
+	}
 
-  span:last-child {
-    width: 65%;
-  }
+	span:last-child {
+		width: 65%;
+	}
 }
 
 @keyframes docspress-skeleton {
-  to {
-    opacity: 0.5;
-  }
+	to {
+		opacity: 0.5;
+	}
 }
 
 @mixin docspress-saved-article-menu {
-  grid-template-columns: minmax(0, 1fr);
-  gap: 0;
+	grid-template-columns: minmax(0, 1fr);
+	gap: 0;
 
-  > .docspress-side {
-    display: none;
-  }
+	> .docspress-side {
+		display: none;
+	}
 
-  .docspress-bar {
-    display: flex;
-    margin-bottom: var(--dp-s40);
-  }
+	.docspress-bar {
+		display: flex;
+		margin-bottom: var(--dp-s40);
+	}
 }
 
 @mixin docspress-balance-saved-article {
-  grid-template-columns: minmax(var(--dp-side), 1fr) minmax(0, var(--dp-text)) minmax(var(--dp-side), 1fr);
+	grid-template-columns: minmax(var(--dp-side), 1fr) minmax(0, var(--dp-text)) minmax(var(--dp-side), 1fr);
 
-  > .docspress-main {
-    grid-row: 1;
-    grid-column: 2;
-  }
+	> .docspress-main {
+		grid-row: 1;
+		grid-column: 2;
+	}
 
-  > .docspress-side {
-    width: var(--dp-side);
-  }
+	> .docspress-side {
+		width: var(--dp-side);
+	}
 }
 
 // Large type folds the contents before its two 15rem rails squeeze the article.
 $saved-contents-width: max(1081px, 54rem);
 
 @container docspress (width < #{$saved-contents-width}) {
-  .docspress-body[data-cols="side-main-toc"] {
-    grid-template-columns: var(--dp-side) minmax(0, 1fr);
-  }
+	.docspress-body[data-cols="side-main-toc"] {
+		grid-template-columns: var(--dp-side) minmax(0, 1fr);
+	}
 
-  .docspress-body[data-cols="main-toc"] {
-    grid-template-columns: minmax(0, 1fr);
-    max-width: var(--dp-text);
-  }
+	.docspress-body[data-cols="main-toc"] {
+		grid-template-columns: minmax(0, 1fr);
+		max-width: var(--dp-text);
+	}
 
-  .docspress-toc {
-    display: none;
-  }
+	.docspress-toc {
+		display: none;
+	}
 
-  [data-toc="on"] .docspress-otp {
-    display: block;
-  }
+	[data-toc="on"] .docspress-otp {
+		display: block;
+	}
 }
 
 @each $preset, $width in $docspress-reading-widths {
-  // A saved article needs two 15rem rails and two 64px gaps alongside its chosen reading width.
-  $balanced-width: calc(30rem + 128px + #{$width});
+	// A saved article needs two 15rem rails and two 64px gaps alongside its chosen reading width.
+	$balanced-width: calc(30rem + 128px + #{$width});
 
-  @container docspress (width >= #{$balanced-width}) and (width > 900px) {
-    :where([data-view="article"][data-width="#{$preset}"]) .docspress-body[data-cols="side-main"] {
-      @include docspress-balance-saved-article;
-    }
+	@container docspress (width >= #{$balanced-width}) and (width > 900px) {
+		:where([data-view="article"][data-width="#{$preset}"]) .docspress-body[data-cols="side-main"] {
+			@include docspress-balance-saved-article;
+		}
 
-    @container docspress (width < #{$saved-contents-width}) {
-      :where([data-view="article"][data-width="#{$preset}"]) .docspress-body[data-cols="side-main-toc"] {
-        @include docspress-balance-saved-article;
-      }
-    }
-  }
+		@container docspress (width < #{$saved-contents-width}) {
+			:where([data-view="article"][data-width="#{$preset}"]) .docspress-body[data-cols="side-main-toc"] {
+				@include docspress-balance-saved-article;
+			}
+		}
+	}
 
-  @container docspress (width < #{$balanced-width}) {
-    :where([data-view="article"][data-width="#{$preset}"]) .docspress-body[data-cols="side-main"] {
-      @include docspress-saved-article-menu;
-    }
+	@container docspress (width < #{$balanced-width}) {
+		:where([data-view="article"][data-width="#{$preset}"]) .docspress-body[data-cols="side-main"] {
+			@include docspress-saved-article-menu;
+		}
 
-    @container docspress (width < #{$saved-contents-width}) {
-      :where([data-view="article"][data-width="#{$preset}"]) .docspress-body[data-cols="side-main-toc"] {
-        @include docspress-saved-article-menu;
-      }
-    }
-  }
+		@container docspress (width < #{$saved-contents-width}) {
+			:where([data-view="article"][data-width="#{$preset}"]) .docspress-body[data-cols="side-main-toc"] {
+				@include docspress-saved-article-menu;
+			}
+		}
+	}
 }
 
 @container docspress (max-width: 900px) {
-  .docspress-body[data-cols] {
-    grid-template-columns: minmax(0, 1fr);
-    gap: 0;
-  }
+	.docspress-body[data-cols] {
+		grid-template-columns: minmax(0, 1fr);
+		gap: 0;
+	}
 
-  .docspress-side,
-  [data-sidebar="off"] .docspress-side {
-    display: none;
-  }
+	.docspress-side,
+	[data-sidebar="off"] .docspress-side {
+		display: none;
+	}
 
-  .docspress-bar {
-    display: flex;
-    margin-bottom: var(--dp-s40);
-  }
+	.docspress-bar {
+		display: flex;
+		margin-bottom: var(--dp-s40);
+	}
 }
 
 @mixin docspress-narrow {
-  .docspress-fields {
-    grid-template-columns: minmax(0, 1fr);
-  }
+	.docspress-fields {
+		grid-template-columns: minmax(0, 1fr);
+	}
 
-  .docspress-pager {
-    flex-direction: column;
-  }
+	.docspress-pager {
+		flex-direction: column;
+	}
 
-  .docspress-info .docspress-copy {
-    margin-left: 0;
-  }
+	.docspress-info .docspress-copy {
+		margin-left: 0;
+	}
 }
 
 @container docspress (max-width: 600px) {
-  @include docspress-narrow;
+	@include docspress-narrow;
 }
 
 @media (max-width: 600px) {
-  .docspress-part {
-    @include docspress-narrow;
-  }
+	.docspress-part {
+		@include docspress-narrow;
+	}
 }
 
 :is(.docspress-help-center, .docspress-sidebar).is-menu-open {
-  .docspress-side {
-    position: fixed;
-    inset: 0 auto 0 0;
-    z-index: 100000;
-    display: block;
-    width: min(320px, 88vw);
-    max-height: none;
-    padding: 0 24px 48px;
-    margin: 0;
-    color: inherit;
-    background: var(--dp-base);
-    border-right: 1px solid var(--dp-line);
-    box-shadow: 0 0 0 100vmax rgba(0, 0, 0, 24%);
-  }
+	.docspress-side {
+		position: fixed;
+		inset: 0 auto 0 0;
+		z-index: 100000;
+		display: block;
+		width: min(320px, 88vw);
+		max-height: none;
+		padding: 0 24px 48px;
+		margin: 0;
+		color: inherit;
+		background: var(--dp-base);
+		border-right: 1px solid var(--dp-line);
+		box-shadow: 0 0 0 100vmax rgba(0, 0, 0, 24%);
+	}
 
-  .docspress-side-head {
-    position: sticky;
-    top: 0;
-    z-index: 1;
-    min-height: 56px;
-    padding: 0 8px 0 24px;
-    margin: 0 -24px 16px;
-    background: var(--dp-base);
-    border-bottom: 1px solid var(--dp-line);
+	.docspress-side-head {
+		position: sticky;
+		top: 0;
+		z-index: 1;
+		min-height: 56px;
+		padding: 0 8px 0 24px;
+		margin: 0 -24px 16px;
+		background: var(--dp-base);
+		border-bottom: 1px solid var(--dp-line);
 
-    &.is-titleless {
-      display: flex;
-      justify-content: flex-end;
-    }
-  }
+		&.is-titleless {
+			display: flex;
+			justify-content: flex-end;
+		}
+	}
 
-  .docspress-side .docspress-side-close {
-    display: inline-grid;
-  }
+	.docspress-side .docspress-side-close {
+		display: inline-grid;
+	}
 }
 
 .docspress-sidebar-composed.is-menu-open .docspress-side:has(> .docspress-side-head + .wp-block-docspress-documentation-switcher) {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) 32px;
-  align-content: start;
+	display: grid;
+	grid-template-columns: minmax(0, 1fr) 32px;
+	align-content: start;
 
-  > * {
-    grid-column: 1 / -1;
-  }
+	> * {
+		grid-column: 1 / -1;
+	}
 
-  > .docspress-side-head {
-    grid-row: 1;
-  }
+	> .docspress-side-head {
+		grid-row: 1;
+	}
 
-  > .docspress-side-head + .wp-block-docspress-documentation-switcher {
-    position: sticky;
-    top: 0;
-    z-index: 2;
-    grid-row: 1;
-    grid-column: 1;
-    min-width: 0;
-  }
+	> .docspress-side-head + .wp-block-docspress-documentation-switcher {
+		position: sticky;
+		top: 0;
+		z-index: 2;
+		grid-row: 1;
+		grid-column: 1;
+		min-width: 0;
+	}
 
-  > .wp-block-docspress-search .docspress-search {
-    margin-bottom: 0;
-  }
+	> .wp-block-docspress-search .docspress-search {
+		margin-bottom: 0;
+	}
 }
 
 body.docspress-menu-open {
-  overflow: hidden;
+	overflow: hidden;
 }
 
 :is(.docspress-part, .docspress-help-center):where(.has-text-color, .has-text-color *) {
-  --dp-strong: currentcolor;
-  --dp-body: currentcolor;
-  --dp-muted: currentcolor;
+	--dp-strong: currentcolor;
+	--dp-body: currentcolor;
+	--dp-muted: currentcolor;
 }
 
 @each $property in font-size, font-weight, font-style, line-height, letter-spacing, text-transform {
-  :is(.docspress-part, .docspress-help-center)[style*="#{$property}:"] :is(h1, h2, h3, p, a, button, label, input, summary, .docspress-meta),
-  .docspress-part[class*="-#{$property}"] :is(h1, h2, h3, p, a, button, label, input, summary, .docspress-meta) {
-    #{$property}: inherit;
-  }
+	:is(.docspress-part, .docspress-help-center)[style*="#{$property}:"] :is(h1, h2, h3, p, a, button, label, input, summary, .docspress-meta),
+	.docspress-part[class*="-#{$property}"] :is(h1, h2, h3, p, a, button, label, input, summary, .docspress-meta) {
+		#{$property}: inherit;
+	}
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .docspress-help-center *,
-  .docspress-part * {
-    transition: none !important;
-  }
+	.docspress-help-center *,
+	.docspress-part * {
+		transition: none !important;
+	}
 
-  .docspress-search-progress,
-  .docspress-md-skeleton span {
-    animation: none;
-  }
+	.docspress-search-progress,
+	.docspress-md-skeleton span {
+		animation: none;
+	}
 }
 
 .editor-styles-wrapper {
-  .docspress-editor-sample[data-loading] {
-    color: transparent;
-    background: var(--dp-surface-strong);
-    border-radius: 0.25em;
-  }
+	.docspress-editor-sample[data-loading] {
+		color: transparent;
+		background: var(--dp-surface-strong);
+		border-radius: 0.25em;
+	}
 
-  :is(.docspress-part, .docspress-help-center) .docspress-search .docspress-search-open {
-    display: flex;
-  }
+	:is(.docspress-part, .docspress-help-center) .docspress-search .docspress-search-open {
+		display: flex;
+	}
 
-  .docspress-sidebar {
-    .docspress-side[data-docspress-editor-sidebar] {
-      display: block;
-    }
+	.docspress-sidebar {
+		.docspress-side[data-docspress-editor-sidebar] {
+			display: block;
+		}
 
-    &.docspress-sidebar-composed:has(> [data-docspress-editor-sidebar]) > .docspress-bar {
-      display: none;
-    }
-  }
+		&.docspress-sidebar-composed:has(> [data-docspress-editor-sidebar]) > .docspress-bar {
+			display: none;
+		}
+	}
 
-  .docspress-help-center:not(.is-menu-open) .wp-block-columns.docspress-layout .docspress-sidebar:not(.is-menu-open) .docspress-side[data-docspress-editor-sidebar] {
-    display: block;
-  }
+	.docspress-help-center:not(.is-menu-open) .wp-block-columns.docspress-layout .docspress-sidebar:not(.is-menu-open) .docspress-side[data-docspress-editor-sidebar] {
+		display: block;
+	}
 }

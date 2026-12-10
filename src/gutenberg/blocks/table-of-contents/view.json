@@ -1,18 +1,18 @@
 {
-  "collapsible": {
-    "tag": "details",
-    "className": "docspress-otp",
-    "headingTag": "summary",
-    "icon": "down",
-    "iconSize": 16
-  },
-  "aside": {
-    "tag": "nav",
-    "className": "docspress-toc",
-    "headingTag": "h2",
-    "icon": "lines",
-    "iconSize": 14
-  },
-  "listTag": "ul",
-  "headingClassPrefix": "is-h"
+	"collapsible": {
+		"tag": "details",
+		"className": "docspress-otp",
+		"headingTag": "summary",
+		"icon": "down",
+		"iconSize": 16
+	},
+	"aside": {
+		"tag": "nav",
+		"className": "docspress-toc",
+		"headingTag": "h2",
+		"icon": "lines",
+		"iconSize": 14
+	},
+	"listTag": "ul",
+	"headingClassPrefix": "is-h"
 }

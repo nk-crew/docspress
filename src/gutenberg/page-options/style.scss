@@ -1,60 +1,60 @@
 .docspress-helpfullnes-metabox-inner {
-  display: flex;
-  gap: 15px;
-  align-items: center;
-  justify-content: space-between;
+	display: flex;
+	gap: 15px;
+	align-items: center;
+	justify-content: space-between;
 }
 
 .docspress-collection-icon-option {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 8px;
+	display: flex;
+	flex-wrap: wrap;
+	gap: 8px;
 }
 
 .docspress-icon-library {
-  width: min(680px, calc(100vw - 32px));
+	width: min(680px, calc(100vw - 32px));
 
-  .components-tab-panel__tabs {
-    flex-wrap: wrap;
-  }
+	.components-tab-panel__tabs {
+		flex-wrap: wrap;
+	}
 
-  .components-tab-panel__tab-content > .components-button {
-    margin-top: 16px;
-  }
+	.components-tab-panel__tab-content > .components-button {
+		margin-top: 16px;
+	}
 }
 
 .docspress-icon-grid {
-  display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(88px, 1fr));
-  gap: 4px;
-  margin-top: 12px;
+	display: grid;
+	grid-template-columns: repeat(auto-fill, minmax(88px, 1fr));
+	gap: 4px;
+	margin-top: 12px;
 
-  .components-button {
-    flex-direction: column;
-    gap: 6px;
-    justify-content: center;
-    height: auto;
-    min-height: 72px;
-    padding: 8px;
-    overflow-wrap: anywhere;
-    white-space: normal;
-  }
+	.components-button {
+		flex-direction: column;
+		gap: 6px;
+		justify-content: center;
+		height: auto;
+		min-height: 72px;
+		padding: 8px;
+		overflow-wrap: anywhere;
+		white-space: normal;
+	}
 }
 
 .docspress-icon-preview {
-  display: inline-flex;
+	display: inline-flex;
 
-  svg {
-    width: 24px;
-    height: 24px;
-  }
+	svg {
+		width: 24px;
+		height: 24px;
+	}
 
-  svg:not([fill]),
-  [fill]:not([fill="none"]) {
-    fill: currentcolor;
-  }
+	svg:not([fill]),
+	[fill]:not([fill="none"]) {
+		fill: currentcolor;
+	}
 
-  [stroke]:not([stroke="none"]) {
-    stroke: currentcolor;
-  }
+	[stroke]:not([stroke="none"]) {
+		stroke: currentcolor;
+	}
 }

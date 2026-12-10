@@ -1,3 +1,7 @@
 module.exports = {
-  extends: ['stylelint-config-nk'],
+	extends: '@nk-crew/plugin-toolkit/stylelint',
+	plugins: ['@stylistic/stylelint-plugin'],
+	rules: {
+		'@stylistic/indentation': 'tab',
+	},
 };

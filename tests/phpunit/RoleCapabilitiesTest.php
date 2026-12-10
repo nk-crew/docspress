@@ -8,731 +8,731 @@
 // phpcs:disable
 
 class RoleCapabilitiesTest extends DocsPress_TestCase {
-    const SPECIALISTS = array(
-        'feedback-only'     => array( 'edit_others_docs' => true ),
-        'categories-only'   => array( 'manage_categories' => true ),
-        'docs-categories'   => array( 'edit_docs' => true, 'manage_categories' => true ),
-        'settings-only'     => array( 'manage_options' => true ),
-        'templates-only'    => array( 'edit_theme_options' => true ),
-    );
+	const SPECIALISTS = array(
+		'feedback-only'     => array( 'edit_others_docs' => true ),
+		'categories-only'   => array( 'manage_categories' => true ),
+		'docs-categories'   => array( 'edit_docs' => true, 'manage_categories' => true ),
+		'settings-only'     => array( 'manage_options' => true ),
+		'templates-only'    => array( 'edit_theme_options' => true ),
+	);
 
-    public static function set_up_before_class() {
-        parent::set_up_before_class();
-        foreach ( self::SPECIALISTS as $role => $caps ) {
-            add_role( $role, $role, $caps );
-        }
-    }
+	public static function set_up_before_class() {
+		parent::set_up_before_class();
+		foreach ( self::SPECIALISTS as $role => $caps ) {
+			add_role( $role, $role, $caps );
+		}
+	}
 
-    public static function tear_down_after_class() {
-        array_map( 'remove_role', array_keys( self::SPECIALISTS ) );
-        parent::tear_down_after_class();
-    }
+	public static function tear_down_after_class() {
+		array_map( 'remove_role', array_keys( self::SPECIALISTS ) );
+		parent::tear_down_after_class();
+	}
 
-    public function test_activation_grants_the_docs_capabilities_before_the_next_page_loads() {
-        foreach ( array( 'edit_docs', 'edit_others_docs' ) as $cap ) {
-            wp_roles()->remove_cap( 'administrator', $cap );
-        }
-        delete_option( 'docspress_v3_updated_caps' );
+	public function test_activation_grants_the_docs_capabilities_before_the_next_page_loads() {
+		foreach ( array( 'edit_docs', 'edit_others_docs' ) as $cap ) {
+			wp_roles()->remove_cap( 'administrator', $cap );
+		}
+		delete_option( 'docspress_v3_updated_caps' );
 
-        docspress()->activation_hook();
+		docspress()->activation_hook();
 
-        $next_request = new WP_Roles();
-        $this->assertTrue( $next_request->get_role( 'administrator' )->has_cap( 'edit_docs' ) );
-        $this->assertTrue( $next_request->get_role( 'administrator' )->has_cap( 'edit_others_docs' ) );
-    }
+		$next_request = new WP_Roles();
+		$this->assertTrue( $next_request->get_role( 'administrator' )->has_cap( 'edit_docs' ) );
+		$this->assertTrue( $next_request->get_role( 'administrator' )->has_cap( 'edit_others_docs' ) );
+	}
 
-    /**
-     * Docs, feedback, settings, classic categories, REST term creation, Site Editor.
-     */
-    public static function role_access() {
-        return array(
-            'administrator'   => array( 'administrator', true,  true,  true,  true,  true,  true ),
-            'editor'          => array( 'editor', true,  true,  false, true,  true,  false ),
-            'author'          => array( 'author', false, false, false, false, true,  false ),
-            'feedback-only'   => array( 'feedback-only', false, true,  false, false, false, false ),
-            'categories-only' => array( 'categories-only', false, false, false, true,  false, false ),
-            'docs-categories'  => array( 'docs-categories', true,  false, false, true,  false, false ),
-            'settings-only'    => array( 'settings-only', false, false, true,  false, false, false ),
-            'templates-only'    => array( 'templates-only', false, false, false, false, false, false ),
-        );
-    }
+	/**
+	 * Docs, feedback, settings, classic categories, REST term creation, Site Editor.
+	 */
+	public static function role_access() {
+		return array(
+			'administrator'   => array( 'administrator', true,  true,  true,  true,  true,  true ),
+			'editor'          => array( 'editor', true,  true,  false, true,  true,  false ),
+			'author'          => array( 'author', false, false, false, false, true,  false ),
+			'feedback-only'   => array( 'feedback-only', false, true,  false, false, false, false ),
+			'categories-only' => array( 'categories-only', false, false, false, true,  false, false ),
+			'docs-categories'  => array( 'docs-categories', true,  false, false, true,  false, false ),
+			'settings-only'    => array( 'settings-only', false, false, true,  false, false, false ),
+			'templates-only'    => array( 'templates-only', false, false, false, false, false, false ),
+		);
+	}
 
-    /**
-     * @dataProvider role_access
-     */
-    public function test_a_role_keeps_access_to_the_same_admin_screens_and_export_credentials( $role, $docs, $feedback, $settings, $categories, $rest_create, $templates ) {
-        $user = self::user( $role );
-        $classic_categories = 'edit-tags.php?taxonomy=docs_category&post_type=docs';
-        list( $opens_app, $links ) = self::admin_menu_for( $user );
-        $this->assertSame( $docs || $feedback || $settings || $categories, $opens_app, 'DocsPress navigation is reachable' );
-        $config = self::role_manager_config( $user );
-        $screens = array_column( $config['screens'], null, 'slug' );
-        $this->assertSame( $docs, $screens['docs']['allowed'], 'docs view' );
-        $this->assertSame( $docs, $screens['shared']['allowed'], 'shared articles view' );
-        $this->assertSame( $feedback, $screens['feedback']['allowed'], 'feedback view' );
-        $this->assertSame( $settings, $screens['settings']['allowed'], 'settings view' );
-        $this->assertSame( $templates && ( wp_is_block_theme() || current_theme_supports( 'block-template-parts' ) ), $screens['templates']['allowed'], 'Site Editor link' );
-        $this->assertSame( $docs, ! empty( $config['exportNonce'] ), 'HTML export nonce' );
-        $this->assertSame( $docs, ! empty( $config['exportUrl'] ), 'HTML export endpoint in the app' );
-        $in_app = $categories && $rest_create;
-        $classic = $categories && ! $rest_create;
-        $category_screen = $screens['categories'];
-        $this->assertSame( $in_app, $category_screen['allowed'] && ! $category_screen['href'], 'in-app category writes' );
-        $this->assertSame( $classic, in_array( $classic_categories, $links, true ), 'classic categories menu' );
-        $this->assertSame( $classic ? $classic_categories : '', $category_screen['allowed'] ? $category_screen['href'] : '', 'classic categories link in app' );
-        $this->assertSame( $in_app, null !== self::category_redirect( $user, 'Guides' ), 'classic categories GET redirect' );
-    }
+	/**
+	 * @dataProvider role_access
+	 */
+	public function test_a_role_keeps_access_to_the_same_admin_screens_and_export_credentials( $role, $docs, $feedback, $settings, $categories, $rest_create, $templates ) {
+		$user = self::user( $role );
+		$classic_categories = 'edit-tags.php?taxonomy=docs_category&post_type=docs';
+		list( $opens_app, $links ) = self::admin_menu_for( $user );
+		$this->assertSame( $docs || $feedback || $settings || $categories, $opens_app, 'DocsPress navigation is reachable' );
+		$config = self::role_manager_config( $user );
+		$screens = array_column( $config['screens'], null, 'slug' );
+		$this->assertSame( $docs, $screens['docs']['allowed'], 'docs view' );
+		$this->assertSame( $docs, $screens['shared']['allowed'], 'shared articles view' );
+		$this->assertSame( $feedback, $screens['feedback']['allowed'], 'feedback view' );
+		$this->assertSame( $settings, $screens['settings']['allowed'], 'settings view' );
+		$this->assertSame( $templates && ( wp_is_block_theme() || current_theme_supports( 'block-template-parts' ) ), $screens['templates']['allowed'], 'Site Editor link' );
+		$this->assertSame( $docs, ! empty( $config['exportNonce'] ), 'HTML export nonce' );
+		$this->assertSame( $docs, ! empty( $config['exportUrl'] ), 'HTML export endpoint in the app' );
+		$in_app = $categories && $rest_create;
+		$classic = $categories && ! $rest_create;
+		$category_screen = $screens['categories'];
+		$this->assertSame( $in_app, $category_screen['allowed'] && ! $category_screen['href'], 'in-app category writes' );
+		$this->assertSame( $classic, in_array( $classic_categories, $links, true ), 'classic categories menu' );
+		$this->assertSame( $classic ? $classic_categories : '', $category_screen['allowed'] ? $category_screen['href'] : '', 'classic categories link in app' );
+		$this->assertSame( $in_app, null !== self::category_redirect( $user, 'Guides' ), 'classic categories GET redirect' );
+	}
 
-    /**
-     * @dataProvider role_access
-     */
-    public function test_a_role_keeps_access_to_manager_feedback_settings_and_category_rest_actions( $role, $docs, $feedback, $settings, $categories, $rest_create ) {
-        wp_set_current_user( self::user( $role ) );
-        $term = wp_insert_term( "Category fixture $role", 'docs_category' )['term_id'];
-        $taxonomy = get_taxonomy( 'docs_category' );
-        $routes = array(
-            array( 'GET', 'docspress/v1/manager/tree', array(), $docs ),
-            array( 'GET', 'docspress/v1/manager/documentation/1', array(), $docs ),
-            array( 'GET', 'docspress/v1/manager/shared', array(), $docs ),
-            array( 'POST', 'docspress/v1/manager/docs', array( 'kind' => 'documentation', 'title' => 'New documentation' ), $docs ),
-            array( 'POST', 'docspress/v1/manager/items', array( 'kind' => 'link', 'collection' => 1 ), $docs ),
-            array( 'POST', 'docspress/v1/manager/items/1', array( 'title' => 'Renamed link' ), $docs ),
-            array( 'POST', 'docspress/v1/manager/move', array( 'id' => 1, 'parent' => 0 ), $docs ),
-            array( 'POST', 'docspress/v1/manager/share', array( 'id' => 1 ), $docs ),
-            array( 'POST', 'docspress/v1/manager/trash', array( 'ids' => array( 1 ) ), $docs ),
-            array( 'POST', 'docspress/v1/manager/restore', array( 'ids' => array( 1 ) ), $docs ),
-            array( 'POST', 'docspress/v1/manager/duplicate', array( 'id' => 1 ), $docs ),
-            array( 'GET', 'docspress/v1/feedback', array(), $feedback ),
-            array( 'GET', 'docspress/v1/feedback/1', array(), $feedback ),
-            array( 'POST', 'docspress/v1/feedback/1', array( 'status' => 'new' ), $feedback ),
-            array( 'POST', 'docspress/v1/feedback/1/notes', array( 'text' => 'A note' ), $feedback ),
-            array( 'POST', 'docspress/v1/feedback', array( 'article' => 1, 'comment' => 'Feedback' ), true ),
-            array( 'GET', 'docspress/v1/manager/settings', array(), $settings ),
-            array( 'GET', 'wp/v2/docs_category', array(), true ),
-            array( 'GET', "wp/v2/docs_category/$term", array(), true ),
-            array( 'GET', 'wp/v2/docs_category', array( 'context' => 'edit' ), $categories ),
-            array( 'GET', "wp/v2/docs_category/$term", array( 'context' => 'edit' ), $categories ),
-            array( 'POST', 'wp/v2/docs_category', array( 'name' => "New category $role" ), $rest_create ),
-            array( 'POST', "wp/v2/docs_category/$term", array( 'name' => "Renamed $role" ), $categories ),
-            array( 'DELETE', "wp/v2/docs_category/$term", array( 'force' => true ), $categories ),
-        );
-        foreach ( array( 'documentation', 'articles', 'export' ) as $section ) {
-            $routes[] = array( 'PATCH', "docspress/v1/manager/settings/$section", array( 'values' => array( 'field' => true ) ), $settings );
-        }
-        $accept = static fn () => new WP_REST_Response( null, 204 );
-        add_filter( 'rest_dispatch_request', $accept );
-        try {
-            $this->assertSame( $categories, current_user_can( $taxonomy->cap->manage_terms ), 'classic categories list' );
-            $this->assertSame( $categories, current_user_can( $taxonomy->cap->edit_terms ), 'classic category creation' );
-            $this->assertSame( $categories, current_user_can( 'edit_term', $term ), 'classic category edit' );
-            $this->assertSame( $categories, current_user_can( 'delete_term', $term ), 'classic category delete' );
-            foreach ( $routes as list( $method, $path, $params, $allowed ) ) {
-                $request = new WP_REST_Request( $method, "/$path" );
-                if ( 'GET' === $method ) {
-                    $request->set_query_params( $params );
-                } else {
-                    $request->set_body_params( $params );
-                }
-                $this->assertSame( $allowed ? 204 : 403, rest_do_request( $request )->get_status(), "$method $path reaches its callback only for the allowed roles" );
-            }
-        } finally {
-            remove_filter( 'rest_dispatch_request', $accept );
-            wp_delete_term( $term, 'docs_category' );
-            wp_set_current_user( 0 );
-        }
-    }
+	/**
+	 * @dataProvider role_access
+	 */
+	public function test_a_role_keeps_access_to_manager_feedback_settings_and_category_rest_actions( $role, $docs, $feedback, $settings, $categories, $rest_create ) {
+		wp_set_current_user( self::user( $role ) );
+		$term = wp_insert_term( "Category fixture $role", 'docs_category' )['term_id'];
+		$taxonomy = get_taxonomy( 'docs_category' );
+		$routes = array(
+			array( 'GET', 'docspress/v1/manager/tree', array(), $docs ),
+			array( 'GET', 'docspress/v1/manager/documentation/1', array(), $docs ),
+			array( 'GET', 'docspress/v1/manager/shared', array(), $docs ),
+			array( 'POST', 'docspress/v1/manager/docs', array( 'kind' => 'documentation', 'title' => 'New documentation' ), $docs ),
+			array( 'POST', 'docspress/v1/manager/items', array( 'kind' => 'link', 'collection' => 1 ), $docs ),
+			array( 'POST', 'docspress/v1/manager/items/1', array( 'title' => 'Renamed link' ), $docs ),
+			array( 'POST', 'docspress/v1/manager/move', array( 'id' => 1, 'parent' => 0 ), $docs ),
+			array( 'POST', 'docspress/v1/manager/share', array( 'id' => 1 ), $docs ),
+			array( 'POST', 'docspress/v1/manager/trash', array( 'ids' => array( 1 ) ), $docs ),
+			array( 'POST', 'docspress/v1/manager/restore', array( 'ids' => array( 1 ) ), $docs ),
+			array( 'POST', 'docspress/v1/manager/duplicate', array( 'id' => 1 ), $docs ),
+			array( 'GET', 'docspress/v1/feedback', array(), $feedback ),
+			array( 'GET', 'docspress/v1/feedback/1', array(), $feedback ),
+			array( 'POST', 'docspress/v1/feedback/1', array( 'status' => 'new' ), $feedback ),
+			array( 'POST', 'docspress/v1/feedback/1/notes', array( 'text' => 'A note' ), $feedback ),
+			array( 'POST', 'docspress/v1/feedback', array( 'article' => 1, 'comment' => 'Feedback' ), true ),
+			array( 'GET', 'docspress/v1/manager/settings', array(), $settings ),
+			array( 'GET', 'wp/v2/docs_category', array(), true ),
+			array( 'GET', "wp/v2/docs_category/$term", array(), true ),
+			array( 'GET', 'wp/v2/docs_category', array( 'context' => 'edit' ), $categories ),
+			array( 'GET', "wp/v2/docs_category/$term", array( 'context' => 'edit' ), $categories ),
+			array( 'POST', 'wp/v2/docs_category', array( 'name' => "New category $role" ), $rest_create ),
+			array( 'POST', "wp/v2/docs_category/$term", array( 'name' => "Renamed $role" ), $categories ),
+			array( 'DELETE', "wp/v2/docs_category/$term", array( 'force' => true ), $categories ),
+		);
+		foreach ( array( 'documentation', 'articles', 'export' ) as $section ) {
+			$routes[] = array( 'PATCH', "docspress/v1/manager/settings/$section", array( 'values' => array( 'field' => true ) ), $settings );
+		}
+		$accept = static fn () => new WP_REST_Response( null, 204 );
+		add_filter( 'rest_dispatch_request', $accept );
+		try {
+			$this->assertSame( $categories, current_user_can( $taxonomy->cap->manage_terms ), 'classic categories list' );
+			$this->assertSame( $categories, current_user_can( $taxonomy->cap->edit_terms ), 'classic category creation' );
+			$this->assertSame( $categories, current_user_can( 'edit_term', $term ), 'classic category edit' );
+			$this->assertSame( $categories, current_user_can( 'delete_term', $term ), 'classic category delete' );
+			foreach ( $routes as list( $method, $path, $params, $allowed ) ) {
+				$request = new WP_REST_Request( $method, "/$path" );
+				if ( 'GET' === $method ) {
+					$request->set_query_params( $params );
+				} else {
+					$request->set_body_params( $params );
+				}
+				$this->assertSame( $allowed ? 204 : 403, rest_do_request( $request )->get_status(), "$method $path reaches its callback only for the allowed roles" );
+			}
+		} finally {
+			remove_filter( 'rest_dispatch_request', $accept );
+			wp_delete_term( $term, 'docs_category' );
+			wp_set_current_user( 0 );
+		}
+	}
 
-    /**
-     * Export an own draft, export another author's draft, see a published descendant.
-     */
-    public static function export_access() {
-        return array(
-            'administrator'   => array( 'administrator', 'started', 'started', true ),
-            'editor'          => array( 'editor', 'started', 'started', true ),
-            'author'          => array( 'author', 'denied',  'denied',  false ),
-            'feedback-only'   => array( 'feedback-only', 'denied',  'denied',  false ),
-            'categories-only' => array( 'categories-only', 'denied',  'denied',  false ),
-            'docs-categories'  => array( 'docs-categories', 'started', 'denied',  true ),
-            'settings-only'   => array( 'settings-only', 'denied',  'denied',  false ),
-        );
-    }
+	/**
+	 * Export an own draft, export another author's draft, see a published descendant.
+	 */
+	public static function export_access() {
+		return array(
+			'administrator'   => array( 'administrator', 'started', 'started', true ),
+			'editor'          => array( 'editor', 'started', 'started', true ),
+			'author'          => array( 'author', 'denied',  'denied',  false ),
+			'feedback-only'   => array( 'feedback-only', 'denied',  'denied',  false ),
+			'categories-only' => array( 'categories-only', 'denied',  'denied',  false ),
+			'docs-categories'  => array( 'docs-categories', 'started', 'denied',  true ),
+			'settings-only'   => array( 'settings-only', 'denied',  'denied',  false ),
+		);
+	}
 
-    /**
-     * @dataProvider export_access
-     */
-    public function test_a_role_retains_its_html_export_access_from_before_pr_132( $role, $own_access, $other_access, $published_access ) {
-        $user = self::user( $role );
-        wp_set_current_user( $user );
-        $own = self::doc( 'Own export draft', 0, 0, 'draft' );
-        wp_set_current_user( self::user( 'docspress_manager' ) );
-        $other = self::doc( 'Another author’s export draft', $own, 0, 'draft' );
-        $published = self::doc( 'Published article', $other );
-        try {
-            $own_result = self::export_request( $user, $own );
-            $this->assertSame( $own_access, $own_result, 'export an own draft' );
-            $this->assertSame( $other_access, self::export_request( $user, $other ), 'export another author’s draft' );
-            wp_set_current_user( $user );
-            $includes_published = false;
-            if ( 'started' === $own_result ) {
-                $tree = ( new DocsPress_Export() )->build_tree( array_map( 'get_post', array( $other, $published ) ), $own );
-                $includes_published = in_array( $published, array_column( $tree, 'id' ), true );
-            }
-            $this->assertSame( $published_access, $includes_published, 'export the published descendant from an own root' );
-        } finally {
-            wp_delete_post( $published, true );
-            wp_delete_post( $other, true );
-            wp_delete_post( $own, true );
-            wp_set_current_user( 0 );
-        }
-    }
+	/**
+	 * @dataProvider export_access
+	 */
+	public function test_a_role_retains_its_html_export_access_from_before_pr_132( $role, $own_access, $other_access, $published_access ) {
+		$user = self::user( $role );
+		wp_set_current_user( $user );
+		$own = self::doc( 'Own export draft', 0, 0, 'draft' );
+		wp_set_current_user( self::user( 'docspress_manager' ) );
+		$other = self::doc( 'Another author’s export draft', $own, 0, 'draft' );
+		$published = self::doc( 'Published article', $other );
+		try {
+			$own_result = self::export_request( $user, $own );
+			$this->assertSame( $own_access, $own_result, 'export an own draft' );
+			$this->assertSame( $other_access, self::export_request( $user, $other ), 'export another author’s draft' );
+			wp_set_current_user( $user );
+			$includes_published = false;
+			if ( 'started' === $own_result ) {
+				$tree = ( new DocsPress_Export() )->build_tree( array_map( 'get_post', array( $other, $published ) ), $own );
+				$includes_published = in_array( $published, array_column( $tree, 'id' ), true );
+			}
+			$this->assertSame( $published_access, $includes_published, 'export the published descendant from an own root' );
+		} finally {
+			wp_delete_post( $published, true );
+			wp_delete_post( $other, true );
+			wp_delete_post( $own, true );
+			wp_set_current_user( 0 );
+		}
+	}
 
-    private static function role_manager_config( $user ) {
-        $plugin = docspress();
-        $path   = $plugin->plugin_path;
-        $asset  = sys_get_temp_dir() . '/docspress-admin-app-assets/assets/admin/js/manager.asset.min.php';
-        wp_mkdir_p( dirname( $asset ) );
-        file_put_contents( $asset, '<?php return array( "dependencies" => array(), "version" => "test" );' );
-        $plugin->plugin_path = dirname( $asset, 4 ) . '/';
+	private static function role_manager_config( $user ) {
+		$plugin = docspress();
+		$path   = $plugin->plugin_path;
+		$asset  = sys_get_temp_dir() . '/docspress-admin-app-assets/assets/admin/js/manager.asset.min.php';
+		wp_mkdir_p( dirname( $asset ) );
+		file_put_contents( $asset, '<?php return array( "dependencies" => array(), "version" => "test" );' );
+		$plugin->plugin_path = dirname( $asset, 4 ) . '/';
 
-        wp_set_current_user( $user );
-        try {
-            $scripts = wp_scripts();
-            $scripts->remove( 'docspress-manager' );
-            $admin = ( new ReflectionClass( DocsPress_Admin::class ) )->newInstanceWithoutConstructor();
-            $admin->admin_scripts( 'toplevel_page_docspress' );
-            $data = $scripts->get_data( 'docspress-manager', 'data' );
-            return json_decode( substr( $data, strlen( 'var docspressManager = ' ), -1 ), true, 512, JSON_THROW_ON_ERROR );
-        } finally {
-            $plugin->plugin_path = $path;
-            wp_set_current_user( 0 );
-            unlink( $asset );
-            for ( $dir = dirname( $asset ); basename( $dir ) !== basename( sys_get_temp_dir() ); $dir = dirname( $dir ) ) {
-                rmdir( $dir );
-            }
-        }
-    }
+		wp_set_current_user( $user );
+		try {
+			$scripts = wp_scripts();
+			$scripts->remove( 'docspress-manager' );
+			$admin = ( new ReflectionClass( DocsPress_Admin::class ) )->newInstanceWithoutConstructor();
+			$admin->admin_scripts( 'toplevel_page_docspress' );
+			$data = $scripts->get_data( 'docspress-manager', 'data' );
+			return json_decode( substr( $data, strlen( 'var docspressManager = ' ), -1 ), true, 512, JSON_THROW_ON_ERROR );
+		} finally {
+			$plugin->plugin_path = $path;
+			wp_set_current_user( 0 );
+			unlink( $asset );
+			for ( $dir = dirname( $asset ); basename( $dir ) !== basename( sys_get_temp_dir() ); $dir = dirname( $dir ) ) {
+				rmdir( $dir );
+			}
+		}
+	}
 
-    private static function export_request( $user, $post ) {
-        $start = static function () {
-            throw new RuntimeException( 'started' );
-        };
-        $die = static fn () => static function () {
-            throw new RuntimeException( 'denied' );
-        };
-        $get = $_GET;
-        $request = $_REQUEST;
-        wp_set_current_user( $user );
-        $_GET = array( 'doc_id' => $post );
-        $_REQUEST = $_GET + array( '_wpnonce' => wp_create_nonce( 'docspress-admin-nonce' ) );
-        add_action( 'pre_get_posts', $start );
-        add_filter( 'wp_doing_ajax', '__return_true' );
-        add_filter( 'wp_die_ajax_handler', $die );
-        ob_start();
-        try {
-            do_action( 'wp_ajax_docspress_export_doc' );
-            return 'did not run';
-        } catch ( RuntimeException $e ) {
-            return $e->getMessage();
-        } finally {
-            ob_end_clean();
-            remove_action( 'pre_get_posts', $start );
-            remove_filter( 'wp_doing_ajax', '__return_true' );
-            remove_filter( 'wp_die_ajax_handler', $die );
-            $_GET = $get;
-            $_REQUEST = $request;
-            wp_set_current_user( 0 );
-        }
-    }
+	private static function export_request( $user, $post ) {
+		$start = static function () {
+			throw new RuntimeException( 'started' );
+		};
+		$die = static fn () => static function () {
+			throw new RuntimeException( 'denied' );
+		};
+		$get = $_GET;
+		$request = $_REQUEST;
+		wp_set_current_user( $user );
+		$_GET = array( 'doc_id' => $post );
+		$_REQUEST = $_GET + array( '_wpnonce' => wp_create_nonce( 'docspress-admin-nonce' ) );
+		add_action( 'pre_get_posts', $start );
+		add_filter( 'wp_doing_ajax', '__return_true' );
+		add_filter( 'wp_die_ajax_handler', $die );
+		ob_start();
+		try {
+			do_action( 'wp_ajax_docspress_export_doc' );
+			return 'did not run';
+		} catch ( RuntimeException $e ) {
+			return $e->getMessage();
+		} finally {
+			ob_end_clean();
+			remove_action( 'pre_get_posts', $start );
+			remove_filter( 'wp_doing_ajax', '__return_true' );
+			remove_filter( 'wp_die_ajax_handler', $die );
+			$_GET = $get;
+			$_REQUEST = $request;
+			wp_set_current_user( 0 );
+		}
+	}
 
-    public function test_a_docs_editor_without_edit_posts_can_still_create_categories_from_the_classic_screen() {
-        require_once ABSPATH . 'wp-admin/includes/ajax-actions.php';
-        wp_set_current_user( self::user( 'docs-categories' ) );
-        $slug = 'classic-category-fixture';
-        $post = $_POST;
-        $request = $_REQUEST;
-        $_POST = array( 'taxonomy' => 'docs_category', 'tag-name' => 'Classic category fixture', 'slug' => $slug );
-        $_REQUEST = $_POST + array( '_wpnonce_add-tag' => wp_create_nonce( 'add-tag' ) );
-        $created = static function () {
-            throw new RuntimeException( 'term created' );
-        };
-        $die = static fn () => static function () {
-            throw new RuntimeException( 'classic category action stopped' );
-        };
-        add_action( 'created_docs_category', $created );
-        add_filter( 'wp_doing_ajax', '__return_true' );
-        add_filter( 'wp_die_ajax_handler', $die );
-        try {
-            $rest = new WP_REST_Request( 'POST', '/wp/v2/docs_category' );
-            $rest->set_body_params( array( 'name' => 'Classic category fixture', 'slug' => $slug ) );
-            $this->assertSame( 403, rest_do_request( $rest )->get_status(), 'REST rejects term creation' );
-            try {
-                wp_ajax_add_tag();
-            } catch ( RuntimeException $e ) {
-                $this->assertSame( 'term created', $e->getMessage(), 'classic AJAX creates the term' );
-            }
-            $this->assertTrue( get_term_by( 'slug', $slug, 'docs_category' ) instanceof WP_Term, 'the classic term was stored' );
-        } finally {
-            remove_action( 'created_docs_category', $created );
-            remove_filter( 'wp_doing_ajax', '__return_true' );
-            remove_filter( 'wp_die_ajax_handler', $die );
-            $_POST = $post;
-            $_REQUEST = $request;
-            $term = get_term_by( 'slug', $slug, 'docs_category' );
-            if ( $term ) {
-                wp_delete_term( $term->term_id, 'docs_category' );
-            }
-            wp_set_current_user( 0 );
-        }
-    }
+	public function test_a_docs_editor_without_edit_posts_can_still_create_categories_from_the_classic_screen() {
+		require_once ABSPATH . 'wp-admin/includes/ajax-actions.php';
+		wp_set_current_user( self::user( 'docs-categories' ) );
+		$slug = 'classic-category-fixture';
+		$post = $_POST;
+		$request = $_REQUEST;
+		$_POST = array( 'taxonomy' => 'docs_category', 'tag-name' => 'Classic category fixture', 'slug' => $slug );
+		$_REQUEST = $_POST + array( '_wpnonce_add-tag' => wp_create_nonce( 'add-tag' ) );
+		$created = static function () {
+			throw new RuntimeException( 'term created' );
+		};
+		$die = static fn () => static function () {
+			throw new RuntimeException( 'classic category action stopped' );
+		};
+		add_action( 'created_docs_category', $created );
+		add_filter( 'wp_doing_ajax', '__return_true' );
+		add_filter( 'wp_die_ajax_handler', $die );
+		try {
+			$rest = new WP_REST_Request( 'POST', '/wp/v2/docs_category' );
+			$rest->set_body_params( array( 'name' => 'Classic category fixture', 'slug' => $slug ) );
+			$this->assertSame( 403, rest_do_request( $rest )->get_status(), 'REST rejects term creation' );
+			try {
+				wp_ajax_add_tag();
+			} catch ( RuntimeException $e ) {
+				$this->assertSame( 'term created', $e->getMessage(), 'classic AJAX creates the term' );
+			}
+			$this->assertTrue( get_term_by( 'slug', $slug, 'docs_category' ) instanceof WP_Term, 'the classic term was stored' );
+		} finally {
+			remove_action( 'created_docs_category', $created );
+			remove_filter( 'wp_doing_ajax', '__return_true' );
+			remove_filter( 'wp_die_ajax_handler', $die );
+			$_POST = $post;
+			$_REQUEST = $request;
+			$term = get_term_by( 'slug', $slug, 'docs_category' );
+			if ( $term ) {
+				wp_delete_term( $term->term_id, 'docs_category' );
+			}
+			wp_set_current_user( 0 );
+		}
+	}
 
-    public function test_html_export_promotes_descendants_of_unreadable_drafts_and_keeps_contiguous_filenames() {
-        $owner = self::user( 'administrator' );
-        $limited = self::user( 'docs-categories' );
-        wp_set_current_user( $limited );
-        $root = self::doc( 'Export root', 0, 0, 'draft' );
-        $collection = self::doc( 'Collection', $root, 0 );
-        $following = self::doc( 'Following article', $collection, 1 );
-        wp_set_current_user( $owner );
-        $other = self::doc( 'Hidden draft', $collection, 0, 'draft' );
-        $nested = self::doc( 'Nested hidden draft', $other, 0, 'draft' );
-        $published = self::doc( 'Published child', $nested, 0 );
-        wp_set_current_user( $limited );
-        $own = self::doc( 'Own draft child', $nested, 1, 'draft' );
-        wp_update_post( array( 'ID' => $own, 'post_name' => 'own-draft-child' ) );
-        $children = array_map( 'get_post', array( $collection, $other, $nested, $published, $own, $following ) );
-        try {
-            $export = new DocsPress_Export();
-            wp_set_current_user( $owner );
-            $this->assertSame( array( $collection, $other, $nested, $published, $own, $following ), array_column( $export->build_tree( $children, $root ), 'id' ), 'administrator includes every readable child in depth-first order' );
-            wp_set_current_user( $limited );
-            $this->assertSame(
-                array( $collection => '1.collection.html', $published => '1.1.published-child.html', $own => '1.2.own-draft-child.html', $following => '1.3.following-article.html' ),
-                array_column( $export->build_tree( $children, $root ), 'file_name', 'id' ),
-                'children of skipped drafts are numbered under the nearest exported ancestor'
-            );
-        } finally {
-            wp_set_current_user( 0 );
-            foreach ( array( $own, $published, $nested, $other, $following, $collection, $root ) as $post ) {
-                wp_delete_post( $post, true );
-            }
-        }
-    }
+	public function test_html_export_promotes_descendants_of_unreadable_drafts_and_keeps_contiguous_filenames() {
+		$owner = self::user( 'administrator' );
+		$limited = self::user( 'docs-categories' );
+		wp_set_current_user( $limited );
+		$root = self::doc( 'Export root', 0, 0, 'draft' );
+		$collection = self::doc( 'Collection', $root, 0 );
+		$following = self::doc( 'Following article', $collection, 1 );
+		wp_set_current_user( $owner );
+		$other = self::doc( 'Hidden draft', $collection, 0, 'draft' );
+		$nested = self::doc( 'Nested hidden draft', $other, 0, 'draft' );
+		$published = self::doc( 'Published child', $nested, 0 );
+		wp_set_current_user( $limited );
+		$own = self::doc( 'Own draft child', $nested, 1, 'draft' );
+		wp_update_post( array( 'ID' => $own, 'post_name' => 'own-draft-child' ) );
+		$children = array_map( 'get_post', array( $collection, $other, $nested, $published, $own, $following ) );
+		try {
+			$export = new DocsPress_Export();
+			wp_set_current_user( $owner );
+			$this->assertSame( array( $collection, $other, $nested, $published, $own, $following ), array_column( $export->build_tree( $children, $root ), 'id' ), 'administrator includes every readable child in depth-first order' );
+			wp_set_current_user( $limited );
+			$this->assertSame(
+				array( $collection => '1.collection.html', $published => '1.1.published-child.html', $own => '1.2.own-draft-child.html', $following => '1.3.following-article.html' ),
+				array_column( $export->build_tree( $children, $root ), 'file_name', 'id' ),
+				'children of skipped drafts are numbered under the nearest exported ancestor'
+			);
+		} finally {
+			wp_set_current_user( 0 );
+			foreach ( array( $own, $published, $nested, $other, $following, $collection, $root ) as $post ) {
+				wp_delete_post( $post, true );
+			}
+		}
+	}
 
-    private static function capture_export( $root, $during = null ) {
-        $export = new class( $during ) extends DocsPress_Export {
-            public string $bytes = '';
-            public string $filename = '';
-            public array $directories = array();
-            private $during;
+	private static function capture_export( $root, $during = null ) {
+		$export = new class( $during ) extends DocsPress_Export {
+			public string $bytes = '';
+			public string $filename = '';
+			public array $directories = array();
+			private $during;
 
-            public function __construct( $during ) {
-                parent::__construct();
-                $this->during = $during;
-            }
+			public function __construct( $during ) {
+				parent::__construct();
+				$this->during = $during;
+			}
 
-            protected function emit_sse_message( $message, $action = 'message' ) {
-                if ( 'message' === $action && ! $this->directories ) {
-                    $this->directories = glob( sys_get_temp_dir() . '/docspress-*-export', GLOB_ONLYDIR );
-                    if ( $this->during ) {
-                        ( $this->during )();
-                    }
-                } elseif ( 'archive' === $action ) {
-                    $this->bytes .= base64_decode( $message, true );
-                } elseif ( 'complete' === $action ) {
-                    $this->filename = $message;
-                } elseif ( 'error' === $action ) {
-                    throw new RuntimeException( 'Export failed while building or streaming the archive.' );
-                }
-            }
-        };
-        $export->run( $root );
-        $file = tempnam( sys_get_temp_dir(), 'archive-fixture-' );
-        file_put_contents( $file, $export->bytes );
-        $archive = new ZipArchive();
-        try {
-            if ( true !== $archive->open( $file ) ) {
-                throw new RuntimeException( 'The streamed ZIP is missing or invalid.' );
-            }
-            try {
-                $pages = array();
-                for ( $i = 0; $i < $archive->numFiles; ++$i ) {
-                    $name = $archive->getNameIndex( $i );
-                    if ( str_ends_with( $name, '.html' ) ) {
-                        $pages[ $name ] = $archive->getFromIndex( $i );
-                    }
-                }
-                return array( $pages, $export->filename, $export->directories );
-            } finally {
-                $archive->close();
-            }
-        } finally {
-            unlink( $file );
-        }
-    }
+			protected function emit_sse_message( $message, $action = 'message' ) {
+				if ( 'message' === $action && ! $this->directories ) {
+					$this->directories = glob( sys_get_temp_dir() . '/docspress-*-export', GLOB_ONLYDIR );
+					if ( $this->during ) {
+						( $this->during )();
+					}
+				} elseif ( 'archive' === $action ) {
+					$this->bytes .= base64_decode( $message, true );
+				} elseif ( 'complete' === $action ) {
+					$this->filename = $message;
+				} elseif ( 'error' === $action ) {
+					throw new RuntimeException( 'Export failed while building or streaming the archive.' );
+				}
+			}
+		};
+		$export->run( $root );
+		$file = tempnam( sys_get_temp_dir(), 'archive-fixture-' );
+		file_put_contents( $file, $export->bytes );
+		$archive = new ZipArchive();
+		try {
+			if ( true !== $archive->open( $file ) ) {
+				throw new RuntimeException( 'The streamed ZIP is missing or invalid.' );
+			}
+			try {
+				$pages = array();
+				for ( $i = 0; $i < $archive->numFiles; ++$i ) {
+					$name = $archive->getNameIndex( $i );
+					if ( str_ends_with( $name, '.html' ) ) {
+						$pages[ $name ] = $archive->getFromIndex( $i );
+					}
+				}
+				return array( $pages, $export->filename, $export->directories );
+			} finally {
+				$archive->close();
+			}
+		} finally {
+			unlink( $file );
+		}
+	}
 
-    public function test_html_export_renders_front_end_emoji_styles_on_every_page_without_deprecations() {
-        require_once ABSPATH . 'wp-admin/includes/screen.php';
-        require_once ABSPATH . 'wp-admin/includes/class-wp-screen.php';
+	public function test_html_export_renders_front_end_emoji_styles_on_every_page_without_deprecations() {
+		require_once ABSPATH . 'wp-admin/includes/screen.php';
+		require_once ABSPATH . 'wp-admin/includes/class-wp-screen.php';
 
-        $previous_screen = $GLOBALS['current_screen'] ?? null;
-        $admin_screen = WP_Screen::get( 'admin-ajax' );
-        $server = $_SERVER;
-        $deprecated = array();
-        $warnings = array();
-        $record = static function ( $name ) use ( &$deprecated ) {
-            $deprecated[] = $name;
-        };
-        $theme_styles = static fn () => wp_add_inline_style( 'wp-emoji-styles', 'img.emoji { height: 1.4em !important; }' );
-        $root = self::doc( 'Emoji export manual' );
-        $child = self::doc( 'Emoji export article', $root );
-        wp_set_current_user( 1 );
-        $GLOBALS['current_screen'] = $admin_screen;
-        $_SERVER['SERVER_NAME'] = wp_parse_url( home_url(), PHP_URL_HOST );
-        add_action( 'deprecated_function_run', $record );
-        add_action( 'wp_enqueue_scripts', $theme_styles );
-        set_error_handler(
-            static function ( $severity, $message ) use ( &$warnings ) {
-                if ( error_reporting() & $severity ) {
-                    $warnings[] = $message;
-                }
-                return false;
-            },
-            E_WARNING | E_NOTICE | E_USER_WARNING | E_USER_NOTICE
-        );
-        try {
-            list( $pages ) = self::capture_export( $root );
-            ksort( $pages );
+		$previous_screen = $GLOBALS['current_screen'] ?? null;
+		$admin_screen = WP_Screen::get( 'admin-ajax' );
+		$server = $_SERVER;
+		$deprecated = array();
+		$warnings = array();
+		$record = static function ( $name ) use ( &$deprecated ) {
+			$deprecated[] = $name;
+		};
+		$theme_styles = static fn () => wp_add_inline_style( 'wp-emoji-styles', 'img.emoji { height: 1.4em !important; }' );
+		$root = self::doc( 'Emoji export manual' );
+		$child = self::doc( 'Emoji export article', $root );
+		wp_set_current_user( 1 );
+		$GLOBALS['current_screen'] = $admin_screen;
+		$_SERVER['SERVER_NAME'] = wp_parse_url( home_url(), PHP_URL_HOST );
+		add_action( 'deprecated_function_run', $record );
+		add_action( 'wp_enqueue_scripts', $theme_styles );
+		set_error_handler(
+			static function ( $severity, $message ) use ( &$warnings ) {
+				if ( error_reporting() & $severity ) {
+					$warnings[] = $message;
+				}
+				return false;
+			},
+			E_WARNING | E_NOTICE | E_USER_WARNING | E_USER_NOTICE
+		);
+		try {
+			list( $pages ) = self::capture_export( $root );
+			ksort( $pages );
 
-            $this->assertSame( array(), $deprecated, 'no deprecated functions run during export' );
-            $this->assertSame( array(), $warnings, 'export emits no PHP warnings or notices' );
-            $this->assertSame( array( '1.emoji-export-article.html', 'index.html' ), array_keys( $pages ), 'the ZIP contains the manual and article' );
-            foreach ( $pages as $page ) {
-                $this->assertSame( 1, preg_match( '/<style id=[\'\"]wp-emoji-styles-inline-css[\'\"]/', $page ), 'every page retains the front-end emoji styles' );
-                $this->assertTrue( str_contains( $page, 'img.emoji { height: 1.4em !important; }' ), 'every page retains the theme emoji override' );
-            }
-            $this->assertSame( $admin_screen, get_current_screen(), 'export restores the admin screen' );
-        } finally {
-            restore_error_handler();
-            remove_action( 'deprecated_function_run', $record );
-            remove_action( 'wp_enqueue_scripts', $theme_styles );
-            $GLOBALS['current_screen'] = $previous_screen;
-            $_SERVER = $server;
-            wp_delete_post( $child, true );
-            wp_delete_post( $root, true );
-            wp_set_current_user( 0 );
-        }
-    }
+			$this->assertSame( array(), $deprecated, 'no deprecated functions run during export' );
+			$this->assertSame( array(), $warnings, 'export emits no PHP warnings or notices' );
+			$this->assertSame( array( '1.emoji-export-article.html', 'index.html' ), array_keys( $pages ), 'the ZIP contains the manual and article' );
+			foreach ( $pages as $page ) {
+				$this->assertSame( 1, preg_match( '/<style id=[\'\"]wp-emoji-styles-inline-css[\'\"]/', $page ), 'every page retains the front-end emoji styles' );
+				$this->assertTrue( str_contains( $page, 'img.emoji { height: 1.4em !important; }' ), 'every page retains the theme emoji override' );
+			}
+			$this->assertSame( $admin_screen, get_current_screen(), 'export restores the admin screen' );
+		} finally {
+			restore_error_handler();
+			remove_action( 'deprecated_function_run', $record );
+			remove_action( 'wp_enqueue_scripts', $theme_styles );
+			$GLOBALS['current_screen'] = $previous_screen;
+			$_SERVER = $server;
+			wp_delete_post( $child, true );
+			wp_delete_post( $root, true );
+			wp_set_current_user( 0 );
+		}
+	}
 
-    public function test_html_export_includes_the_permitted_draft_body_and_isolates_overlapping_exports() {
-        wp_set_current_user( self::user( 'docs-categories' ) );
-        $draft = self::doc( 'Slugless export draft', 0, 0, 'draft' );
-        wp_update_post( array( 'ID' => $draft, 'post_content' => 'Readable draft export body.' ) );
-        $inner = null;
-        $http = static function () {
-            throw new RuntimeException( 'HTML export must render inside WordPress.' );
-        };
-        add_filter( 'pre_http_request', $http );
-        try {
-            $this->assertSame( '', get_post_field( 'post_name', $draft ), 'the draft has no slug' );
-            list( $outer_pages, $filename, $outer_dirs ) = self::capture_export(
-                $draft,
-                static function () use ( $draft, &$inner ) {
-                    $inner = self::capture_export( $draft );
-                }
-            );
-            $this->assertSame( $draft . '.zip', $filename, 'the draft download has a filename' );
-            $this->assertTrue( str_contains( $outer_pages['index.html'], 'Readable draft export body.' ), 'the outer ZIP contains the draft body' );
-            $this->assertTrue( str_contains( $inner[0]['index.html'], 'Readable draft export body.' ), 'the concurrent ZIP contains the draft body' );
-            $this->assertSame( 1, count( $outer_dirs ), 'one temporary directory exists before the second run' );
-            $this->assertSame( 1, count( array_diff( $inner[2], $outer_dirs ) ), 'the second run uses its own directory' );
-            $this->assertSame( array(), glob( sys_get_temp_dir() . '/docspress-*-export', GLOB_ONLYDIR ), 'the temporary directories are removed' );
-            $this->assertSame( false, is_dir( wp_upload_dir()['basedir'] . '/docspress-export' ), 'downloads do not leave drafts in public uploads' );
-        } finally {
-            remove_filter( 'pre_http_request', $http );
-            wp_delete_post( $draft, true );
-            wp_set_current_user( 0 );
-        }
-    }
+	public function test_html_export_includes_the_permitted_draft_body_and_isolates_overlapping_exports() {
+		wp_set_current_user( self::user( 'docs-categories' ) );
+		$draft = self::doc( 'Slugless export draft', 0, 0, 'draft' );
+		wp_update_post( array( 'ID' => $draft, 'post_content' => 'Readable draft export body.' ) );
+		$inner = null;
+		$http = static function () {
+			throw new RuntimeException( 'HTML export must render inside WordPress.' );
+		};
+		add_filter( 'pre_http_request', $http );
+		try {
+			$this->assertSame( '', get_post_field( 'post_name', $draft ), 'the draft has no slug' );
+			list( $outer_pages, $filename, $outer_dirs ) = self::capture_export(
+				$draft,
+				static function () use ( $draft, &$inner ) {
+					$inner = self::capture_export( $draft );
+				}
+			);
+			$this->assertSame( $draft . '.zip', $filename, 'the draft download has a filename' );
+			$this->assertTrue( str_contains( $outer_pages['index.html'], 'Readable draft export body.' ), 'the outer ZIP contains the draft body' );
+			$this->assertTrue( str_contains( $inner[0]['index.html'], 'Readable draft export body.' ), 'the concurrent ZIP contains the draft body' );
+			$this->assertSame( 1, count( $outer_dirs ), 'one temporary directory exists before the second run' );
+			$this->assertSame( 1, count( array_diff( $inner[2], $outer_dirs ) ), 'the second run uses its own directory' );
+			$this->assertSame( array(), glob( sys_get_temp_dir() . '/docspress-*-export', GLOB_ONLYDIR ), 'the temporary directories are removed' );
+			$this->assertSame( false, is_dir( wp_upload_dir()['basedir'] . '/docspress-export' ), 'downloads do not leave drafts in public uploads' );
+		} finally {
+			remove_filter( 'pre_http_request', $http );
+			wp_delete_post( $draft, true );
+			wp_set_current_user( 0 );
+		}
+	}
 
-    public function test_html_export_omits_unreadable_drafts_and_renders_each_published_article_by_id() {
-        wp_set_current_user( self::user( 'administrator' ) );
-        $root = self::doc( 'Export article manual' );
-        $draft = self::doc( 'Slugless parent', $root, 0, 'draft' );
-        $article = self::doc( 'Published export article', $draft );
-        $same_slug = self::doc( 'Published export article', $root, 10 );
-        wp_update_post( array( 'ID' => $draft, 'post_content' => 'Keep this draft out of the ZIP.' ) );
-        wp_update_post( array( 'ID' => $article, 'post_content' => 'Body of the nested published article.' ) );
-        wp_update_post( array( 'ID' => $same_slug, 'post_content' => 'Body of the other published article.' ) );
-        wp_set_current_user( self::user( 'docs-categories' ) );
-        try {
-            $this->assertSame( '', get_post_field( 'post_name', $draft ), 'the parent has no slug' );
-            $this->assertSame( false, current_user_can( 'read_post', $draft ), 'the exporter cannot read the parent draft' );
-            $this->assertSame( get_post_field( 'post_name', $article ), get_post_field( 'post_name', $same_slug ), 'the two articles have the same slug' );
-            list( $pages ) = self::capture_export( $root );
-            ksort( $pages );
-            $this->assertSame( array( '1.published-export-article.html', '2.published-export-article.html', 'index.html' ), array_keys( $pages ), 'only the published manual and articles are archived' );
-            $this->assertTrue( str_contains( $pages['1.published-export-article.html'], 'Body of the nested published article.' ), 'the archive contains the nested article body' );
-            $this->assertTrue( str_contains( $pages['2.published-export-article.html'], 'Body of the other published article.' ), 'the archive contains the other article body' );
-            $this->assertTrue( ! str_contains( implode( '', $pages ), 'Keep this draft out of the ZIP.' ), 'the unauthorized draft body never appears in the archive' );
-            foreach ( $pages as $page ) {
-                $this->assertTrue( str_contains( $page, 'docspress/reader-js-module' ), 'every block-theme page gets the reader module' );
-            }
-        } finally {
-            foreach ( array( $same_slug, $article, $draft, $root ) as $post ) {
-                wp_delete_post( $post, true );
-            }
-            wp_set_current_user( 0 );
-        }
-    }
+	public function test_html_export_omits_unreadable_drafts_and_renders_each_published_article_by_id() {
+		wp_set_current_user( self::user( 'administrator' ) );
+		$root = self::doc( 'Export article manual' );
+		$draft = self::doc( 'Slugless parent', $root, 0, 'draft' );
+		$article = self::doc( 'Published export article', $draft );
+		$same_slug = self::doc( 'Published export article', $root, 10 );
+		wp_update_post( array( 'ID' => $draft, 'post_content' => 'Keep this draft out of the ZIP.' ) );
+		wp_update_post( array( 'ID' => $article, 'post_content' => 'Body of the nested published article.' ) );
+		wp_update_post( array( 'ID' => $same_slug, 'post_content' => 'Body of the other published article.' ) );
+		wp_set_current_user( self::user( 'docs-categories' ) );
+		try {
+			$this->assertSame( '', get_post_field( 'post_name', $draft ), 'the parent has no slug' );
+			$this->assertSame( false, current_user_can( 'read_post', $draft ), 'the exporter cannot read the parent draft' );
+			$this->assertSame( get_post_field( 'post_name', $article ), get_post_field( 'post_name', $same_slug ), 'the two articles have the same slug' );
+			list( $pages ) = self::capture_export( $root );
+			ksort( $pages );
+			$this->assertSame( array( '1.published-export-article.html', '2.published-export-article.html', 'index.html' ), array_keys( $pages ), 'only the published manual and articles are archived' );
+			$this->assertTrue( str_contains( $pages['1.published-export-article.html'], 'Body of the nested published article.' ), 'the archive contains the nested article body' );
+			$this->assertTrue( str_contains( $pages['2.published-export-article.html'], 'Body of the other published article.' ), 'the archive contains the other article body' );
+			$this->assertTrue( ! str_contains( implode( '', $pages ), 'Keep this draft out of the ZIP.' ), 'the unauthorized draft body never appears in the archive' );
+			foreach ( $pages as $page ) {
+				$this->assertTrue( str_contains( $page, 'docspress/reader-js-module' ), 'every block-theme page gets the reader module' );
+			}
+		} finally {
+			foreach ( array( $same_slug, $article, $draft, $root ) as $post ) {
+				wp_delete_post( $post, true );
+			}
+			wp_set_current_user( 0 );
+		}
+	}
 
-    public function test_html_export_includes_collections_and_articles_in_single_documentation_mode() {
-        global $wpdb;
+	public function test_html_export_includes_collections_and_articles_in_single_documentation_mode() {
+		global $wpdb;
 
-        wp_set_current_user( 1 );
-        $root = self::doc( 'Single export manual' );
-        $collection = self::doc( 'Single export collection', $root );
-        $article = self::doc( 'Single export article', $collection );
-        $nested = self::doc( 'Unpromoted export collection', $root, 10 );
-        $other = self::doc( 'Unrelated export manual' );
-        wp_update_post( array( 'ID' => $article, 'post_content' => 'The article stays in the archive when its collection is flat.' ) );
-        try {
-            self::single_setting( $root );
-            $this->assertSame( 0, (int) get_post_field( 'post_parent', $collection ), 'single documentation flattens the collection' );
-            wp_update_post( array( 'ID' => $root, 'post_status' => 'private' ) );
-            $wpdb->update( $wpdb->posts, array( 'post_parent' => $root ), array( 'ID' => $nested ) );
-            clean_post_cache( $nested );
-            list( $pages ) = self::capture_export( $root );
-            ksort( $pages );
-            $this->assertSame( array( '1.1.single-export-article.html', '1.single-export-collection.html', '2.unpromoted-export-collection.html', 'index.html' ), array_keys( $pages ), 'the ZIP contains only the selected manual, collection and article' );
-            $this->assertTrue( str_contains( $pages['1.1.single-export-article.html'] ?? '', 'The article stays in the archive when its collection is flat.' ), 'the article body is in the ZIP' );
-        } finally {
-            self::single_setting( 0 );
-            foreach ( array( $article, $collection, $nested, $root, $other ) as $post ) {
-                wp_delete_post( $post, true );
-            }
-            wp_set_current_user( 0 );
-        }
-    }
+		wp_set_current_user( 1 );
+		$root = self::doc( 'Single export manual' );
+		$collection = self::doc( 'Single export collection', $root );
+		$article = self::doc( 'Single export article', $collection );
+		$nested = self::doc( 'Unpromoted export collection', $root, 10 );
+		$other = self::doc( 'Unrelated export manual' );
+		wp_update_post( array( 'ID' => $article, 'post_content' => 'The article stays in the archive when its collection is flat.' ) );
+		try {
+			self::single_setting( $root );
+			$this->assertSame( 0, (int) get_post_field( 'post_parent', $collection ), 'single documentation flattens the collection' );
+			wp_update_post( array( 'ID' => $root, 'post_status' => 'private' ) );
+			$wpdb->update( $wpdb->posts, array( 'post_parent' => $root ), array( 'ID' => $nested ) );
+			clean_post_cache( $nested );
+			list( $pages ) = self::capture_export( $root );
+			ksort( $pages );
+			$this->assertSame( array( '1.1.single-export-article.html', '1.single-export-collection.html', '2.unpromoted-export-collection.html', 'index.html' ), array_keys( $pages ), 'the ZIP contains only the selected manual, collection and article' );
+			$this->assertTrue( str_contains( $pages['1.1.single-export-article.html'] ?? '', 'The article stays in the archive when its collection is flat.' ), 'the article body is in the ZIP' );
+		} finally {
+			self::single_setting( 0 );
+			foreach ( array( $article, $collection, $nested, $root, $other ) as $post ) {
+				wp_delete_post( $post, true );
+			}
+			wp_set_current_user( 0 );
+		}
+	}
 
-    public function test_html_export_includes_shared_articles_where_the_documentation_shows_them() {
-        wp_set_current_user( 1 );
-        $root = self::doc( 'Sharing manual' );
-        $collection = self::doc( 'Sharing collection', $root, 0 );
-        $second = self::doc( 'Second sharing collection', $root, 1 );
-        $own = self::doc( 'Own article', $collection, 0 );
-        $last = self::doc( 'Last article', $collection, 2 );
-        $other = self::doc( 'Lending manual' );
-        $other_collection = self::doc( 'Lending collection', $other );
-        $lent = self::doc( 'Lent article', $other_collection );
-        $library = self::doc( 'Library article' );
-        $private = self::doc( 'Private shared article', $other_collection, 0, 'private' );
-        $unshared = self::doc( 'No longer shared article', $other_collection );
-        $draft = self::doc( 'Shared draft', $other_collection, 0, 'draft' );
-        wp_update_post( array( 'ID' => $draft, 'post_name' => 'shared-draft' ) );
-        foreach ( array( $own, $lent, $library, $private, $draft ) as $id ) {
-            update_post_meta( $id, 'docspress_shared', '1' );
-        }
-        DocsPress_Collection_Items::forget_shared_roots();
-        wp_update_post( array( 'ID' => $lent, 'post_content' => 'Body of the lent article.' ) );
-        $items = array();
-        foreach ( array( array( $lent, $collection, 1 ), array( $library, $collection, 3 ), array( $private, $collection, 4 ), array( $unshared, $collection, 5 ), array( $draft, $collection, 6 ), array( $lent, $second, 0 ), array( $own, $second, 1 ) ) as list( $article, $parent, $order ) ) {
-            $items[] = wp_insert_post(
-                array(
-                    'post_type'   => 'docspress_item',
-                    'post_status' => 'publish',
-                    'post_parent' => $parent,
-                    'menu_order'  => $order,
-                    'meta_input'  => array( 'docspress_item_kind' => 'shared', 'docspress_article' => $article ),
-                )
-            );
-        }
-        $files = array( '1.1.own-article.html', '1.2.lent-article.html', '1.3.last-article.html', '1.4.library-article.html', '1.5.shared-draft.html', '1.sharing-collection.html', '2.second-sharing-collection.html', 'index.html' );
-        try {
-            foreach ( array( 0, $root ) as $single ) {
-                self::single_setting( $single );
-                list( $pages ) = self::capture_export( $root );
-                ksort( $pages );
-                $this->assertSame( $files, array_keys( $pages ), "the ZIP has each shared article once, in sidebar order (single: $single)" );
-                $lent_page = $pages['1.2.lent-article.html'] ?? '';
-                $this->assertTrue( str_contains( $lent_page, 'Body of the lent article.' ), 'the page has the shared article body' );
-                foreach ( array( $pages['index.html'], $lent_page ) as $page ) {
-                    $this->assertTrue( str_contains( $page, '"1.2.lent-article.html"' ) && str_contains( $page, '"1.4.library-article.html"' ), 'the sidebar opens the shared articles inside the ZIP' );
-                    $this->assertTrue( ! str_contains( $page, 'docs_documentation=' ), 'no shared article link leads back to the site' );
-                }
-                foreach ( array( $lent_page, $pages['1.5.shared-draft.html'] ?? '' ) as $page ) {
-                    $this->assertTrue( str_contains( $page, '"1.3.last-article.html"' ), 'the shared article keeps the sidebar of the exported documentation' );
-                    $this->assertTrue( ! str_contains( $page, 'Lending collection' ), 'the shared article does not show the documentation it comes from' );
-                }
-            }
-        } finally {
-            self::single_setting( 0 );
-            foreach ( array( ...$items, $draft, $unshared, $private, $library, $lent, $other_collection, $other, $last, $own, $second, $collection, $root ) as $post ) {
-                wp_delete_post( $post, true );
-            }
-            DocsPress_Collection_Items::forget_shared_roots();
-            wp_set_current_user( 0 );
-        }
-    }
+	public function test_html_export_includes_shared_articles_where_the_documentation_shows_them() {
+		wp_set_current_user( 1 );
+		$root = self::doc( 'Sharing manual' );
+		$collection = self::doc( 'Sharing collection', $root, 0 );
+		$second = self::doc( 'Second sharing collection', $root, 1 );
+		$own = self::doc( 'Own article', $collection, 0 );
+		$last = self::doc( 'Last article', $collection, 2 );
+		$other = self::doc( 'Lending manual' );
+		$other_collection = self::doc( 'Lending collection', $other );
+		$lent = self::doc( 'Lent article', $other_collection );
+		$library = self::doc( 'Library article' );
+		$private = self::doc( 'Private shared article', $other_collection, 0, 'private' );
+		$unshared = self::doc( 'No longer shared article', $other_collection );
+		$draft = self::doc( 'Shared draft', $other_collection, 0, 'draft' );
+		wp_update_post( array( 'ID' => $draft, 'post_name' => 'shared-draft' ) );
+		foreach ( array( $own, $lent, $library, $private, $draft ) as $id ) {
+			update_post_meta( $id, 'docspress_shared', '1' );
+		}
+		DocsPress_Collection_Items::forget_shared_roots();
+		wp_update_post( array( 'ID' => $lent, 'post_content' => 'Body of the lent article.' ) );
+		$items = array();
+		foreach ( array( array( $lent, $collection, 1 ), array( $library, $collection, 3 ), array( $private, $collection, 4 ), array( $unshared, $collection, 5 ), array( $draft, $collection, 6 ), array( $lent, $second, 0 ), array( $own, $second, 1 ) ) as list( $article, $parent, $order ) ) {
+			$items[] = wp_insert_post(
+				array(
+					'post_type'   => 'docspress_item',
+					'post_status' => 'publish',
+					'post_parent' => $parent,
+					'menu_order'  => $order,
+					'meta_input'  => array( 'docspress_item_kind' => 'shared', 'docspress_article' => $article ),
+				)
+			);
+		}
+		$files = array( '1.1.own-article.html', '1.2.lent-article.html', '1.3.last-article.html', '1.4.library-article.html', '1.5.shared-draft.html', '1.sharing-collection.html', '2.second-sharing-collection.html', 'index.html' );
+		try {
+			foreach ( array( 0, $root ) as $single ) {
+				self::single_setting( $single );
+				list( $pages ) = self::capture_export( $root );
+				ksort( $pages );
+				$this->assertSame( $files, array_keys( $pages ), "the ZIP has each shared article once, in sidebar order (single: $single)" );
+				$lent_page = $pages['1.2.lent-article.html'] ?? '';
+				$this->assertTrue( str_contains( $lent_page, 'Body of the lent article.' ), 'the page has the shared article body' );
+				foreach ( array( $pages['index.html'], $lent_page ) as $page ) {
+					$this->assertTrue( str_contains( $page, '"1.2.lent-article.html"' ) && str_contains( $page, '"1.4.library-article.html"' ), 'the sidebar opens the shared articles inside the ZIP' );
+					$this->assertTrue( ! str_contains( $page, 'docs_documentation=' ), 'no shared article link leads back to the site' );
+				}
+				foreach ( array( $lent_page, $pages['1.5.shared-draft.html'] ?? '' ) as $page ) {
+					$this->assertTrue( str_contains( $page, '"1.3.last-article.html"' ), 'the shared article keeps the sidebar of the exported documentation' );
+					$this->assertTrue( ! str_contains( $page, 'Lending collection' ), 'the shared article does not show the documentation it comes from' );
+				}
+			}
+		} finally {
+			self::single_setting( 0 );
+			foreach ( array( ...$items, $draft, $unshared, $private, $library, $lent, $other_collection, $other, $last, $own, $second, $collection, $root ) as $post ) {
+				wp_delete_post( $post, true );
+			}
+			DocsPress_Collection_Items::forget_shared_roots();
+			wp_set_current_user( 0 );
+		}
+	}
 
-    public function test_html_export_keeps_shared_articles_inside_unpublished_collections_out_of_other_exports() {
-        wp_set_current_user( self::user( 'docs-categories' ) );
-        $root = self::doc( 'Half published manual' );
-        $open = self::doc( 'Open collection', $root, 1 );
-        wp_set_current_user( 1 );
-        $hidden = self::doc( 'Hidden collection', $root, 0, 'draft' );
-        wp_update_post( array( 'ID' => $hidden, 'post_name' => 'hidden-collection' ) );
-        $other = self::doc( 'Lending manual' );
-        $other_collection = self::doc( 'Lending collection', $other );
-        $items = array();
-        $lent = array();
-        foreach ( array( 'Only hidden' => array( $hidden ), 'Hidden and open' => array( $hidden, $open ), 'Outside collections' => array( $root ) ) as $title => $collections ) {
-            $lent[] = self::doc( $title, $other_collection );
-            update_post_meta( end( $lent ), 'docspress_shared', '1' );
-            foreach ( $collections as $collection ) {
-                $items[] = wp_insert_post( array( 'post_type' => 'docspress_item', 'post_status' => 'publish', 'post_parent' => $collection, 'menu_order' => count( $items ), 'meta_input' => array( 'docspress_item_kind' => 'shared', 'docspress_article' => end( $lent ) ) ) );
-            }
-        }
-        try {
-            wp_set_current_user( self::user( 'docs-categories' ) );
-            list( $pages ) = self::capture_export( $root );
-            ksort( $pages );
-            $this->assertSame( array( '1.1.hidden-and-open.html', '1.open-collection.html', 'index.html' ), array_keys( $pages ), 'an exporter who cannot read a collection does not get what it shows' );
+	public function test_html_export_keeps_shared_articles_inside_unpublished_collections_out_of_other_exports() {
+		wp_set_current_user( self::user( 'docs-categories' ) );
+		$root = self::doc( 'Half published manual' );
+		$open = self::doc( 'Open collection', $root, 1 );
+		wp_set_current_user( 1 );
+		$hidden = self::doc( 'Hidden collection', $root, 0, 'draft' );
+		wp_update_post( array( 'ID' => $hidden, 'post_name' => 'hidden-collection' ) );
+		$other = self::doc( 'Lending manual' );
+		$other_collection = self::doc( 'Lending collection', $other );
+		$items = array();
+		$lent = array();
+		foreach ( array( 'Only hidden' => array( $hidden ), 'Hidden and open' => array( $hidden, $open ), 'Outside collections' => array( $root ) ) as $title => $collections ) {
+			$lent[] = self::doc( $title, $other_collection );
+			update_post_meta( end( $lent ), 'docspress_shared', '1' );
+			foreach ( $collections as $collection ) {
+				$items[] = wp_insert_post( array( 'post_type' => 'docspress_item', 'post_status' => 'publish', 'post_parent' => $collection, 'menu_order' => count( $items ), 'meta_input' => array( 'docspress_item_kind' => 'shared', 'docspress_article' => end( $lent ) ) ) );
+			}
+		}
+		try {
+			wp_set_current_user( self::user( 'docs-categories' ) );
+			list( $pages ) = self::capture_export( $root );
+			ksort( $pages );
+			$this->assertSame( array( '1.1.hidden-and-open.html', '1.open-collection.html', 'index.html' ), array_keys( $pages ), 'an exporter who cannot read a collection does not get what it shows' );
 
-            wp_set_current_user( 1 );
-            foreach ( array( 'publish', 'draft' ) as $status ) {
-                wp_update_post( array( 'ID' => $root, 'post_status' => $status ) );
-                list( $pages ) = self::capture_export( $root );
-                $this->assertTrue( isset( $pages['1.1.only-hidden.html'] ), "an administrator gets the article of a draft collection ($status)" );
-                $this->assertTrue( ! str_contains( $pages['1.1.only-hidden.html'] ?? '', 'Lending collection' ), "its page does not show the documentation it comes from ($status)" );
-                $this->assertTrue( ! preg_grep( '/outside-collections/', array_keys( $pages ) ), "a placement the sidebar skips is not exported ($status)" );
-            }
+			wp_set_current_user( 1 );
+			foreach ( array( 'publish', 'draft' ) as $status ) {
+				wp_update_post( array( 'ID' => $root, 'post_status' => $status ) );
+				list( $pages ) = self::capture_export( $root );
+				$this->assertTrue( isset( $pages['1.1.only-hidden.html'] ), "an administrator gets the article of a draft collection ($status)" );
+				$this->assertTrue( ! str_contains( $pages['1.1.only-hidden.html'] ?? '', 'Lending collection' ), "its page does not show the documentation it comes from ($status)" );
+				$this->assertTrue( ! preg_grep( '/outside-collections/', array_keys( $pages ) ), "a placement the sidebar skips is not exported ($status)" );
+			}
 
-            wp_update_post( array( 'ID' => $root, 'post_status' => 'publish' ) );
-            wp_update_post( array( 'ID' => $hidden, 'post_status' => 'publish', 'post_password' => 'locked' ) );
-            self::single_setting( $root );
-            list( $pages ) = self::capture_export( $root );
-            $this->assertTrue( ! preg_grep( '/only-hidden/', array_keys( $pages ) ), 'a locked collection keeps its shared articles out, like its own' );
-        } finally {
-            self::single_setting( 0 );
-            foreach ( array( ...$items, ...$lent, $other_collection, $other, $hidden, $open, $root ) as $post ) {
-                wp_delete_post( $post, true );
-            }
-            wp_set_current_user( 0 );
-        }
-    }
+			wp_update_post( array( 'ID' => $root, 'post_status' => 'publish' ) );
+			wp_update_post( array( 'ID' => $hidden, 'post_status' => 'publish', 'post_password' => 'locked' ) );
+			self::single_setting( $root );
+			list( $pages ) = self::capture_export( $root );
+			$this->assertTrue( ! preg_grep( '/only-hidden/', array_keys( $pages ) ), 'a locked collection keeps its shared articles out, like its own' );
+		} finally {
+			self::single_setting( 0 );
+			foreach ( array( ...$items, ...$lent, $other_collection, $other, $hidden, $open, $root ) as $post ) {
+				wp_delete_post( $post, true );
+			}
+			wp_set_current_user( 0 );
+		}
+	}
 
-    public function test_html_export_keeps_the_classic_theme_wrapper_and_module_on_every_page() {
-        $previous_theme = get_stylesheet();
-        $theme = get_theme_root() . '/docspress-export-fixture';
-        wp_mkdir_p( $theme );
-        file_put_contents( $theme . '/style.css', "/*\nTheme Name: DocsPress Export Fixture\n*/" );
-        file_put_contents( $theme . '/index.php', '<?php get_header(); the_content(); get_footer();' );
-        file_put_contents( $theme . '/header.php', '<?php const DOCSPRESS_EXPORT_FIXTURE_HEADER = \'Classic fixture header\'; ?><!DOCTYPE html><html><head><?php wp_head(); ?></head><body <?php body_class( "fixture-class" ); ?>><?php wp_body_open(); ?><header><?php echo DOCSPRESS_EXPORT_FIXTURE_HEADER; ?></header>' );
-        file_put_contents( $theme . '/footer.php', '<footer>Classic fixture footer</footer><?php wp_footer(); ?></body></html>' );
-        switch_theme( 'docspress-export-fixture' );
-        // A request that starts with this theme never loads the functions of the theme before it.
-        remove_action( 'wp_enqueue_scripts', 'twentytwentyfive_enqueue_styles' );
-        wp_set_current_user( 1 );
-        $root = self::doc( 'Classic export manual' );
-        $child = self::doc( 'Classic export page', $root );
-        $enqueue = static fn () => wp_enqueue_script_module( 'export-fixture-module', home_url( '/export-fixture-module.js' ) );
-        $head = static function () {
-            echo '<meta name="export-fixture-page" content="' . esc_attr( get_the_title() ) . '">';
-        };
-        $body_open = static function () {
-            echo '<p>Body opening for ' . esc_html( get_the_title() ) . '</p>';
-        };
-        add_action( 'wp_enqueue_scripts', $enqueue );
-        add_action( 'wp_head', $head );
-        add_action( 'wp_body_open', $body_open );
-        try {
-            list( $pages ) = self::capture_export( $root );
-            $this->assertSame( 2, count( $pages ), 'the classic theme exports both pages' );
-            foreach ( $pages as $page ) {
-                $this->assertTrue( str_contains( $page, 'Classic fixture header' ), 'every page retains the classic header' );
-                $this->assertTrue( str_contains( $page, 'Classic fixture footer' ), 'every page retains the classic footer' );
-                $this->assertTrue( str_contains( $page, 'export-fixture-module-js-module' ), 'every page includes the enqueued module' );
-            }
-            $this->assertTrue( str_contains( $pages['index.html'], 'content="Classic export manual"' ), 'the first page runs its own head hooks' );
-            $this->assertTrue( str_contains( $pages['1.classic-export-page.html'], 'content="Classic export page"' ), 'the second page runs its own head hooks' );
-            $this->assertTrue( str_contains( $pages['1.classic-export-page.html'], 'Body opening for Classic export page' ), 'the second page runs its own body opening hooks' );
-            $this->assertSame( 1, preg_match( '/<body[^>]*\bpostid-' . $child . '\b/', $pages['1.classic-export-page.html'] ), 'the second page uses its own body classes' );
-        } finally {
-            remove_action( 'wp_enqueue_scripts', $enqueue );
-            remove_action( 'wp_head', $head );
-            remove_action( 'wp_body_open', $body_open );
-            wp_delete_post( $child, true );
-            wp_delete_post( $root, true );
-            switch_theme( $previous_theme );
-            ( new DocsPress_Export() )->rimraf_dir( $theme );
-            wp_set_current_user( 0 );
-        }
-    }
+	public function test_html_export_keeps_the_classic_theme_wrapper_and_module_on_every_page() {
+		$previous_theme = get_stylesheet();
+		$theme = get_theme_root() . '/docspress-export-fixture';
+		wp_mkdir_p( $theme );
+		file_put_contents( $theme . '/style.css', "/*\nTheme Name: DocsPress Export Fixture\n*/" );
+		file_put_contents( $theme . '/index.php', '<?php get_header(); the_content(); get_footer();' );
+		file_put_contents( $theme . '/header.php', '<?php const DOCSPRESS_EXPORT_FIXTURE_HEADER = \'Classic fixture header\'; ?><!DOCTYPE html><html><head><?php wp_head(); ?></head><body <?php body_class( "fixture-class" ); ?>><?php wp_body_open(); ?><header><?php echo DOCSPRESS_EXPORT_FIXTURE_HEADER; ?></header>' );
+		file_put_contents( $theme . '/footer.php', '<footer>Classic fixture footer</footer><?php wp_footer(); ?></body></html>' );
+		switch_theme( 'docspress-export-fixture' );
+		// A request that starts with this theme never loads the functions of the theme before it.
+		remove_action( 'wp_enqueue_scripts', 'twentytwentyfive_enqueue_styles' );
+		wp_set_current_user( 1 );
+		$root = self::doc( 'Classic export manual' );
+		$child = self::doc( 'Classic export page', $root );
+		$enqueue = static fn () => wp_enqueue_script_module( 'export-fixture-module', home_url( '/export-fixture-module.js' ) );
+		$head = static function () {
+			echo '<meta name="export-fixture-page" content="' . esc_attr( get_the_title() ) . '">';
+		};
+		$body_open = static function () {
+			echo '<p>Body opening for ' . esc_html( get_the_title() ) . '</p>';
+		};
+		add_action( 'wp_enqueue_scripts', $enqueue );
+		add_action( 'wp_head', $head );
+		add_action( 'wp_body_open', $body_open );
+		try {
+			list( $pages ) = self::capture_export( $root );
+			$this->assertSame( 2, count( $pages ), 'the classic theme exports both pages' );
+			foreach ( $pages as $page ) {
+				$this->assertTrue( str_contains( $page, 'Classic fixture header' ), 'every page retains the classic header' );
+				$this->assertTrue( str_contains( $page, 'Classic fixture footer' ), 'every page retains the classic footer' );
+				$this->assertTrue( str_contains( $page, 'export-fixture-module-js-module' ), 'every page includes the enqueued module' );
+			}
+			$this->assertTrue( str_contains( $pages['index.html'], 'content="Classic export manual"' ), 'the first page runs its own head hooks' );
+			$this->assertTrue( str_contains( $pages['1.classic-export-page.html'], 'content="Classic export page"' ), 'the second page runs its own head hooks' );
+			$this->assertTrue( str_contains( $pages['1.classic-export-page.html'], 'Body opening for Classic export page' ), 'the second page runs its own body opening hooks' );
+			$this->assertSame( 1, preg_match( '/<body[^>]*\bpostid-' . $child . '\b/', $pages['1.classic-export-page.html'] ), 'the second page uses its own body classes' );
+		} finally {
+			remove_action( 'wp_enqueue_scripts', $enqueue );
+			remove_action( 'wp_head', $head );
+			remove_action( 'wp_body_open', $body_open );
+			wp_delete_post( $child, true );
+			wp_delete_post( $root, true );
+			switch_theme( $previous_theme );
+			( new DocsPress_Export() )->rimraf_dir( $theme );
+			wp_set_current_user( 0 );
+		}
+	}
 
-    public function test_html_export_rerenders_ordinary_classic_header_parts_for_each_document() {
-        $previous_theme = get_stylesheet();
-        $theme = get_theme_root() . '/docspress-export-partials';
-        wp_mkdir_p( $theme );
-        file_put_contents( $theme . '/style.css', "/*\nTheme Name: DocsPress Export Partials\n*/" );
-        file_put_contents( $theme . '/index.php', '<?php get_header(); the_content(); get_footer();' );
-        file_put_contents( $theme . '/header.php', '<!DOCTYPE html><html><head><?php wp_head(); ?></head><body><?php get_template_part( "masthead" ); ?>' );
-        file_put_contents( $theme . '/masthead.php', '<header>Classic masthead for <?php the_title(); ?></header>' );
-        file_put_contents( $theme . '/footer.php', '<?php wp_footer(); ?></body></html>' );
-        switch_theme( 'docspress-export-partials' );
-        // A request that starts with this theme never loads the functions of the theme before it.
-        remove_action( 'wp_enqueue_scripts', 'twentytwentyfive_enqueue_styles' );
-        wp_set_current_user( 1 );
-        $root = self::doc( 'Classic partial manual' );
-        $child = self::doc( 'Classic partial page', $root );
-        try {
-            list( $pages ) = self::capture_export( $root );
-            $this->assertTrue( str_contains( $pages['index.html'], 'Classic masthead for Classic partial manual' ), 'the first header follows the current page' );
-            $this->assertTrue( str_contains( $pages['1.classic-partial-page.html'], 'Classic masthead for Classic partial page' ), 'the next header still renders the current page' );
-        } finally {
-            wp_delete_post( $child, true );
-            wp_delete_post( $root, true );
-            switch_theme( $previous_theme );
-            ( new DocsPress_Export() )->rimraf_dir( $theme );
-            wp_set_current_user( 0 );
-        }
-    }
+	public function test_html_export_rerenders_ordinary_classic_header_parts_for_each_document() {
+		$previous_theme = get_stylesheet();
+		$theme = get_theme_root() . '/docspress-export-partials';
+		wp_mkdir_p( $theme );
+		file_put_contents( $theme . '/style.css', "/*\nTheme Name: DocsPress Export Partials\n*/" );
+		file_put_contents( $theme . '/index.php', '<?php get_header(); the_content(); get_footer();' );
+		file_put_contents( $theme . '/header.php', '<!DOCTYPE html><html><head><?php wp_head(); ?></head><body><?php get_template_part( "masthead" ); ?>' );
+		file_put_contents( $theme . '/masthead.php', '<header>Classic masthead for <?php the_title(); ?></header>' );
+		file_put_contents( $theme . '/footer.php', '<?php wp_footer(); ?></body></html>' );
+		switch_theme( 'docspress-export-partials' );
+		// A request that starts with this theme never loads the functions of the theme before it.
+		remove_action( 'wp_enqueue_scripts', 'twentytwentyfive_enqueue_styles' );
+		wp_set_current_user( 1 );
+		$root = self::doc( 'Classic partial manual' );
+		$child = self::doc( 'Classic partial page', $root );
+		try {
+			list( $pages ) = self::capture_export( $root );
+			$this->assertTrue( str_contains( $pages['index.html'], 'Classic masthead for Classic partial manual' ), 'the first header follows the current page' );
+			$this->assertTrue( str_contains( $pages['1.classic-partial-page.html'], 'Classic masthead for Classic partial page' ), 'the next header still renders the current page' );
+		} finally {
+			wp_delete_post( $child, true );
+			wp_delete_post( $root, true );
+			switch_theme( $previous_theme );
+			( new DocsPress_Export() )->rimraf_dir( $theme );
+			wp_set_current_user( 0 );
+		}
+	}
 
-    public function test_html_export_omits_private_navigation_and_published_bodies_below_locked_collections() {
-        wp_set_current_user( 1 );
-        $root = self::doc( 'Export visibility manual' );
-        $collection = self::doc( 'Export visibility collection', $root );
-        $hidden = self::doc( 'Private navigation fixture', $collection, 0, 'private' );
-        $article = self::doc( 'Protected published fixture', $collection );
-        wp_update_post( array( 'ID' => $article, 'post_content' => 'Body below the locked collection.' ) );
-        try {
-            list( $pages ) = self::capture_export( $root );
-            $this->assertTrue( ! str_contains( implode( '', $pages ), 'Private navigation fixture' ), 'the archive does not reveal a private article through its menus' );
-            self::single_setting( $root );
-            wp_update_post( array( 'ID' => $collection, 'post_status' => 'draft' ) );
-            list( $pages ) = self::capture_export( $collection );
-            $this->assertTrue( str_contains( implode( '', $pages ), 'Body below the locked collection.' ), 'an authorized draft collection keeps its published article' );
-            wp_update_post( array( 'ID' => $collection, 'post_status' => 'publish' ) );
-            wp_update_post( array( 'ID' => $collection, 'post_password' => 'fixture-password' ) );
-            $this->assertSame( $root, DocsPress_Single_Documentation::id(), 'the fixture enabled single documentation mode' );
-            $this->assertSame( 'fixture-password', get_post_field( 'post_password', $collection ), 'the fixture collection uses a password' );
-            list( $pages ) = self::capture_export( $collection );
-            $this->assertTrue( ! str_contains( implode( '', $pages ), 'Body below the locked collection.' ), 'the archive omits bodies protected by their parent collection' );
-        } finally {
-            self::single_setting( 0 );
-            foreach ( array( $article, $hidden, $collection, $root ) as $post ) {
-                wp_delete_post( $post, true );
-            }
-            wp_set_current_user( 0 );
-        }
-    }
+	public function test_html_export_omits_private_navigation_and_published_bodies_below_locked_collections() {
+		wp_set_current_user( 1 );
+		$root = self::doc( 'Export visibility manual' );
+		$collection = self::doc( 'Export visibility collection', $root );
+		$hidden = self::doc( 'Private navigation fixture', $collection, 0, 'private' );
+		$article = self::doc( 'Protected published fixture', $collection );
+		wp_update_post( array( 'ID' => $article, 'post_content' => 'Body below the locked collection.' ) );
+		try {
+			list( $pages ) = self::capture_export( $root );
+			$this->assertTrue( ! str_contains( implode( '', $pages ), 'Private navigation fixture' ), 'the archive does not reveal a private article through its menus' );
+			self::single_setting( $root );
+			wp_update_post( array( 'ID' => $collection, 'post_status' => 'draft' ) );
+			list( $pages ) = self::capture_export( $collection );
+			$this->assertTrue( str_contains( implode( '', $pages ), 'Body below the locked collection.' ), 'an authorized draft collection keeps its published article' );
+			wp_update_post( array( 'ID' => $collection, 'post_status' => 'publish' ) );
+			wp_update_post( array( 'ID' => $collection, 'post_password' => 'fixture-password' ) );
+			$this->assertSame( $root, DocsPress_Single_Documentation::id(), 'the fixture enabled single documentation mode' );
+			$this->assertSame( 'fixture-password', get_post_field( 'post_password', $collection ), 'the fixture collection uses a password' );
+			list( $pages ) = self::capture_export( $collection );
+			$this->assertTrue( ! str_contains( implode( '', $pages ), 'Body below the locked collection.' ), 'the archive omits bodies protected by their parent collection' );
+		} finally {
+			self::single_setting( 0 );
+			foreach ( array( $article, $hidden, $collection, $root ) as $post ) {
+				wp_delete_post( $post, true );
+			}
+			wp_set_current_user( 0 );
+		}
+	}
 
-    public function test_html_export_hides_feedback_in_default_styles_for_current_and_classic_templates() {
-        wp_set_current_user( 1 );
-        $root = self::doc( 'Export feedback manual' );
-        $collection = self::doc( 'Export feedback collection', $root );
-        $article = self::doc( 'Export feedback article', $collection );
-        $previous = get_option( 'docspress_v3_export', null );
-        $legacy = '.docspress-single-feedback,
+	public function test_html_export_hides_feedback_in_default_styles_for_current_and_classic_templates() {
+		wp_set_current_user( 1 );
+		$root = self::doc( 'Export feedback manual' );
+		$collection = self::doc( 'Export feedback collection', $root );
+		$article = self::doc( 'Export feedback article', $collection );
+		$previous = get_option( 'docspress_v3_export', null );
+		$legacy = '.docspress-single-feedback,
 .docspress-search-form,
 .docspress-search-form-result {
     display: none;
@@ -740,33 +740,33 @@ class RoleCapabilitiesTest extends DocsPress_TestCase {
 body {
     background-color: #fff;
 }';
-        try {
-            list( $pages ) = self::capture_export( $root );
-            $page = $pages['1.1.export-feedback-article.html'];
-            $this->assertTrue( str_contains( $page, 'class="docspress-feedback"' ), 'the exported template renders the feedback section' );
-            preg_match( '/<style type="text\/css">([^<]*\.docspress-single-feedback[^<]*)<\/style>/', $page, $styles );
-            foreach ( array( '.docspress-single-feedback', '.docspress-feedback' ) as $selector ) {
-                $rule = '/' . preg_quote( $selector, '/' ) . '(?=\s*[,\x7b])[^{}]*\{\s*display:\s*none;/';
-                $this->assertSame( 1, preg_match( $rule, $styles[1] ?? '' ), "$selector is hidden by the exported defaults" );
-            }
-            update_option( 'docspress_v3_export', array( 'custom_css' => str_replace( "\n", "\r\n", $legacy ) ) );
-            list( $pages ) = self::capture_export( $root );
-            $this->assertTrue( str_contains( $pages['1.1.export-feedback-article.html'], ".docspress-feedback,\n.docspress-single-feedback," ), 'a saved copy of the legacy default also hides current feedback' );
-            $this->assertSame( str_replace( "\n", "\r\n", $legacy ), get_option( 'docspress_v3_export' )['custom_css'], 'export never writes the CSS setting' );
+		try {
+			list( $pages ) = self::capture_export( $root );
+			$page = $pages['1.1.export-feedback-article.html'];
+			$this->assertTrue( str_contains( $page, 'class="docspress-feedback"' ), 'the exported template renders the feedback section' );
+			preg_match( '/<style type="text\/css">([^<]*\.docspress-single-feedback[^<]*)<\/style>/', $page, $styles );
+			foreach ( array( '.docspress-single-feedback', '.docspress-feedback' ) as $selector ) {
+				$rule = '/' . preg_quote( $selector, '/' ) . '(?=\s*[,\x7b])[^{}]*\{\s*display:\s*none;/';
+				$this->assertSame( 1, preg_match( $rule, $styles[1] ?? '' ), "$selector is hidden by the exported defaults" );
+			}
+			update_option( 'docspress_v3_export', array( 'custom_css' => str_replace( "\n", "\r\n", $legacy ) ) );
+			list( $pages ) = self::capture_export( $root );
+			$this->assertTrue( str_contains( $pages['1.1.export-feedback-article.html'], ".docspress-feedback,\n.docspress-single-feedback," ), 'a saved copy of the legacy default also hides current feedback' );
+			$this->assertSame( str_replace( "\n", "\r\n", $legacy ), get_option( 'docspress_v3_export' )['custom_css'], 'export never writes the CSS setting' );
 
-            update_option( 'docspress_v3_export', array( 'custom_css' => '.custom-export { color: blue; }' ) );
-            list( $pages ) = self::capture_export( $root );
-            $this->assertTrue( str_contains( $pages['1.1.export-feedback-article.html'], '<style type="text/css">.custom-export { color: blue; }</style>' ), 'custom CSS still controls the export' );
-        } finally {
-            if ( null === $previous ) {
-                delete_option( 'docspress_v3_export' );
-            } else {
-                update_option( 'docspress_v3_export', $previous );
-            }
-            wp_delete_post( $article, true );
-            wp_delete_post( $collection, true );
-            wp_delete_post( $root, true );
-            wp_set_current_user( 0 );
-        }
-    }
+			update_option( 'docspress_v3_export', array( 'custom_css' => '.custom-export { color: blue; }' ) );
+			list( $pages ) = self::capture_export( $root );
+			$this->assertTrue( str_contains( $pages['1.1.export-feedback-article.html'], '<style type="text/css">.custom-export { color: blue; }</style>' ), 'custom CSS still controls the export' );
+		} finally {
+			if ( null === $previous ) {
+				delete_option( 'docspress_v3_export' );
+			} else {
+				update_option( 'docspress_v3_export', $previous );
+			}
+			wp_delete_post( $article, true );
+			wp_delete_post( $collection, true );
+			wp_delete_post( $root, true );
+			wp_set_current_user( 0 );
+		}
+	}
 }

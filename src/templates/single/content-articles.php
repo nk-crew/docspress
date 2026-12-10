@@ -10,7 +10,7 @@
  */
 
 if ( ! defined( 'ABSPATH' ) ) {
-    exit;
+	exit;
 }
 
 // Show child articles.
@@ -18,14 +18,14 @@ if ( ! defined( 'ABSPATH' ) ) {
 $children = wp_list_pages( 'title_li=&order=menu_order&child_of=' . get_the_ID() . '&echo=0&post_type=' . get_post_type() );
 
 if ( $children ) {
-    ?>
-    <div class="docspress-single-articles">
-        <ul>
-            <?php
-            // phpcs:ignore
-            echo $children;
-            ?>
-        </ul>
-    </div>
-    <?php
+	?>
+	<div class="docspress-single-articles">
+		<ul>
+			<?php
+			// phpcs:ignore
+			echo $children;
+			?>
+		</ul>
+	</div>
+	<?php
 }

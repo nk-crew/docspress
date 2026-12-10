@@ -1,21 +1,11 @@
-// eslint-disable-next-line import/no-extraneous-dependencies
-const micromatch = require('micromatch');
+const {
+	createLintStagedConfig,
+} = require('@nk-crew/plugin-toolkit/lint-staged');
 
-function excludeVendor(lint) {
-  return (filenames) => {
-    const files = micromatch(filenames, '!**/vendor/**/*');
-
-    if (files && files.length) {
-      return `${lint} ${files.join(' ')}`;
-    }
-
-    return [];
-  };
-}
-
+// The shared config skips templates directories, dotfiles and module extensions.
 module.exports = {
-  'src/**/*.php': excludeVendor('composer run-script phpcs'),
-  'src/**/*.css': excludeVendor('stylelint'),
-  'src/**/*.scss': excludeVendor('stylelint --custom-syntax postcss-scss'),
-  'src/**/*.js': excludeVendor('eslint'),
+	...createLintStagedConfig(),
+	'src/templates/**/*.php': 'composer run-script lint',
+	'**/*.{cjs,mjs}': 'biome check --write',
+	'**/.*.{js,json}': 'biome check --write',
 };
