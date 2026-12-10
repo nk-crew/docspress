@@ -66,7 +66,7 @@ body {
 	/**
 	 * Opens and closes the docs menu on narrow screens.
 	 *
-	 * Browsers load no module scripts for a page opened from disk, so the reader's own script never runs there.
+	 * Browsers load no module scripts for a page opened from disk, so run_single() leaves out the reader's own script.
 	 *
 	 * @var string
 	 */
@@ -725,6 +725,9 @@ JS;
 		if ( ( ( stripos( $content, '<html' ) === false ) && ( stripos( $content, '<!DOCTYPE html' ) === false ) ) || preg_match( '/<html[^>]*(?:amp|⚡)/', $content ) === 1 || stripos( $content, '<xsl:stylesheet' ) !== false ) {
 			return false;
 		}
+
+		// The archive has its own menu script, and searching and copying need the site.
+		$content = preg_replace( '#<script\b[^>]*\bid=["\'](?:docspress/reader|docspress-copy-page-view-script-module)-js-module["\'][^>]*></script>\s*#i', '', $content );
 
 		// parse and save all js files.
 		if ( preg_match_all( '#<script.*</script>#Usmi', $content, $matches ) ) {
