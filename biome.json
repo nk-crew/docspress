@@ -3,8 +3,18 @@
 	"files": {
 		"includes": ["!src/assets/collection-icons"]
 	},
+	"javascript": {
+		"globals": ["wp"],
+		"jsxRuntime": "reactClassic"
+	},
 	"linter": {
 		"rules": {
+			"correctness": {
+				"noUndeclaredVariables": "error",
+				"noUnusedImports": "error",
+				"noUnusedVariables": "error",
+				"useJsxKeyInIterable": "error"
+			},
 			"style": {
 				"noRestrictedImports": {
 					"level": "error",

@@ -234,9 +234,9 @@ export function LinkDialog({
 		<Dialog
 			heading={
 				item
-					? // translators: %s - collection title.
-						__('Edit link', '@@text_domain')
+					? __('Edit link', '@@text_domain')
 					: sprintf(
+							// translators: %s - collection title.
 							__('Add a link to %s', '@@text_domain'),
 							title(collection.title)
 						)

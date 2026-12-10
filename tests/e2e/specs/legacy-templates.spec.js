@@ -43,6 +43,25 @@ test.describe('DocsPress 2.x templates', () => {
 		await expect(title(page, 'Install the widget')).toBeVisible();
 	});
 
+	test('keep the page when a hash follows a changed query', async ({
+		page,
+	}) => {
+		const loads = [];
+		page.on('load', () => loads.push(page.url()));
+
+		await page.goto(`${ARTICLE}?utm_source=letter`);
+		await page.evaluate(() => {
+			window.history.replaceState(null, '', window.location.pathname);
+			window.location.hash = 'updates';
+		});
+		await openArticle(page, 'Configure the widget');
+		await expect(title(page, 'Configure the widget')).toBeVisible();
+		expect(loads).toHaveLength(1);
+
+		await page.goBack();
+		await expect(title(page, 'Install the widget')).toBeVisible();
+	});
+
 	test('search the docs and take a vote', async ({ page }) => {
 		await page.goto(ARTICLE);
 		await page.getByRole('searchbox').fill('Configure');

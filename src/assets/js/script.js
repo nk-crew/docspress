@@ -19,6 +19,7 @@ class DocsPress {
 			this.init();
 		});
 	}
+
 	stripHash(href) {
 		return href.replace(/#.*/, '');
 	}
@@ -118,6 +119,7 @@ class DocsPress {
 
 		this.xhrAjaxSearch.send();
 	}
+
 	initDocSearch() {
 		if (typeof window.docsearch === 'undefined') {
 			return;
@@ -142,6 +144,7 @@ class DocsPress {
 			}
 		});
 	}
+
 	initAnchors() {
 		const anchors = window.AnchorJS ? new window.AnchorJS() : false;
 
@@ -175,6 +178,7 @@ class DocsPress {
 			}
 		);
 	}
+
 	initSidebarScroll() {
 		const sidebar = document.querySelector(
 			'.docspress-single-sidebar-wrap'
@@ -236,17 +240,21 @@ class DocsPress {
 		this.address = this.stripHash(window.location.href);
 
 		on(window, 'popstate', () => {
-			const { href } = window.location;
+			const { href, pathname } = window.location;
 			const address = this.stripHash(href);
+			const cached = this.getCache(href);
 
-			// A hash change fires popstate too.
-			if (address === this.address) {
+			// A hash change fires popstate too, and another script may have changed the query of this article.
+			if (
+				address === this.address ||
+				(!cached && pathname === new URL(this.address).pathname)
+			) {
 				return;
 			}
 
 			this.address = address;
 
-			if (this.getCache(href)) {
+			if (cached) {
 				this.renderDoc(href);
 			} else {
 				window.location.reload();
