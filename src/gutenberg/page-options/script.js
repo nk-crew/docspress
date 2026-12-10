@@ -1,22 +1,16 @@
+import {
+	BaseControl,
+	PanelRow,
+	TextareaControl,
+	TextControl,
+} from '@wordpress/components';
+import { useEntityProp } from '@wordpress/core-data';
+import { useSelect } from '@wordpress/data';
+import { PluginDocumentSettingPanel } from '@wordpress/editor';
+import { __ } from '@wordpress/i18n';
+import { registerPlugin } from '@wordpress/plugins';
+
 import CollectionIcon from '../editor/collection-icon';
-
-/**
- * WordPress dependencies.
- */
-const { __ } = wp.i18n;
-
-const { registerPlugin } = wp.plugins;
-
-// wp.editor has the panel since WP 6.6, wp.editPost keeps it for older versions.
-const { PluginDocumentSettingPanel } = wp.editor?.PluginDocumentSettingPanel
-	? wp.editor
-	: wp.editPost || {};
-
-const { useSelect } = wp.data;
-
-const { useEntityProp } = wp.coreData;
-
-const { PanelRow, BaseControl, TextControl, TextareaControl } = wp.components;
 
 function PageOptions() {
 	const [meta, setMeta] = useEntityProp('postType', 'docs', 'meta');
@@ -119,11 +113,9 @@ function ExternalReferences() {
 	);
 }
 
-if (PluginDocumentSettingPanel) {
-	registerPlugin('docspress-page-options', {
-		render: PageOptions,
-	});
-	registerPlugin('docspress-external-references', {
-		render: ExternalReferences,
-	});
-}
+registerPlugin('docspress-page-options', {
+	render: PageOptions,
+});
+registerPlugin('docspress-external-references', {
+	render: ExternalReferences,
+});

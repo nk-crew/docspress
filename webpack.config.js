@@ -1,72 +1,135 @@
-const md5 = require('md5');
-const DependencyExtractionWebpackPlugin = require('@wordpress/dependency-extraction-webpack-plugin');
+const path = require('node:path');
 
-module.exports = {
-	module: {
-		rules: [
-			{
-				test: /(\.js)$/,
-				loader: 'babel-loader',
+const DependencyExtractionWebpackPlugin = require('@wordpress/dependency-extraction-webpack-plugin');
+const TerserPlugin = require('terser-webpack-plugin');
+const RemoveEmptyScriptsPlugin = require('webpack-remove-empty-scripts');
+
+// Makes the default config export a second compilation, for script modules.
+process.env.WP_EXPERIMENTAL_MODULES = 'true';
+
+const [scripts, modules] = require('@wordpress/scripts/config/webpack.config');
+
+const entries = (names, extension = 'js') =>
+	Object.fromEntries(
+		names.map((name) => [
+			name,
+			path.resolve(__dirname, 'src', `${name}.${extension}`),
+		])
+	);
+
+const moduleNames = [
+	'copy-page',
+	'feedback',
+	'help-center',
+	'table-of-contents',
+].map((block) => `gutenberg/blocks/${block}/view`);
+
+const without = (plugins, ...names) =>
+	plugins.filter((plugin) => !names.includes(plugin.constructor.name));
+
+const minimizer = [
+	new TerserPlugin({
+		terserOptions: {
+			compress: { passes: 2 },
+			format: {
+				comments: /translators:/i,
+				// Apache's mod_substitute breaks a response with a line above 1 MB.
+				max_line_len: 250_000,
 			},
-			{
-				test: /\.scss$/,
-				use: [
-					{
-						loader: 'style-loader', // creates style nodes from JS strings
-					},
-					{
-						loader: 'css-loader', // translates CSS into CommonJS
-						options: {
-							url: false,
-						},
-					},
-					{
-						loader: 'sass-loader', // compiles Sass to CSS
-					},
+			// WordPress.org finds translatable strings by these names.
+			mangle: { reserved: ['__', '_n', '_nx', '_x'] },
+		},
+	}),
+];
+
+// An import of a name that the other file does not export stops the build.
+const exportsPresence = 'error';
+
+module.exports = [
+	{
+		...scripts,
+		entry: {
+			...entries([
+				'assets/admin/js/manager',
+				'assets/js/script',
+				'gutenberg/blocks/help-center/script',
+				'gutenberg/page-options/script',
+			]),
+			...entries(
+				[
+					'assets/admin/css/feedback',
+					'assets/admin/css/manager',
+					'assets/css/help-center',
+					'assets/css/style',
+					'gutenberg/page-options/style',
 				],
+				'scss'
+			),
+		},
+		output: {
+			...scripts.output,
+			clean: {
+				keep: (file) =>
+					moduleNames.some((name) => file.startsWith(`${name}.`)),
 			},
-			{
-				test: /\.css$/,
-				use: [
-					{
-						loader: 'style-loader', // creates style nodes from JS strings
+		},
+		optimization: {
+			...scripts.optimization,
+			minimizer,
+			splitChunks: {
+				cacheGroups: {
+					default: false,
+					managerVendor: {
+						// WordPress.org skips *.min.js when it collects strings. It has too little memory to parse these libraries.
+						name: 'assets/admin/js/manager-vendor.min',
+						test: /[\\/]node_modules[\\/]/,
+						chunks: ({ name }) =>
+							name === 'assets/admin/js/manager',
+						enforce: true,
 					},
-					{
-						loader: 'css-loader', // translates CSS into CommonJS
-						options: {
-							url: false,
-						},
-					},
-				],
+				},
 			},
-			{
-				test: /\.svg$/,
-				use: ({ resource }) => ({
-					loader: '@svgr/webpack',
-					options: {
-						svgoConfig: {
-							plugins: [
-								{
-									removeViewBox: false,
-								},
-								{
-									cleanupIDs: {
-										prefix: `docspress-${md5(resource)}-`,
-									},
-								},
-							],
-						},
-					},
-				}),
-			},
-			{
-				test: /\.(gif|png|jpe?g)$/i,
-				loader: 'base64-inline-loader',
-			},
+		},
+		module: {
+			...scripts.module,
+			parser: { javascript: { exportsPresence } },
+		},
+		plugins: [
+			// WordPress reads block.json and render.php from gutenberg/blocks, not from the build.
+			...without(scripts.plugins, 'CopyPlugin', 'PhpFilePathsPlugin'),
+			new RemoveEmptyScriptsPlugin({
+				// Runs after the .asset.php files with the stylesheet versions are written.
+				stage: RemoveEmptyScriptsPlugin.STAGE_AFTER_PROCESS_PLUGINS,
+			}),
 		],
+		// The Docs app bundles DataViews, which WordPress does not register.
+		performance: { hints: false },
+		stats: 'minimal',
 	},
-	resolve: {
-		extensions: ['.js', '.json'],
+	{
+		...modules,
+		entry: entries(moduleNames),
+		module: {
+			...modules.module,
+			parser: {
+				javascript: {
+					exportsPresence,
+					// The reader resolves the other view modules from its own address in the browser.
+					importMeta: false,
+					url: false,
+				},
+			},
+		},
+		optimization: { ...modules.optimization, minimizer },
+		plugins: [
+			...without(modules.plugins, 'DependencyExtractionWebpackPlugin'),
+			new DependencyExtractionWebpackPlugin({
+				requestToExternalModule: (request) =>
+					request === 'docspress/docsearch-provider'
+						? `import ${request}`
+						: undefined,
+			}),
+		],
+		stats: 'minimal',
 	},
-	plugins: [new DependencyExtractionWebpackPlugin()],
-};
+];

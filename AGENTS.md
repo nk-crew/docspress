@@ -10,7 +10,18 @@ WordPress plugin for documentation sites (GPL-2.0). PHP + bundled JS/CSS in `src
 
 - PHP (Composer), linted with the full `WordPress` phpcs ruleset
 - JavaScript and JSON linted and formatted with Biome, SCSS with stylelint, both configured by `@nk-crew/plugin-toolkit`
-- Frontend sources under `src/` (JS/SCSS); build uses project tooling (`wpeg`—see `package.json`)
+- JavaScript and SCSS under `src/`, compiled into `build/` by `@wordpress/scripts` with `webpack.config.js`
+
+## Build
+
+`npm run build` compiles `src/` into `build/`, then `wpeg` copies `src/`, `build/` and a few npm packages into
+`dist/docspress` and replaces the `@@` placeholders. `dist/docspress` is the plugin that ships.
+
+- A new script, style or script module needs an entry in `webpack.config.js`. PHP takes its dependencies and version from
+  `docspress()->build_asset()`. Import WordPress packages (`@wordpress/i18n`) instead of reading `wp.i18n`.
+- WordPress.org collects the translatable strings from the built plugin. It skips `*.min.js` and needs the names `__`,
+  `_x`, `_n` and `_nx` in the code. `tests/js/build.cjs` fails when a string from `src/` is missing in the build, or when a
+  line is longer than 500,000 characters.
 
 ## Rules
 
@@ -24,10 +35,15 @@ Use **`package.json`** as the source of truth: `npm run build`, `npm run dev`, `
 
 `npm run ci:local` is the gate before a pull request: linters, JavaScript tests, PHPUnit, Playwright.
 
+## Git blame
+
+`.git-blame-ignore-revs` lists commits that only change formatting. Run
+`git config blame.ignoreRevsFile .git-blame-ignore-revs` once to skip them. GitHub reads the file by itself.
+
 ## Tests and local WordPress
 
 `src/` is not a working plugin until it is built, so wp-env and Playground both load `dist/docspress`.
-`npm run test:unit:php` and `npm run test:e2e` build it first.
+`npm test`, `npm run test:unit:php` and `npm run test:e2e` build it first.
 
 - `npm run test:unit:php` runs `tests/phpunit` in wp-env (Docker): once on a single site, then
   `tests/phpunit/multisite` on a network with permanent trash. `npm run test:unit:php -- --filter SearchTest` runs one

@@ -121,11 +121,11 @@ class DocsPress_Gutenberg {
 	 * Register DocsPress blocks and the documentation home pattern.
 	 */
 	public function gutenberg_register_blocks() {
-		$asset = include docspress()->plugin_path . 'gutenberg/blocks/help-center/script.asset.min.php';
+		$asset = docspress()->build_asset( 'gutenberg/blocks/help-center/script' );
 
 		wp_register_script(
 			'docspress-help-center-editor',
-			docspress()->plugin_url . 'gutenberg/blocks/help-center/script.min.js',
+			docspress()->plugin_url . 'build/gutenberg/blocks/help-center/script.js',
 			$asset['dependencies'],
 			$asset['version'],
 			false
@@ -357,21 +357,25 @@ class DocsPress_Gutenberg {
 			return;
 		}
 
+		$asset = docspress()->build_asset( 'gutenberg/page-options/script' );
 		wp_enqueue_script(
 			'docspress-page-options',
-			docspress()->plugin_url . 'gutenberg/page-options/script.min.js',
-			array( 'wp-i18n', 'wp-plugins', 'wp-components', 'wp-editor', 'wp-edit-post', 'wp-core-data', 'wp-data', 'wp-element', 'wp-api-fetch' ),
-			'@@plugin_version',
+			docspress()->plugin_url . 'build/gutenberg/page-options/script.js',
+			$asset['dependencies'],
+			$asset['version'],
 			false
 		);
+		wp_set_script_translations( 'docspress-page-options', '@@text_domain' );
 		if ( DocsPress_Collection_Icons::can_choose( get_post() ) ) {
 			wp_add_inline_script( 'docspress-page-options', 'window.docspressCanChooseCollectionIcon = true;', 'before' );
 		}
+
+		$asset = docspress()->build_asset( 'gutenberg/page-options/style' );
 		wp_enqueue_style(
 			'docspress-page-options',
-			docspress()->plugin_url . 'gutenberg/page-options/style.min.css',
+			docspress()->plugin_url . 'build/gutenberg/page-options/style.css',
 			array(),
-			'@@plugin_version'
+			$asset['version']
 		);
 	}
 }

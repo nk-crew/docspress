@@ -187,13 +187,6 @@ class RoleCapabilitiesTest extends DocsPress_TestCase {
 	}
 
 	private static function role_manager_config( $user ) {
-		$plugin = docspress();
-		$path   = $plugin->plugin_path;
-		$asset  = sys_get_temp_dir() . '/docspress-admin-app-assets/assets/admin/js/manager.asset.min.php';
-		wp_mkdir_p( dirname( $asset ) );
-		file_put_contents( $asset, '<?php return array( "dependencies" => array(), "version" => "test" );' );
-		$plugin->plugin_path = dirname( $asset, 4 ) . '/';
-
 		wp_set_current_user( $user );
 		try {
 			$scripts = wp_scripts();
@@ -203,12 +196,7 @@ class RoleCapabilitiesTest extends DocsPress_TestCase {
 			$data = $scripts->get_data( 'docspress-manager', 'data' );
 			return json_decode( substr( $data, strlen( 'var docspressManager = ' ), -1 ), true, 512, JSON_THROW_ON_ERROR );
 		} finally {
-			$plugin->plugin_path = $path;
 			wp_set_current_user( 0 );
-			unlink( $asset );
-			for ( $dir = dirname( $asset ); basename( $dir ) !== basename( sys_get_temp_dir() ); $dir = dirname( $dir ) ) {
-				rmdir( $dir );
-			}
 		}
 	}
 

@@ -20,8 +20,8 @@
 ### Building
 
 - `npm run dev` to run build and start files watcher
-- `npm run build` to run build
-- `npm run build:prod` to run build and prepare zip files for production
+- `npm run build` to compile the scripts and styles into `build/` and assemble the plugin in `dist/docspress`
+- `npm run build:prod` to run build, write the translation template and prepare the zip file for production
 - `npm run play` to open the built plugin in [WordPress Playground](https://wordpress.github.io/wordpress-playground/), without Docker
 
 To regenerate the bundled collection icons, install the pinned asset tools into an ignored directory and run the converter.
@@ -33,12 +33,12 @@ node scripts/build-collection-icons.cjs .oner/icon-tools
 
 ### Testing
 
-- `npm test` to run the JavaScript tests
+- `npm test` to run the JavaScript tests and check the strings in the built plugin
 - `npm run test:unit:php` to run PHPUnit in [wp-env](https://developer.wordpress.org/block-editor/reference-guides/packages/packages-env/)
 - `npm run test:e2e` to run the Playwright tests. Run `npx playwright install chromium` once before the first run
 - `npm run ci:local` to run the linters and all tests
 
-The PHP and Playwright commands build the plugin first. PHPUnit starts WordPress and stops it again, unless it is already running. `npm run env:start` and `npm run env:stop` control it yourself, and `npm run env:ports` prints its addresses.
+These commands build the plugin first. PHPUnit starts WordPress and stops it again, unless it is already running. `npm run env:start` and `npm run env:stop` control it yourself, and `npm run env:ports` prints its addresses.
 
 ### Linting
 

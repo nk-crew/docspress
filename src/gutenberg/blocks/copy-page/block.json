@@ -12,7 +12,7 @@
 	"render": "file:./render.php",
 	"editorScript": "docspress-help-center-editor",
 	"style": "docspress-help-center",
-	"viewScriptModule": "file:./view.js",
+	"viewScriptModule": "file:../../../build/gutenberg/blocks/copy-page/view.js",
 	"version": "@@plugin_version",
 	"supports": {
 		"interactivity": true,

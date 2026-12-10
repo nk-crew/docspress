@@ -72,13 +72,21 @@ class DocsPress_Admin {
 			return;
 		}
 
-		$asset          = include docspress()->plugin_path . 'assets/admin/js/manager.asset.min.php';
+		$asset          = docspress()->build_asset( 'assets/admin/js/manager' );
+		$vendor         = docspress()->build_asset( 'assets/admin/js/manager-vendor.min' );
 		$screens        = $this->get_screens();
 		$can_docs       = $screens['docs']['allowed'];
 		$can_feedback   = $screens['feedback']['allowed'];
 		$categories_cap = get_taxonomy( 'docs_category' )->cap;
 
-		wp_enqueue_script( 'docspress-manager', docspress()->plugin_url . 'assets/admin/js/manager.min.js', $asset['dependencies'], $asset['version'], true );
+		wp_register_script( 'docspress-manager-vendor', docspress()->plugin_url . 'build/assets/admin/js/manager-vendor.min.js', $vendor['dependencies'], $vendor['version'], true );
+		wp_enqueue_script(
+			'docspress-manager',
+			docspress()->plugin_url . 'build/assets/admin/js/manager.js',
+			array_merge( $asset['dependencies'], array( 'docspress-manager-vendor' ) ),
+			$asset['version'],
+			true
+		);
 		wp_set_script_translations( 'docspress-manager', '@@text_domain', docspress()->plugin_path . 'languages' );
 		wp_localize_script(
 			'docspress-manager',
@@ -130,17 +138,13 @@ class DocsPress_Admin {
 		wp_enqueue_style( 'docspress-dataviews', docspress()->plugin_url . 'assets/vendor/dataviews/build-style/style.css', array( 'wp-components', 'wp-editor' ), '22.2.0' );
 		wp_style_add_data( 'docspress-dataviews', 'rtl', 'replace' );
 
-		$manager_style = 'assets/admin/css/manager.min.css';
-		$manager_file  = docspress()->plugin_path . ( is_rtl() ? 'assets/admin/css/manager-rtl.min.css' : $manager_style );
-		$style_version = is_file( $manager_file ) ? (string) filemtime( $manager_file ) : '@@plugin_version';
-
-		wp_enqueue_style( 'docspress-manager', docspress()->plugin_url . $manager_style, array( 'docspress-dataviews' ), $style_version );
+		$asset = docspress()->build_asset( 'assets/admin/css/manager' );
+		wp_enqueue_style( 'docspress-manager', docspress()->plugin_url . 'build/assets/admin/css/manager.css', array( 'docspress-dataviews' ), $asset['version'] );
 		wp_style_add_data( 'docspress-manager', 'rtl', 'replace' );
-		wp_style_add_data( 'docspress-manager', 'suffix', '.min' );
 
-		wp_enqueue_style( 'docspress-feedback', docspress()->plugin_url . 'assets/admin/css/feedback.min.css', array( 'docspress-manager' ), '@@plugin_version' );
+		$asset = docspress()->build_asset( 'assets/admin/css/feedback' );
+		wp_enqueue_style( 'docspress-feedback', docspress()->plugin_url . 'build/assets/admin/css/feedback.css', array( 'docspress-manager' ), $asset['version'] );
 		wp_style_add_data( 'docspress-feedback', 'rtl', 'replace' );
-		wp_style_add_data( 'docspress-feedback', 'suffix', '.min' );
 	}
 
 	/**

@@ -1,7 +1,14 @@
-const { __ } = wp.i18n;
-const { useSelect } = wp.data;
-const { useEffect, useRef, useState } = wp.element;
-const { Button, Modal, SearchControl, Spinner, TabPanel } = wp.components;
+import apiFetch from '@wordpress/api-fetch';
+import {
+	Button,
+	Modal,
+	SearchControl,
+	Spinner,
+	TabPanel,
+} from '@wordpress/components';
+import { useSelect } from '@wordpress/data';
+import { useEffect, useRef, useState } from '@wordpress/element';
+import { __ } from '@wordpress/i18n';
 
 const pageSize = 48;
 
@@ -70,11 +77,11 @@ function IconLibrary({ value, onChoose, onClose }) {
 		const { signal } = controller;
 
 		Promise.all([
-			wp.apiFetch({
+			apiFetch({
 				path: '/wp/v2/icon-collections?_fields=slug,label',
 				signal,
 			}),
-			wp.apiFetch({
+			apiFetch({
 				path: '/wp/v2/icons?_fields=name,label,content,collection',
 				signal,
 			}),

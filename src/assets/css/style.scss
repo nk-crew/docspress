@@ -1,25 +1,24 @@
-@use "sass:math";
 
-@import "./variables";
+@use "./variables";
 
 // Base.
-@import "./main";
-@import "./layout";
+@use "./main";
+@use "./layout";
 
 // Components.
-@import "./button";
-@import "./breadcrumbs";
-@import "./search";
-@import "./navigation";
-@import "./content";
-@import "./adjacent-navigation";
-@import "./comments";
-@import "./feedback";
-@import "./articles";
-@import "./preloader";
+@use "./button";
+@use "./breadcrumbs";
+@use "./search";
+@use "./navigation";
+@use "./content";
+@use "./adjacent-navigation";
+@use "./comments";
+@use "./feedback";
+@use "./articles";
+@use "./preloader";
 
 // Page.
-@import "./archive";
+@use "./archive";
 
 // Fixes for default WP themes.
-@import "./wp-themes";
+@use "./wp-themes";

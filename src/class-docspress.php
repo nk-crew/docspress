@@ -276,6 +276,16 @@ class DocsPress {
 	}
 
 	/**
+	 * Dependencies and version of a built script, style or script module.
+	 *
+	 * @param string $name File path in the build directory, without the extension.
+	 * @return array
+	 */
+	public function build_asset( $name ) {
+		return include $this->plugin_path . 'build/' . $name . '.asset.php';
+	}
+
+	/**
 	 * Register front-end scripts and styles.
 	 */
 	public function register_assets() {
@@ -285,29 +295,12 @@ class DocsPress {
 		wp_register_script( 'anchor-js', docspress()->plugin_url . 'assets/vendor/anchor-js/anchor.min.js', array(), '5.0.0', true );
 		wp_register_script( 'ivent', docspress()->plugin_url . 'assets/vendor/ivent/dist/ivent.min.js', array(), '0.2.0', true );
 
-		$help_center_style = 'assets/css/help-center.min.css';
-		$help_center_file  = docspress()->plugin_path . $help_center_style;
-		$style_version     = is_file( $help_center_file ) ? (string) filemtime( $help_center_file ) : '@@plugin_version';
-
-		wp_register_style( 'docspress-help-center', docspress()->plugin_url . $help_center_style, array(), $style_version );
+		$asset = $this->build_asset( 'assets/css/help-center' );
+		wp_register_style( 'docspress-help-center', docspress()->plugin_url . 'build/assets/css/help-center.css', array(), $asset['version'] );
 		wp_style_add_data( 'docspress-help-center', 'rtl', 'replace' );
-		wp_style_add_data( 'docspress-help-center', 'suffix', '.min' );
-		wp_register_script_module(
-			'docspress/reader',
-			docspress()->plugin_url . 'gutenberg/blocks/help-center/view.js',
-			array(
-				'@wordpress/interactivity',
-				array(
-					'id'     => '@wordpress/interactivity-router',
-					'import' => 'dynamic',
-				),
-				array(
-					'id'     => 'docspress/docsearch-provider',
-					'import' => 'dynamic',
-				),
-			),
-			'@@plugin_version'
-		);
+
+		$asset = $this->build_asset( 'gutenberg/blocks/help-center/view' );
+		wp_register_script_module( 'docspress/reader', docspress()->plugin_url . 'build/gutenberg/blocks/help-center/view.js', $asset['dependencies'], $asset['version'] );
 	}
 
 	/**
@@ -416,11 +409,12 @@ class DocsPress {
 
 		$js_deps[] = 'ivent';
 
-		wp_enqueue_style( 'docspress', docspress()->plugin_url . 'assets/css/style.min.css', $css_deps, '@@plugin_version' );
+		$asset = $this->build_asset( 'assets/css/style' );
+		wp_enqueue_style( 'docspress', docspress()->plugin_url . 'build/assets/css/style.css', $css_deps, $asset['version'] );
 		wp_style_add_data( 'docspress', 'rtl', 'replace' );
-		wp_style_add_data( 'docspress', 'suffix', '.min' );
 
-		wp_enqueue_script( 'docspress', docspress()->plugin_url . 'assets/js/script.min.js', $js_deps, '@@plugin_version', true );
+		$asset = $this->build_asset( 'assets/js/script' );
+		wp_enqueue_script( 'docspress', docspress()->plugin_url . 'build/assets/js/script.js', array_merge( $js_deps, $asset['dependencies'] ), $asset['version'], true );
 		wp_localize_script( 'docspress', 'docspress_vars', $this->script_vars() );
 		$this->enqueue_ajax_custom_js();
 	}
