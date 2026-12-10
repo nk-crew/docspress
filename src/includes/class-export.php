@@ -72,6 +72,7 @@ body {
      */
     private const MENU_JS = <<<'JS'
 (function () {
+    var disabled = [];
     function openMenu() {
         return document.querySelector(':is(.docspress-help-center, .docspress-sidebar).is-menu-open');
     }
@@ -82,14 +83,20 @@ body {
         menu.classList.toggle('is-menu-open', open);
         document.body.classList.toggle('docspress-menu-open', open);
         button.setAttribute('aria-expanded', String(open));
-        for (var node = side; node !== document.body; node = node.parentElement) {
+        disabled.splice(0).forEach(function (element) {
+            element.inert = false;
+        });
+        for (var node = side; open && node !== document.body; node = node.parentElement) {
             Array.from(node.parentElement.children).forEach(function (sibling) {
-                sibling.inert = open && sibling !== node;
+                if (sibling !== node && !sibling.inert) {
+                    sibling.inert = true;
+                    disabled.push(sibling);
+                }
             });
         }
         (open ? side.querySelector('.docspress-side-close') : button).focus({ preventScroll: true });
         if (open && current) {
-            current.scrollIntoView({ block: 'nearest' });
+            current.scrollIntoView({ block: 'center' });
         }
     }
     document.addEventListener('click', function (event) {
