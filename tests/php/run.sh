@@ -51,7 +51,7 @@ npx -y @wp-playground/cli@3.1.65 php --wp=6.9 --php=8.3 --verbosity=quiet \
       exit 1
     }
     printf '%s\n' "$import_output"
-    [[ "$import_output" == *"1 tests, 0 failures" ]]
+    [[ "$import_output" == *"1 tests, 0 failures" ]] || exit 1
   done
 )
 # Playground 3.1.65 can substitute the latest stable release for these selectors.

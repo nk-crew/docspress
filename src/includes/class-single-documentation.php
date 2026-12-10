@@ -59,26 +59,42 @@ class DocsPress_Single_Documentation {
      * @return array
      */
     public static function nest_imported_collections( $posts ) {
+        $docs    = array_fill_keys( array_map( 'intval', wp_list_pluck( wp_list_filter( $posts, array( 'post_type' => 'docs' ) ), 'post_id' ) ), true );
+        $parents = array();
         foreach ( $posts as &$source ) {
             if ( 'docs' !== $source['post_type'] || empty( $source['postmeta'] ) ) {
                 continue;
             }
 
             // WordPress reads the first value when a post has duplicate meta entries.
-            $values = wp_list_pluck( array_reverse( $source['postmeta'] ), 'value', 'key' );
-            $parent = (int) ( $values[ self::PREVIOUS_PARENT ] ?? 0 );
-            $slug   = $values[ self::PREVIOUS_SLUG ] ?? '';
-            if ( $parent && ! (int) $source['post_parent'] ) {
+            $values  = wp_list_pluck( array_reverse( $source['postmeta'] ), 'value', 'key' );
+            $parent  = (int) ( $values[ self::PREVIOUS_PARENT ] ?? 0 );
+            $slug    = $values[ self::PREVIOUS_SLUG ] ?? '';
+            $records = array( self::PREVIOUS_PARENT, self::PREVIOUS_SLUG );
+            $desired = array();
+            if ( isset( $docs[ $parent ] ) && ! (int) $source['post_parent'] ) {
                 $source['post_parent'] = $parent;
-                if ( '' !== $slug && 'trash' !== $source['status'] ) {
+                $parents[ $parent ]    = true;
+                if ( '' !== $slug && 'trash' === $source['status'] ) {
+                    $records[] = DocsPress_Hierarchy_Operation::DESIRED_SLUG;
+                    $desired[] = array(
+                        'key'   => DocsPress_Hierarchy_Operation::DESIRED_SLUG,
+                        'value' => $slug,
+                    );
+                } elseif ( '' !== $slug ) {
                     $source['post_name'] = $slug;
                 }
             }
 
-            $source['postmeta'] = array_filter( $source['postmeta'], static fn ( $entry ) => ! in_array( $entry['key'], array( self::PREVIOUS_PARENT, self::PREVIOUS_SLUG ), true ) );
+            $source['postmeta'] = array_merge(
+                array_filter( $source['postmeta'], static fn ( $entry ) => ! in_array( $entry['key'], $records, true ) ),
+                $desired
+            );
         }
         unset( $source );
 
+        // WordPress inserts a post at the root until its parent exists, where its nested slug can take another doc's URL.
+        usort( $posts, static fn ( $a, $b ) => isset( $parents[ (int) $b['post_id'] ] ) <=> isset( $parents[ (int) $a['post_id'] ] ) );
         return $posts;
     }
 
