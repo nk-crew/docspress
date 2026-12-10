@@ -463,7 +463,8 @@ class RoleCapabilitiesTest extends DocsPress_TestCase {
 			$this->assertTrue( str_contains( $pages['2.published-export-article.html'], 'Body of the other published article.' ), 'the archive contains the other article body' );
 			$this->assertTrue( ! str_contains( implode( '', $pages ), 'Keep this draft out of the ZIP.' ), 'the unauthorized draft body never appears in the archive' );
 			foreach ( $pages as $page ) {
-				$this->assertTrue( str_contains( $page, 'docspress/reader-js-module' ), 'every block-theme page gets the reader module' );
+				$this->assertTrue( str_contains( $page, 'wp-importmap' ), 'every block-theme page prints its script modules' );
+				$this->assertTrue( ! str_contains( $page, 'docspress/reader-js-module' ), 'the archive has its own menu script instead of the reader' );
 			}
 		} finally {
 			foreach ( array( $same_slug, $article, $draft, $root ) as $post ) {
