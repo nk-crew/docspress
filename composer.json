@@ -11,7 +11,9 @@
     "phpcompatibility/phpcompatibility-wp": "^2.1",
     "wp-cli/i18n-command": "^2.7",
     "dealerdirect/phpcodesniffer-composer-installer": "^1.2",
-    "php-stubs/wordpress-stubs": "^6.9"
+    "php-stubs/wordpress-stubs": "^6.9",
+    "phpunit/phpunit": "^9.6",
+    "yoast/phpunit-polyfills": "^1.1"
   },
   "scripts": {
     "phpcs": "@php ./vendor/squizlabs/php_codesniffer/bin/phpcs",

@@ -1,0 +1,16 @@
+#!/usr/bin/env bash
+# Runs PHPUnit against the built plugin in wp-env. An environment this script starts, it also stops.
+set -euo pipefail
+cd "$(dirname "$0")/../.."
+
+phpunit() {
+  nk-wp-env run --env-cwd=wp-content/docspress-repository tests-wordpress vendor/bin/phpunit "$@"
+}
+
+if [[ "$(wp-env status --json)" != *'"status":"running"'* ]]; then
+  trap 'npm run env:stop' EXIT
+  npm run env:start
+fi
+
+phpunit -c phpunit.xml.dist "$@"
+phpunit -c phpunit-multisite.xml.dist "$@"

@@ -11,6 +11,9 @@ cfg.src = './src';
 cfg.dist_root = './dist';
 cfg.dist = '{dist_root}/{name}';
 
+// Docker loses the mounted directory when it is deleted, so a running wp-env keeps it and gets new files.
+cfg.clean_files = '{dist}/*';
+
 // Template variables that will be automatically replaced.
 cfg.template_files_src = '{dist}/**/*.{md,php,js,css,pot,json}';
 cfg.template_files_variables = {

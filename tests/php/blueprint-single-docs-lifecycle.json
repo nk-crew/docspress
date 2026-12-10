@@ -1,8 +1,0 @@
-{
-  "preferredVersions": { "wp": "6.9", "php": "8.3" },
-  "steps": [
-    { "step": "defineWpConfigConsts", "consts": { "WP_AUTO_UPDATE_CORE": false, "EMPTY_TRASH_DAYS": 0 } },
-    { "step": "enableMultisite" },
-    { "step": "activatePlugin", "pluginPath": "docspress/docspress.php" }
-  ]
-}

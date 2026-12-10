@@ -1,7 +1,0 @@
-{
-  "steps": [
-    { "step": "defineWpConfigConsts", "consts": { "WP_AUTO_UPDATE_CORE": false } },
-    { "step": "setSiteOptions", "options": { "permalink_structure": "/%postname%/" } },
-    { "step": "activatePlugin", "pluginPath": "docspress/docspress.php" }
-  ]
-}
