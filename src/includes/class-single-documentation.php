@@ -378,10 +378,12 @@ class DocsPress_Single_Documentation {
         $settings[ self::SETTING ] = $id;
         unset( $settings[ self::PENDING_DELETION ] );
         $finish = static function ( $committed ) use ( $site, $operation, $lock, $token, $renew, &$commit, &$rollback ) {
-            unset( self::$settings_rollbacks[ $site ] );
-            remove_action( 'update_option_docspress_v3_settings', $commit );
-            remove_action( 'add_option_docspress_v3_settings', $commit );
-            remove_action( 'shutdown', $rollback );
+            if ( isset( self::$settings_rollbacks[ $site ] ) ) {
+                unset( self::$settings_rollbacks[ $site ] );
+                remove_action( 'update_option_docspress_v3_settings', $commit );
+                remove_action( 'add_option_docspress_v3_settings', $commit );
+                remove_action( 'shutdown', $rollback );
+            }
             remove_action( 'clean_post_cache', $renew );
             self::on_site(
                 $site,
