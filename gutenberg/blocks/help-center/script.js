@@ -49,6 +49,7 @@ import {
 	HelpCenterEdit,
 	SidebarEdit,
 	SingleEdit,
+	sidebarTemplate,
 } from '../../editor/layouts';
 import archive from '../archive/block.json';
 import articleNavigation from '../article-navigation/block.json';
@@ -132,6 +133,7 @@ const prevNextIcon = (
 registerDocsBlock(sidebar, {
 	icon: blockIcon(sidebarIcon),
 	edit: SidebarEdit,
+	template: sidebarTemplate,
 	save: () => <InnerBlocks.Content />,
 });
 

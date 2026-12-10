@@ -343,13 +343,15 @@ class RoleCapabilitiesTest extends DocsPress_TestCase {
 			}
 			try {
 				$pages = array();
+				$files = array();
 				for ( $i = 0; $i < $archive->numFiles; ++$i ) {
-					$name = $archive->getNameIndex( $i );
+					$name    = $archive->getNameIndex( $i );
+					$files[] = $name;
 					if ( str_ends_with( $name, '.html' ) ) {
 						$pages[ $name ] = $archive->getFromIndex( $i );
 					}
 				}
-				return array( $pages, $export->filename, $export->directories );
+				return array( $pages, $export->filename, $export->directories, $files );
 			} finally {
 				$archive->close();
 			}
@@ -470,6 +472,49 @@ class RoleCapabilitiesTest extends DocsPress_TestCase {
 			foreach ( array( $same_slug, $article, $draft, $root ) as $post ) {
 				wp_delete_post( $post, true );
 			}
+			wp_set_current_user( 0 );
+		}
+	}
+
+	public function test_html_export_brings_the_images_fonts_and_script_modules_of_a_page() {
+		wp_set_current_user( 1 );
+		$uploads = wp_upload_dir();
+		$image   = $uploads['path'] . '/docspress-export.webp';
+		file_put_contents( $image, base64_decode( 'UklGRhoAAABXRUJQVlA4TA0AAAAvAAAAEAcQERGIiP4HAA==' ) );
+		$root    = self::doc( 'Illustrated manual' );
+		$stay    = array(
+			'a script for the reader'     => content_url( 'docspress-export.js' ),
+			'an embed code'               => 'src=&quot;' . includes_url( 'js/wp-emoji-release.min.js' ) . '&quot;',
+			'a file made on request'      => $uploads['url'] . '/docspress-missing.webp',
+			'an address with ..'          => content_url( 'uploads/%252e%252e/docspress-export.png' ),
+		);
+		wp_update_post( array( 'ID' => $root, 'post_content' => '<img src="' . $uploads['url'] . '/docspress-export.webp" alt=""><code>' . implode( ' ', $stay ) . ' </code>' ) );
+		file_put_contents( WP_CONTENT_DIR . '/docspress-export.js', 'note' );
+		file_put_contents( WP_CONTENT_DIR . '/docspress-export.png', 'note' );
+		$font = static function () {
+			echo "<style>@font-face{font-family:Fixture;src:url('" . esc_url( content_url( 'uploads/docspress-export.woff2?ver=1' ) ) . "') format('woff2');}</style>";
+		};
+		file_put_contents( WP_CONTENT_DIR . '/uploads/docspress-export.woff2', 'font' );
+		add_action( 'wp_head', $font );
+		try {
+			list( $pages, , , $files ) = self::capture_export( $root );
+			$page = $pages['index.html'];
+			$this->assertSame( array(), preg_grep( '/\.(?:webp|woff2|js)\b/', preg_match_all( '#https?://[^\s"\'<>)]+#', str_replace( $stay, '', $page ), $urls ) ? $urls[0] : array() ), 'the page asks the site for no image, font or script' );
+			foreach ( array( 'assets' . substr( $image, strlen( WP_CONTENT_DIR ) ), 'assets/uploads/docspress-export.woff2', 'assets/js/dist/script-modules/interactivity/index.min.js' ) as $file ) {
+				$this->assertTrue( str_contains( $page, './' . $file ), "the page opens $file from the ZIP" );
+				$this->assertContains( $file, $files, "the ZIP has $file" );
+			}
+			foreach ( $stay as $name => $address ) {
+				$this->assertTrue( str_contains( $page, $address ), "$name keeps its address" );
+			}
+			$this->assertSame( array(), preg_grep( '/docspress-(?:export\.(?:js|png)|missing)/', $files ), 'and brings no file' );
+		} finally {
+			remove_action( 'wp_head', $font );
+			unlink( $image );
+			unlink( WP_CONTENT_DIR . '/docspress-export.js' );
+			unlink( WP_CONTENT_DIR . '/docspress-export.png' );
+			unlink( WP_CONTENT_DIR . '/uploads/docspress-export.woff2' );
+			wp_delete_post( $root, true );
 			wp_set_current_user( 0 );
 		}
 	}

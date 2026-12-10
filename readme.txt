@@ -70,7 +70,7 @@ AI answers use the provider you connect in WordPress, such as OpenAI, Anthropic,
 
 ### External services
 
-DocsPress connects to an outside service only if you choose Algolia DocSearch in the settings. Readers' browsers then load the search from jsDelivr ([privacy policy](https://www.jsdelivr.com/terms/privacy-policy-jsdelivr-net)) and send the words they search for to Algolia ([terms](https://www.algolia.com/policies/terms), [privacy policy](https://www.algolia.com/policies/privacy)). The built-in search runs on your site.
+DocsPress connects to an outside service only if you choose Algolia DocSearch in the settings. Readers' browsers then send the words they search for to Algolia ([terms](https://www.algolia.com/policies/terms), [privacy policy](https://www.algolia.com/policies/privacy)). The built-in search runs on your site.
 
 ### Credits
 
@@ -154,9 +154,9 @@ If you need to run JavaScript after AJAX navigation, use **Docs > Settings > Art
 
 **[See the full, up-to-date changelog](https://github.com/nk-crew/docspress/blob/master/CHANGELOG.md)**
 
-= 3.0.0 - Dec 10, 2026 =
+= 3.0.0 - Dec 11, 2026 =
 
-Read [what to check before updating from 2.x](https://docspress.org/docs/upgrade/move-from-docspress-2/) and try the update on a staging copy first. Articles, their addresses, and settings stay in place, and the original 2.x settings are kept in case you roll back.
+Read [what to check before updating from 2.x](https://docspress.org/docs/upgrade/move-from-docspress-2/) and try the update on a staging copy first. Articles, their addresses, and settings stay in place, and the original 2.x settings are kept in case you roll back. If a page cache or a CDN serves your docs, clear it after the update, because pages saved by the earlier version load without their styles.
 
 * changed required WordPress version to 6.9
 * added a new help center design: a home page with collection cards, a sidebar, a table of contents, and previous and next links
@@ -175,6 +175,7 @@ Read [what to check before updating from 2.x](https://docspress.org/docs/upgrade
 * changed HTML export to send you the ZIP file without leaving a public copy on the site
 * changed the Editor role to create, publish, and manage all docs
 * changed search to leave out password-protected docs for readers who cannot edit them
+* changed Algolia DocSearch to load its files from your site instead of the jsDelivr CDN
 * removed the reader's IP address from feedback emails
 * fixed blocks and shortcodes not working in the content of the documentation page
 * fixed missing styles when a reader switched to another article without a page reload
@@ -184,6 +185,7 @@ Read [what to check before updating from 2.x](https://docspress.org/docs/upgrade
 * fixed documentation not fitting narrow screens
 * fixed most of the Docs menu missing on the first page after the plugin is activated
 * fixed the DocsPress options in the article editor staying in English on sites in other languages
+* fixed HTML export leaving WebP and AVIF images, theme fonts, and some scripts out of the ZIP
 * deprecated PHP templates in `your-theme/docspress/` and the `docspress_template_loader_files` filter; they still work, but will be removed in the next major version
 * deprecated the settings for top articles, parent documentation links, and always expanded child links; the new help center does not use them, except that the parent links setting still controls where the basic search looks
 * changed the `docspress_breadcrumbs_array` filter: in the new help center, breadcrumbs start at the documentation, without Home and Docs
@@ -371,4 +373,4 @@ The full history is in the [CHANGELOG.md](https://github.com/nk-crew/docspress/b
 
 = 3.0.0 =
 
-Requires WordPress 6.9+ and PHP 8.3+. Back up and test the update on staging, including any legacy PHP template overrides.
+Requires WordPress 6.9+ and PHP 8.3+. Back up and test the update on staging, including any legacy PHP template overrides. If you use a page cache or a CDN, clear it after the update, or cached docs load without their styles.

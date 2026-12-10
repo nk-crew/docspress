@@ -1208,6 +1208,18 @@ body:has(.docspress-md[open]) {
 	background: none;
 }
 
+.wp-theme-twentytwentyone :is(.docspress-help-center, .docspress-part, .docspress-dialog) :is(.docspress-menubtn, .docspress-iconbtn, .docspress-textbtn, .docspress-search-close, .docspress-btn.is-ghost):not(:hover, :active, [aria-pressed="true"]) {
+	background: none;
+
+	&:is(.docspress-menubtn, .docspress-iconbtn, .docspress-search-close) {
+		color: var(--dp-strong);
+	}
+
+	&:is(.docspress-textbtn, .docspress-btn) {
+		color: inherit;
+	}
+}
+
 .docspress-part .docspress-copy {
 	margin-left: 0;
 }
@@ -1478,6 +1490,11 @@ body:has(.docspress-md[open]) {
 	display: grid;
 	gap: 48px;
 	width: 100%;
+}
+
+// The theme narrows and centers these items.
+.wp-theme-twentytwentyone .docspress-end > .wp-block-group__inner-container > * {
+	min-width: 100%;
 }
 
 .docspress-help-center .docspress-end > *,
@@ -2292,6 +2309,10 @@ $saved-contents-width: max(1081px, 54rem);
 
 	.docspress-pager {
 		flex-direction: column;
+
+		a {
+			flex: none;
+		}
 	}
 
 	.docspress-info .docspress-copy {

@@ -5,6 +5,10 @@
  * @package docspress
  */
 
+if ( ! defined( 'ABSPATH' ) ) {
+	exit;
+}
+
 /**
  * Feedback REST routes.
  */
@@ -219,7 +223,7 @@ class DocsPress_REST_Feedback {
 				'date' => strtoupper( $request['order'] ),
 				'ID'   => strtoupper( $request['order'] ),
 			),
-			'suppress_filters' => true,
+			'suppress_filters' => true, // phpcs:ignore WordPressVIPMinimum.Performance.WPQueryParams.SuppressFilters_suppress_filters -- A translation plugin would hide entries of another language.
 			'meta_query'       => $meta_query, // phpcs:ignore WordPress.DB.SlowDBQuery.slow_db_query_meta_query
 		);
 

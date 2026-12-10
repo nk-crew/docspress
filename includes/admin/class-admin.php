@@ -5,6 +5,10 @@
  * @package docspress
  */
 
+if ( ! defined( 'ABSPATH' ) ) {
+	exit;
+}
+
 /**
  * Admin Class
  */

@@ -5,6 +5,10 @@
  * @package docspress
  */
 
+if ( ! defined( 'ABSPATH' ) ) {
+	exit;
+}
+
 /**
  * Shared source for the Docs app and the WordPress submenu.
  */

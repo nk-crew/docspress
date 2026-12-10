@@ -5,6 +5,10 @@
  * @package docspress
  */
 
+if ( ! defined( 'ABSPATH' ) ) {
+	exit;
+}
+
 /**
  * Personal-data exporter and eraser for feedback entries, found by the email the reader typed.
  */
@@ -86,17 +90,16 @@ class DocsPress_Feedback_Privacy {
 			'intval',
 			get_posts(
 				array(
-					'post_type'        => DocsPress_Feedback::POST_TYPE,
-					'post_status'      => 'any',
-					'fields'           => 'ids',
-					'posts_per_page'   => self::PER_PAGE,
-					'paged'            => max( 1, (int) $page ),
-					'orderby'          => 'ID',
-					'order'            => 'ASC',
-					'no_found_rows'    => true,
-					'suppress_filters' => true,
-					'meta_key'         => DocsPress_Feedback::EMAIL_META, // phpcs:ignore WordPress.DB.SlowDBQuery.slow_db_query_meta_key
-					'meta_value'       => $email, // phpcs:ignore WordPress.DB.SlowDBQuery.slow_db_query_meta_value
+					'post_type'      => DocsPress_Feedback::POST_TYPE,
+					'post_status'    => 'any',
+					'fields'         => 'ids',
+					'posts_per_page' => self::PER_PAGE,
+					'paged'          => max( 1, (int) $page ),
+					'orderby'        => 'ID',
+					'order'          => 'ASC',
+					'no_found_rows'  => true,
+					'meta_key'       => DocsPress_Feedback::EMAIL_META, // phpcs:ignore WordPress.DB.SlowDBQuery.slow_db_query_meta_key
+					'meta_value'     => $email, // phpcs:ignore WordPress.DB.SlowDBQuery.slow_db_query_meta_value
 				)
 			)
 		);

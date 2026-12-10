@@ -41,6 +41,8 @@ function PageOptions() {
 				)}
 			<PanelRow className="docspress-nav-title-metabox">
 				<TextControl
+					__next40pxDefaultSize
+					__nextHasNoMarginBottom
 					type="text"
 					label={__('Nav Title', 'docspress')}
 					help={__(
@@ -55,9 +57,14 @@ function PageOptions() {
 				/>
 			</PanelRow>
 			<PanelRow className="docspress-helpfullnes-metabox">
-				<BaseControl label={__('Helpfulness', 'docspress')}>
+				<BaseControl
+					__nextHasNoMarginBottom
+					label={__('Helpfulness', 'docspress')}
+				>
 					<div className="docspress-helpfullnes-metabox-inner">
 						<TextControl
+							__next40pxDefaultSize
+							__nextHasNoMarginBottom
 							type="number"
 							label={__('👍 Positive', 'docspress')}
 							value={meta?.positive || ''}
@@ -67,6 +74,8 @@ function PageOptions() {
 							min={0}
 						/>
 						<TextControl
+							__next40pxDefaultSize
+							__nextHasNoMarginBottom
 							type="number"
 							label={__('👎 Negative', 'docspress')}
 							value={meta?.negative || ''}
@@ -99,6 +108,7 @@ function ExternalReferences() {
 			title={__('External references', 'docspress')}
 		>
 			<TextareaControl
+				__nextHasNoMarginBottom
 				label={__('References', 'docspress')}
 				help={__(
 					'Private to editors. Enter up to 100 references, one per line, in the form kind:identifier.',

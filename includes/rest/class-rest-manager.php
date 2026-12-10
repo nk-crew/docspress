@@ -5,6 +5,10 @@
  * @package docspress
  */
 
+if ( ! defined( 'ABSPATH' ) ) {
+	exit;
+}
+
 /**
  * Manager REST routes: the docs tree, a documentation's collections and items,
  * the shared article library, and the actions that change them.
@@ -1434,14 +1438,13 @@ class DocsPress_REST_Manager {
 
 		$ids = get_posts(
 			array(
-				'post_type'        => array( 'docs', DocsPress_Collection_Items::POST_TYPE ),
-				'post_status'      => 'any',
-				'fields'           => 'ids',
-				'posts_per_page'   => 1,
-				'no_found_rows'    => true,
-				'suppress_filters' => true,
-				'meta_key'         => DocsPress_Collection_Items::REQUEST_META, // phpcs:ignore WordPress.DB.SlowDBQuery.slow_db_query_meta_key
-				'meta_value'       => $request_id, // phpcs:ignore WordPress.DB.SlowDBQuery.slow_db_query_meta_value
+				'post_type'      => array( 'docs', DocsPress_Collection_Items::POST_TYPE ),
+				'post_status'    => 'any',
+				'fields'         => 'ids',
+				'posts_per_page' => 1,
+				'no_found_rows'  => true,
+				'meta_key'       => DocsPress_Collection_Items::REQUEST_META, // phpcs:ignore WordPress.DB.SlowDBQuery.slow_db_query_meta_key
+				'meta_value'     => $request_id, // phpcs:ignore WordPress.DB.SlowDBQuery.slow_db_query_meta_value
 			)
 		);
 
