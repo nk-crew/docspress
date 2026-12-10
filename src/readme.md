@@ -15,21 +15,21 @@ Create documentation or a knowledge base with fast search and reader feedback. P
 
 DocsPress is a documentation plugin that turns a WordPress site into a help center. You write articles in the block editor and group them into collections. Readers search for an answer, open the right heading, and can tell you when something is missing.
 
-Use it for product documentation, a customer knowledge base, user guides, an FAQ, or a team wiki. Your articles are WordPress posts and reader feedback is stored next to them, so everything stays in your own database.
+Use it for product documentation, a customer knowledge base, user guides, an FAQ, or a team wiki. Your articles are WordPress posts and reader feedback is stored next to them, so both stay in your own database.
 
 The [DocsPress documentation](https://docspress.org/docs/) runs on the plugin, so you can try the help center there before you install anything.
 
 ### Write and organize your docs
 
-* Write in the block editor with the blocks you already use, including images, tables, code, and callouts.
+* Write in the block editor with the blocks you already use, including images, tables, code, and lists.
 * Drag articles and collections into reading order in the Docs manager, a full-screen list of all your docs.
-* Publish one documentation, or keep separate docs for each plugin, app, or team on the same site.
+* Publish one set of docs, or keep separate docs for each plugin, app, or team on the same site.
 * Write an article once and show it in several collections.
 * Edit the help center templates in the Site Editor. Fonts and colors come from your theme, and classic themes work too.
 
 ### Help readers find the answer
 
-* Readers press Cmd+K or Ctrl+K to search. Results appear as you type and open at the heading that matches.
+* Readers press Cmd+K or Ctrl+K to search. Results appear as you type, and when a heading matches, the article opens at that heading.
 * They move around with the sidebar, the table of contents, breadcrumbs, and previous and next links.
 * Use Algolia DocSearch instead of the built-in search if you already have an index.
 
@@ -42,24 +42,24 @@ The [DocsPress documentation](https://docspress.org/docs/) runs on the plugin, s
 ### Let AI agents read your docs
 
 * Every public article has a Markdown version at its own address and a Copy page button.
-* Agents such as Claude Code and Cursor can search your docs, read articles, and write drafts through the WordPress MCP Adapter. An editor still publishes every draft.
+* Agents such as Claude Code and Cursor can search your docs, read articles, and write drafts through the WordPress MCP Adapter, a separate plugin. An editor still publishes every draft.
 * This plugin does not send your docs to an AI service.
 
 ### Export and move your docs
 
-* Save a documentation as static HTML for an offline copy or an archive.
-* Move docs to another site with the WordPress export and import tools. Collections and their order move too.
+* Save a set of docs as static HTML for an offline copy or an archive.
+* Move docs to another site with the WordPress export and import tools. Collections and their order move too. The DocsPress settings do not, so you set them up again.
 
 ### DocsPress Pro: feedback board, roadmap, and AI chat widget
 
-[DocsPress Pro](https://docspress.org/pricing/) is a separate paid plugin. It has everything listed above and adds:
+[DocsPress Pro](https://docspress.org/pricing/) is a separate paid plugin for WordPress 7.0 or later. It has everything listed above and adds:
 
 * **Feedback board.** Customers post ideas, feature requests, and bugs, then vote and comment on them. [See our board](https://docspress.org/feedback/).
 * **Public roadmap.** Requests move through Planned, In Progress, and Completed, and people who follow one get an email when its status changes.
 * **Requests screen.** New requests wait for your approval. You can reply to comments and merge duplicates together with their votes.
-* **AI help widget.** Visitors ask in a chat and get an answer from your published docs, with links to the sources. [Try it on our site](https://docspress.org/features/ai-help-widget/).
+* **AI help widget.** Visitors ask in a chat and get an answer from your published docs and feedback board, with links to the sources. You choose the pages it appears on and whether visitors need to sign in. [Try it on our site](https://docspress.org/features/ai-help-widget/).
 
-AI answers use the provider you connect in WordPress, such as OpenAI, Anthropic, or Google, and that provider bills you separately. It receives the question and matching passages from your public pages. The board and the roadmap work without AI.
+AI answers use the provider you connect in WordPress, such as OpenAI, Anthropic, or Google, and that provider bills you separately. It receives the question, the last messages of the same chat, and matching passages from your public articles and board requests. If you also let AI suggest search terms, it receives your public articles and requests. The board and the roadmap work without AI.
 
 ### Links
 
@@ -67,6 +67,10 @@ AI answers use the provider you connect in WordPress, such as OpenAI, Anthropic,
 * [All features](https://docspress.org/features/)
 * [Update an existing DocsPress site](https://docspress.org/docs/upgrade/move-from-docspress-2/)
 * [GitHub](https://github.com/nk-crew/docspress/)
+
+### External services
+
+DocsPress connects to an outside service only if you choose Algolia DocSearch in the settings. Readers' browsers then load the search from jsDelivr ([privacy policy](https://www.jsdelivr.com/terms/privacy-policy-jsdelivr-net)) and send the words they search for to Algolia ([terms](https://www.algolia.com/policies/terms), [privacy policy](https://www.algolia.com/policies/privacy)). The built-in search runs on your site.
 
 ### Credits
 
@@ -87,7 +91,7 @@ To install from a ZIP file, use **Plugins > Add Plugin > Upload Plugin**.
 
 ### How do I create a knowledge base in WordPress?
 
-Install DocsPress, open **Docs**, and create a documentation. Add a collection for each topic, then write articles in it. The help center with search and navigation is published on your Documentation page. The guide to [your first article](https://docspress.org/docs/get-started/write-your-first-article/) shows each step.
+Install DocsPress, open **Docs**, and create your first documentation. Add a collection for each topic, then write articles in it. The help center with search and navigation is published on your Documentation page. The guide to [your first article](https://docspress.org/docs/get-started/write-your-first-article/) shows each step.
 
 ### Is DocsPress free?
 
@@ -103,11 +107,11 @@ Yes, with the feedback board in DocsPress Pro. Visitors read the board without a
 
 ### Can I add an AI chatbot that answers from my documentation?
 
-Yes, with the AI help widget in DocsPress Pro. It searches your published articles and the feedback board, then answers with links to the pages it used. When the docs have no answer, it shows the closest pages and a link to your support. You connect the AI provider under **Settings > Connectors** in WordPress 7.0 or later.
+Yes, with the AI help widget in DocsPress Pro. It searches your published articles and the feedback board, then answers with links to the pages it used. When the docs have no answer, it shows the closest pages and, if you add one, a link to your support. Connect an AI provider under **Settings > Connectors** in WordPress, then turn on AI answers in the DocsPress settings. Only signed-in users can ask until you open it to everyone.
 
 ### Can AI tools such as Claude or Cursor work with my docs?
 
-Yes, in the free plugin. Add `.md` to the address of a public article to read it as Markdown. To let an agent search your docs and write drafts, [connect it with the WordPress MCP Adapter](https://docspress.org/docs/ai-agents/connect-an-ai-agent/).
+Yes, in the free plugin. Add `.md` to the address of a public article to read it as Markdown. To let an agent search your docs and write drafts, install the WordPress MCP Adapter plugin and [connect the agent](https://docspress.org/docs/ai-agents/connect-an-ai-agent/).
 
 ### Will it work with my theme?
 
@@ -119,11 +123,11 @@ Yes. Each documentation has its own home and sidebar, and readers can switch bet
 
 ### Can I use it as an internal wiki?
 
-Yes, on a site that only your team can open. DocsPress does not limit reading by user role, so published articles on a public site are visible to everyone.
+Yes, on a site that only your team can open. DocsPress has no setting for which roles can read an article, so on a public site published articles are visible to everyone.
 
 ### Can I add an FAQ page?
 
-Yes. Write the questions in one article and put each answer in a Details block, which opens on click. You can also give each question its own article, so it shows up in search.
+Yes. Write the questions in one article and put each answer in a Details block, which opens on click. You can also give each question its own article, so each one is a separate search result.
 
 ### What happens when I update from an earlier DocsPress?
 
@@ -144,7 +148,7 @@ If you need to run JavaScript after AJAX navigation, use **Docs > Settings > Art
 3. Search opens with Cmd+K or Ctrl+K and shows matching articles as you type.
 4. The Docs manager in WordPress, where you arrange collections and articles.
 5. The feedback inbox with a reader's note about an article.
-6. Article settings for feedback, search, and navigation.
+6. Article settings for comments, heading anchors, and reader feedback.
 
 ## Changelog
 
