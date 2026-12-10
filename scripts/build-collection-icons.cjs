@@ -5,7 +5,7 @@ const { resolve } = require('node:path');
 const tools = createRequire(resolve(process.argv[2], 'package.json'));
 const icons = tools('@hugeicons/core-free-icons');
 const { Path2D, StrokeCap, StrokeJoin } = tools('@napi-rs/canvas');
-const output = resolve(__dirname, '../src/assets/collection-icons');
+const output = resolve(__dirname, '../assets/collection-icons');
 
 const selected = [
 	// Documentation and navigation.

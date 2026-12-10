@@ -6,7 +6,7 @@
  */
 
 $source = dirname( __DIR__ ) . '/vendor/league/html-to-markdown';
-$target = dirname( __DIR__ ) . '/src/includes/ai/vendor';
+$target = dirname( __DIR__ ) . '/includes/ai/vendor';
 
 if ( ! is_dir( $target ) ) {
 	mkdir( $target, 0755, true );

@@ -7,12 +7,13 @@ const { after, test } = require('node:test');
 const { po } = require('gettext-parser');
 
 const root = join(__dirname, '../..');
-const plugin = join(root, 'dist/docspress');
+// What ships to WordPress.org. "npm run build:prod" assembles it.
+const plugin = join(root, 'dist-zip/docspress');
 const temporary = mkdtempSync(join(tmpdir(), 'docspress-strings-'));
 after(() => rmSync(temporary, { recursive: true }));
 
 // WordPress.org runs the same command on the released plugin, with PHP's default memory limit.
-function strings(directory) {
+function strings(directory, exclude = 'vendor') {
 	const template = join(temporary, 'docspress.pot');
 	execFileSync(
 		'php',
@@ -25,7 +26,7 @@ function strings(directory) {
 			directory,
 			template,
 			'--skip-audit',
-			'--exclude=vendor',
+			`--exclude=${exclude}`,
 		],
 		{ stdio: 'pipe' }
 	);
@@ -37,14 +38,16 @@ function strings(directory) {
 			[msgctxt, msgid, msgid_plural, comments?.extracted]
 				.filter(Boolean)
 				.join(' | ')
-				.replace('@@plugin_title', 'DocsPress')
 		)
 		.sort();
 }
 
-test('WordPress.org finds every string of the sources in the built plugin', () => {
-	const expected = strings(join(root, 'src'));
-	assert.ok(expected.length > 500, `${expected.length} strings in src`);
+test('WordPress.org finds every string of the sources in the package', () => {
+	const expected = strings(root, 'vendor,build,dist-zip');
+	assert.ok(
+		expected.length > 500,
+		`${expected.length} strings in the sources`
+	);
 	const found = new Set(strings(plugin));
 	assert.deepEqual(
 		expected.filter((string) => !found.has(string)),
@@ -52,19 +55,66 @@ test('WordPress.org finds every string of the sources in the built plugin', () =
 	);
 });
 
-test('no line of the built plugin is longer than 500,000 characters', () => {
-	const files = readdirSync(plugin, { recursive: true, withFileTypes: true })
-		.filter((entry) => entry.isFile())
-		.map((entry) => join(entry.parentPath, entry.name));
-	assert.ok(files.length > 300, `${files.length} files in the build`);
+const files = readdirSync(plugin, { recursive: true, withFileTypes: true })
+	.filter((entry) => entry.isFile())
+	.map((entry) => relative(plugin, join(entry.parentPath, entry.name)));
+
+test('no line of the package is longer than 500,000 characters', () => {
+	assert.ok(files.length > 300, `${files.length} files in the package`);
 	assert.deepEqual(
-		files
-			.filter((file) =>
-				readFileSync(file, 'utf8')
-					.split('\n')
-					.some((line) => line.length > 500_000)
-			)
-			.map((file) => relative(plugin, file)),
+		files.filter((file) =>
+			readFileSync(join(plugin, file), 'utf8')
+				.split('\n')
+				.some((line) => line.length > 500_000)
+		),
 		[]
+	);
+});
+
+test('the package holds the plugin without its sources and development files', () => {
+	assert.deepEqual(readdirSync(plugin).sort(), [
+		'LICENSE.txt',
+		'assets',
+		'build',
+		'class-docspress.php',
+		'docspress.php',
+		'gutenberg',
+		'includes',
+		'index.php',
+		'languages',
+		'readme.txt',
+		'templates',
+		'uninstall.php',
+	]);
+	assert.deepEqual(
+		files.filter(
+			(file) =>
+				/\.(js|scss)$/.test(file) &&
+				!/^(build|assets\/vendor)\//.test(file)
+		),
+		[]
+	);
+});
+
+test('every version in the package is the one in package.json', () => {
+	const { version } = require('../../package.json');
+	const versions = Object.fromEntries(
+		Object.entries({
+			'docspress.php': /^ \* Version: +(.+)$/m,
+			'readme.txt': /^\* Stable tag: (.+)$/m,
+			'class-docspress.php': /'Plugin: (.+?) WP: '/,
+			'gutenberg/blocks/copy-page/block.json': /"version": "(.+)"/,
+			'gutenberg/blocks/feedback/block.json': /"version": "(.+)"/,
+			'gutenberg/blocks/table-of-contents/block.json':
+				/"version": "(.+)"/,
+		}).map(([file, pattern]) => [
+			file,
+			readFileSync(join(plugin, file), 'utf8').match(pattern)?.[1],
+		])
+	);
+	assert.deepEqual(
+		[...new Set(Object.values(versions))],
+		[version],
+		versions
 	);
 });

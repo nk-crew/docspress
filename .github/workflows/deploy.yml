@@ -44,5 +44,5 @@ jobs:
           SVN_USERNAME: ${{ env.PUBLISH == 'true' && secrets.SVN_USERNAME || 'dry-run' }}
           # An empty value takes the version from the tag.
           VERSION: ${{ env.PUBLISH != 'true' && 'dry-run' || '' }}
-          BUILD_DIR: dist/docspress/
+          BUILD_DIR: dist-zip/docspress/
           SLUG: docspress

@@ -19,10 +19,13 @@
 
 ### Building
 
-- `npm run dev` to run build and start files watcher
-- `npm run build` to compile the scripts and styles into `build/` and assemble the plugin in `dist/docspress`
-- `npm run build:prod` to run build, write the translation template and prepare the zip file for production
-- `npm run play` to open the built plugin in [WordPress Playground](https://wordpress.github.io/wordpress-playground/), without Docker
+The repository root is the plugin. It works in WordPress once the scripts and styles are built.
+
+- `npm run dev` to build the scripts and styles and rebuild them on every change
+- `npm run build` to compile the scripts and styles into `build/`
+- `npm run build:prod` to run build, then write the plugin with its translation template to `dist-zip/docspress` and `dist-zip/docspress.zip`
+- `npm run bump:patch`, `npm run bump:minor` or `npm run bump:major` to raise the version in every file that names it
+- `npm run play` to open the plugin in [WordPress Playground](https://wordpress.github.io/wordpress-playground/), without Docker
 
 To regenerate the bundled collection icons, install the pinned asset tools into an ignored directory and run the converter.
 
@@ -33,7 +36,7 @@ node scripts/build-collection-icons.cjs .oner/icon-tools
 
 ### Testing
 
-- `npm test` to run the JavaScript tests and check the strings in the built plugin
+- `npm test` to run the JavaScript tests and check the package, its strings and its versions
 - `npm run test:unit:php` to run PHPUnit in [wp-env](https://developer.wordpress.org/block-editor/reference-guides/packages/packages-env/)
 - `npm run test:e2e` to run the Playwright tests. Run `npx playwright install chromium` once before the first run
 - `npm run ci:local` to run the linters and all tests

@@ -1,8 +1,8 @@
-import { existsSync, readFileSync, writeFileSync } from 'node:fs';
+import { readFileSync, writeFileSync } from 'node:fs';
 
 const target = 4950;
 const directoryLimit = 5000;
-const file = existsSync('src/readme.md') ? 'src/readme.md' : 'readme.txt';
+const file = 'readme.txt';
 const sectionHeading = /^[ \t]*(?:==[^\r\n]*|##(?!#)[^\r\n]+)/gm;
 const releaseHeading =
 	/^=[ \t]+(\d+(?:\.\d+)+(?:-[\w.-]+)?)(?=[ \t=])[^\r\n]*$/gm;

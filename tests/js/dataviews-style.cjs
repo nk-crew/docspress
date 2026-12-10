@@ -13,7 +13,7 @@ test('the DataViews stylesheet address changes with the installed package', () =
 		)
 	);
 	const admin = readFileSync(
-		join(root, 'src/includes/admin/class-admin.php'),
+		join(root, 'includes/admin/class-admin.php'),
 		'utf8'
 	);
 	assert.equal(

@@ -6,14 +6,16 @@
 /node_modules
 /vendor
 /build
-/dist
+/dist-zip
 npm-debug.log
 .phpcs.xml
 phpcs.xml
 .specs/
 /.oner/
 
-/src/includes/ai/vendor/
+/assets/vendor/*
+!/assets/vendor/readme.md
+/includes/ai/vendor/
 
 /artifacts
 .wp-env.override.json

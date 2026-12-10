@@ -4,7 +4,7 @@ on:
   workflow_call:
   pull_request:
     paths:
-      - 'src/readme.md'
+      - 'readme.txt'
       - 'CHANGELOG.md'
       - 'tests/readme/**'
       - 'package.json'

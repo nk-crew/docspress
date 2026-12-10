@@ -26,7 +26,7 @@ globalThis.window = {
 	},
 };
 
-const source = import('../../src/manager/location.js');
+const source = import('../../manager/location.js');
 const manager = 'https://example.test/wp-admin/admin.php?page=docspress';
 
 test('utility routes restore the canvas on reload and keep the relevant query values', async () => {
