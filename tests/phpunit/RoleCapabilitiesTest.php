@@ -483,9 +483,10 @@ class RoleCapabilitiesTest extends DocsPress_TestCase {
 		file_put_contents( $image, base64_decode( 'UklGRhoAAABXRUJQVlA4TA0AAAAvAAAAEAcQERGIiP4HAA==' ) );
 		$root    = self::doc( 'Illustrated manual' );
 		$stay    = array(
-			'a script for the reader' => content_url( 'docspress-export.js' ),
-			'a file made on request'  => $uploads['url'] . '/docspress-missing.webp',
-			'an address with ..'      => content_url( 'uploads/%252e%252e/docspress-export.png' ),
+			'a script for the reader'     => content_url( 'docspress-export.js' ),
+			'an embed code'               => 'src=&quot;' . includes_url( 'js/wp-emoji-release.min.js' ) . '&quot;',
+			'a file made on request'      => $uploads['url'] . '/docspress-missing.webp',
+			'an address with ..'          => content_url( 'uploads/%252e%252e/docspress-export.png' ),
 		);
 		wp_update_post( array( 'ID' => $root, 'post_content' => '<img src="' . $uploads['url'] . '/docspress-export.webp" alt=""><code>' . implode( ' ', $stay ) . ' </code>' ) );
 		file_put_contents( WP_CONTENT_DIR . '/docspress-export.js', 'note' );

@@ -780,7 +780,6 @@ JS;
 		}
 
 		// save the images the page names, and the fonts and script modules of its style, script and link tags.
-		// A script address in the text is for the reader, such as an embed code, and stays as it is.
 		preg_match_all( '#<(script|style)\b.*?</\1>|<link\b[^>]*>#is', $content, $tags );
 		foreach ( array(
 			array( $content, $this->img_extensions ),
@@ -794,9 +793,13 @@ JS;
 					$path = $this->get_path( $url );
 
 					// copy file.
-					if ( $path && is_file( $path ) && ! str_contains( $path, '/../' ) ) {
-						$relative_path = $this->get_assets_relative_path( $path );
-						$copy_to       = $export_path . '/' . $relative_path;
+					if ( ! $path || ! is_file( $path ) ) {
+						continue;
+					}
+
+					$relative_path = $this->get_assets_relative_path( $path );
+					if ( ! str_contains( $relative_path, '/../' ) ) {
+						$copy_to = $export_path . '/' . $relative_path;
 
 						$this->copy_file( $path, $copy_to );
 
@@ -806,8 +809,12 @@ JS;
 			}
 		}
 
-		// replace all document links.
-		$content = $this->replace_urls( $content );
+		// replace all document links. An address in the text is for the reader, such as an embed code, and stays as it is.
+		$content = preg_replace_callback(
+			'#<(script|style)\b.*?</\1>|<[a-z](?:"[^"]*"|\'[^\']*\'|[^"\'>])*+>#is',
+			fn ( $tag ) => str_contains( $tag[0], 'http' ) ? $this->replace_urls( $tag[0] ) : $tag[0],
+			$content
+		) ?? $this->replace_urls( $content );
 
 		// add js and css.
 		// Copying and searching need the site, so their buttons do nothing in an archive.
