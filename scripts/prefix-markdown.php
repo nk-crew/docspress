@@ -1,4 +1,9 @@
 <?php
+/**
+ * Copy league/html-to-markdown into the plugin under its own namespace.
+ *
+ * @package @@plugin_name
+ */
 
 $source = dirname( __DIR__ ) . '/vendor/league/html-to-markdown';
 $target = dirname( __DIR__ ) . '/src/includes/ai/vendor';

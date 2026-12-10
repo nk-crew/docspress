@@ -1,0 +1,20 @@
+{
+	"extends": ["@nk-crew/plugin-toolkit/biome"],
+	"files": {
+		"includes": ["!src/assets/collection-icons"]
+	},
+	"linter": {
+		"rules": {
+			"style": {
+				"noRestrictedImports": {
+					"level": "error",
+					"options": {
+						"paths": {
+							"@wordpress/dataviews": "Import @wordpress/dataviews/wp. This entry needs the wp-theme script, which WordPress 6.9 does not have."
+						}
+					}
+				}
+			}
+		}
+	}
+}

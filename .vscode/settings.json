@@ -1,7 +1,7 @@
 {
   "editor.defaultFormatter": null,
   "[javascript]": {
-    "editor.defaultFormatter": "esbenp.prettier-vscode"
+    "editor.defaultFormatter": "biomejs.biome"
   },
   "[php]": {
     "editor.defaultFormatter": null,
@@ -14,6 +14,8 @@
   "less.validate": false,
 
   "editor.codeActionsOnSave": {
+    "source.fixAll.biome": "explicit",
+    "source.organizeImports.biome": "explicit",
     "source.fixAll.stylelint": "explicit"
   },
   "stylelint.validate": [
@@ -25,6 +27,6 @@
     "scss"
   ],
   "[json]": {
-    "editor.defaultFormatter": "esbenp.prettier-vscode"
+    "editor.defaultFormatter": "biomejs.biome"
   }
 }

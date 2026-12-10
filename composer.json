@@ -16,8 +16,8 @@
     "yoast/phpunit-polyfills": "^1.1"
   },
   "scripts": {
-    "phpcs": "@php ./vendor/squizlabs/php_codesniffer/bin/phpcs",
-    "phpcbf": "@php ./vendor/squizlabs/php_codesniffer/bin/phpcbf",
+    "lint": "phpcs --standard=phpcs.xml.dist",
+    "format": "phpcbf --standard=phpcs.xml.dist --report-summary --report-source",
     "wp": "\"vendor/wp-cli/wp-cli/bin/wp\"",
     "post-autoload-dump": "@php scripts/prefix-markdown.php"
   },

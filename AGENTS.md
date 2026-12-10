@@ -8,7 +8,8 @@ WordPress plugin for documentation sites (GPL-2.0). PHP + bundled JS/CSS in `src
 
 ## Stack
 
-- PHP (Composer), WPCS-style lint via Composer scripts
+- PHP (Composer), linted with the full `WordPress` phpcs ruleset
+- JavaScript and JSON linted and formatted with Biome, SCSS with stylelint, both configured by `@nk-crew/plugin-toolkit`
 - Frontend sources under `src/` (JS/SCSS); build uses project tooling (`wpeg`—see `package.json`)
 
 ## Rules
@@ -19,7 +20,7 @@ WordPress plugin for documentation sites (GPL-2.0). PHP + bundled JS/CSS in `src
 
 ## Commands
 
-Use **`package.json`** as the source of truth: `npm run build`, `npm run dev`, `npm run lint`, PHP/CSS/JS lint scripts. Do not assume script names without checking the file.
+Use **`package.json`** as the source of truth: `npm run build`, `npm run dev`, `npm run lint`, `npm run format:js`, `npm run format:css`, `npm run format:php`. Do not assume script names without checking the file.
 
 `npm run ci:local` is the gate before a pull request: linters, JavaScript tests, PHPUnit, Playwright.
 

@@ -12,8 +12,9 @@
     #############################################################################
     -->
 
-    <!-- Check the /src/ directory and the directories below it. -->
     <file>./src/</file>
+    <file>./scripts/</file>
+    <file>./tests/</file>
     <exclude-pattern>*/vendor/*</exclude-pattern>
     <exclude-pattern>*/vendors/*</exclude-pattern>
 
@@ -46,14 +47,7 @@
         <exclude name="WordPress.WP.I18n.NonSingularStringLiteralDomain" />
         <!-- The main plugin file intentionally exposes the docspress() accessor after the class declaration. -->
         <exclude name="Universal.Files.SeparateFunctionsFromOO.Mixed" />
-
-        <!-- Disallow tabs -->
-        <exclude name="Generic.WhiteSpace.DisallowSpaceIndent.SpacesUsed" />
-        <!-- Don't ask to use posts_per_page and nopaging args -->
     </rule>
-
-    <!-- Disallow tabs -->
-    <rule ref="Generic.WhiteSpace.DisallowTabIndent"/>
 
 
     <!--
@@ -65,6 +59,11 @@
 
     <!-- Set the minimum supported WP version to the plugin requirement. -->
     <config name="minimum_supported_wp_version" value="6.9"/>
+
+    <!-- Composer runs the scripts without WordPress. -->
+    <rule ref="WordPress.WP.AlternativeFunctions">
+        <exclude-pattern>*/scripts/*</exclude-pattern>
+    </rule>
 
     <!-- Prevent error about filename with Class -->
     <rule ref="WordPress.Files.FileName">
@@ -96,6 +95,7 @@
     <!-- Verify that everything in the global namespace is prefixed with a theme specific prefix.
          Multiple valid prefixes can be provided as a comma-delimited list. -->
     <rule ref="WordPress.NamingConventions.PrefixAllGlobals">
+        <exclude-pattern>*/scripts/*</exclude-pattern>
         <properties>
             <property name="prefixes" type="array">
                 <element value="DocsPress"/>

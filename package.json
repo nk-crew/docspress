@@ -1,91 +1,88 @@
 {
-  "name": "docspress",
-  "title": "DocsPress",
-  "version": "3.0.0",
-  "description": "Online Documentation",
-  "license": "GPL-2.0",
-  "author": "nK <https://nkdev.info>",
-  "scripts": {
-    "dev": "wpeg --build --watch",
-    "build": "wpeg --build",
-    "build:prod": "npm run make-pot && npm run make-json && wpeg --build --zip",
-    "php-lint": "composer phpcs",
-    "php-lint-fix": "composer phpcbf",
-    "css-lint": "stylelint --custom-syntax postcss-scss \"src/**/*.scss\"",
-    "css-lint-fix": "stylelint --fix --custom-syntax postcss-scss \"src/**/*.scss\"",
-    "js-lint": "eslint --ext .js src/",
-    "js-lint-fix": "eslint --ext .js --fix src/",
-    "lint:readme": "node tests/readme/changelog.mjs",
-    "changelog:trim": "node tests/readme/changelog.mjs --trim",
-    "lint": "npm run lint:readme && npm run php-lint && npm run css-lint && npm run js-lint",
-    "lint-fix": "npm run php-lint-fix && npm run css-lint-fix && npm run js-lint-fix",
-    "wp-env": "nk-wp-env",
-    "preenv:start": "test -d dist/docspress || npm run build",
-    "env:start": "nk-wp-env start",
-    "env:stop": "nk-wp-env stop",
-    "env:destroy": "nk-wp-env destroy",
-    "env:ports": "nk-env-ports",
-    "play": "wp-playground-cli server --auto-mount=dist/docspress --login",
-    "test": "node --test tests/js/*.cjs",
-    "pretest:unit:php": "npm run build",
-    "test:unit:php": "bash tests/phpunit/run.sh",
-    "pretest:e2e": "npm run build",
-    "test:e2e": "playwright test --config tests/e2e/playwright.config.js",
-    "ci:local": "npm run lint && npm test && npm run test:unit:php && npm run test:e2e",
-    "make-pot": "composer wp -- i18n make-pot ./src ./src/languages/docspress.pot --skip-audit --exclude=vendor,vendors,node_modules --headers='{\"Last-Translator\":\"nK\",\"Report-Msgid-Bugs-To\":\"https://github.com/nk-o/docspress/issues\"}'",
-    "make-json": "po2json ./src/languages/docspress.pot ./src/languages/docspress.json --format=jed1.x --pretty --domain=@@text_domain",
-    "update:packages": "npm i -g npm-check-updates && npm-check-updates -u && npm install",
-    "prepare": "husky",
-    "postinstall": "composer install"
-  },
-  "devDependencies": {
-    "@babel/node": "^7.29.0",
-    "@babel/plugin-transform-object-rest-spread": "^7.28.6",
-    "@babel/plugin-transform-react-jsx": "^7.28.6",
-    "@babel/preset-env": "^7.29.2",
-    "@babel/register": "^7.28.6",
-    "@nk-crew/plugin-toolkit": "^0.6.1",
-    "@playwright/test": "^1.65.2",
-    "@svgr/webpack": "^8.1.0",
-    "@wordpress/dependency-extraction-webpack-plugin": "7.3.0",
-    "@wordpress/e2e-test-utils-playwright": "^3.4.0",
-    "@wordpress/env": "^12.3.0",
-    "@wp-playground/cli": "^3.1.68",
-    "base64-inline-loader": "^2.0.1",
-    "browserslist-config-nk": "^1.1.1",
-    "eslint-config-nk": "^1.2.0",
-    "husky": "^9.1.7",
-    "json-file": "^0.1.0",
-    "lint-staged": "^16.4.0",
-    "md5": "^2.3.0",
-    "micromatch": "^4.0.8",
-    "path": "^0.12.7",
-    "po2json": "^0.4.5",
-    "postcss-scss": "^4.0.9",
-    "prettier-config-nk": "^1.1.1",
-    "stylelint-config-nk": "^1.1.4",
-    "wpeg": "^2.0.0"
-  },
-  "dependencies": {
-    "@wordpress/dataviews": "22.2.0",
-    "@wordpress/icons": "11.0.1",
-    "anchor-js": "^5.0.0",
-    "ivent": "^0.2.0"
-  },
-  "overrides": {
-    "nomnom": {
-      "underscore": "^1.13.8"
-    },
-    "@wordpress/env": {
-      "rimraf": "6.1.4"
-    },
-    "@wp-playground/cli": {
-      "express": "4.22.3"
-    }
-  },
-  "nkPluginToolkit": {
-    "plugins": [
-      "docspress"
-    ]
-  }
+	"name": "docspress",
+	"title": "DocsPress",
+	"version": "3.0.0",
+	"description": "Online Documentation",
+	"license": "GPL-2.0",
+	"author": "nK <https://nkdev.info>",
+	"scripts": {
+		"dev": "wpeg --build --watch",
+		"build": "wpeg --build",
+		"build:prod": "npm run make-pot && npm run make-json && wpeg --build --zip",
+		"lint": "npm run lint:readme && npm run lint:php && npm run lint:css && npm run lint:js",
+		"lint:readme": "node tests/readme/changelog.mjs",
+		"lint:php": "composer run-script lint",
+		"lint:css": "stylelint --custom-syntax postcss-scss \"src/**/*.scss\"",
+		"lint:js": "biome check",
+		"format:php": "composer run-script format",
+		"format:css": "stylelint --fix --custom-syntax postcss-scss \"src/**/*.scss\"",
+		"format:js": "biome check --write",
+		"changelog:trim": "node tests/readme/changelog.mjs --trim",
+		"wp-env": "nk-wp-env",
+		"preenv:start": "test -d dist/docspress || npm run build",
+		"env:start": "nk-wp-env start",
+		"env:stop": "nk-wp-env stop",
+		"env:destroy": "nk-wp-env destroy",
+		"env:ports": "nk-env-ports",
+		"play": "wp-playground-cli server --auto-mount=dist/docspress --login",
+		"test": "node --test tests/js/*.cjs",
+		"pretest:unit:php": "npm run build",
+		"test:unit:php": "bash tests/phpunit/run.sh",
+		"pretest:e2e": "npm run build",
+		"test:e2e": "playwright test --config tests/e2e/playwright.config.js",
+		"ci:local": "npm run lint && npm test && npm run test:unit:php && npm run test:e2e",
+		"make-pot": "composer wp -- i18n make-pot ./src ./src/languages/docspress.pot --skip-audit --exclude=vendor,vendors,node_modules --headers='{\"Last-Translator\":\"nK\",\"Report-Msgid-Bugs-To\":\"https://github.com/nk-o/docspress/issues\"}'",
+		"make-json": "po2json ./src/languages/docspress.pot ./src/languages/docspress.json --format=jed1.x --pretty --domain=@@text_domain",
+		"update:packages": "npm i -g npm-check-updates && npm-check-updates -u && npm install",
+		"prepare": "husky",
+		"postinstall": "composer install"
+	},
+	"devDependencies": {
+		"@babel/plugin-transform-object-rest-spread": "^7.28.6",
+		"@babel/plugin-transform-react-jsx": "^7.28.6",
+		"@babel/preset-env": "^7.29.2",
+		"@biomejs/biome": "2.5.7",
+		"@nk-crew/plugin-toolkit": "^0.6.1",
+		"@playwright/test": "^1.65.2",
+		"@stylistic/stylelint-plugin": "^3.1.3",
+		"@svgr/webpack": "^8.1.0",
+		"@wordpress/dependency-extraction-webpack-plugin": "7.3.0",
+		"@wordpress/e2e-test-utils-playwright": "^3.4.0",
+		"@wordpress/env": "^12.3.0",
+		"@wordpress/stylelint-config": "^23.42.0",
+		"@wp-playground/cli": "^3.1.68",
+		"base64-inline-loader": "^2.0.1",
+		"browserslist-config-nk": "^1.1.1",
+		"husky": "^9.1.7",
+		"json-file": "^0.1.0",
+		"lint-staged": "^17.7.0",
+		"md5": "^2.3.0",
+		"po2json": "^0.4.5",
+		"postcss-scss": "^4.0.9",
+		"stylelint": "^16.26.1",
+		"stylelint-scss": "^6.14.0",
+		"wpeg": "^2.0.0"
+	},
+	"dependencies": {
+		"@wordpress/dataviews": "22.2.0",
+		"@wordpress/icons": "11.0.1",
+		"anchor-js": "^5.0.0",
+		"ivent": "^0.2.0"
+	},
+	"overrides": {
+		"nomnom": {
+			"underscore": "^1.13.8"
+		},
+		"@wordpress/env": {
+			"rimraf": "6.1.4"
+		},
+		"@wp-playground/cli": {
+			"express": "4.22.3"
+		}
+	},
+	"nkPluginToolkit": {
+		"plugins": [
+			"docspress"
+		]
+	}
 }

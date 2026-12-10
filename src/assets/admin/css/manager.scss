@@ -370,6 +370,7 @@ body.toplevel_page_docspress:has(.docspress-manager:not(:empty)) {
 }
 
 .docspress-manager .dataviews-wrapper {
+  // stylelint-disable-next-line plugin-wpds/no-setting-wpds-custom-properties -- DataViews has no setting for its side padding.
   --wpds-dimension-padding-2xl: 48px;
 }
 
@@ -563,6 +564,7 @@ body.toplevel_page_docspress:has(.docspress-manager:not(:empty)) {
   }
 
   .docspress-manager .dataviews-wrapper {
+    // stylelint-disable-next-line plugin-wpds/no-setting-wpds-custom-properties -- DataViews has no setting for its side padding.
     --wpds-dimension-padding-2xl: 24px;
   }
 

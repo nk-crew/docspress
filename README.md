@@ -42,18 +42,16 @@ The PHP and Playwright commands build the plugin first. PHPUnit starts WordPress
 
 ### Linting
 
-A `pre-commit` hook for Git lints the staged files with `phpcs`, `eslint` and `stylelint`.
+A `pre-commit` hook for Git lints the staged files with `phpcs`, [Biome](https://biomejs.dev/) and `stylelint`. Biome also formats the staged files and sorts their imports.
 
 NPM commands to work with linting:
 
 - `npm run lint` to show `all` lint errors (described below)
-- `npm run lint-fix` to automatically fix some of `all` linters errors (described below)
-- `npm run php-lint` to show `phpcs` errors
-- `npm run php-lint-fix` to automatically fix some of the `phpcs` errors
-- `npm run js-lint` to show `eslint` errors
-- `npm run js-lint-fix` to automatically fix some of the `eslint` errors
-- `npm run css-lint` to show `stylelint` errors
-- `npm run css-lint-fix` to automatically fix some of the `stylelint` errors
+- `npm run lint:php` to show `phpcs` errors
+- `npm run lint:js` to show Biome errors in JavaScript and JSON
+- `npm run lint:css` to show `stylelint` errors
+- `npm run lint:readme` to check the length of the WordPress.org changelog
+- `npm run format:php`, `npm run format:js` and `npm run format:css` to format the files and fix what the linter can fix
 
 All linters compatible with the modern IDE and code editors.
 

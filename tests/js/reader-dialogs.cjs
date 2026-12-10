@@ -6,8 +6,8 @@ const vm = require('node:vm');
 
 const dialogSource = fs.readFileSync(path.join(__dirname, '../../src/gutenberg/blocks/copy-page/view-dialog.js'), 'utf8').replace('export function ', 'function ');
 const readerSource = fs.readFileSync(path.join(__dirname, '../../src/gutenberg/blocks/help-center/view-reader.js'), 'utf8');
-const searchSource = readerSource.slice(readerSource.indexOf('  const ROOT'), readerSource.lastIndexOf('  return {'));
-const markdownSource = fs.readFileSync(path.join(__dirname, '../../src/gutenberg/blocks/copy-page/view.js'), 'utf8').replace(/^import .*?;\n/gm, '');
+const searchSource = readerSource.slice(readerSource.indexOf('const ROOT'), readerSource.lastIndexOf('return {'));
+const markdownSource = fs.readFileSync(path.join(__dirname, '../../src/gutenberg/blocks/copy-page/view.js'), 'utf8').replace(/^import [^;]*;\n/gm, '');
 const flush = () => new Promise(resolve => setImmediate(resolve));
 
 function runReader(document, vars, clock = {}, source = searchSource) {
@@ -357,7 +357,7 @@ test('native navigation commits the latest page, reopens cached pages and stops 
 
 test('the latest article remains visible when an earlier router commit is delayed', async () => {
     const source = fs.readFileSync(path.join(__dirname, '../../src/gutenberg/blocks/help-center/view.js'), 'utf8')
-        .replace(/^import .*?;\n/gm, '')
+        .replace(/^import [^;]*;\n/gm, '')
         .replace("import('@wordpress/interactivity-router')", 'Promise.resolve(routerModule)')
         .replace('import.meta.url', "'https://example.test/blocks/help-center/view.js'");
     const routerModule = {
