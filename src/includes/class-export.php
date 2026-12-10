@@ -355,7 +355,7 @@ body {
      * @return string
      */
     private function render_page( $post_id ) {
-        global $wp_query, $wp_the_query, $post, $wp_scripts, $wp_styles, $wp_script_modules;
+        global $wp_query, $wp_the_query, $post, $wp_scripts, $wp_styles, $wp_script_modules, $wp_filter;
 
         $document = get_post( $post_id );
         if ( ! $document || 'docs' !== $document->post_type || ! self::can_read( $document ) ) {
@@ -372,8 +372,11 @@ body {
         $admin_bar      = is_admin_bar_showing();
         $exporter       = get_current_user_id();
 
-        $reload_part      = $this->render_classic_part( ... );
-        $block_assets     = static function () {
+        $emoji_priority   = has_action( 'wp_print_styles', 'print_emoji_styles' );
+        $enqueue_priority = is_admin() ? has_action( 'wp_enqueue_scripts', 'wp_enqueue_emoji_styles' ) : false;
+
+        $reload_part  = $this->render_classic_part( ... );
+        $block_assets = static function () {
             if ( is_admin() ) {
                 wp_enqueue_style( 'wp-block-library' );
                 if ( current_theme_supports( 'wp-block-styles' ) ) {
@@ -393,6 +396,20 @@ body {
                 }
             }
         };
+
+        $enqueue_emoji_styles = static function () {
+            global $current_screen;
+
+            // Core chooses which legacy print hook to consume from the current screen.
+            $screen         = $current_screen;
+            $current_screen = WP_Screen::get( 'front' ); // phpcs:ignore WordPress.WP.GlobalVariablesOverride.Prohibited
+            try {
+                wp_enqueue_emoji_styles();
+            } finally {
+                $current_screen = $screen; // phpcs:ignore WordPress.WP.GlobalVariablesOverride.Prohibited
+            }
+        };
+
         $require_password = static fn ( $required, $page ) => $required || ! empty( $page->post_password );
 
         show_admin_bar( false );
@@ -407,6 +424,12 @@ body {
         $this->move_script_module_hooks( $modules, $wp_script_modules );
         add_action( 'wp_before_load_template', $reload_part, 10, 3 );
         add_action( 'wp_enqueue_scripts', $block_assets );
+        if ( false !== $enqueue_priority ) {
+            // Replacing only the callable preserves its order relative to theme hooks at the same priority.
+            $emoji_enqueue_callback = &$wp_filter['wp_enqueue_scripts']->callbacks[ $enqueue_priority ]['wp_enqueue_emoji_styles']['function'];
+            $previous_emoji_enqueue = $emoji_enqueue_callback;
+            $emoji_enqueue_callback = $enqueue_emoji_styles;
+        }
         add_filter( 'post_password_required', $require_password, PHP_INT_MAX, 2 );
         ob_start();
         $locale_changed = false;
@@ -457,6 +480,13 @@ body {
             remove_action( 'wp_before_load_template', $reload_part );
             remove_action( 'wp_enqueue_scripts', $block_assets );
             remove_filter( 'post_password_required', $require_password, PHP_INT_MAX );
+            if ( false !== $enqueue_priority && $emoji_enqueue_callback === $enqueue_emoji_styles ) {
+                $emoji_enqueue_callback = $previous_emoji_enqueue;
+            }
+            // Core consumes this hook when enqueuing emoji CSS, once for each page's style queue.
+            if ( false !== $emoji_priority && false === has_action( 'wp_print_styles', 'print_emoji_styles' ) ) {
+                add_action( 'wp_print_styles', 'print_emoji_styles', $emoji_priority );
+            }
             $this->move_script_module_hooks( $wp_script_modules, $modules );
             // phpcs:disable WordPress.WP.GlobalVariablesOverride.Prohibited
             $wp_query          = $previous_query;
