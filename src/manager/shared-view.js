@@ -60,7 +60,10 @@ export default function SharedView({ list, onAction, onSelectPlace }) {
                   <Button variant="link" onClick={() => onSelectPlace(p.documentation.id, p.item)}>
                     {title(p.documentation.title)}
                   </Button>
-                  <span className="docspress-manager-muted"> › {title(p.collection.title)}</span>
+                  <span className="docspress-manager-muted">
+                    {' '}
+                    › {title(p.collection.title)}
+                  </span>
                 </li>
               ))}
             </ul>

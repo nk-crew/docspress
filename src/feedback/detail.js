@@ -220,7 +220,8 @@ export default function Detail({ id, entry, team, onClose, onUpdate, onNote, onC
             <ul className="docspress-feedback-detail__history">
               {history.map((event) => (
                 <li key={`${event.date}-${event.who}-${event.what}`}>
-                  <b>{event.who}</b> {event.what} · {formatTime(event.date)}
+                  <b>{event.who}</b> {event.what} ·{' '}
+                  {formatTime(event.date)}
                 </li>
               ))}
             </ul>
