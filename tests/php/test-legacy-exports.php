@@ -7,6 +7,8 @@
 
 // phpcs:disable
 
+require_once ABSPATH . 'wp-admin/includes/template.php';
+
 docspress_test(
     'an administrator can retire a verified legacy export without deleting unrelated files',
     function () {
@@ -39,8 +41,12 @@ docspress_test(
         try {
             $page = new DocsPress_Legacy_Exports();
             ob_start();
-            $page->render_page();
-            $markup = ob_get_clean();
+            try {
+                $page->render_page();
+                $markup = ob_get_contents();
+            } finally {
+                ob_end_clean();
+            }
             docspress_assert( str_contains( $markup, 'manual.zip' ), 'the verified archive is listed' );
             docspress_assert( ! str_contains( $markup, 'unrelated.zip' ), 'an unrelated ZIP is not offered for deletion' );
             wp_set_current_user( docspress_user( 'editor' ) );
