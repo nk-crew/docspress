@@ -110,3 +110,18 @@ export async function createDocs(requestUtils) {
 		},
 	});
 }
+
+export function useDocSearch(requestUtils, on) {
+	return requestUtils.rest({
+		method: 'PATCH',
+		path: '/docspress/v1/manager/settings/articles',
+		data: {
+			values: {
+				sidebar_show_search: on ? 'docsearch' : 'on',
+				docsearch_app_id: on ? 'app' : '',
+				docsearch_api_key: on ? 'key' : '',
+				docsearch_index_name: on ? 'docs' : '',
+			},
+		},
+	});
+}

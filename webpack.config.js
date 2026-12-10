@@ -39,9 +39,14 @@ const vendorFiles = new CopyPlugin({
 			context: 'node_modules/@wordpress',
 			from: 'dataviews/build-style/*.css',
 		},
-	].map((pattern) => ({
+		{
+			context: 'node_modules/@docsearch',
+			from: '{css/dist/style.css,js/dist/{esm,umd}/index.js}',
+			to: 'docsearch',
+		},
+	].map(({ to = '', ...pattern }) => ({
 		...pattern,
-		to: path.resolve(__dirname, 'assets/vendor'),
+		to: path.resolve(__dirname, 'assets/vendor', to),
 		info: { minimized: true },
 	})),
 });

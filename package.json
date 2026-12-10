@@ -70,6 +70,8 @@
 		"yargs": "^17.7.3"
 	},
 	"dependencies": {
+		"@docsearch/css": "3.9.0",
+		"@docsearch/js": "3.9.0",
 		"@wordpress/dataviews": "22.2.0",
 		"@wordpress/icons": "11.0.1",
 		"anchor-js": "^5.0.0",

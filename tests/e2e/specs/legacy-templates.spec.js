@@ -1,5 +1,5 @@
 import { expect, test } from '@wordpress/e2e-test-utils-playwright';
-import { ARTICLE } from '../utils/docs';
+import { ARTICLE, useDocSearch } from '../utils/docs';
 
 // Readers have no WordPress account.
 test.use({ storageState: { cookies: [], origins: [] } });
@@ -63,59 +63,26 @@ test.describe('DocsPress 2.x templates', () => {
 	});
 
 	test.describe('with DocSearch', () => {
-		const saveSearch = (requestUtils, values) =>
-			requestUtils.rest({
-				method: 'PATCH',
-				path: '/docspress/v1/manager/settings/articles',
-				data: { values },
-			});
-
-		test.beforeAll(({ requestUtils }) =>
-			saveSearch(requestUtils, {
-				sidebar_show_search: 'docsearch',
-				docsearch_app_id: 'app',
-				docsearch_api_key: 'key',
-				docsearch_index_name: 'docs',
-			})
-		);
-
-		test.afterAll(({ requestUtils }) =>
-			saveSearch(requestUtils, {
-				sidebar_show_search: 'on',
-				docsearch_app_id: '',
-				docsearch_api_key: '',
-				docsearch_index_name: '',
-			})
-		);
+		test.beforeAll(({ requestUtils }) => useDocSearch(requestUtils, true));
+		test.afterAll(({ requestUtils }) => useDocSearch(requestUtils, false));
 
 		test('keep the search of every article working', async ({ page }) => {
-			await page.route(/@docsearch\/js/, (route) =>
-				route.fulfill({
-					contentType: 'text/javascript',
-					body: `window.docsearch = ({ container }) => {
-						const open = () => {
-							const dialog = document.createElement('div');
-							dialog.role = 'dialog';
-							dialog.textContent = 'DocSearch dialog';
-							document.body.append(dialog);
-						};
-						const button = document.createElement('button');
-						button.textContent = 'DocSearch';
-						button.addEventListener('click', open);
-						window.addEventListener('keydown', open);
-						container.replaceChildren(button);
-					};`,
-				})
-			);
-			const dialog = page.getByRole('dialog');
+			const dialog = page.locator('.DocSearch-Modal');
+			const closeSearch = async () => {
+				await expect(dialog).toHaveCount(1);
+				await expect(dialog.getByRole('searchbox')).toBeFocused();
+				await page.keyboard.press('Escape');
+				await expect(dialog).toHaveCount(0);
+			};
 			const openSearch = async () => {
-				await page.getByRole('button', { name: 'DocSearch' }).click();
-				await expect(dialog).toHaveCount(1);
-				await dialog.evaluate((node) => node.remove());
-
-				await page.keyboard.press('/');
-				await expect(dialog).toHaveCount(1);
-				await dialog.evaluate((node) => node.remove());
+				await page.getByRole('button', { name: 'Search' }).click();
+				await closeSearch();
+				// DocSearch listens again a moment after its dialog is gone.
+				await expect(async () => {
+					await page.keyboard.press('/');
+					await expect(dialog).toHaveCount(1, { timeout: 500 });
+				}).toPass();
+				await closeSearch();
 			};
 
 			await page.goto(ARTICLE);

@@ -1,4 +1,5 @@
 import { expect, test } from '@wordpress/e2e-test-utils-playwright';
+import { ARTICLE, useDocSearch } from '../utils/docs';
 
 // Readers have no WordPress account.
 test.use({ storageState: { cookies: [], origins: [] } });
@@ -37,5 +38,40 @@ test.describe('Help center', () => {
 		await expect(page.getByText('Thank you for feedback!')).toBeVisible();
 
 		expect(problems).toEqual([]);
+	});
+
+	test.describe('with DocSearch', () => {
+		test.beforeAll(({ requestUtils }) => useDocSearch(requestUtils, true));
+		test.afterAll(({ requestUtils }) => useDocSearch(requestUtils, false));
+
+		test('asks no server except Algolia for the search', async ({
+			page,
+			baseURL,
+		}) => {
+			const hosts = new Set();
+			page.on('request', (request) =>
+				hosts.add(new URL(request.url()).host)
+			);
+			await page.route(/algolia/, (route) =>
+				route.fulfill({ json: { results: [] } })
+			);
+
+			await page.goto(ARTICLE);
+			await page.getByRole('button', { name: 'Search' }).click();
+			await page
+				.locator('.DocSearch-Modal')
+				.getByRole('searchbox')
+				.fill('widget');
+			await expect
+				.poll(() => [...hosts].some((host) => /algolia/.test(host)))
+				.toBe(true);
+
+			expect(
+				[...hosts].filter(
+					(host) =>
+						host !== new URL(baseURL).host && !/algolia/.test(host)
+				)
+			).toEqual([]);
+		});
 	});
 });
