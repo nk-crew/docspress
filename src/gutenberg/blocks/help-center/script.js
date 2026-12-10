@@ -75,6 +75,11 @@ import helpCenter from './block.json';
 const { pagenow } = window;
 const iconForeground = '#0B7A75';
 
+function registerDocsBlock({ name, title: blockTitle, apiVersion, textdomain }, settings) {
+  // The Docs manager loads editor scripts without the server block definitions or category.
+  registerBlockType({ name, title: blockTitle, apiVersion, textdomain }, settings);
+}
+
 function blockIcon(icon) {
   return {
     foreground: iconForeground,
@@ -107,7 +112,7 @@ const prevNextIcon = (
   [archive, archiveIcon, ArchiveEdit],
   [single, page, SingleEdit],
 ].forEach(([metadata, icon, edit]) => {
-  registerBlockType(metadata.name, {
+  registerDocsBlock(metadata, {
     icon: blockIcon(icon),
     edit,
     supports: {
@@ -118,7 +123,7 @@ const prevNextIcon = (
   });
 });
 
-registerBlockType(sidebar.name, {
+registerDocsBlock(sidebar, {
   icon: blockIcon(sidebarIcon),
   edit: SidebarEdit,
   save: () => <InnerBlocks.Content />,
@@ -143,7 +148,7 @@ registerBlockType(sidebar.name, {
   [childArticles, postList, ChildArticlesEdit],
   [searchResults, list, SearchResultsEdit],
 ].forEach(([metadata, icon, edit]) => {
-  registerBlockType(metadata.name, {
+  registerDocsBlock(metadata, {
     icon: blockIcon(icon),
     edit,
     save: () => null,

@@ -12,10 +12,9 @@ test('Docs blocks use their metadata when the manager has no editor preload', ()
     const registered = [];
     const wp = {
         blocks: {
-            registerBlockType(metadata) {
-                const { name, apiVersion = 1, title } = typeof metadata === 'string'
-                    ? { name: metadata }
-                    : metadata;
+            registerBlockType(metadata, settings) {
+                const definition = typeof metadata === 'string' ? { name: metadata } : metadata;
+                const { name, apiVersion = 1, title } = { ...definition, ...settings };
                 registered.push([name, apiVersion, title]);
             },
             updateCategory() {},
