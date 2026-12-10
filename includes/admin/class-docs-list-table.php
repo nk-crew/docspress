@@ -5,6 +5,10 @@
  * @package docspress
  */
 
+if ( ! defined( 'ABSPATH' ) ) {
+	exit;
+}
+
 /**
  * Modifier functions in docs list table
  */

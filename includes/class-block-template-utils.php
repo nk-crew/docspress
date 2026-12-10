@@ -6,6 +6,10 @@
  * @package docspress
  */
 
+if ( ! defined( 'ABSPATH' ) ) {
+	exit;
+}
+
 /**
  * DocsPress_Block_Template_Utils class
  */

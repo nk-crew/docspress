@@ -10,6 +10,10 @@
  * @package docspress
  */
 
+if ( ! defined( 'ABSPATH' ) ) {
+	exit;
+}
+
 /**
  * Feedback entries.
  */
@@ -261,23 +265,22 @@ class DocsPress_Feedback {
 			'intval',
 			get_posts(
 				array(
-					'post_type'        => self::POST_TYPE,
-					'post_status'      => 'any',
-					'post_parent'      => $article,
-					'fields'           => 'ids',
-					'posts_per_page'   => 5,
-					'orderby'          => 'ID',
-					'order'            => 'ASC',
-					'no_found_rows'    => true,
-					'suppress_filters' => true,
-					'date_query'       => array(
+					'post_type'      => self::POST_TYPE,
+					'post_status'    => 'any',
+					'post_parent'    => $article,
+					'fields'         => 'ids',
+					'posts_per_page' => 5,
+					'orderby'        => 'ID',
+					'order'          => 'ASC',
+					'no_found_rows'  => true,
+					'date_query'     => array(
 						array(
 							'column' => 'post_date_gmt',
 							'after'  => gmdate( 'Y-m-d H:i:s', time() - HOUR_IN_SECONDS ),
 						),
 					),
-					'meta_key'         => self::HASH_META, // phpcs:ignore WordPress.DB.SlowDBQuery.slow_db_query_meta_key
-					'meta_value'       => $hash, // phpcs:ignore WordPress.DB.SlowDBQuery.slow_db_query_meta_value
+					'meta_key'       => self::HASH_META, // phpcs:ignore WordPress.DB.SlowDBQuery.slow_db_query_meta_key
+					'meta_value'     => $hash, // phpcs:ignore WordPress.DB.SlowDBQuery.slow_db_query_meta_value
 				)
 			)
 		);

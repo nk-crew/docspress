@@ -5,6 +5,10 @@
  * @package docspress
  */
 
+if ( ! defined( 'ABSPATH' ) ) {
+	exit;
+}
+
 /**
  * A lock is an options row, as WP_Upgrader::create_lock() does, because named locks (GET_LOCK)
  * are MySQL-only and re-enter within one connection. Its value is the time it was last renewed
