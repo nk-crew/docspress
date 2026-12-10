@@ -79,3 +79,32 @@ jobs:
         with:
           name: e2e-wordpress-${{ matrix.wordpress }}
           path: artifacts/test-results
+
+  package:
+    name: Packaged plugin (WordPress latest)
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v7
+      - uses: ./.github/setup
+      - run: npm run build:prod
+      - uses: actions/upload-artifact@v7
+        with:
+          path: dist-zip/docspress.zip
+          archive: false
+      - name: Use the plugin from the zip in place of the checkout
+        run: |
+          unzip -q dist-zip/docspress.zip -d "$RUNNER_TEMP/package"
+          echo "{ \"mappings\": { \"wp-content/plugins/docspress\": \"$RUNNER_TEMP/package/docspress\" } }" > .wp-env.override.json
+      - run: npx playwright install chromium
+      - run: npm run env:start
+      - name: Check that WordPress has the plugin from the zip
+        run: npx wp-env run tests-cli bash -c '[[ -f wp-content/plugins/docspress/docspress.php && ! -e wp-content/plugins/docspress/package.json ]]'
+      # Without their pre scripts, which build the checkout.
+      - run: npm run --ignore-scripts test:unit:php
+      - run: npm run --ignore-scripts test:e2e
+      - uses: actions/upload-artifact@v7
+        if: failure()
+        with:
+          name: e2e-package
+          path: artifacts/test-results
