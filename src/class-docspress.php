@@ -129,6 +129,8 @@ class DocsPress {
         DocsPress_Single_Documentation::apply_saved_layout( true, $network_wide );
 
         if ( ! $network_wide || ! is_multisite() ) {
+            // WordPress reads the user's capabilities before init, so granting them there is one page load too late.
+            $this->add_role_caps();
             $this->setup_site_on_activation();
             return;
         }
@@ -161,9 +163,6 @@ class DocsPress {
      */
     private function setup_site_on_activation() {
         DocsPress_Settings_Upgrade::migrate();
-
-        // WordPress reads the user's capabilities before init, so granting them there is one page load too late.
-        $this->add_role_caps();
 
         // Create Docs page if not created.
         $settings = (array) get_option( 'docspress_v3_settings', array() );
