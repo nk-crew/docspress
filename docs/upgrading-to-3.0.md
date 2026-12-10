@@ -3,7 +3,7 @@
 DocsPress 3.0 requires WordPress 6.9 or later and PHP 8.3 or later. Update WordPress first. Before replacing the plugin, back up your site and try the update on a staging or local copy.
 
 1. On the copy, open the documentation archive, the home page of one set of docs, and an article with a nested URL. Note the categories, article order, and any theme customizations you rely on.
-2. Update DocsPress, then open the same URLs. DocsPress keeps your posts, categories, and URLs in place. If you selected a custom documentation archive page, verify that it still opens at the same address.
+2. Update DocsPress and clear your page cache and CDN. Pages cached under 2.x ask for a stylesheet address that no longer exists. Then open the same URLs. DocsPress keeps your posts, categories, and URLs in place. If you selected a custom documentation archive page, verify that it still opens at the same address.
 3. Open **Docs → Settings** and check the **Documentation**, **Article features** and **HTML export** tabs. The first run copies your 2.x settings. Later page loads leave your 3.0 settings in place.
 4. Check your documentation homepage and an article on desktop and mobile. Test search and links between articles, and check any CSS or theme code that customizes the documentation. On block themes, use **Appearance → Editor → Templates** to edit the DocsPress layouts.
 
