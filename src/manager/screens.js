@@ -1,14 +1,18 @@
-export const screens = (window.docspressManager?.screens ?? []).map((screen) => ({
-  ...screen,
-  destination: screen.extension ? `screen:${screen.slug}` : screen.slug,
-}));
+export const screens = (window.docspressManager?.screens ?? []).map(
+	(screen) => ({
+		...screen,
+		destination: screen.extension ? `screen:${screen.slug}` : screen.slug,
+	})
+);
 
 const bySlug = new Map(screens.map((screen) => [screen.slug, screen]));
-const byView = new Map(screens.filter(({ view }) => view).map((screen) => [screen.view, screen]));
+const byView = new Map(
+	screens.filter(({ view }) => view).map((screen) => [screen.view, screen])
+);
 const presentations = new Map();
 const settingsSections = new Map();
 const isComponent = (component) =>
-  typeof component === 'function' || typeof component?.$$typeof === 'symbol';
+	typeof component === 'function' || typeof component?.$$typeof === 'symbol';
 
 export const screenForView = (view) => byView.get(view);
 export const canOpenScreen = (screen) => !!screen?.allowed && !screen.href;
@@ -19,7 +23,7 @@ export const getPresentation = (slug) => presentations.get(slug);
 export const getSettingsSection = (slug) => settingsSections.get(slug);
 
 export function registerCoreScreen(slug, presentation) {
-  presentations.set(slug, presentation);
+	presentations.set(slug, presentation);
 }
 
 /**
@@ -31,12 +35,16 @@ export function registerCoreScreen(slug, presentation) {
  * @return {boolean} Whether the registration was accepted.
  */
 export function registerScreen(slug, { component, icon }) {
-  const screen = bySlug.get(slug);
-  if (!screen?.extension || !canOpenScreen(screen) || !isComponent(component)) {
-    return false;
-  }
-  presentations.set(slug, { component, icon });
-  return true;
+	const screen = bySlug.get(slug);
+	if (
+		!screen?.extension ||
+		!canOpenScreen(screen) ||
+		!isComponent(component)
+	) {
+		return false;
+	}
+	presentations.set(slug, { component, icon });
+	return true;
 }
 
 /**
@@ -46,7 +54,7 @@ export function registerScreen(slug, { component, icon }) {
  * @param {Function} component Receives name and the section returned by REST.
  */
 export function registerSettingsSection(slug, component) {
-  if (isComponent(component)) {
-    settingsSections.set(slug, component);
-  }
+	if (isComponent(component)) {
+		settingsSections.set(slug, component);
+	}
 }

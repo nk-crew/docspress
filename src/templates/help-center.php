@@ -9,17 +9,17 @@
  */
 
 if ( ! defined( 'ABSPATH' ) ) {
-    exit;
+	exit;
 }
 
 get_header( 'docs' );
 
 ?>
 <div id="main" class="docspress-classic">
-    <?php
-    // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- block markup escaped where it is built.
-    echo DocsPress_Template_Loader::render_classic_help_center();
-    ?>
+	<?php
+	// phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- block markup escaped where it is built.
+	echo DocsPress_Template_Loader::render_classic_help_center();
+	?>
 </div>
 <?php
 

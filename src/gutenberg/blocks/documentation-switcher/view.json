@@ -1,7 +1,7 @@
 {
-  "tag": "details",
-  "className": "docspress-switcher",
-  "singleTag": "div",
-  "currentClassName": "docspress-switcher-current",
-  "menuClassName": "docspress-pop"
+	"tag": "details",
+	"className": "docspress-switcher",
+	"singleTag": "div",
+	"currentClassName": "docspress-switcher-current",
+	"menuClassName": "docspress-pop"
 }

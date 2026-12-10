@@ -1,18 +1,18 @@
 <?xml version="1.0"?>
 <phpunit
-    bootstrap="tests/phpunit/bootstrap.php"
-    backupGlobals="false"
-    cacheResult="false"
-    colors="true"
-    beStrictAboutTestsThatDoNotTestAnything="true"
-    beStrictAboutOutputDuringTests="true"
-    failOnRisky="true"
-    failOnWarning="true"
+	bootstrap="tests/phpunit/bootstrap.php"
+	backupGlobals="false"
+	cacheResult="false"
+	colors="true"
+	beStrictAboutTestsThatDoNotTestAnything="true"
+	beStrictAboutOutputDuringTests="true"
+	failOnRisky="true"
+	failOnWarning="true"
 >
-    <testsuites>
-        <testsuite name="docspress">
-            <directory suffix="Test.php">./tests/phpunit/</directory>
-            <exclude>./tests/phpunit/multisite/</exclude>
-        </testsuite>
-    </testsuites>
+	<testsuites>
+		<testsuite name="docspress">
+			<directory suffix="Test.php">./tests/phpunit/</directory>
+			<exclude>./tests/phpunit/multisite/</exclude>
+		</testsuite>
+	</testsuites>
 </phpunit>

@@ -1,6 +1,6 @@
 {
-  "tag": "section",
-  "className": "docspress-feedback",
-  "rowClassName": "docspress-feedback-row",
-  "buttonClassName": "docspress-textbtn"
+	"tag": "section",
+	"className": "docspress-feedback",
+	"rowClassName": "docspress-feedback-row",
+	"buttonClassName": "docspress-textbtn"
 }

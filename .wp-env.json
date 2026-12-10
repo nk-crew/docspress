@@ -1,19 +1,19 @@
 {
-  "core": null,
-  "phpVersion": "8.3",
-  "mappings": {
-    "wp-content/plugins/docspress": "./dist/docspress",
-    "wp-content/plugins/wordpress-importer": "https://downloads.wordpress.org/plugin/wordpress-importer.0.9.7.zip",
-    "wp-content/docspress-repository": "."
-  },
-  "lifecycleScripts": {
-    "afterStart": "nk-activate-plugins"
-  },
-  "env": {
-    "tests": {
-      "config": {
-        "WP_DEBUG": true
-      }
-    }
-  }
+	"core": null,
+	"phpVersion": "8.3",
+	"mappings": {
+		"wp-content/plugins/docspress": "./dist/docspress",
+		"wp-content/plugins/wordpress-importer": "https://downloads.wordpress.org/plugin/wordpress-importer.0.9.7.zip",
+		"wp-content/docspress-repository": "."
+	},
+	"lifecycleScripts": {
+		"afterStart": "nk-activate-plugins"
+	},
+	"env": {
+		"tests": {
+			"config": {
+				"WP_DEBUG": true
+			}
+		}
+	}
 }

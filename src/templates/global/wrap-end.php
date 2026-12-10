@@ -10,11 +10,11 @@
  */
 
 if ( ! defined( 'ABSPATH' ) ) {
-    exit;
+	exit;
 }
 
 ?>
-    </main>
+	</main>
 </div>
 <?php
 

@@ -1,6 +1,6 @@
 {
-  "tag": "div",
-  "className": "docspress-search",
-  "largeClassName": "is-large",
-  "buttonClassName": "docspress-search-open"
+	"tag": "div",
+	"className": "docspress-search",
+	"largeClassName": "is-large",
+	"buttonClassName": "docspress-search-open"
 }

@@ -10,11 +10,11 @@
  */
 
 if ( ! defined( 'ABSPATH' ) ) {
-    exit;
+	exit;
 }
 
 get_header( 'docs' );
 
 ?>
 <div id="primary" class="content-area docspress-wrap">
-    <main id="main" class="site-main" role="main">
+	<main id="main" class="site-main" role="main">

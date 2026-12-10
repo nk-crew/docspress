@@ -4,15 +4,22 @@ import domReady from '@wordpress/dom-ready';
 import { DataViews } from '@wordpress/dataviews/wp';
 
 import App from '../../../manager/app';
-import { registerScreen, registerSettingsSection } from '../../../manager/screens';
+import {
+	registerScreen,
+	registerSettingsSection,
+} from '../../../manager/screens';
 
 window.docspress = window.docspress || {};
-window.docspress.manager = { DataViews, registerScreen, registerSettingsSection };
+window.docspress.manager = {
+	DataViews,
+	registerScreen,
+	registerSettingsSection,
+};
 
 domReady(() => {
-  const root = document.getElementById('docspress-manager');
+	const root = document.getElementById('docspress-manager');
 
-  if (root) {
-    createRoot(root).render(<App />);
-  }
+	if (root) {
+		createRoot(root).render(<App />);
+	}
 });

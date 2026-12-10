@@ -10,15 +10,15 @@
  */
 
 if ( ! defined( 'ABSPATH' ) ) {
-    exit;
+	exit;
 }
 
 // phpcs:disable
 $articles       = get_pages(
-    array(
-        'child_of'  => get_the_ID(),
-        'post_type' => 'docs',
-    )
+	array(
+		'child_of'  => get_the_ID(),
+		'post_type' => 'docs',
+	)
 );
 $articles_count = count( $articles );
 // phpcs:enable
@@ -26,14 +26,14 @@ $articles_count = count( $articles );
 ?>
 
 <a href="<?php the_permalink(); ?>" class="docspress-archive-list-item-title">
-    <?php the_post_thumbnail( 'docspress_archive' ); ?>
-    <span>
-        <span>
-            <?php
-            // translators: %s articles count.
-            printf( esc_html( _n( '%s Article', '%s Articles', $articles_count, '@@text_domain' ) ), esc_html( $articles_count ) );
-            ?>
-        </span>
-        <h2><?php the_title(); ?></h2>
-    </span>
+	<?php the_post_thumbnail( 'docspress_archive' ); ?>
+	<span>
+		<span>
+			<?php
+			// translators: %s articles count.
+			printf( esc_html( _n( '%s Article', '%s Articles', $articles_count, '@@text_domain' ) ), esc_html( $articles_count ) );
+			?>
+		</span>
+		<h2><?php the_title(); ?></h2>
+	</span>
 </a>

@@ -13,893 +13,893 @@ $accent: var(--wp-admin-theme-color, #3858e9);
 $sidebar-focus: 0 0 0 var(--wp-admin-border-width-focus, 2px) #8eb0ff;
 
 @mixin quiet-scrollbar($thumb) {
-  scrollbar-width: thin;
-  scrollbar-color: transparent transparent;
+	scrollbar-width: thin;
+	scrollbar-color: transparent transparent;
 
-  &::-webkit-scrollbar {
-    width: 12px;
-    height: 12px;
-  }
+	&::-webkit-scrollbar {
+		width: 12px;
+		height: 12px;
+	}
 
-  &::-webkit-scrollbar-track {
-    background-color: transparent;
-  }
+	&::-webkit-scrollbar-track {
+		background-color: transparent;
+	}
 
-  &::-webkit-scrollbar-thumb {
-    background-color: transparent;
-    background-clip: padding-box;
-    border: 3px solid transparent;
-    border-radius: 8px;
-  }
+	&::-webkit-scrollbar-thumb {
+		background-color: transparent;
+		background-clip: padding-box;
+		border: 3px solid transparent;
+		border-radius: 8px;
+	}
 
-  &:focus,
-  &:focus-within,
-  &:hover {
-    scrollbar-color: $thumb transparent;
+	&:focus,
+	&:focus-within,
+	&:hover {
+		scrollbar-color: $thumb transparent;
 
-    &::-webkit-scrollbar-thumb {
-      background-color: $thumb;
-    }
-  }
+		&::-webkit-scrollbar-thumb {
+			background-color: $thumb;
+		}
+	}
 
-  @media (hover: none) {
-    scrollbar-color: $thumb transparent;
-  }
+	@media (hover: none) {
+		scrollbar-color: $thumb transparent;
+	}
 
-  @media (forced-colors: active) {
-    scrollbar-color: auto;
-  }
+	@media (forced-colors: active) {
+		scrollbar-color: auto;
+	}
 }
 
 body.toplevel_page_docspress:has(.docspress-manager:not(:empty)) {
-  overflow: hidden;
-  background: $gray-900;
+	overflow: hidden;
+	background: $gray-900;
 
-  #wpfooter {
-    display: none;
-  }
+	#wpfooter {
+		display: none;
+	}
 }
 
 .docspress-manager {
-  font-size: 13px;
-  color: $gray-100;
-  background: $gray-900;
+	font-size: 13px;
+	color: $gray-100;
+	background: $gray-900;
 
-  &:not(:empty) {
-    position: fixed;
-    inset: 0;
+	&:not(:empty) {
+		position: fixed;
+		inset: 0;
 
-    + .docspress-manager-fallback {
-      display: none;
-    }
-  }
+		+ .docspress-manager-fallback {
+			display: none;
+		}
+	}
 
-  h1,
-  h2,
-  h3 {
-    margin: 0;
-  }
+	h1,
+	h2,
+	h3 {
+		margin: 0;
+	}
 }
 
 .docspress-manager-layout {
-  display: grid;
-  grid-template-rows: minmax(0, 1fr);
-  grid-template-columns: 300px minmax(0, 1fr);
-  height: 100%;
+	display: grid;
+	grid-template-rows: minmax(0, 1fr);
+	grid-template-columns: 300px minmax(0, 1fr);
+	height: 100%;
 
-  &.is-mobile {
-    grid-template-columns: minmax(0, 1fr);
-  }
+	&.is-mobile {
+		grid-template-columns: minmax(0, 1fr);
+	}
 }
 
 // Sidebar.
 .docspress-manager-sidebar {
-  display: flex;
-  flex-direction: column;
-  min-width: 0;
-  min-height: 0;
+	display: flex;
+	flex-direction: column;
+	min-width: 0;
+	min-height: 0;
 
-  &[hidden] {
-    display: none;
-  }
+	&[hidden] {
+		display: none;
+	}
 
-  .docspress-manager-empty {
-    padding-block: 24px;
-    color: $gray-200;
+	.docspress-manager-empty {
+		padding-block: 24px;
+		color: $gray-200;
 
-    h3,
-    .components-button {
-      color: inherit;
-    }
-  }
+		h3,
+		.components-button {
+			color: inherit;
+		}
+	}
 }
 
 .docspress-manager-sidebar__content {
-  @include quiet-scrollbar($gray-700);
+	@include quiet-scrollbar($gray-700);
 
-  flex: 1;
-  min-height: 0;
-  overflow-y: auto;
-  scrollbar-gutter: stable;
+	flex: 1;
+	min-height: 0;
+	overflow-y: auto;
+	scrollbar-gutter: stable;
 }
 
 .docspress-manager-site-hub {
-  display: flex;
-  flex: none;
-  align-items: center;
-  height: 64px;
-  padding: 0 16px 0 12px;
-  background: $gray-900;
+	display: flex;
+	flex: none;
+	align-items: center;
+	height: 64px;
+	padding: 0 16px 0 12px;
+	background: $gray-900;
 
-  .docspress-manager-site-hub__dashboard {
-    gap: 10px;
-    height: 40px;
-    padding: 4px;
-    border-radius: 4px;
+	.docspress-manager-site-hub__dashboard {
+		gap: 10px;
+		height: 40px;
+		padding: 4px;
+		border-radius: 4px;
 
-    &:hover {
-      background: $gray-800;
-    }
+		&:hover {
+			background: $gray-800;
+		}
 
-    img {
-      flex: none;
-    }
-  }
+		img {
+			flex: none;
+		}
+	}
 }
 
 .docspress-manager-nav {
-  // Navigator paints its screens white by default.
-  background: transparent;
+	// Navigator paints its screens white by default.
+	background: transparent;
 
-  .components-navigator-screen {
-    padding: 0 12px 24px;
-    background: transparent;
-  }
+	.components-navigator-screen {
+		padding: 0 12px 24px;
+		background: transparent;
+	}
 
-  ul {
-    padding: 0;
-    margin: 0;
-    list-style: none;
-  }
+	ul {
+		padding: 0;
+		margin: 0;
+		list-style: none;
+	}
 
-  li {
-    margin: 0;
-  }
+	li {
+		margin: 0;
+	}
 }
 
 .docspress-manager-nav__header {
-  display: flex;
-  gap: 12px;
-  align-items: flex-start;
-  padding: 48px 4px 8px 16px;
-  margin-bottom: 8px;
+	display: flex;
+	gap: 12px;
+	align-items: flex-start;
+	padding: 48px 4px 8px 16px;
+	margin-bottom: 8px;
 }
 
 .docspress-manager-nav__title {
-  flex: 1;
-  min-width: 0;
-  padding: 0;
-  font-size: 20px;
-  font-weight: 600;
-  line-height: 32px;
-  color: $gray-100;
-  overflow-wrap: anywhere;
+	flex: 1;
+	min-width: 0;
+	padding: 0;
+	font-size: 20px;
+	font-weight: 600;
+	line-height: 32px;
+	color: $gray-100;
+	overflow-wrap: anywhere;
 }
 
 .docspress-manager-nav__actions {
-  display: flex;
-  flex: none;
-  gap: 4px;
+	display: flex;
+	flex: none;
+	gap: 4px;
 }
 
 .docspress-manager-nav .components-button.docspress-manager-nav__button {
-  color: $gray-200;
+	color: $gray-200;
 
-  &:hover:not(:disabled, [aria-disabled="true"]),
-  &:focus,
-  &[aria-expanded="true"] {
-    color: $gray-100;
-  }
+	&:hover:not(:disabled, [aria-disabled="true"]),
+	&:focus,
+	&[aria-expanded="true"] {
+		color: $gray-100;
+	}
 
-  &:focus-visible {
-    box-shadow: $sidebar-focus;
-  }
+	&:focus-visible {
+		box-shadow: $sidebar-focus;
+	}
 }
 
 .docspress-manager-nav__item {
-  box-sizing: border-box;
-  display: flex;
-  gap: 8px;
-  align-items: center;
-  width: 100%;
-  min-height: 40px;
-  padding: 8px 6px 8px 16px;
-  font-size: 13px;
-  color: $gray-600;
-  text-align: start;
-  text-decoration: none;
-  cursor: pointer;
-  background: none;
-  border: 0;
-  border-radius: 2px;
+	box-sizing: border-box;
+	display: flex;
+	gap: 8px;
+	align-items: center;
+	width: 100%;
+	min-height: 40px;
+	padding: 8px 6px 8px 16px;
+	font-size: 13px;
+	color: $gray-600;
+	text-align: start;
+	text-decoration: none;
+	cursor: pointer;
+	background: none;
+	border: 0;
+	border-radius: 2px;
 
-  &:hover,
-  &:focus,
-  &:active {
-    color: $gray-100;
-  }
+	&:hover,
+	&:focus,
+	&:active {
+		color: $gray-100;
+	}
 
-  &:focus-visible {
-    outline: 2px solid transparent;
-    box-shadow: $sidebar-focus;
-  }
+	&:focus-visible {
+		outline: 2px solid transparent;
+		box-shadow: $sidebar-focus;
+	}
 
-  &.has-count:not(:has(.docspress-manager-nav__suffix)) {
-    padding-inline-end: 16px;
-  }
+	&.has-count:not(:has(.docspress-manager-nav__suffix)) {
+		padding-inline-end: 16px;
+	}
 
-  &[aria-current="true"] {
-    font-weight: 500;
-    color: $gray-100;
-    background: $gray-800;
-  }
+	&[aria-current="true"] {
+		font-weight: 500;
+		color: $gray-100;
+		background: $gray-800;
+	}
 
-  &.is-drop {
-    box-shadow: inset 0 0 0 2px $accent;
-  }
+	&.is-drop {
+		box-shadow: inset 0 0 0 2px $accent;
+	}
 
-  > svg {
-    flex: none;
-    fill: currentcolor;
-  }
+	> svg {
+		flex: none;
+		fill: currentcolor;
+	}
 }
 
 .docspress-manager-nav__label {
-  flex: 1;
-  min-width: 0;
-  overflow-wrap: anywhere;
+	flex: 1;
+	min-width: 0;
+	overflow-wrap: anywhere;
 }
 
 .docspress-manager-nav__count {
-  flex: none;
-  font-variant-numeric: tabular-nums;
+	flex: none;
+	font-variant-numeric: tabular-nums;
 }
 
 .docspress-manager-nav__group {
-  padding: 20px 16px 8px;
-  font-size: 11px;
-  font-weight: 500;
-  color: $gray-600;
-  text-transform: uppercase;
+	padding: 20px 16px 8px;
+	font-size: 11px;
+	font-weight: 500;
+	color: $gray-600;
+	text-transform: uppercase;
 }
 
 .docspress-manager-nav__section {
-  > .docspress-manager-nav__group {
-    padding-block: 0 4px;
-    margin: 0;
-  }
+	> .docspress-manager-nav__group {
+		padding-block: 0 4px;
+		margin: 0;
+	}
 
-  + .docspress-manager-nav__section {
-    padding-top: 12px;
-    margin-top: 12px;
-    border-top: 1px solid $gray-800;
-  }
+	+ .docspress-manager-nav__section {
+		padding-top: 12px;
+		margin-top: 12px;
+		border-top: 1px solid $gray-800;
+	}
 }
 
 .docspress-manager-nav__separator {
-  margin: 12px 0;
-  border-top: 1px solid $gray-800;
+	margin: 12px 0;
+	border-top: 1px solid $gray-800;
 }
 
 // Content frame.
 .docspress-manager-frame {
-  @include quiet-scrollbar($gray-300);
+	@include quiet-scrollbar($gray-300);
 
-  min-width: 0;
-  min-height: 0;
-  margin: 16px 16px 16px 0;
-  overflow-y: auto;
-  color: $gray-900;
-  background: #fff;
-  border-radius: 12px;
-  container-type: inline-size;
+	min-width: 0;
+	min-height: 0;
+	margin: 16px 16px 16px 0;
+	overflow-y: auto;
+	color: $gray-900;
+	background: #fff;
+	border-radius: 12px;
+	container-type: inline-size;
 
-  &:focus {
-    outline: none;
-  }
+	&:focus {
+		outline: none;
+	}
 
-  h2,
-  h3 {
-    color: $gray-900;
-  }
+	h2,
+	h3 {
+		color: $gray-900;
+	}
 
-  .is-mobile & {
-    margin: 0;
-    border-radius: 0;
-    scroll-padding-top: 56px;
-  }
+	.is-mobile & {
+		margin: 0;
+		border-radius: 0;
+		scroll-padding-top: 56px;
+	}
 }
 
 .docspress-manager-mobile-header {
-  position: sticky;
-  top: 0;
-  z-index: 3;
-  display: flex;
-  align-items: center;
-  height: 56px;
-  padding-inline: 12px;
-  color: $gray-100;
-  background: $gray-900;
+	position: sticky;
+	top: 0;
+	z-index: 3;
+	display: flex;
+	align-items: center;
+	height: 56px;
+	padding-inline: 12px;
+	color: $gray-100;
+	background: $gray-900;
 
-  .components-button,
-  .components-button:hover:not(:disabled) {
-    color: inherit;
-  }
+	.components-button,
+	.components-button:hover:not(:disabled) {
+		color: inherit;
+	}
 }
 
 .docspress-manager-page__header {
-  box-sizing: border-box;
-  display: flex;
-  flex-wrap: wrap;
-  gap: 8px 16px;
-  align-items: center;
-  justify-content: space-between;
-  min-height: 64px;
-  padding: 16px 48px;
+	box-sizing: border-box;
+	display: flex;
+	flex-wrap: wrap;
+	gap: 8px 16px;
+	align-items: center;
+	justify-content: space-between;
+	min-height: 64px;
+	padding: 16px 48px;
 
-  h2 {
-    min-width: 0;
-    padding: 0;
-    font-size: 15px;
-    font-weight: 600;
-    line-height: 20px;
-    overflow-wrap: anywhere;
-  }
+	h2 {
+		min-width: 0;
+		padding: 0;
+		font-size: 15px;
+		font-weight: 600;
+		line-height: 20px;
+		overflow-wrap: anywhere;
+	}
 }
 
 .docspress-manager-page__title,
 .docspress-manager-page__actions {
-  display: flex;
-  gap: 8px;
-  align-items: center;
-  min-width: 0;
+	display: flex;
+	gap: 8px;
+	align-items: center;
+	min-width: 0;
 }
 
 .docspress-manager-page__actions {
-  flex-wrap: wrap;
+	flex-wrap: wrap;
 }
 
 .docspress-manager .dataviews-wrapper {
-  // stylelint-disable-next-line plugin-wpds/no-setting-wpds-custom-properties -- DataViews has no setting for its side padding.
-  --wpds-dimension-padding-2xl: 48px;
+	// stylelint-disable-next-line plugin-wpds/no-setting-wpds-custom-properties -- DataViews has no setting for its side padding.
+	--wpds-dimension-padding-2xl: 48px;
 }
 
 .docspress-manager-page__note {
-  max-width: 720px;
-  padding: 0 48px 8px;
-  margin: 0;
-  color: $gray-700;
+	max-width: 720px;
+	padding: 0 48px 8px;
+	margin: 0;
+	color: $gray-700;
 }
 
 .docspress-manager-settings-page {
-  --docspress-settings-gutter: 48px;
+	--docspress-settings-gutter: 48px;
 
-  min-height: 100%;
-  background: $gray-50;
+	min-height: 100%;
+	background: $gray-50;
 }
 
 .docspress-manager-settings__header {
-  background: #fff;
-  border-bottom: 1px solid $gray-200;
+	background: #fff;
+	border-bottom: 1px solid $gray-200;
 }
 
 .docspress-manager-settings__tabs {
-  display: flex;
-  flex-wrap: wrap;
-  column-gap: 24px;
-  padding-inline: var(--docspress-settings-gutter);
+	display: flex;
+	flex-wrap: wrap;
+	column-gap: 24px;
+	padding-inline: var(--docspress-settings-gutter);
 
-  a {
-    display: flex;
-    align-items: center;
-    min-height: 44px;
-    color: $gray-700;
-    text-decoration: none;
-    overflow-wrap: anywhere;
-    border-bottom: 2px solid transparent;
+	a {
+		display: flex;
+		align-items: center;
+		min-height: 44px;
+		color: $gray-700;
+		text-decoration: none;
+		overflow-wrap: anywhere;
+		border-bottom: 2px solid transparent;
 
-    &:hover,
-    &[aria-current="page"] {
-      color: $gray-900;
-    }
+		&:hover,
+		&[aria-current="page"] {
+			color: $gray-900;
+		}
 
-    &[aria-current="page"] {
-      font-weight: 600;
-      border-bottom-color: $accent;
-    }
-  }
+		&[aria-current="page"] {
+			font-weight: 600;
+			border-bottom-color: $accent;
+		}
+	}
 }
 
 .docspress-manager-settings {
-  max-width: 840px;
-  padding: 24px var(--docspress-settings-gutter) 32px;
+	max-width: 840px;
+	padding: 24px var(--docspress-settings-gutter) 32px;
 }
 
 .docspress-manager-settings__groups {
-  display: grid;
-  gap: 16px;
-  min-width: 0;
-  padding: 0;
-  margin: 0;
-  border: 0;
+	display: grid;
+	gap: 16px;
+	min-width: 0;
+	padding: 0;
+	margin: 0;
+	border: 0;
 }
 
 .docspress-manager-settings__card {
-  min-width: 0;
-  padding: 24px;
-  background: #fff;
-  border: 1px solid $gray-200;
-  border-radius: 8px;
+	min-width: 0;
+	padding: 24px;
+	background: #fff;
+	border: 1px solid $gray-200;
+	border-radius: 8px;
 
-  h3 {
-    margin: 0 0 12px;
-    font-size: 14px;
-    font-weight: 600;
-    line-height: 20px;
-  }
+	h3 {
+		margin: 0 0 12px;
+		font-size: 14px;
+		font-weight: 600;
+		line-height: 20px;
+	}
 
-  .components-base-control__help {
-    max-width: 56ch;
-    color: $gray-700;
-  }
+	.components-base-control__help {
+		max-width: 56ch;
+		color: $gray-700;
+	}
 
-  .components-base-control__label,
-  .components-select-control label.components-input-control__label,
-  .components-toggle-control__label {
-    font-size: 13px;
-    font-weight: 500;
-    text-transform: none;
-    white-space: normal;
-  }
+	.components-base-control__label,
+	.components-select-control label.components-input-control__label,
+	.components-toggle-control__label {
+		font-size: 13px;
+		font-weight: 500;
+		text-transform: none;
+		white-space: normal;
+	}
 }
 
 .docspress-manager-settings__row {
-  min-width: 0;
-  padding-block: 16px;
-  overflow-wrap: anywhere;
+	min-width: 0;
+	padding-block: 16px;
+	overflow-wrap: anywhere;
 
-  &:first-child {
-    padding-block-start: 0;
-  }
+	&:first-child {
+		padding-block-start: 0;
+	}
 
-  &:last-child {
-    padding-block-end: 0;
-  }
+	&:last-child {
+		padding-block-end: 0;
+	}
 
-  + .docspress-manager-settings__row {
-    border-top: 1px solid $gray-200;
-  }
+	+ .docspress-manager-settings__row {
+		border-top: 1px solid $gray-200;
+	}
 
-  .components-base-control__help:last-child {
-    margin-bottom: 0;
-  }
+	.components-base-control__help:last-child {
+		margin-bottom: 0;
+	}
 
-  .components-toggle-control .components-h-stack {
-    flex-direction: row-reverse;
-    justify-content: space-between;
-  }
+	.components-toggle-control .components-h-stack {
+		flex-direction: row-reverse;
+		justify-content: space-between;
+	}
 
-  .components-toggle-control__help {
-    margin-inline-start: 0;
-  }
+	.components-toggle-control__help {
+		margin-inline-start: 0;
+	}
 }
 
 .docspress-manager-settings .components-notice {
-  margin: 16px 0;
+	margin: 16px 0;
 }
 
 // Keep sections rendered by older extensions in the settings frame.
 .docspress-manager-settings__section {
-  fieldset {
-    display: grid;
-    gap: 20px;
-    min-width: 0;
-    padding: 0;
-    margin: 16px 0;
-  }
+	fieldset {
+		display: grid;
+		gap: 20px;
+		min-width: 0;
+		padding: 0;
+		margin: 16px 0;
+	}
 }
 
 .docspress-manager-settings__actions {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 12px;
-  align-items: center;
-  margin-top: 16px;
+	display: flex;
+	flex-wrap: wrap;
+	gap: 12px;
+	align-items: center;
+	margin-top: 16px;
 }
 
 @container (min-width: 640px) {
-  .docspress-manager-settings__row > .components-base-control:has(
-  .components-text-control__input,
-  .components-select-control__input) {
-    display: grid;
-    grid-template-columns: minmax(0, 1fr) min(42%, 280px);
-    gap: 4px 24px;
-    align-items: center;
+	.docspress-manager-settings__row > .components-base-control:has(
+	.components-text-control__input,
+	.components-select-control__input) {
+		display: grid;
+		grid-template-columns: minmax(0, 1fr) min(42%, 280px);
+		gap: 4px 24px;
+		align-items: center;
 
-    > .components-base-control__field,
-    .components-input-base,
-    .components-input-base > .components-flex-item {
-      display: contents;
-    }
+		> .components-base-control__field,
+		.components-input-base,
+		.components-input-base > .components-flex-item {
+			display: contents;
+		}
 
-    label,
-    .components-base-control__help {
-      grid-column: 1;
-    }
+		label,
+		.components-base-control__help {
+			grid-column: 1;
+		}
 
-    label {
-      margin-bottom: 0;
-    }
+		label {
+			margin-bottom: 0;
+		}
 
-    &:not(:has(.components-base-control__help)) label {
-      grid-row: 1 / span 2;
-    }
+		&:not(:has(.components-base-control__help)) label {
+			grid-row: 1 / span 2;
+		}
 
-    .components-base-control__help {
-      margin-top: 0;
-    }
+		.components-base-control__help {
+			margin-top: 0;
+		}
 
-    .components-text-control__input,
-    .components-input-control__container {
-      grid-row: 1 / span 2;
-      grid-column: 2;
-    }
-  }
+		.components-text-control__input,
+		.components-input-control__container {
+			grid-row: 1 / span 2;
+			grid-column: 2;
+		}
+	}
 }
 
 @container (max-width: 430px) {
-  .docspress-manager-page__header,
-  .docspress-manager-page__note {
-    padding-inline: 24px;
-  }
+	.docspress-manager-page__header,
+	.docspress-manager-page__note {
+		padding-inline: 24px;
+	}
 
-  .docspress-manager .dataviews-wrapper {
-    // stylelint-disable-next-line plugin-wpds/no-setting-wpds-custom-properties -- DataViews has no setting for its side padding.
-    --wpds-dimension-padding-2xl: 24px;
-  }
+	.docspress-manager .dataviews-wrapper {
+		// stylelint-disable-next-line plugin-wpds/no-setting-wpds-custom-properties -- DataViews has no setting for its side padding.
+		--wpds-dimension-padding-2xl: 24px;
+	}
 
-  .docspress-manager-settings-page {
-    --docspress-settings-gutter: 16px;
+	.docspress-manager-settings-page {
+		--docspress-settings-gutter: 16px;
 
-    .docspress-manager-page__header {
-      padding-inline: var(--docspress-settings-gutter);
-    }
-  }
+		.docspress-manager-page__header {
+			padding-inline: var(--docspress-settings-gutter);
+		}
+	}
 
-  .docspress-manager-settings__tabs {
-    column-gap: 16px;
-  }
+	.docspress-manager-settings__tabs {
+		column-gap: 16px;
+	}
 
-  .docspress-manager-settings__card {
-    padding: 16px;
-  }
+	.docspress-manager-settings__card {
+		padding: 16px;
+	}
 
-  .docspress-manager-settings__row :is(input, select, textarea, button) {
-    scroll-margin-block-end: 56px;
-  }
+	.docspress-manager-settings__row :is(input, select, textarea, button) {
+		scroll-margin-block-end: 56px;
+	}
 
-  .docspress-manager-settings__save {
-    position: sticky;
-    inset-block-end: 0;
-    z-index: 1;
-    padding-block: 8px;
-    background: $gray-50;
-  }
+	.docspress-manager-settings__save {
+		position: sticky;
+		inset-block-end: 0;
+		z-index: 1;
+		padding-block: 8px;
+		background: $gray-50;
+	}
 }
 
 .docspress-manager-categories .dataviews-view-table tbody {
-  .dataviews-view-table__primary-column-content,
-  .dataviews-view-table__cell-content-wrapper {
-    overflow-wrap: anywhere;
-    white-space: normal;
-  }
+	.dataviews-view-table__primary-column-content,
+	.dataviews-view-table__cell-content-wrapper {
+		overflow-wrap: anywhere;
+		white-space: normal;
+	}
 }
 
 .docspress-feedback-tabs,
 .docspress-feedback-inbox > * {
-  @include quiet-scrollbar($gray-300);
+	@include quiet-scrollbar($gray-300);
 }
 
 .docspress-manager-muted {
-  color: $gray-700;
+	color: $gray-700;
 }
 
 .docspress-manager-loading {
-  display: grid;
-  place-items: center;
-  padding: 72px 24px;
+	display: grid;
+	place-items: center;
+	padding: 72px 24px;
 }
 
 .docspress-manager-badge {
-  display: inline-flex;
-  flex: none;
-  align-items: center;
-  height: 24px;
-  padding: 0 8px;
-  font-size: 12px;
-  font-weight: 400;
-  color: $gray-700;
-  white-space: nowrap;
-  background: $gray-100;
-  border-radius: 2px;
+	display: inline-flex;
+	flex: none;
+	align-items: center;
+	height: 24px;
+	padding: 0 8px;
+	font-size: 12px;
+	font-weight: 400;
+	color: $gray-700;
+	white-space: nowrap;
+	background: $gray-100;
+	border-radius: 2px;
 }
 
 // Rows: DataViews tables with a drag handle, a small indent per level, and a click on the whole row.
 .docspress-manager-list {
-  // The owner found the gap between the checkbox and the title too wide.
-  .dataviews-view-table__checkbox-column + :is(td, th) {
-    padding-inline-start: 8px;
-  }
+	// The owner found the gap between the checkbox and the title too wide.
+	.dataviews-view-table__checkbox-column + :is(td, th) {
+		padding-inline-start: 8px;
+	}
 
-  .dataviews-view-table thead .dataviews-view-table__checkbox-column + th {
-    padding-inline-start: 28px;
-  }
+	.dataviews-view-table thead .dataviews-view-table__checkbox-column + th {
+		padding-inline-start: 28px;
+	}
 
-  .dataviews-view-table tbody tr {
-    cursor: pointer;
+	.dataviews-view-table tbody tr {
+		cursor: pointer;
 
-    &.is-dragging td {
-      opacity: 0.4;
-    }
+		&.is-dragging td {
+			opacity: 0.4;
+		}
 
-    &.is-drop-before td {
-      box-shadow: inset 0 2px 0 $accent;
-    }
+		&.is-drop-before td {
+			box-shadow: inset 0 2px 0 $accent;
+		}
 
-    &.is-drop-after td {
-      box-shadow: inset 0 -2px 0 $accent;
-    }
+		&.is-drop-after td {
+			box-shadow: inset 0 -2px 0 $accent;
+		}
 
-    &.is-drop-inside td {
-      background: rgba(56, 88, 233, 8%);
-    }
+		&.is-drop-inside td {
+			background: rgba(56, 88, 233, 8%);
+		}
 
-    &.is-flash td {
-      animation: docspress-manager-flash 1.6s ease-out;
+		&.is-flash td {
+			animation: docspress-manager-flash 1.6s ease-out;
 
-      @media (prefers-reduced-motion: reduce) {
-        animation: none;
-      }
-    }
-  }
+			@media (prefers-reduced-motion: reduce) {
+				animation: none;
+			}
+		}
+	}
 }
 
 // DataViews renders a clickable title as our link; wp-admin underlines links.
 .docspress-manager-list a.dataviews-title-field--clickable {
-  text-decoration: none;
+	text-decoration: none;
 }
 
 @keyframes docspress-manager-flash {
-  from {
-    background: rgba(56, 88, 233, 14%);
-  }
+	from {
+		background: rgba(56, 88, 233, 14%);
+	}
 }
 
 .docspress-manager-row {
-  display: flex;
-  gap: 4px;
-  align-items: center;
-  padding-inline-start: calc(var(--docspress-level, 0) * 16px);
+	display: flex;
+	gap: 4px;
+	align-items: center;
+	padding-inline-start: calc(var(--docspress-level, 0) * 16px);
 }
 
 .docspress-manager-row__grip {
-  display: grid;
-  flex: none;
-  place-items: center;
-  width: 16px;
-  color: $gray-600;
-  cursor: grab;
+	display: grid;
+	flex: none;
+	place-items: center;
+	width: 16px;
+	color: $gray-600;
+	cursor: grab;
 
-  svg {
-    fill: currentcolor;
-  }
+	svg {
+		fill: currentcolor;
+	}
 }
 
 .docspress-manager-row__text {
-  display: flex;
-  flex-direction: column;
-  min-width: 0;
-  margin-inline-end: 4px;
-  white-space: normal;
+	display: flex;
+	flex-direction: column;
+	min-width: 0;
+	margin-inline-end: 4px;
+	white-space: normal;
 }
 
 .docspress-manager-row__title {
-  overflow-wrap: anywhere;
+	overflow-wrap: anywhere;
 }
 
 .docspress-manager-row__sub {
-  display: inline-flex;
-  gap: 4px;
-  align-items: center;
-  font-size: 12px;
-  font-weight: 400;
-  color: $gray-700;
-  overflow-wrap: anywhere;
+	display: inline-flex;
+	gap: 4px;
+	align-items: center;
+	font-size: 12px;
+	font-weight: 400;
+	color: $gray-700;
+	overflow-wrap: anywhere;
 
-  svg {
-    flex: none;
-    fill: currentcolor;
-  }
+	svg {
+		flex: none;
+		fill: currentcolor;
+	}
 }
 
 .docspress-manager-row__date {
-  color: $gray-700;
-  white-space: nowrap;
+	color: $gray-700;
+	white-space: nowrap;
 }
 
 .docspress-manager-empty {
-  padding: 72px 24px;
-  color: $gray-700;
-  text-align: center;
+	padding: 72px 24px;
+	color: $gray-700;
+	text-align: center;
 
-  h3 {
-    margin-bottom: 6px;
-    font-size: 16px;
-  }
+	h3 {
+		margin-bottom: 6px;
+		font-size: 16px;
+	}
 
-  p {
-    max-width: 420px;
-    margin: 0 auto 16px;
-    line-height: 1.5;
-  }
+	p {
+		max-width: 420px;
+		margin: 0 auto 16px;
+		line-height: 1.5;
+	}
 
-  &.is-start > svg {
-    margin-bottom: 16px;
-    fill: $gray-600;
-  }
+	&.is-start > svg {
+		margin-bottom: 16px;
+		fill: $gray-600;
+	}
 }
 
 // Shared library.
 .docspress-manager-shared__title {
-  display: inline-flex;
-  flex-wrap: wrap;
-  gap: 8px;
-  align-items: center;
-  overflow-wrap: anywhere;
-  white-space: normal;
+	display: inline-flex;
+	flex-wrap: wrap;
+	gap: 8px;
+	align-items: center;
+	overflow-wrap: anywhere;
+	white-space: normal;
 
-  a {
-    font-weight: 500;
-    color: $gray-900;
-    text-decoration: none;
+	a {
+		font-weight: 500;
+		color: $gray-900;
+		text-decoration: none;
 
-    &:hover {
-      color: $accent;
-      text-decoration: underline;
-    }
-  }
+		&:hover {
+			color: $accent;
+			text-decoration: underline;
+		}
+	}
 }
 
 .docspress-manager-places {
-  padding: 0;
-  margin: 0;
-  list-style: none;
+	padding: 0;
+	margin: 0;
+	list-style: none;
 
-  li {
-    margin: 0;
-    overflow-wrap: anywhere;
-    white-space: normal;
-  }
+	li {
+		margin: 0;
+		overflow-wrap: anywhere;
+		white-space: normal;
+	}
 
-  .components-button.is-link {
-    display: inline;
-    white-space: normal;
-  }
+	.components-button.is-link {
+		display: inline;
+		white-space: normal;
+	}
 }
 
 .is-mobile .docspress-manager-list {
-  .dataviews-view-table :is(td, th).dataviews-view-table__actions-column {
-    padding-inline-end: 12px;
-  }
+	.dataviews-view-table :is(td, th).dataviews-view-table__actions-column {
+		padding-inline-end: 12px;
+	}
 
-  .dataviews-view-table__cell-content-wrapper:has(> .docspress-manager-places) {
-    min-width: 0;
-  }
+	.dataviews-view-table__cell-content-wrapper:has(> .docspress-manager-places) {
+		min-width: 0;
+	}
 }
 
 // Dialogs.
 .docspress-manager-dialog {
-  form > * + * {
-    margin-top: 16px;
-  }
+	form > * + * {
+		margin-top: 16px;
+	}
 }
 
 .docspress-manager-dialog__intro {
-  margin: 0;
-  color: $gray-700;
+	margin: 0;
+	color: $gray-700;
 }
 
 .docspress-manager-dialog__fields > * + * {
-  margin-top: 16px;
+	margin-top: 16px;
 }
 
 .docspress-manager-dialog__error {
-  margin: 0;
+	margin: 0;
 }
 
 .docspress-manager-dialog__footer {
-  display: flex;
-  gap: 8px;
-  justify-content: flex-end;
-  margin-top: 24px !important;
+	display: flex;
+	gap: 8px;
+	justify-content: flex-end;
+	margin-top: 24px !important;
 }
 
 .docspress-manager-choices {
-  max-height: 340px;
-  padding: 0;
-  margin: 0;
-  overflow-y: auto;
-  border: 1px solid $gray-200;
-  border-radius: 2px;
+	max-height: 340px;
+	padding: 0;
+	margin: 0;
+	overflow-y: auto;
+	border: 1px solid $gray-200;
+	border-radius: 2px;
 }
 
 .docspress-manager-choices__group {
-  display: flex;
-  align-items: center;
-  min-height: 30px;
-  padding: 0 12px;
-  font-size: 12px;
-  font-weight: 600;
-  color: $gray-700;
-  background: $gray-50;
+	display: flex;
+	align-items: center;
+	min-height: 30px;
+	padding: 0 12px;
+	font-size: 12px;
+	font-weight: 600;
+	color: $gray-700;
+	background: $gray-50;
 }
 
 .docspress-manager-choices__option {
-  display: flex;
-  gap: 8px;
-  align-items: center;
-  min-height: 36px;
-  padding: 0 12px;
-  cursor: pointer;
+	display: flex;
+	gap: 8px;
+	align-items: center;
+	min-height: 36px;
+	padding: 0 12px;
+	cursor: pointer;
 
-  &.is-nested {
-    padding-left: 24px;
-  }
+	&.is-nested {
+		padding-left: 24px;
+	}
 
-  &:hover {
-    background: $gray-50;
-  }
+	&:hover {
+		background: $gray-50;
+	}
 
-  &[aria-disabled="true"] {
-    color: $gray-600;
-    cursor: default;
-  }
+	&[aria-disabled="true"] {
+		color: $gray-600;
+		cursor: default;
+	}
 
-  input {
-    margin: 0;
-  }
+	input {
+		margin: 0;
+	}
 }
 
 .docspress-manager-export__bar {
-  height: 4px;
-  overflow: hidden;
-  background: $gray-200;
-  border-radius: 2px;
+	height: 4px;
+	overflow: hidden;
+	background: $gray-200;
+	border-radius: 2px;
 
-  span {
-    display: block;
-    height: 100%;
-    background: $accent;
-  }
+	span {
+		display: block;
+		height: 100%;
+		background: $accent;
+	}
 }
 
 .docspress-manager-snackbars {
-  position: fixed;
-  inset-inline-start: 24px;
-  bottom: 24px;
-  z-index: 100000;
+	position: fixed;
+	inset-inline-start: 24px;
+	bottom: 24px;
+	z-index: 100000;
 
-  @media (max-width: 782px) {
-    inset-inline: 16px;
-  }
+	@media (max-width: 782px) {
+		inset-inline: 16px;
+	}
 }

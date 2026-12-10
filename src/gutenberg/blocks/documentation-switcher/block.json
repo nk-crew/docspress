@@ -1,65 +1,62 @@
 {
-  "$schema": "https://schemas.wp.org/trunk/block.json",
-  "apiVersion": 3,
-  "name": "docspress/documentation-switcher",
-  "category": "docspress",
-  "title": "Documentation switcher",
-  "description": "The title of the current documentation, with a menu to switch to another set of docs.",
-  "keywords": [
-    "docspress",
-    "docs"
-  ],
-  "textdomain": "@@text_domain",
-  "attributes": {},
-  "usesContext": ["postId", "postType", "query"],
-  "render": "file:./render.php",
-  "editorScript": "docspress-help-center-editor",
-  "style": "docspress-help-center",
-  "viewScriptModule": "docspress/reader",
-  "supports": {
-    "interactivity": true,
-    "color": {
-      "background": true,
-      "text": true,
-      "__experimentalDefaultControls": {
-        "background": true,
-        "text": true
-      }
-    },
-    "typography": {
-      "fontSize": true,
-      "lineHeight": true,
-      "__experimentalFontFamily": true,
-      "__experimentalFontWeight": true,
-      "__experimentalFontStyle": true,
-      "__experimentalLetterSpacing": true,
-      "__experimentalTextTransform": true,
-      "__experimentalDefaultControls": {
-        "fontSize": true
-      }
-    },
-    "spacing": {
-      "margin": true,
-      "padding": true,
-      "__experimentalDefaultControls": {
-        "padding": true
-      }
-    },
-    "__experimentalBorder": {
-      "color": true,
-      "radius": true,
-      "style": true,
-      "width": true,
-      "__experimentalDefaultControls": {
-        "color": true,
-        "radius": true,
-        "width": true
-      }
-    },
-    "dimensions": {
-      "minHeight": true
-    },
-    "html": false,
-    "reusable": false
-  }
+	"$schema": "https://schemas.wp.org/trunk/block.json",
+	"apiVersion": 3,
+	"name": "docspress/documentation-switcher",
+	"category": "docspress",
+	"title": "Documentation switcher",
+	"description": "The title of the current documentation, with a menu to switch to another set of docs.",
+	"keywords": ["docspress", "docs"],
+	"textdomain": "@@text_domain",
+	"attributes": {},
+	"usesContext": ["postId", "postType", "query"],
+	"render": "file:./render.php",
+	"editorScript": "docspress-help-center-editor",
+	"style": "docspress-help-center",
+	"viewScriptModule": "docspress/reader",
+	"supports": {
+		"interactivity": true,
+		"color": {
+			"background": true,
+			"text": true,
+			"__experimentalDefaultControls": {
+				"background": true,
+				"text": true
+			}
+		},
+		"typography": {
+			"fontSize": true,
+			"lineHeight": true,
+			"__experimentalFontFamily": true,
+			"__experimentalFontWeight": true,
+			"__experimentalFontStyle": true,
+			"__experimentalLetterSpacing": true,
+			"__experimentalTextTransform": true,
+			"__experimentalDefaultControls": {
+				"fontSize": true
+			}
+		},
+		"spacing": {
+			"margin": true,
+			"padding": true,
+			"__experimentalDefaultControls": {
+				"padding": true
+			}
+		},
+		"__experimentalBorder": {
+			"color": true,
+			"radius": true,
+			"style": true,
+			"width": true,
+			"__experimentalDefaultControls": {
+				"color": true,
+				"radius": true,
+				"width": true
+			}
+		},
+		"dimensions": {
+			"minHeight": true
+		},
+		"html": false,
+		"reusable": false
+	}
 }

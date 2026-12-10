@@ -1,6 +1,6 @@
 {
-  "tag": "div",
-  "className": "docspress-help-center",
-  "bodyClassName": "docspress-body",
-  "mainClassName": "docspress-main"
+	"tag": "div",
+	"className": "docspress-help-center",
+	"bodyClassName": "docspress-body",
+	"mainClassName": "docspress-main"
 }
