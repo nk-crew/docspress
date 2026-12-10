@@ -121,6 +121,21 @@ function Header({ title: heading, onBack, actions }) {
   );
 }
 
+function DocumentationActions({ documentation, actions }) {
+  return (
+    <ActionsMenu
+      item={{ ...documentation, kind: 'documentation', parent: 0 }}
+      actions={actions}
+      // translators: %s - documentation title.
+      label={sprintf(
+        __('Actions for documentation %s', '@@text_domain'),
+        title(documentation.title)
+      )}
+      toggleProps={{ size: 'compact', className: 'docspress-manager-nav__button' }}
+    />
+  );
+}
+
 export default function Sidebar({
   tree,
   single,
@@ -200,41 +215,51 @@ export default function Sidebar({
           title={__('Docs', '@@text_domain')}
           actions={
             tree ? (
-              <DropdownMenu
-                icon={plus}
-                label={__('Add new', '@@text_domain')}
-                toggleProps={{ size: 'compact', className: 'docspress-manager-nav__button' }}
-                popoverProps={{ placement: 'bottom-end' }}
-              >
-                {({ onClose }) => (
-                  <MenuGroup>
-                    <MenuItem
-                      icon={single ? category : box}
-                      onClick={() => {
-                        onClose();
-                        onAdd(
-                          single
-                            ? { kind: 'collection', documentation: single }
-                            : { kind: 'documentation' }
-                        );
-                      }}
-                    >
-                      {single
-                        ? __('New collection', '@@text_domain')
-                        : __('New documentation', '@@text_domain')}
-                    </MenuItem>
-                    <MenuItem
-                      icon={share}
-                      onClick={() => {
-                        onClose();
-                        onAdd({ kind: 'shared' });
-                      }}
-                    >
-                      {__('New shared article', '@@text_domain')}
-                    </MenuItem>
-                  </MenuGroup>
-                )}
-              </DropdownMenu>
+              <>
+                <DropdownMenu
+                  icon={plus}
+                  label={__('Add new', '@@text_domain')}
+                  toggleProps={{ size: 'compact', className: 'docspress-manager-nav__button' }}
+                  popoverProps={{ placement: 'bottom-end' }}
+                >
+                  {({ onClose }) => (
+                    <MenuGroup>
+                      <MenuItem
+                        icon={single ? category : box}
+                        onClick={() => {
+                          onClose();
+                          onAdd(
+                            single
+                              ? { kind: 'collection', documentation: single }
+                              : { kind: 'documentation' }
+                          );
+                        }}
+                      >
+                        {single
+                          ? __('New collection', '@@text_domain')
+                          : __('New documentation', '@@text_domain')}
+                      </MenuItem>
+                      <MenuItem
+                        icon={share}
+                        onClick={() => {
+                          onClose();
+                          onAdd({ kind: 'shared' });
+                        }}
+                      >
+                        {__('New shared article', '@@text_domain')}
+                      </MenuItem>
+                    </MenuGroup>
+                  )}
+                </DropdownMenu>
+                {single?.caps.edit ? (
+                  <DocumentationActions
+                    documentation={single}
+                    actions={documentationActions.filter(
+                      ({ id }) => id === 'edit' || id === 'export'
+                    )}
+                  />
+                ) : null}
+              </>
             ) : null
           }
         />
@@ -341,15 +366,9 @@ export default function Sidebar({
                     className="docspress-manager-nav__button"
                     onClick={() => onAdd({ kind: 'collection', documentation })}
                   />
-                  <ActionsMenu
-                    item={{ ...documentation, kind: 'documentation', parent: 0 }}
+                  <DocumentationActions
+                    documentation={documentation}
                     actions={documentationActions}
-                    // translators: %s - documentation title.
-                    label={sprintf(
-                      __('Actions for documentation %s', '@@text_domain'),
-                      title(documentation.title)
-                    )}
-                    toggleProps={{ size: 'compact', className: 'docspress-manager-nav__button' }}
                   />
                 </>
               }
