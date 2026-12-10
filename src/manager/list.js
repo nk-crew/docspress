@@ -109,8 +109,8 @@ function TitleCell({ row, draggable }) {
 			<span className="docspress-manager-row__sub">
 				<Icon icon={share} size={14} />
 				{others.length
-					? // translators: %s - list of docs.
-						sprintf(
+					? sprintf(
+							// translators: %s - list of docs.
 							__('Shared · also in %s', '@@text_domain'),
 							others.join(', ')
 						)

@@ -29,8 +29,8 @@ import {
 } from './elements';
 
 function formatArticleCount(count) {
-	// translators: %s: number of articles.
 	return sprintf(
+		// translators: %s: number of articles.
 		_n('%s article', '%s articles', count, '@@text_domain'),
 		count.toLocaleString()
 	);
@@ -448,16 +448,14 @@ function SearchResults({ context }) {
 			</ul>
 		) : (
 			<p className="docspress-empty">
-				{
+				{sprintf(
 					// translators: %s: search words.
-					sprintf(
-						__(
-							'No articles match “%s”. Try fewer or different words.',
-							'@@text_domain'
-						),
-						term
-					)
-				}
+					__(
+						'No articles match “%s”. Try fewer or different words.',
+						'@@text_domain'
+					),
+					term
+				)}
 			</p>
 		);
 	}
@@ -466,13 +464,11 @@ function SearchResults({ context }) {
 		<ViewElement view={searchResultsView}>
 			<BreadcrumbsEdit context={context} bare />
 			<h1 className="docspress-title">
-				{
+				{sprintf(
 					// translators: %s: search words.
-					sprintf(
-						__('Search results for “%s”', '@@text_domain'),
-						term
-					)
-				}
+					__('Search results for “%s”', '@@text_domain'),
+					term
+				)}
 			</h1>
 			{!documentation && <SearchField term={search} />}
 			{results}

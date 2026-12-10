@@ -137,8 +137,8 @@ export function CreateDialog({
 		},
 		collection: {
 			heading: parentTitle
-				? // translators: %s - documentation title.
-					sprintf(
+				? sprintf(
+						// translators: %s - documentation title.
 						__('New collection in %s', '@@text_domain'),
 						parentTitle
 					)
@@ -232,10 +232,10 @@ export function LinkDialog({
 
 	return (
 		<Dialog
-			// translators: %s - collection title.
 			heading={
 				item
-					? __('Edit link', '@@text_domain')
+					? // translators: %s - collection title.
+						__('Edit link', '@@text_domain')
 					: sprintf(
 							__('Add a link to %s', '@@text_domain'),
 							title(collection.title)
@@ -338,8 +338,8 @@ export function AddSharedDialog({
 
 	return (
 		<Dialog
-			// translators: 1 - documentation title, 2 - collection title.
 			heading={sprintf(
+				// translators: 1 - documentation title, 2 - collection title.
 				__('Add a shared article to %1$s › %2$s', '@@text_domain'),
 				title(documentation.title),
 				title(collection.title)
@@ -397,8 +397,8 @@ export function AddSharedDialog({
 							? __('· already here', '@@text_domain')
 							: '';
 						if (!here && where.length) {
-							// translators: %s - list of docs.
 							note = sprintf(
+								// translators: %s - list of docs.
 								__('· in %s', '@@text_domain'),
 								where.join(', ')
 							);
@@ -508,8 +508,8 @@ export function AddToDocumentationDialog({ article, docs, onClose, onDone }) {
 
 	return (
 		<Dialog
-			// translators: %s - article title.
 			heading={sprintf(
+				// translators: %s - article title.
 				__('Add “%s” to a set of docs', '@@text_domain'),
 				title(article.title)
 			)}
@@ -552,16 +552,16 @@ export function MoveDialog({ items, docs, onClose, onMove }) {
 
 	if (items.length > 1) {
 		heading = collections
-			? // translators: %d - number of collections.
-				sprintf(
+			? sprintf(
+					// translators: %d - number of collections.
 					__('Move %d collections', '@@text_domain'),
 					items.length
 				)
 			: // translators: %d - number of articles.
 				sprintf(__('Move %d articles', '@@text_domain'), items.length);
 	} else {
-		// translators: %s - article or collection title.
 		heading = sprintf(
+			// translators: %s - article or collection title.
 			__('Move “%s”', '@@text_domain'),
 			title(items[0].title)
 		);
@@ -671,16 +671,14 @@ export function ConfirmTrashDialog({ label, onClose, onConfirm }) {
 			}}
 		>
 			<p>
-				{
+				{sprintf(
 					// translators: %s - item title.
-					sprintf(
-						__(
-							'“%s” and everything inside it will be deleted. This cannot be undone.',
-							'@@text_domain'
-						),
-						label
-					)
-				}
+					__(
+						'“%s” and everything inside it will be deleted. This cannot be undone.',
+						'@@text_domain'
+					),
+					label
+				)}
 			</p>
 		</Dialog>
 	);
@@ -755,9 +753,9 @@ export function ExportDialog({ documentation, onClose }) {
 	}, [documentation.id]);
 
 	return (
-		// translators: %s - documentation title.
 		<Dialog
 			heading={sprintf(
+				// translators: %s - documentation title.
 				__('Export %s', '@@text_domain'),
 				title(documentation.title)
 			)}

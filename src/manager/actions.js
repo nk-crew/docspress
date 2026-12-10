@@ -151,8 +151,8 @@ export function rowActions({ documentation, docs, from, siblings, onAction }) {
 			label: (rows) =>
 				rows.length === 1 &&
 				(rows[0].kind === 'shared' || rows[0].kind === 'link')
-					? // translators: %s - documentation title.
-						sprintf(
+					? sprintf(
+							// translators: %s - documentation title.
 							__('Remove from %s', '@@text_domain'),
 							title(documentation && documentation.title)
 						)

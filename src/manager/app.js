@@ -477,13 +477,13 @@ export default function App() {
 				}
 				const label =
 					rows.length === 1
-						? // translators: %s - item title.
-							sprintf(
+						? sprintf(
+								// translators: %s - item title.
 								__('“%s”', '@@text_domain'),
 								title(rows[0].title)
 							)
-						: // translators: %d - number of items.
-							sprintf(
+						: sprintf(
+								// translators: %d - number of items.
 								_n(
 									'%d item',
 									'%d items',
@@ -493,8 +493,8 @@ export default function App() {
 								rows.length
 							);
 				const message = target.where
-					? // translators: 1 - moved item, 2 - destination.
-						sprintf(
+					? sprintf(
+							// translators: 1 - moved item, 2 - destination.
 							__('Moved %1$s to %2$s.', '@@text_domain'),
 							label,
 							target.where
@@ -529,8 +529,8 @@ export default function App() {
 			.catch((error) => {
 				if (undos.length) {
 					undoable(
-						// translators: %d - number of moved items.
 						sprintf(
+							// translators: %d - number of moved items.
 							_n(
 								'Moved %d item before an error.',
 								'Moved %d items before an error.',
@@ -566,13 +566,13 @@ export default function App() {
 					setDialog(null);
 					const label =
 						rows.length === 1
-							? // translators: %s - item title.
-								sprintf(
+							? sprintf(
+									// translators: %s - item title.
 									__('“%s”', '@@text_domain'),
 									title(rows[0].title)
 								)
-							: // translators: %d - number of items.
-								sprintf(
+							: sprintf(
+									// translators: %d - number of items.
 									_n(
 										'%d item',
 										'%d items',
@@ -582,17 +582,20 @@ export default function App() {
 									rows.length
 								);
 					if (result.permanent) {
-						// translators: %s - item title in quotes, or a number of items.
 						createSuccessNotice(
-							sprintf(__('Deleted %s.', '@@text_domain'), label),
+							sprintf(
+								// translators: %s - item title in quotes, or a number of items.
+								__('Deleted %s.', '@@text_domain'),
+								label
+							),
 							{
 								type: 'snackbar',
 							}
 						);
 					} else {
 						undoable(
-							// translators: %s - item title in quotes, or a number of items.
 							sprintf(
+								// translators: %s - item title in quotes, or a number of items.
 								__('%s moved to trash.', '@@text_domain'),
 								label
 							),
@@ -738,8 +741,8 @@ export default function App() {
 				api.share(row.id)
 					.then(() => {
 						createSuccessNotice(
-							// translators: %s - article title.
 							sprintf(
+								// translators: %s - article title.
 								__(
 									'“%s” is now a shared article. Add it to other docs from Shared articles.',
 									'@@text_domain'
@@ -755,9 +758,9 @@ export default function App() {
 			case 'duplicate':
 				api.duplicate(row.id)
 					.then((result) => {
-						// translators: %s - item title.
 						createSuccessNotice(
 							sprintf(
+								// translators: %s - item title.
 								__('Duplicated “%s”.', '@@text_domain'),
 								title(row.title)
 							),
@@ -1025,8 +1028,8 @@ export default function App() {
 						setDialog(null);
 						if (dialog.type === 'article') {
 							createSuccessNotice(
-								// translators: %s - article title.
 								sprintf(
+									// translators: %s - article title.
 									__('Draft “%s” added.', '@@text_domain'),
 									title(result.title)
 								),

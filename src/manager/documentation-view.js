@@ -299,8 +299,8 @@ export default function DocumentationView({
 					onFocusDone={onFocusDone}
 					selection={selection}
 					onChangeSelection={setSelection}
-					// translators: %s - documentation or collection title.
 					searchLabel={sprintf(
+						// translators: %s - documentation or collection title.
 						__('Search %s', '@@text_domain'),
 						heading
 					)}

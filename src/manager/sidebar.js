@@ -145,8 +145,8 @@ function DocumentationActions({ documentation, actions }) {
 		<ActionsMenu
 			item={{ ...documentation, kind: 'documentation', parent: 0 }}
 			actions={actions}
-			// translators: %s - documentation title.
 			label={sprintf(
+				// translators: %s - documentation title.
 				__('Actions for documentation %s', '@@text_domain'),
 				title(documentation.title)
 			)}
@@ -459,8 +459,8 @@ export default function Sidebar({
 									<Button
 										size="compact"
 										icon={plus}
-										// translators: %s - documentation title.
 										label={sprintf(
+											// translators: %s - documentation title.
 											__(
 												'New collection in %s',
 												'@@text_domain'
@@ -484,8 +484,8 @@ export default function Sidebar({
 						/>
 						<ul
 							className="docspress-manager-nav__list"
-							// translators: %s - documentation title.
 							aria-label={sprintf(
+								// translators: %s - documentation title.
 								__('Collections in %s', '@@text_domain'),
 								title(documentation.title)
 							)}

@@ -100,8 +100,8 @@ function Switcher({ preview, where = 'side' }) {
 	return (
 		<Tag className={className} data-where={where}>
 			<summary
-				// translators: %s: documentation name.
 				aria-label={sprintf(
+					// translators: %s: documentation name.
 					__('%s, switch documentation', '@@text_domain'),
 					title
 				)}

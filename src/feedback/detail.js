@@ -35,8 +35,8 @@ const READER_ACTIONS = {
 
 function historyText(event) {
 	if (event.type === 'status') {
-		// translators: %s - status name.
 		return sprintf(
+			// translators: %s - status name.
 			__('set the status to %s', '@@text_domain'),
 			STATUSES[event.value] || event.value
 		);
