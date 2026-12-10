@@ -31,6 +31,7 @@ class DocsPress_Admin {
     public function include_dependencies() {
         require_once docspress()->plugin_path . 'includes/admin/class-docs-list-table.php';
         require_once docspress()->plugin_path . 'includes/admin/class-admin-screens.php';
+        require_once docspress()->plugin_path . 'includes/admin/class-legacy-exports.php';
     }
 
     /**
@@ -58,6 +59,7 @@ class DocsPress_Admin {
      */
     public function init_classes() {
         new DocsPress_Docs_List_Table();
+        new DocsPress_Legacy_Exports();
     }
 
     /**
