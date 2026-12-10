@@ -24,18 +24,28 @@ class DocsPress {
 		return href.replace(/#.*/, '');
 	}
 
+	// Plain permalinks name the article in the query, and a shared article its documentation.
+	articleOf(href) {
+		const { pathname, searchParams } = new URL(href);
+		return [pathname]
+			.concat(
+				['docs', 'p', 'docs_documentation'].map((name) =>
+					searchParams.get(name)
+				)
+			)
+			.join();
+	}
+
 	initEarlier() {
 		this.initSidebarScroll();
 	}
 
 	init() {
 		this.initSearch();
+		this.initDocSearch();
 		this.initAnchors();
 		this.initFeedbacks();
 		this.initAjax();
-
-		// After initAjax(), so the cached page keeps an empty container.
-		this.initDocSearch();
 	}
 
 	initSearch() {
@@ -218,6 +228,10 @@ class DocsPress {
 			return;
 		}
 
+		this.$docSearch = this.$singleAjax.querySelector(
+			'.docspress-docsearch'
+		);
+
 		// save current page data
 		this.setCache(window.location.href, {
 			href: window.location.href,
@@ -242,14 +256,15 @@ class DocsPress {
 		this.address = this.stripHash(window.location.href);
 
 		on(window, 'popstate', () => {
-			const { href, pathname } = window.location;
+			const { href } = window.location;
 			const address = this.stripHash(href);
 			const cached = this.getCache(href);
 
 			// A hash change fires popstate too, and another script may have changed the query of this article.
 			if (
 				address === this.address ||
-				(!cached && pathname === new URL(this.address).pathname)
+				(!cached &&
+					this.articleOf(address) === this.articleOf(this.address))
 			) {
 				return;
 			}
@@ -518,6 +533,14 @@ class DocsPress {
 
 		// replace content.
 		this.$singleAjax.innerHTML = cached.doc;
+
+		// DocSearch listens to the keyboard until the page unloads, so one copy moves between articles.
+		if (this.$docSearch) {
+			this.$singleAjax
+				.querySelector('.docspress-docsearch')
+				?.replaceWith(this.$docSearch);
+		}
+
 		document.title = cached.title;
 
 		if (cached.editHref) {
@@ -539,7 +562,6 @@ class DocsPress {
 
 		// init new anchors.
 		this.initAnchors();
-		this.initDocSearch();
 
 		trigger(document, 'docspress_ajax_loaded', { data: cached });
 

@@ -93,18 +93,29 @@ test.describe('DocsPress 2.x templates', () => {
 				route.fulfill({
 					contentType: 'text/javascript',
 					body: `window.docsearch = ({ container }) => {
+						const open = () => {
+							const dialog = document.createElement('div');
+							dialog.role = 'dialog';
+							dialog.textContent = 'DocSearch dialog';
+							document.body.append(dialog);
+						};
 						const button = document.createElement('button');
 						button.textContent = 'DocSearch';
-						button.addEventListener('click', () => {
-							button.textContent = 'DocSearch is open';
-						});
+						button.addEventListener('click', open);
+						window.addEventListener('keydown', open);
 						container.replaceChildren(button);
 					};`,
 				})
 			);
+			const dialog = page.getByRole('dialog');
 			const openSearch = async () => {
 				await page.getByRole('button', { name: 'DocSearch' }).click();
-				await expect(page.getByText('DocSearch is open')).toBeVisible();
+				await expect(dialog).toHaveCount(1);
+				await dialog.evaluate((node) => node.remove());
+
+				await page.keyboard.press('/');
+				await expect(dialog).toHaveCount(1);
+				await dialog.evaluate((node) => node.remove());
 			};
 
 			await page.goto(ARTICLE);
