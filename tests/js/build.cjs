@@ -2,7 +2,7 @@ const assert = require('node:assert/strict');
 const { execFileSync } = require('node:child_process');
 const { mkdtempSync, readdirSync, readFileSync, rmSync } = require('node:fs');
 const { tmpdir } = require('node:os');
-const { join, relative } = require('node:path');
+const { basename, join, relative } = require('node:path');
 const { after, test } = require('node:test');
 const { po } = require('gettext-parser');
 
@@ -43,7 +43,7 @@ function strings(directory, exclude = 'vendor') {
 }
 
 test('WordPress.org finds every string of the sources in the package', () => {
-	const expected = strings(root, 'vendor,build,dist-zip');
+	const expected = strings(root, 'vendor,build,dist,dist-zip');
 	assert.ok(
 		expected.length > 500,
 		`${expected.length} strings in the sources`
@@ -105,25 +105,38 @@ test('the package holds the plugin without its sources and development files', (
 	);
 });
 
-test('every version in the package is the one in package.json', () => {
-	const { version } = require('../../package.json');
-	const versions = Object.fromEntries(
-		Object.entries({
+test('every version is the one in package.json', () => {
+	const { name, version } = require('../../package.json');
+	const lock = require('../../package-lock.json');
+	const versions = {
+		'package-lock.json': lock.version,
+		[`package-lock.json, ${name}`]: lock.packages[''].version,
+	};
+	for (const file of files) {
+		const pattern = {
 			'docspress.php': /^ \* Version: +(.+)$/m,
 			'readme.txt': /^\* Stable tag: (.+)$/m,
 			'class-docspress.php': /'Plugin: (.+?) WP: '/,
-			'gutenberg/blocks/copy-page/block.json': /"version": "(.+)"/,
-			'gutenberg/blocks/feedback/block.json': /"version": "(.+)"/,
-			'gutenberg/blocks/table-of-contents/block.json':
-				/"version": "(.+)"/,
-		}).map(([file, pattern]) => [
-			file,
-			readFileSync(join(plugin, file), 'utf8').match(pattern)?.[1],
-		])
-	);
+			'block.json': /^\t"version": "(.+)"/m,
+		}[basename(file)];
+		const found = pattern?.exec(readFileSync(join(plugin, file), 'utf8'));
+		if (found) {
+			versions[file] = found[1];
+		}
+	}
 	assert.deepEqual(
-		[...new Set(Object.values(versions))],
-		[version],
-		versions
+		versions,
+		Object.fromEntries(
+			[
+				'package-lock.json',
+				`package-lock.json, ${name}`,
+				'class-docspress.php',
+				'docspress.php',
+				'gutenberg/blocks/copy-page/block.json',
+				'gutenberg/blocks/feedback/block.json',
+				'gutenberg/blocks/table-of-contents/block.json',
+				'readme.txt',
+			].map((file) => [file, version])
+		)
 	);
 });

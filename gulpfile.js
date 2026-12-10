@@ -1,10 +1,10 @@
-const { spawn } = require('node:child_process');
+const { execFileSync } = require('node:child_process');
 
 const del = require('del');
 const gulp = require('gulp');
 const changeFileContent = require('gulp-change-file-content');
 const zip = require('gulp-zip');
-const parseVersionString = require('parse-version-string').default;
+const semver = require('semver');
 const yargs = require('yargs');
 
 const pkg = require('./package.json');
@@ -42,21 +42,7 @@ const zipFiles = [
 
 function getNewVersion() {
 	const { type } = yargs(process.argv.slice(2)).argv;
-	const { major, minor, patch, preReleaseType, preReleaseIncrement } =
-		parseVersionString(pkg.version);
-
-	switch (type) {
-		case 'major':
-			return `${major + 1}.0.0`;
-		case 'minor':
-			return `${major}.${minor + 1}.0`;
-		case 'prerelease':
-			return `${major}.${minor}.${preReleaseIncrement ? patch : patch + 1}-${
-				preReleaseType || 'alpha'
-			}.${(preReleaseIncrement || 0) + 1}`;
-		default:
-			return `${major}.${minor}.${patch + 1}`;
-	}
+	return semver.inc(pkg.version, type || 'patch', 'alpha', '1');
 }
 
 // Bump current version number.
@@ -94,9 +80,10 @@ gulp.task('zip-copy-files', () =>
 );
 
 // The template refers to the files that ship.
-gulp.task('zip-make-pot', () =>
-	spawn('npm', ['run', 'make-pot'], { stdio: 'inherit' })
-);
+gulp.task('zip-make-pot', (done) => {
+	execFileSync('npm', ['run', 'make-pot'], { stdio: 'inherit' });
+	done();
+});
 
 gulp.task('zip-pack', () =>
 	gulp

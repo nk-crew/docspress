@@ -17,6 +17,10 @@ phpcs.xml
 !/assets/vendor/readme.md
 /includes/ai/vendor/
 
+# Left in checkouts from before the plugin moved out of src/.
+/dist
+/src
+
 /artifacts
 .wp-env.override.json
 .claude/settings.local.json

@@ -13,9 +13,11 @@
 	-->
 
 	<file>.</file>
+	<exclude-pattern type="relative">^\.claude/*</exclude-pattern>
 	<exclude-pattern type="relative">^\.oner/*</exclude-pattern>
 	<exclude-pattern type="relative">^artifacts/*</exclude-pattern>
 	<exclude-pattern type="relative">^build/*</exclude-pattern>
+	<exclude-pattern type="relative">^dist/*</exclude-pattern>
 	<exclude-pattern type="relative">^dist-zip/*</exclude-pattern>
 	<exclude-pattern>*/node_modules/*</exclude-pattern>
 	<exclude-pattern>*/vendor/*</exclude-pattern>

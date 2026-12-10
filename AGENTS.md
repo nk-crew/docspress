@@ -81,5 +81,5 @@ WordPress.org limit, including the link. `npm run lint:readme` checks the sectio
 `npm run bump:patch`, `bump:minor` or `bump:major` writes the new version into every file that names it.
 
 A pushed `v*` tag runs the tests and the changelog check, then publishes to WordPress.org. The tag has to match the
-version in `package.json`. Starting `deploy.yml` by hand runs the same steps on any branch and stops before the SVN
-commit, so use it to rehearse a release.
+version in `package.json`, and a prerelease version is refused. Starting `deploy.yml` by hand runs the same steps on any
+branch and stops before the SVN commit, so use it to rehearse a release.
