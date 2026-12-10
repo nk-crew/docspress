@@ -2216,7 +2216,10 @@ textarea.docspress-input {
   }
 }
 
-@container docspress (max-width: 1080px) {
+// Large type folds the contents before its two 15rem rails squeeze the article.
+$saved-contents-width: max(1081px, 54rem);
+
+@container docspress (width < #{$saved-contents-width}) {
   .docspress-body[data-cols="side-main-toc"] {
     grid-template-columns: var(--dp-side) minmax(0, 1fr);
   }
@@ -2244,7 +2247,7 @@ textarea.docspress-input {
       @include docspress-balance-saved-article;
     }
 
-    @container docspress (max-width: 1080px) {
+    @container docspress (width < #{$saved-contents-width}) {
       :where([data-view="article"][data-width="#{$preset}"]) .docspress-body[data-cols="side-main-toc"] {
         @include docspress-balance-saved-article;
       }
@@ -2256,7 +2259,7 @@ textarea.docspress-input {
       @include docspress-saved-article-menu;
     }
 
-    @container docspress (max-width: 1080px) {
+    @container docspress (width < #{$saved-contents-width}) {
       :where([data-view="article"][data-width="#{$preset}"]) .docspress-body[data-cols="side-main-toc"] {
         @include docspress-saved-article-menu;
       }

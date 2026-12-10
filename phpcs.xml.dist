@@ -64,7 +64,7 @@
     -->
 
     <!-- Set the minimum supported WP version to the plugin requirement. -->
-    <config name="minimum_supported_wp_version" value="6.2"/>
+    <config name="minimum_supported_wp_version" value="6.9"/>
 
     <!-- Prevent error about filename with Class -->
     <rule ref="WordPress.Files.FileName">

@@ -19,8 +19,19 @@
     "changelog:trim": "node tests/readme/changelog.mjs --trim",
     "lint": "npm run lint:readme && npm run php-lint && npm run css-lint && npm run js-lint",
     "lint-fix": "npm run php-lint-fix && npm run css-lint-fix && npm run js-lint-fix",
+    "wp-env": "nk-wp-env",
+    "preenv:start": "test -d dist/docspress || npm run build",
+    "env:start": "nk-wp-env start",
+    "env:stop": "nk-wp-env stop",
+    "env:destroy": "nk-wp-env destroy",
+    "env:ports": "nk-env-ports",
+    "play": "wp-playground-cli server --auto-mount=dist/docspress --login",
     "test": "node --test tests/js/*.cjs",
-    "test:php": "bash tests/php/run.sh",
+    "pretest:unit:php": "npm run build",
+    "test:unit:php": "bash tests/phpunit/run.sh",
+    "pretest:e2e": "npm run build",
+    "test:e2e": "playwright test --config tests/e2e/playwright.config.js",
+    "ci:local": "npm run lint && npm test && npm run test:unit:php && npm run test:e2e",
     "make-pot": "composer wp -- i18n make-pot ./src ./src/languages/docspress.pot --skip-audit --exclude=vendor,vendors,node_modules --headers='{\"Last-Translator\":\"nK\",\"Report-Msgid-Bugs-To\":\"https://github.com/nk-o/docspress/issues\"}'",
     "make-json": "po2json ./src/languages/docspress.pot ./src/languages/docspress.json --format=jed1.x --pretty --domain=@@text_domain",
     "update:packages": "npm i -g npm-check-updates && npm-check-updates -u && npm install",
@@ -33,8 +44,13 @@
     "@babel/plugin-transform-react-jsx": "^7.28.6",
     "@babel/preset-env": "^7.29.2",
     "@babel/register": "^7.28.6",
+    "@nk-crew/plugin-toolkit": "^0.6.1",
+    "@playwright/test": "^1.65.2",
     "@svgr/webpack": "^8.1.0",
     "@wordpress/dependency-extraction-webpack-plugin": "7.3.0",
+    "@wordpress/e2e-test-utils-playwright": "^3.4.0",
+    "@wordpress/env": "^12.3.0",
+    "@wp-playground/cli": "^3.1.68",
     "base64-inline-loader": "^2.0.1",
     "browserslist-config-nk": "^1.1.1",
     "eslint-config-nk": "^1.2.0",
@@ -59,6 +75,17 @@
   "overrides": {
     "nomnom": {
       "underscore": "^1.13.8"
+    },
+    "@wordpress/env": {
+      "rimraf": "6.1.4"
+    },
+    "@wp-playground/cli": {
+      "express": "4.22.3"
     }
+  },
+  "nkPluginToolkit": {
+    "plugins": [
+      "docspress"
+    ]
   }
 }

@@ -6,37 +6,43 @@ on:
     tags:
       - 'v*'
 
+permissions:
+  contents: read
+
 jobs:
   changelog:
     uses: ./.github/workflows/changelog.yml
 
+  tests:
+    uses: ./.github/workflows/tests.yml
+
   deploy:
-    needs: changelog
+    name: Deploy
+    needs: [changelog, tests]
     runs-on: ubuntu-latest
+    timeout-minutes: 20
+    env:
+      # Only a pushed version tag publishes. A manual run rehearses the deploy, without the credentials.
+      PUBLISH: ${{ github.event_name == 'push' && startsWith(github.ref, 'refs/tags/v') }}
     steps:
-      - uses: actions/checkout@master
+      - uses: actions/checkout@v7
+      - uses: ./.github/setup
 
-      - name: Disable xDebug - fixes PHP Fatal Error for `i18n make-pot`
-        uses: shivammathur/setup-php@v2
-        with:
-          php-version: '8.3'
-          coverage: none
-
-      - name: Install NPM and Composer Dependencies
-        run: npm install
+      - name: Check the tag against the plugin version
+        if: env.PUBLISH == 'true'
+        run: test "$GITHUB_REF_NAME" = "v$(node -p "require('./package.json').version")"
 
       - name: Run Production Task
         run: npm run build:prod
 
-      - name: Install SVN
-        run: |
-          sudo apt-get update
-          sudo apt-get install subversion
-
       - name: WordPress Plugin Deploy
-        uses: 10up/action-wordpress-plugin-deploy@stable
+        uses: 10up/action-wordpress-plugin-deploy@54bd289b8525fd23a5c365ec369185f2966529c2 # 2.3.0
+        with:
+          dry-run: ${{ env.PUBLISH != 'true' }}
         env:
-          SVN_PASSWORD: ${{ secrets.SVN_PASSWORD }}
-          SVN_USERNAME: ${{ secrets.SVN_USERNAME }}
+          SVN_PASSWORD: ${{ env.PUBLISH == 'true' && secrets.SVN_PASSWORD || 'dry-run' }}
+          SVN_USERNAME: ${{ env.PUBLISH == 'true' && secrets.SVN_USERNAME || 'dry-run' }}
+          # An empty value takes the version from the tag.
+          VERSION: ${{ env.PUBLISH != 'true' && 'dry-run' || '' }}
           BUILD_DIR: dist/docspress/
           SLUG: docspress

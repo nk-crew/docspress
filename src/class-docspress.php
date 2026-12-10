@@ -129,6 +129,8 @@ class DocsPress {
         DocsPress_Single_Documentation::apply_saved_layout( true, $network_wide );
 
         if ( ! $network_wide || ! is_multisite() ) {
+            // WordPress reads the user's capabilities before init, so granting them there is one page load too late.
+            $this->add_role_caps();
             $this->setup_site_on_activation();
             return;
         }

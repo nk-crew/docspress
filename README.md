@@ -9,18 +9,20 @@
 | Prerequisite              | How to check  | How to install                                  |
 | ------------------------- | ------------- | ----------------------------------------------- |
 | PHP >= 8.3                | `php -v`      | [php.net](https://php.net/manual/en/install.php) |
-| Node.js >= 20.x           | `node -v`     | [nodejs.org](https://nodejs.org/)                |
-| Composer >= 1.0.0	        | `composer -V` | [getcomposer.org](https://getcomposer.org)       |
+| Node.js 22                | `node -v`     | [nodejs.org](https://nodejs.org/)                |
+| Composer 2                | `composer -V` | [getcomposer.org](https://getcomposer.org)       |
+| Docker, for the tests     | `docker -v`   | [docker.com](https://www.docker.com/)            |
 
 ### Installation
 
-- Run `npm install` in the command line. Or if you need to update some dependencies, run `npm update`
+- Run `npm ci` in the command line. It also installs the Composer packages. Or if you need to update some dependencies, run `npm update`
 
 ### Building
 
 - `npm run dev` to run build and start files watcher
 - `npm run build` to run build
 - `npm run build:prod` to run build and prepare zip files for production
+- `npm run play` to open the built plugin in [WordPress Playground](https://wordpress.github.io/wordpress-playground/), without Docker
 
 To regenerate the bundled collection icons, install the pinned asset tools into an ignored directory and run the converter.
 
@@ -29,9 +31,18 @@ npm install --prefix .oner/icon-tools --save-exact @hugeicons/core-free-icons@4.
 node scripts/build-collection-icons.cjs .oner/icon-tools
 ```
 
+### Testing
+
+- `npm test` to run the JavaScript tests
+- `npm run test:unit:php` to run PHPUnit in [wp-env](https://developer.wordpress.org/block-editor/reference-guides/packages/packages-env/)
+- `npm run test:e2e` to run the Playwright tests. Run `npx playwright install chromium` once before the first run
+- `npm run ci:local` to run the linters and all tests
+
+The PHP and Playwright commands build the plugin first. PHPUnit starts WordPress and stops it again, unless it is already running. `npm run env:start` and `npm run env:stop` control it yourself, and `npm run env:ports` prints its addresses.
+
 ### Linting
 
-We use `pre-commit` and `pre-push` hooks for Git to lint sources with `phpcs`, `eslint` and `stylelint` tasks.
+A `pre-commit` hook for Git lints the staged files with `phpcs`, `eslint` and `stylelint`.
 
 NPM commands to work with linting:
 

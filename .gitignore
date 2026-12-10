@@ -14,3 +14,8 @@ phpcs.xml
 /.oner/
 
 /src/includes/ai/vendor/
+
+/artifacts
+.wp-env.override.json
+.claude/settings.local.json
+.claude/worktrees/
