@@ -29,8 +29,8 @@ The [DocsPress documentation](https://docspress.org/docs/) runs on the plugin, s
 
 ### Help readers find the answer
 
-* Press Cmd+K or Ctrl+K to search. Results appear as you type and open at the heading that matches.
-* Move around with the sidebar, the table of contents, breadcrumbs, and previous and next links.
+* Readers press Cmd+K or Ctrl+K to search. Results appear as you type and open at the heading that matches.
+* They move around with the sidebar, the table of contents, breadcrumbs, and previous and next links.
 * Use Algolia DocSearch instead of the built-in search if you already have an index.
 
 ### Find out what your docs are missing
@@ -43,7 +43,7 @@ The [DocsPress documentation](https://docspress.org/docs/) runs on the plugin, s
 
 * Every public article has a Markdown version at its own address and a Copy page button.
 * Agents such as Claude Code and Cursor can search your docs, read articles, and write drafts through the WordPress MCP Adapter. An editor still publishes every draft.
-* DocsPress does not send your docs to an AI service.
+* This plugin does not send your docs to an AI service.
 
 ### Export and move your docs
 
