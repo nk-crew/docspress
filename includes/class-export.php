@@ -14,7 +14,14 @@ class DocsPress_Export {
 	 *
 	 * @var array
 	 */
-	public $img_extensions = array( 'gif', 'jpg', 'jpeg', 'png', 'tiff', 'tif', 'bmp', 'svg' );
+	public $img_extensions = array( 'gif', 'jpg', 'jpeg', 'png', 'tiff', 'tif', 'bmp', 'svg', 'webp', 'avif' );
+
+	/**
+	 * Extensions of the theme fonts and script modules that a page names outside its link and script tags.
+	 *
+	 * @var array
+	 */
+	private const PAGE_FILE_EXTENSIONS = array( 'woff2', 'woff', 'ttf', 'otf', 'eot', 'js' );
 
 	/**
 	 * Regexp to remove from final html.
@@ -773,14 +780,14 @@ JS;
 		}
 
 		// find all links in html.
-		preg_match_all( '#\bhttps?://[^\s()<>]+(?:\([\w\d]+\)|([^[:punct:]\s]|/))#', $content, $matches );
+		preg_match_all( '#\bhttps?://[^\s()<>"\']+(?:\([\w\d]+\)|([^[:punct:]\s]|/))#', $content, $matches );
 		if ( is_array( $matches ) ) {
 			foreach ( $matches[0] as $url ) {
 				$url = $this->normalize_url( $url );
 
-				// save images.
+				// save images, fonts and script modules.
 				$url_ext = pathinfo( $url, PATHINFO_EXTENSION );
-				if ( in_array( $url_ext, $this->img_extensions, true ) && ! $this->get_url( $url ) ) {
+				if ( in_array( $url_ext, array_merge( $this->img_extensions, self::PAGE_FILE_EXTENSIONS ), true ) && ! $this->get_url( $url ) ) {
 					$path = $this->get_path( $url );
 
 					// copy file.
