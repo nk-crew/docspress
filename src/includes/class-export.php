@@ -36,11 +36,11 @@ class DocsPress_Export {
 /<meta.*(name=(\"|\')generator(\"|\'))[^>]*?>/i';
 
     /**
-     * Custom CSS.
+     * Default CSS submitted by the 2.x settings form.
      *
      * @var string
      */
-    public $custom_css =
+    private const LEGACY_DEFAULT_CSS =
     '.docspress-single-feedback,
 .docspress-search-form,
 .docspress-search-form-result {
@@ -49,6 +49,13 @@ class DocsPress_Export {
 body {
     background-color: #fff;
 }';
+
+    /**
+     * Custom CSS.
+     *
+     * @var string
+     */
+    public $custom_css = ".docspress-feedback,\n" . self::LEGACY_DEFAULT_CSS;
     /**
      * Custom JS.
      *
@@ -680,6 +687,9 @@ body {
             $content = str_replace( '</head>', "\n<script>" . $custom_js . "</script>\n\n</head>", $content );
         }
         $custom_css = docspress()->get_option( 'custom_css', 'docspress_export', $this->custom_css );
+        if ( is_string( $custom_css ) && self::LEGACY_DEFAULT_CSS === str_replace( "\r\n", "\n", trim( $custom_css ) ) ) {
+            $custom_css = $this->custom_css;
+        }
         if ( $custom_css ) {
             if ( false !== stripos( $custom_css, '</style>' ) ) {
                 $custom_css = trim( preg_replace( '#<style[^>]*>(.*)</style>#is', '$1', $custom_css ) );
