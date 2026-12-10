@@ -17,7 +17,7 @@ class DocsPress_Export {
 	public $img_extensions = array( 'gif', 'jpg', 'jpeg', 'png', 'tiff', 'tif', 'bmp', 'svg', 'webp', 'avif' );
 
 	/**
-	 * Extensions of the theme fonts and script modules that a page names outside its link and script tags.
+	 * Extensions of the theme fonts and script modules that a page names in its style, script and link tags.
 	 *
 	 * @var array
 	 */
@@ -744,7 +744,7 @@ JS;
 					$path = $this->get_path( $url );
 
 					// copy file.
-					if ( $path && ! $this->get_url( $url ) ) {
+					if ( $path && is_file( $path ) && ! $this->get_url( $url ) ) {
 						$relative_path = $this->get_assets_relative_path( $path );
 						$copy_to       = $export_path . '/' . $relative_path;
 
@@ -764,7 +764,7 @@ JS;
 					$path = $this->get_path( $url );
 
 					// copy file.
-					if ( $path && ! $this->get_url( $url ) ) {
+					if ( $path && is_file( $path ) && ! $this->get_url( $url ) ) {
 						$relative_path = $this->get_assets_relative_path( $path );
 						$copy_to       = $export_path . '/' . $relative_path;
 
@@ -779,19 +779,22 @@ JS;
 			}
 		}
 
-		// find all links in html.
-		preg_match_all( '#\bhttps?://[^\s()<>"\']+(?:\([\w\d]+\)|([^[:punct:]\s]|/))#', $content, $matches );
-		if ( is_array( $matches ) ) {
+		// save the images the page names, and the fonts and script modules of its style, script and link tags.
+		// A script address in the text is for the reader, such as an embed code, and stays as it is.
+		preg_match_all( '#<(script|style)\b.*?</\1>|<link\b[^>]*>#is', $content, $tags );
+		foreach ( array(
+			array( $content, $this->img_extensions ),
+			array( implode( "\n", $tags[0] ?? array() ), self::PAGE_FILE_EXTENSIONS ),
+		) as list( $source, $extensions ) ) {
+			preg_match_all( '#\bhttps?://[^\s()<>"\']+(?:\([\w\d]+\)|([^[:punct:]\s]|/))#', $source, $matches );
 			foreach ( $matches[0] as $url ) {
 				$url = $this->normalize_url( $url );
 
-				// save images, fonts and script modules.
-				$url_ext = pathinfo( $url, PATHINFO_EXTENSION );
-				if ( in_array( $url_ext, array_merge( $this->img_extensions, self::PAGE_FILE_EXTENSIONS ), true ) && ! str_contains( $url, '..' ) && ! $this->get_url( $url ) ) {
+				if ( in_array( pathinfo( $url, PATHINFO_EXTENSION ), $extensions, true ) && ! $this->get_url( $url ) ) {
 					$path = $this->get_path( $url );
 
 					// copy file.
-					if ( $path ) {
+					if ( $path && is_file( $path ) && ! str_contains( $path, '/../' ) ) {
 						$relative_path = $this->get_assets_relative_path( $path );
 						$copy_to       = $export_path . '/' . $relative_path;
 
