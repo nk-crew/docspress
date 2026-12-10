@@ -2,17 +2,36 @@
 
 All notable changes to this project will be documented in this file.
 
-= 3.0.0 =
+= 3.0.0 - Dec 10, 2026 =
 
-* Requires WordPress 6.9 or later.
-* Redesigned the help center around block templates, with collection cards, a documentation switcher, and a table of contents on articles.
-* Updated the Docs manager for organizing documentation sets, collections, and articles. Added a single-documentation mode for sites that need one set of docs.
-* Added Markdown versions of public articles and a feedback inbox in the Docs menu.
-* Copies DocsPress 2.x settings on first load. The original options remain available if you roll back to 2.x.
-* Deprecated PHP template overrides in `your-theme/docspress/` and the `docspress_template_loader_files` filter. They still work in 3.0 and will be removed in the next major version. Use DocsPress blocks and block templates for new layouts.
-* Deprecated the top articles, parent documentation links, and always-expand-child-links settings for the block help center. The parent links setting still controls the basic search scope.
-* Article breadcrumbs passed to `docspress_breadcrumbs_array` in the block help center now start at the documentation. They no longer include Home or Docs.
-* Deprecated `DocsPress_Suggestion::get_ip_address()` and `DocsPress_Ajax::suggestion_allowed()`. Both will be removed in the next major version. The IP method now returns an empty string.
+Read [what to check before updating from 2.x](https://docspress.org/docs/upgrade/move-from-docspress-2/) and try the update on a staging copy first. Articles, their addresses, and settings stay in place, and the original 2.x settings are kept in case you roll back.
+
+* changed required WordPress version to 6.9
+* added a new help center design: a home page with collection cards, a sidebar, a table of contents, and previous and next links
+* added help center templates for the Site Editor, built from separate blocks you can rearrange
+* added a search window that opens with Cmd+K, Ctrl+K, or `/`, shows results as you type, and opens articles at the matching heading
+* added a new full-screen Docs manager where you drag articles and collections, move or trash several at once, and undo it
+* added showing one article in several collections, and custom links in the sidebar
+* added icons for collections on WordPress 7.1 and later
+* added Single documentation setting, which gives shorter article addresses to sites with one set of docs
+* added a feedback inbox that stores readers' notes, with assignees, statuses, and comments for your team
+* added support for the WordPress tools that export and erase personal data for reader feedback
+* added a Markdown version of every public article and a Copy page button
+* added tools for AI agents to search docs, read articles, and create drafts through the WordPress MCP Adapter plugin
+* added Tools > DocsPress legacy exports, where you can delete public copies left by earlier HTML exports
+* changed the DocsPress admin menu to Docs, with settings on the same screen as your articles
+* changed HTML export to send you the ZIP file without leaving a public copy on the site
+* changed the Editor role to create, publish, and manage all docs
+* changed search to leave out password-protected docs for readers who cannot edit them
+* removed the reader's IP address from feedback emails
+* fixed blocks and shortcodes not working in the content of the documentation page
+* fixed missing styles when a reader switched to another article without a page reload
+* fixed search not finding nested articles on block themes
+* fixed documentation not fitting narrow screens
+* deprecated PHP templates in `your-theme/docspress/` and the `docspress_template_loader_files` filter; they still work, but will be removed in the next major version
+* deprecated the settings for top articles, parent documentation links, and always expanded child links; the new help center does not use them, except that the parent links setting still controls where the basic search looks
+* changed the `docspress_breadcrumbs_array` filter: in the new help center, breadcrumbs start at the documentation, without Home and Docs
+* deprecated `DocsPress_Suggestion::get_ip_address()`, which now returns an empty string, and `DocsPress_Ajax::suggestion_allowed()`; both will be removed in the next major version
 
 = 2.6.0 - Oct 24, 2026 =
 
