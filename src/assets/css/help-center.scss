@@ -1656,7 +1656,7 @@ textarea.docspress-input {
     align-items: center;
     font-size: var(--dp-fs-xs);
     font-weight: 500;
-    color: var(--dp-body);
+    color: var(--dp-muted);
   }
 
   .is-next .docspress-meta {
@@ -1671,6 +1671,10 @@ textarea.docspress-input {
     text-wrap: balance;
     overflow-wrap: anywhere;
   }
+}
+
+.wp-theme-twentytwentyfive .docspress-pager {
+  --dp-muted: var(--dp-body);
 }
 
 .docspress-comments {
