@@ -482,7 +482,8 @@ class RoleCapabilitiesTest extends DocsPress_TestCase {
 		$image   = $uploads['path'] . '/docspress-export.webp';
 		file_put_contents( $image, base64_decode( 'UklGRhoAAABXRUJQVlA4TA0AAAAvAAAAEAcQERGIiP4HAA==' ) );
 		$root = self::doc( 'Illustrated manual' );
-		wp_update_post( array( 'ID' => $root, 'post_content' => '<img src="' . $uploads['url'] . '/docspress-export.webp" alt="">' ) );
+		wp_update_post( array( 'ID' => $root, 'post_content' => '<img src="' . $uploads['url'] . '/docspress-export.webp" alt=""><a href="' . content_url( 'uploads/../docspress-export.js' ) . '">Note</a>' ) );
+		file_put_contents( WP_CONTENT_DIR . '/docspress-export.js', 'note' );
 		$font = static function () {
 			echo "<style>@font-face{font-family:Fixture;src:url('" . esc_url( content_url( 'uploads/docspress-export.woff2?ver=1' ) ) . "') format('woff2');}</style>";
 		};
@@ -491,14 +492,16 @@ class RoleCapabilitiesTest extends DocsPress_TestCase {
 		try {
 			list( $pages, , , $files ) = self::capture_export( $root );
 			$page = $pages['index.html'];
-			$this->assertSame( array(), preg_grep( '/\.(?:webp|woff2|js)\b/', preg_match_all( '#https?://[^\s"\'<>)]+#', $page, $urls ) ? $urls[0] : array() ), 'the page asks the site for no image, font or script' );
+			$this->assertSame( array(), preg_grep( '/\.(?:webp|woff2|js)\b/', preg_match_all( '#https?://[^\s"\'<>)]+#', str_replace( content_url( 'uploads/../' ), '', $page ), $urls ) ? $urls[0] : array() ), 'the page asks the site for no image, font or script' );
 			foreach ( array( 'assets' . substr( $image, strlen( WP_CONTENT_DIR ) ), 'assets/uploads/docspress-export.woff2', 'assets/js/dist/script-modules/interactivity/index.min.js' ) as $file ) {
 				$this->assertTrue( str_contains( $page, './' . $file ), "the page opens $file from the ZIP" );
 				$this->assertContains( $file, $files, "the ZIP has $file" );
 			}
+			$this->assertSame( array(), preg_grep( '/docspress-export\.js$/', $files ), 'an address with .. brings no file' );
 		} finally {
 			remove_action( 'wp_head', $font );
 			unlink( $image );
+			unlink( WP_CONTENT_DIR . '/docspress-export.js' );
 			unlink( WP_CONTENT_DIR . '/uploads/docspress-export.woff2' );
 			wp_delete_post( $root, true );
 			wp_set_current_user( 0 );

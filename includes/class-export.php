@@ -787,7 +787,7 @@ JS;
 
 				// save images, fonts and script modules.
 				$url_ext = pathinfo( $url, PATHINFO_EXTENSION );
-				if ( in_array( $url_ext, array_merge( $this->img_extensions, self::PAGE_FILE_EXTENSIONS ), true ) && ! $this->get_url( $url ) ) {
+				if ( in_array( $url_ext, array_merge( $this->img_extensions, self::PAGE_FILE_EXTENSIONS ), true ) && ! str_contains( $url, '..' ) && ! $this->get_url( $url ) ) {
 					$path = $this->get_path( $url );
 
 					// copy file.
