@@ -69,8 +69,11 @@ module.exports = [
 		output: {
 			...scripts.output,
 			clean: {
+				// The second compilation writes these.
 				keep: (file) =>
-					moduleNames.some((name) => file.startsWith(`${name}.`)),
+					moduleNames.some((name) =>
+						[`${name}.js`, `${name}.asset.php`].includes(file)
+					),
 			},
 		},
 		optimization: {
