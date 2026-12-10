@@ -48,7 +48,7 @@ The [DocsPress documentation](https://docspress.org/docs/) runs on the plugin, s
 ### Export and move your docs
 
 * Save a set of docs as static HTML for an offline copy or an archive. Articles shared from outside that set are not included.
-* Move docs to another site with the WordPress export and import tools. Collections and their order move too. Settings and reader notes do not, and if you use Single documentation, turn it off before you export.
+* Move docs to another site with the WordPress export and import tools. Collections and their order move too, also when Single documentation is on. Settings and reader notes do not.
 
 ### DocsPress Pro: feedback board, roadmap, and AI chat widget
 
