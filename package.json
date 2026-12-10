@@ -34,7 +34,7 @@
     "@babel/preset-env": "^7.29.2",
     "@babel/register": "^7.28.6",
     "@svgr/webpack": "^8.1.0",
-    "@wordpress/dependency-extraction-webpack-plugin": "6.36.0",
+    "@wordpress/dependency-extraction-webpack-plugin": "7.3.0",
     "base64-inline-loader": "^2.0.1",
     "browserslist-config-nk": "^1.1.1",
     "eslint-config-nk": "^1.2.0",
@@ -51,7 +51,7 @@
     "wpeg": "^2.0.0"
   },
   "dependencies": {
-    "@wordpress/dataviews": "10.1.6",
+    "@wordpress/dataviews": "22.2.0",
     "@wordpress/icons": "11.0.1",
     "anchor-js": "^5.0.0",
     "ivent": "^0.2.0"
