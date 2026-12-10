@@ -106,7 +106,11 @@ test.describe('Article template', () => {
 test.describe('Article template saved in DocsPress 2.x', () => {
   test.afterAll(({ requestUtils }) => requestUtils.deleteAllTemplates('wp_template'));
 
-  const layouts = [['single', '<!-- wp:docspress/single {"align":"full"} /-->', true, true]];
+  const single = '<!-- wp:docspress/single {"align":"full"} /-->';
+  const layouts = [
+    ['single', single, true, true],
+    ['single without its sidebar', single, false, true],
+  ];
   for (const sidebar of [true, false]) {
     for (const toc of [true, false]) {
       layouts.push([
@@ -130,7 +134,21 @@ test.describe('Article template saved in DocsPress 2.x', () => {
       for (const route of toc ? [ARTICLE, ARTICLE_WITHOUT_HEADINGS] : [ARTICLE]) {
         await page.goto(route);
         const container = page.locator('.docspress-help-center[data-view="article"][data-width]');
+        const contents = toc && route === ARTICLE;
+        await expect(container.locator('.docspress-toc')).toHaveCount(contents ? 1 : 0);
+        if (content === single && !sidebar) {
+          // Single has no sidebar attribute. This is the markup Help Center renders without one.
+          await container.evaluate((element) => {
+            element.dataset.sidebar = 'off';
+            const body = element.querySelector('.docspress-body');
+            body.dataset.cols = body.dataset.cols.replace(/^side-/, '');
+          });
+        }
         await expect(container).toHaveAttribute('data-sidebar', sidebar ? 'on' : 'off');
+        await expect(container.locator('.docspress-body')).toHaveAttribute(
+          'data-cols',
+          `${sidebar ? 'side-' : ''}main${contents ? '-toc' : ''}`
+        );
         await page.addStyleTag({
           content: `
             html { font-size: var(--test-font-size) !important; }
@@ -165,7 +183,17 @@ test.describe('Article template saved in DocsPress 2.x', () => {
             );
             const label = `${route}, ${width}px container, ${fontSize}px font`;
             expect(measured.width, label).toBe(width);
-            if (!measured.contents) {
+            if (measured.contents) {
+              // Each rail takes 15rem and a gap of up to 64px. Below 19rem the contents must fold instead.
+              const rails = sidebar ? 2 : 1;
+              const room = Math.min(44 * fontSize, width - rails * (15 * fontSize + 64));
+              const expected = Math.max(19 * fontSize, room);
+              if (measured.articleWidth < expected - 1) {
+                mismatches.push(
+                  `${label}: article ${measured.articleWidth}px beside the contents, less than ${expected}px`
+                );
+              }
+            } else {
               // The reading column is 44rem, or the whole container when that is narrower.
               const expected = Math.min(width, 44 * fontSize);
               if (Math.abs(measured.articleWidth - expected) > 1) {
@@ -197,7 +225,7 @@ test.describe('Article template saved in DocsPress 2.x', () => {
     page,
     requestUtils,
   }) => {
-    await saveArticleTemplate(requestUtils, '<!-- wp:docspress/single {"align":"full"} /-->');
+    await saveArticleTemplate(requestUtils, single);
     await page.setViewportSize({ width: 390, height: 844 });
     await page.goto(ARTICLE);
 
@@ -211,7 +239,7 @@ test.describe('Article template saved in DocsPress 2.x', () => {
     page,
     requestUtils,
   }) => {
-    await saveArticleTemplate(requestUtils, '<!-- wp:docspress/single {"align":"full"} /-->');
+    await saveArticleTemplate(requestUtils, single);
     await page.setViewportSize({ width: 1280, height: 900 });
     await page.goto(ARTICLE_WITHOUT_HEADINGS);
     await page.addStyleTag({

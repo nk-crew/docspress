@@ -77,7 +77,6 @@ for (const width of [1440, 390]) {
       'aria-current',
       'page'
     );
-    expect(new URL(page.url()).searchParams.get('setting')).toBe('export');
-    expect(new URL(page.url()).hash).toBe('');
+    await expect(page).toHaveURL(/[?&]setting=export$/);
   });
 }
