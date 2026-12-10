@@ -6,7 +6,7 @@ import { addQueryArgs } from '@wordpress/url';
 export const config = window.docspressManager || {};
 
 export const title = (text) =>
-	decodeEntities(text || '') || __('(no title)', '@@text_domain');
+	decodeEntities(text || '') || __('(no title)', 'docspress');
 
 // The editor's back button returns to this view and row, see DocsPress_Admin::return_to_manager().
 export const editLink = (link, from) =>
@@ -16,10 +16,10 @@ export const formatDate = (iso) =>
 	iso ? dateI18n(getSettings().formats.date, iso) : '';
 
 export const STATUS_LABELS = {
-	draft: __('Draft', '@@text_domain'),
-	pending: __('Pending', '@@text_domain'),
-	private: __('Private', '@@text_domain'),
-	future: __('Scheduled', '@@text_domain'),
+	draft: __('Draft', 'docspress'),
+	pending: __('Pending', 'docspress'),
+	private: __('Private', 'docspress'),
+	future: __('Scheduled', 'docspress'),
 };
 
 export function host(url) {
@@ -33,10 +33,7 @@ export function host(url) {
 export function errorMessage(error) {
 	return (
 		(error && error.message) ||
-		__(
-			'Something went wrong. Reload the page and try again.',
-			'@@text_domain'
-		)
+		__('Something went wrong. Reload the page and try again.', 'docspress')
 	);
 }
 

@@ -6,7 +6,7 @@
 	"title": "Documentation sidebar",
 	"description": "The docs switcher, search and navigation through collections and articles.",
 	"keywords": ["docspress", "docs"],
-	"textdomain": "@@text_domain",
+	"textdomain": "docspress",
 	"attributes": {},
 	"usesContext": ["postId", "postType", "query"],
 	"render": "file:./render.php",

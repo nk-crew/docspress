@@ -6,7 +6,7 @@
 	"title": "Previous and next",
 	"description": "Links to the previous and next articles of the documentation.",
 	"keywords": ["docspress", "docs"],
-	"textdomain": "@@text_domain",
+	"textdomain": "docspress",
 	"attributes": {},
 	"usesContext": ["postId", "postType", "query"],
 	"render": "file:./render.php",

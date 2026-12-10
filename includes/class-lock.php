@@ -2,7 +2,7 @@
 /**
  * Site-wide locks stored as options rows.
  *
- * @package @@plugin_name
+ * @package docspress
  */
 
 /**

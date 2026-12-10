@@ -6,7 +6,7 @@
 	"title": "Docs home title",
 	"description": "The docs home title, with the text of the page chosen as the docs home.",
 	"keywords": ["docspress", "docs"],
-	"textdomain": "@@text_domain",
+	"textdomain": "docspress",
 	"attributes": {},
 	"render": "file:./render.php",
 	"editorScript": "docspress-help-center-editor",

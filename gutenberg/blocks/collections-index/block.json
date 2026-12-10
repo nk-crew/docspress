@@ -6,7 +6,7 @@
 	"title": "Collections index",
 	"description": "The documentation’s collections and their articles in two columns.",
 	"keywords": ["docspress", "docs"],
-	"textdomain": "@@text_domain",
+	"textdomain": "docspress",
 	"attributes": {},
 	"usesContext": ["postId", "postType", "query"],
 	"render": "file:./render.php",

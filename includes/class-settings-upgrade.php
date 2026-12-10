@@ -2,7 +2,7 @@
 /**
  * Settings upgrade.
  *
- * @package @@plugin_name
+ * @package docspress
  */
 
 /**

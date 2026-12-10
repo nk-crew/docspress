@@ -2,7 +2,7 @@
 /**
  * Collection icons from the WordPress icon registry.
  *
- * @package @@plugin_name
+ * @package docspress
  */
 
 /**

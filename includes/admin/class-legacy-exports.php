@@ -2,7 +2,7 @@
 /**
  * Retire public files left by the former HTML exporter.
  *
- * @package @@plugin_name
+ * @package docspress
  */
 
 /**
@@ -25,8 +25,8 @@ final class DocsPress_Legacy_Exports {
 	 */
 	public function register_page() {
 		add_management_page(
-			__( 'DocsPress legacy exports', '@@text_domain' ),
-			__( 'DocsPress legacy exports', '@@text_domain' ),
+			__( 'DocsPress legacy exports', 'docspress' ),
+			__( 'DocsPress legacy exports', 'docspress' ),
 			'manage_options',
 			self::PAGE,
 			array( $this, 'render_page' )
@@ -129,15 +129,15 @@ final class DocsPress_Legacy_Exports {
 		$result = isset( $_GET['result'] ) && is_string( $_GET['result'] ) ? sanitize_key( wp_unslash( $_GET['result'] ) ) : '';
 		?>
 		<div class="wrap">
-			<h1><?php esc_html_e( 'DocsPress legacy exports', '@@text_domain' ); ?></h1>
+			<h1><?php esc_html_e( 'DocsPress legacy exports', 'docspress' ); ?></h1>
 			<?php if ( 'deleted' === $result ) : ?>
-				<div class="notice notice-success"><p><?php esc_html_e( 'Legacy export deleted.', '@@text_domain' ); ?></p></div>
+				<div class="notice notice-success"><p><?php esc_html_e( 'Legacy export deleted.', 'docspress' ); ?></p></div>
 			<?php elseif ( 'failed' === $result ) : ?>
-				<div class="notice notice-error"><p><?php esc_html_e( 'The legacy export could not be fully deleted. Compare the ZIP with its unpacked folder in your hosting file manager. Check for changed files or file permissions before trying again.', '@@text_domain' ); ?></p></div>
+				<div class="notice notice-error"><p><?php esc_html_e( 'The legacy export could not be fully deleted. Compare the ZIP with its unpacked folder in your hosting file manager. Check for changed files or file permissions before trying again.', 'docspress' ); ?></p></div>
 			<?php endif; ?>
-			<p><?php esc_html_e( 'Delete a legacy ZIP and its matching unpacked files to retire their public links. Download any copy you want to keep first.', '@@text_domain' ); ?></p>
+			<p><?php esc_html_e( 'Delete a legacy ZIP and its matching unpacked files to retire their public links. Download any copy you want to keep first.', 'docspress' ); ?></p>
 			<?php if ( ! $exports ) : ?>
-				<p><?php esc_html_e( 'No verified legacy exports found.', '@@text_domain' ); ?></p>
+				<p><?php esc_html_e( 'No verified legacy exports found.', 'docspress' ); ?></p>
 			<?php else : ?>
 				<ul>
 					<?php foreach ( $exports as $name ) : ?>
@@ -147,14 +147,14 @@ final class DocsPress_Legacy_Exports {
 								<input type="hidden" name="export" value="<?php echo esc_attr( $name ); ?>">
 								<?php wp_nonce_field( self::ACTION . '_' . $name ); ?>
 								<a href="<?php echo esc_url( wp_get_upload_dir()['baseurl'] . '/docspress-export/' . rawurlencode( $name . '.zip' ) ); ?>"><?php echo esc_html( $name . '.zip' ); ?></a>
-								<?php submit_button( __( 'Delete legacy export', '@@text_domain' ), 'secondary', 'submit', false ); ?>
+								<?php submit_button( __( 'Delete legacy export', 'docspress' ), 'secondary', 'submit', false ); ?>
 							</form>
 						</li>
 					<?php endforeach; ?>
 				</ul>
 			<?php endif; ?>
 			<?php if ( $unverified ) : ?>
-				<p><?php esc_html_e( 'These public files or folders could not be verified. Review them with your hosting file manager.', '@@text_domain' ); ?></p>
+				<p><?php esc_html_e( 'These public files or folders could not be verified. Review them with your hosting file manager.', 'docspress' ); ?></p>
 				<ul>
 					<?php foreach ( $unverified as $file ) : ?>
 						<li><?php echo esc_html( $file ); ?></li>
@@ -171,7 +171,7 @@ final class DocsPress_Legacy_Exports {
 	public function delete_export() {
 		$method = isset( $_SERVER['REQUEST_METHOD'] ) ? sanitize_key( wp_unslash( $_SERVER['REQUEST_METHOD'] ) ) : '';
 		if ( ! current_user_can( 'manage_options' ) || 'post' !== $method ) {
-			wp_die( esc_html__( 'You cannot delete legacy exports.', '@@text_domain' ), '', array( 'response' => 403 ) );
+			wp_die( esc_html__( 'You cannot delete legacy exports.', 'docspress' ), '', array( 'response' => 403 ) );
 		}
 		// phpcs:ignore WordPress.Security.NonceVerification.Missing,WordPress.Security.ValidatedSanitizedInput.InputNotSanitized -- The nonce and archive name are checked before any file is opened.
 		$name = isset( $_POST['export'] ) && is_string( $_POST['export'] ) ? wp_unslash( $_POST['export'] ) : '';

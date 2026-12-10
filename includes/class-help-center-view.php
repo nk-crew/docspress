@@ -2,7 +2,7 @@
 /**
  * Help center markup: the layout block and each of its parts.
  *
- * @package @@plugin_name
+ * @package docspress
  */
 
 if ( ! defined( 'ABSPATH' ) ) {
@@ -117,8 +117,8 @@ class DocsPress_Help_Center_View {
 				array(
 					'router'            => self::uses_reader_router(),
 					'anchorLinks'       => (bool) docspress()->get_option( 'show_anchor_links', 'docspress_single', true ),
-					'anchorLabel'       => __( 'Anchor', '@@text_domain' ),
-					'navigationLoading' => __( 'Loading page, please wait.', '@@text_domain' ),
+					'anchorLabel'       => __( 'Anchor', 'docspress' ),
+					'navigationLoading' => __( 'Loading page, please wait.', 'docspress' ),
 				)
 			)
 		);
@@ -297,7 +297,7 @@ class DocsPress_Help_Center_View {
 	 * @return string
 	 */
 	private static function close_sidebar_button() {
-		return '<button type="button" class="docspress-iconbtn docspress-side-close" aria-label="' . esc_attr__( 'Close navigation', '@@text_domain' ) . '"' . self::reader_action( 'closeMenu' ) . '>' . self::icon( 'close', 20 ) . '</button>';
+		return '<button type="button" class="docspress-iconbtn docspress-side-close" aria-label="' . esc_attr__( 'Close navigation', 'docspress' ) . '"' . self::reader_action( 'closeMenu' ) . '>' . self::icon( 'close', 20 ) . '</button>';
 	}
 
 	/**
@@ -316,9 +316,9 @@ class DocsPress_Help_Center_View {
 		$documentation_id = $documentation->ID ?? DocsPress_Single_Documentation::public_id();
 
 		return '<div class="docspress-bar">'
-			. '<button type="button" class="docspress-menubtn"' . $controls . ' aria-expanded="false"' . self::reader_action( 'toggleMenu' ) . '>' . self::icon( 'menu', 18 ) . esc_html__( 'Menu', '@@text_domain' ) . '</button>'
+			. '<button type="button" class="docspress-menubtn"' . $controls . ' aria-expanded="false"' . self::reader_action( 'toggleMenu' ) . '>' . self::icon( 'menu', 18 ) . esc_html__( 'Menu', 'docspress' ) . '</button>'
 			. ( $switcher ? '<span class="docspress-bar-sep" aria-hidden="true"></span>' . $switcher : '' )
-			. ( $search ? '<button type="button" class="docspress-iconbtn docspress-bar-search"' . $controls . ' aria-label="' . esc_attr__( 'Search the docs', '@@text_domain' ) . '"' . ( 'docsearch' === $search ? '' : ' data-docspress-search="' . esc_attr( $documentation_id ) . '" data-query="' . esc_attr( DocsPress_Help_Center::is_docs_search() ? get_search_query( false ) : '' ) . '"' ) . self::reader_action( 'toggleMenu' ) . '>' . self::icon( 'search', 18 ) . '</button>' : '' )
+			. ( $search ? '<button type="button" class="docspress-iconbtn docspress-bar-search"' . $controls . ' aria-label="' . esc_attr__( 'Search the docs', 'docspress' ) . '"' . ( 'docsearch' === $search ? '' : ' data-docspress-search="' . esc_attr( $documentation_id ) . '" data-query="' . esc_attr( DocsPress_Help_Center::is_docs_search() ? get_search_query( false ) : '' ) . '"' ) . self::reader_action( 'toggleMenu' ) . '>' . self::icon( 'search', 18 ) . '</button>' : '' )
 			. '</div>';
 	}
 
@@ -358,9 +358,9 @@ class DocsPress_Help_Center_View {
 		return '<' . $tag . ' class="' . esc_attr( $shape['className'] ) . '" data-where="' . esc_attr( $where ) . '"' . self::reader_action( 'dismissSwitcher', 'data-wp-on-document--keydown' ) . '>'
 			. '<summary aria-label="' . esc_attr(
 				/* translators: %s: documentation name. */
-				sprintf( __( '%s, switch documentation', '@@text_domain' ), $title )
+				sprintf( __( '%s, switch documentation', 'docspress' ), $title )
 			) . '">' . esc_html( $title ) . self::icon( 'updown', 14 ) . '</summary>'
-			. '<div class="' . esc_attr( $shape['menuClassName'] ) . '">' . $list . '<hr><a class="is-all" href="' . esc_url( self::docs_home_url() ) . '">' . esc_html__( 'All documentation', '@@text_domain' ) . '</a></div>'
+			. '<div class="' . esc_attr( $shape['menuClassName'] ) . '">' . $list . '<hr><a class="is-all" href="' . esc_url( self::docs_home_url() ) . '">' . esc_html__( 'All documentation', 'docspress' ) . '</a></div>'
 			. '</' . $tag . '>';
 	}
 
@@ -405,7 +405,7 @@ class DocsPress_Help_Center_View {
 		}
 
 		$all         = ! $documentation;
-		$placeholder = $all ? __( 'Search all docs', '@@text_domain' ) : __( 'Search', '@@text_domain' );
+		$placeholder = $all ? __( 'Search all docs', 'docspress' ) : __( 'Search', 'docspress' );
 		$query       = DocsPress_Help_Center::is_docs_search() ? get_search_query( false ) : '';
 		$icon        = self::icon( 'search', 'large' === $size ? 18 : 16 );
 
@@ -419,7 +419,7 @@ class DocsPress_Help_Center_View {
 			. '</button>'
 			. '<form role="search" method="get" class="docspress-search-form" action="' . esc_url( home_url( '/' ) ) . '">'
 			. '<label>' . $icon
-			. '<span class="screen-reader-text">' . esc_html__( 'Search the docs', '@@text_domain' ) . '</span>'
+			. '<span class="screen-reader-text">' . esc_html__( 'Search the docs', 'docspress' ) . '</span>'
 			. '<input type="search" class="docspress-search-field" name="s" value="' . esc_attr( $query ) . '" placeholder="' . esc_attr( $placeholder ) . '" autocomplete="off">'
 			. '</label>'
 			. '<input type="hidden" name="post_type" value="docs">'
@@ -454,9 +454,9 @@ class DocsPress_Help_Center_View {
 		}
 
 		$label = $documentation_id && DocsPress_Single_Documentation::id() === $documentation_id
-			? __( 'Documentation', '@@text_domain' )
+			? __( 'Documentation', 'docspress' )
 			/* translators: %s: documentation name. */
-			: sprintf( __( '%s docs', '@@text_domain' ), get_the_title( $documentation_id ) );
+			: sprintf( __( '%s docs', 'docspress' ), get_the_title( $documentation_id ) );
 
 		return self::block_markup( 'article-navigation', $html, array( 'aria-label' => $label ) );
 	}
@@ -492,7 +492,7 @@ class DocsPress_Help_Center_View {
 		foreach ( $items as $item ) {
 			$is_current = $current && 'link' !== $item['kind'] && $item['id'] === $current;
 			$external   = $item['external']
-				? '<span class="docspress-ext">' . self::icon( 'external', 12 ) . '</span><span class="screen-reader-text"> ' . esc_html__( '(opens in a new tab)', '@@text_domain' ) . '</span>'
+				? '<span class="docspress-ext">' . self::icon( 'external', 12 ) . '</span><span class="screen-reader-text"> ' . esc_html__( '(opens in a new tab)', 'docspress' ) . '</span>'
 				: '';
 
 			$html .= '<li><a href="' . esc_url( $item['url'] ) . '"'
@@ -524,7 +524,7 @@ class DocsPress_Help_Center_View {
 				if ( $context['documentation'] && ! $single ) {
 					$crumbs[] = array( get_the_title( $context['documentation'] ), get_permalink( $context['documentation'] ) );
 				}
-				$crumbs[] = array( __( 'Search', '@@text_domain' ), '' );
+				$crumbs[] = array( __( 'Search', 'docspress' ), '' );
 				break;
 			case 'article':
 				if ( ! $context['documentation'] ) {
@@ -583,7 +583,7 @@ class DocsPress_Help_Center_View {
 			'<ol itemscope itemtype="https://schema.org/BreadcrumbList">'
 			. implode( '<li class="docspress-breadcrumbs-sep" aria-hidden="true">' . self::icon( 'next', 12 ) . '</li>', $items )
 			. '</ol>',
-			array( 'aria-label' => __( 'Breadcrumbs', '@@text_domain' ) )
+			array( 'aria-label' => __( 'Breadcrumbs', 'docspress' ) )
 		);
 	}
 
@@ -611,7 +611,7 @@ class DocsPress_Help_Center_View {
 			$list .= '<li><a href="#' . esc_attr( $heading['id'] ) . '" class="' . esc_attr( $views['headingClassPrefix'] . (int) $heading['level'] ) . '"' . $close . '>' . esc_html( $heading['text'] ) . '</a></li>';
 		}
 
-		$title   = __( 'On this page', '@@text_domain' );
+		$title   = __( 'On this page', 'docspress' );
 		$icon    = self::icon( $view['icon'], $view['iconSize'] );
 		$heading = 'details' === $form ? esc_html( $title ) . $icon : $icon . esc_html( $title );
 		$label   = 'details' === $form ? '' : ' aria-label="' . esc_attr( $title ) . '"';
@@ -683,16 +683,16 @@ class DocsPress_Help_Center_View {
 		$click       = $interactive ? ' data-wp-on--click="actions.copy"' : '';
 
 		return '<' . $tag . ' class="' . esc_attr( $view['className'] ) . '"' . $interactive . ' data-markdown-url="' . esc_url( DocsPress_Markdown::url( $post ) )
-			. '" data-markdown-label="' . esc_attr__( 'Page as Markdown', '@@text_domain' )
-			. '" data-markdown-loading="' . esc_attr__( 'Loading Markdown…', '@@text_domain' )
-			. '" data-markdown-error="' . esc_attr__( 'Could not load the Markdown version. Try again.', '@@text_domain' )
-			. '" data-markdown-close="' . esc_attr__( 'Close', '@@text_domain' )
-			. '" data-copied="' . esc_attr__( 'Copied', '@@text_domain' ) . '">'
-			. '<button type="button" class="' . esc_attr( $view['buttonClassName'] ) . '" data-docspress-copy="markdown"' . $click . '>' . self::icon( 'copy', 14 ) . '<span>' . esc_html__( 'Copy page', '@@text_domain' ) . '</span></button>'
-			. '<' . $menu_tag . ' class="' . esc_attr( $view['menuClassName'] ) . '"><summary class="' . esc_attr( $view['buttonClassName'] ) . '" aria-label="' . esc_attr__( 'More ways to use this page', '@@text_domain' ) . '">' . self::icon( 'down', 14 ) . '</summary>'
+			. '" data-markdown-label="' . esc_attr__( 'Page as Markdown', 'docspress' )
+			. '" data-markdown-loading="' . esc_attr__( 'Loading Markdown…', 'docspress' )
+			. '" data-markdown-error="' . esc_attr__( 'Could not load the Markdown version. Try again.', 'docspress' )
+			. '" data-markdown-close="' . esc_attr__( 'Close', 'docspress' )
+			. '" data-copied="' . esc_attr__( 'Copied', 'docspress' ) . '">'
+			. '<button type="button" class="' . esc_attr( $view['buttonClassName'] ) . '" data-docspress-copy="markdown"' . $click . '>' . self::icon( 'copy', 14 ) . '<span>' . esc_html__( 'Copy page', 'docspress' ) . '</span></button>'
+			. '<' . $menu_tag . ' class="' . esc_attr( $view['menuClassName'] ) . '"><summary class="' . esc_attr( $view['buttonClassName'] ) . '" aria-label="' . esc_attr__( 'More ways to use this page', 'docspress' ) . '">' . self::icon( 'down', 14 ) . '</summary>'
 			. '<div class="docspress-pop">'
-			. '<button type="button" data-docspress-copy="markdown"' . $click . '>' . self::icon( 'copy' ) . esc_html__( 'Copy as Markdown', '@@text_domain' ) . '</button>'
-			. '<button type="button" data-docspress-copy="view"' . $click . '>' . self::icon( 'file' ) . esc_html__( 'View as Markdown', '@@text_domain' ) . '</button>'
+			. '<button type="button" data-docspress-copy="markdown"' . $click . '>' . self::icon( 'copy' ) . esc_html__( 'Copy as Markdown', 'docspress' ) . '</button>'
+			. '<button type="button" data-docspress-copy="view"' . $click . '>' . self::icon( 'file' ) . esc_html__( 'View as Markdown', 'docspress' ) . '</button>'
 			. '</div></' . $menu_tag . '>'
 			. '</' . $tag . '>';
 	}
@@ -721,12 +721,12 @@ class DocsPress_Help_Center_View {
 
 			$titles['positive'] = $positive
 				/* translators: %s: number of votes. */
-				? sprintf( _n( '%s person found this useful', '%s people found this useful', $positive, '@@text_domain' ), number_format_i18n( $positive ) )
-				: __( 'No votes yet', '@@text_domain' );
+				? sprintf( _n( '%s person found this useful', '%s people found this useful', $positive, 'docspress' ), number_format_i18n( $positive ) )
+				: __( 'No votes yet', 'docspress' );
 			$titles['negative'] = $negative
 				/* translators: %s: number of votes. */
-				? sprintf( _n( '%s person found this not useful', '%s people found this not useful', $negative, '@@text_domain' ), number_format_i18n( $negative ) )
-				: __( 'No votes yet', '@@text_domain' );
+				? sprintf( _n( '%s person found this not useful', '%s people found this not useful', $negative, 'docspress' ), number_format_i18n( $negative ) )
+				: __( 'No votes yet', 'docspress' );
 		}
 
 		$interactive = self::uses_reader_directives() ? ' data-wp-interactive="docspress/feedback"' : '';
@@ -738,14 +738,14 @@ class DocsPress_Help_Center_View {
 
 		if ( docspress()->get_option( 'show_feedback_suggestion', 'docspress_single', false ) && ( $email || get_option( 'admin_email' ) ) ) {
 			$form = '<form class="docspress-feedback-form" hidden' . $send . '>'
-				. '<label class="docspress-field"><span data-positive="' . esc_attr__( 'Anything we could add? (optional)', '@@text_domain' ) . '" data-negative="' . esc_attr__( 'What was missing or wrong?', '@@text_domain' ) . '">' . esc_html__( 'What was missing or wrong?', '@@text_domain' ) . '</span><textarea class="docspress-input" name="suggestion" rows="4" required maxlength="5000"></textarea></label>'
+				. '<label class="docspress-field"><span data-positive="' . esc_attr__( 'Anything we could add? (optional)', 'docspress' ) . '" data-negative="' . esc_attr__( 'What was missing or wrong?', 'docspress' ) . '">' . esc_html__( 'What was missing or wrong?', 'docspress' ) . '</span><textarea class="docspress-input" name="suggestion" rows="4" required maxlength="5000"></textarea></label>'
 				. '<div class="docspress-fields">'
-				. '<label class="docspress-field"><span>' . esc_html__( 'Name', '@@text_domain' ) . ' <span class="docspress-quiet">' . esc_html__( '(optional)', '@@text_domain' ) . '</span></span><input class="docspress-input" name="name" autocomplete="name" maxlength="100"></label>'
-				. '<label class="docspress-field"><span>' . esc_html__( 'Email', '@@text_domain' ) . ' <span class="docspress-quiet">' . esc_html__( '(optional)', '@@text_domain' ) . '</span></span><input class="docspress-input" name="email" type="email" autocomplete="email" maxlength="100"></label>'
+				. '<label class="docspress-field"><span>' . esc_html__( 'Name', 'docspress' ) . ' <span class="docspress-quiet">' . esc_html__( '(optional)', 'docspress' ) . '</span></span><input class="docspress-input" name="name" autocomplete="name" maxlength="100"></label>'
+				. '<label class="docspress-field"><span>' . esc_html__( 'Email', 'docspress' ) . ' <span class="docspress-quiet">' . esc_html__( '(optional)', 'docspress' ) . '</span></span><input class="docspress-input" name="email" type="email" autocomplete="email" maxlength="100"></label>'
 				. '</div>'
-				. '<p class="docspress-help">' . esc_html__( 'Leave an email if you want a reply. We keep only what you type here.', '@@text_domain' ) . '</p>'
+				. '<p class="docspress-help">' . esc_html__( 'Leave an email if you want a reply. We keep only what you type here.', 'docspress' ) . '</p>'
 				. '<div aria-hidden="true" class="docspress-hp"><input name="docspress_website" type="text" value="" tabindex="-1" autocomplete="off"></div>'
-				. '<div class="docspress-actions"><button type="submit" class="docspress-btn">' . esc_html__( 'Send', '@@text_domain' ) . '</button><button type="button" class="docspress-btn is-ghost" data-docspress-feedback-cancel' . $cancel . '>' . esc_html__( 'Cancel', '@@text_domain' ) . '</button></div>'
+				. '<div class="docspress-actions"><button type="submit" class="docspress-btn">' . esc_html__( 'Send', 'docspress' ) . '</button><button type="button" class="docspress-btn is-ghost" data-docspress-feedback-cancel' . $cancel . '>' . esc_html__( 'Cancel', 'docspress' ) . '</button></div>'
 				. '</form>';
 		}
 
@@ -756,12 +756,12 @@ class DocsPress_Help_Center_View {
 		return '<' . $tag . ' class="' . esc_attr( $view['className'] ) . '"' . $interactive . ' data-id="' . esc_attr( $post->ID )
 			. '" data-endpoint="' . esc_url( admin_url( 'admin-ajax.php' ) )
 			. '" data-nonce="' . esc_attr( wp_create_nonce( 'docspress-ajax' ) )
-			. '" data-error-message="' . esc_attr__( 'Something went wrong, please reload the page.', '@@text_domain' ) . '">'
+			. '" data-error-message="' . esc_attr__( 'Something went wrong, please reload the page.', 'docspress' ) . '">'
 			. '<div class="' . esc_attr( $view['rowClassName'] ) . '">'
-			. '<h2 class="docspress-meta" id="' . esc_attr( $label_id ) . '">' . esc_html__( 'Was this page helpful?', '@@text_domain' ) . '</h2>'
+			. '<h2 class="docspress-meta" id="' . esc_attr( $label_id ) . '">' . esc_html__( 'Was this page helpful?', 'docspress' ) . '</h2>'
 			. '<div class="docspress-actions" role="group" aria-labelledby="' . esc_attr( $label_id ) . '">'
-			. '<button type="button" class="' . esc_attr( $view['buttonClassName'] ) . '" data-type="positive" aria-pressed="false"' . $vote . ( $titles['positive'] ? ' title="' . esc_attr( $titles['positive'] ) . '"' : '' ) . '>' . self::icon( 'thumbsUp' ) . '<span>' . esc_html__( 'Yes', '@@text_domain' ) . '</span></button>'
-			. '<button type="button" class="' . esc_attr( $view['buttonClassName'] ) . '" data-type="negative" aria-pressed="false"' . $vote . ( $titles['negative'] ? ' title="' . esc_attr( $titles['negative'] ) . '"' : '' ) . '>' . self::icon( 'thumbsDown' ) . '<span>' . esc_html__( 'No', '@@text_domain' ) . '</span></button>'
+			. '<button type="button" class="' . esc_attr( $view['buttonClassName'] ) . '" data-type="positive" aria-pressed="false"' . $vote . ( $titles['positive'] ? ' title="' . esc_attr( $titles['positive'] ) . '"' : '' ) . '>' . self::icon( 'thumbsUp' ) . '<span>' . esc_html__( 'Yes', 'docspress' ) . '</span></button>'
+			. '<button type="button" class="' . esc_attr( $view['buttonClassName'] ) . '" data-type="negative" aria-pressed="false"' . $vote . ( $titles['negative'] ? ' title="' . esc_attr( $titles['negative'] ) . '"' : '' ) . '>' . self::icon( 'thumbsDown' ) . '<span>' . esc_html__( 'No', 'docspress' ) . '</span></button>'
 			. '</div></div>'
 			. '<p class="docspress-feedback-status docspress-meta" role="status"></p>'
 			. $form
@@ -787,9 +787,9 @@ class DocsPress_Help_Center_View {
 
 		return self::block_markup(
 			'prev-next',
-			( $prev ? $link( $prev, 'is-prev', self::icon( 'prev', 14 ) . esc_html__( 'Previous', '@@text_domain' ) ) : '' )
-			. ( $next ? $link( $next, 'is-next', esc_html__( 'Next', '@@text_domain' ) . self::icon( 'next', 14 ) ) : '' ),
-			array( 'aria-label' => __( 'Previous and next', '@@text_domain' ) )
+			( $prev ? $link( $prev, 'is-prev', self::icon( 'prev', 14 ) . esc_html__( 'Previous', 'docspress' ) ) : '' )
+			. ( $next ? $link( $next, 'is-next', esc_html__( 'Next', 'docspress' ) . self::icon( 'next', 14 ) ) : '' ),
+			array( 'aria-label' => __( 'Previous and next', 'docspress' ) )
 		);
 	}
 
@@ -803,7 +803,7 @@ class DocsPress_Help_Center_View {
 		$groups = DocsPress_Help_Center::get_nav( $documentation->ID );
 
 		if ( ! $groups ) {
-			return '<p class="docspress-empty">' . esc_html__( 'No articles yet.', '@@text_domain' ) . '</p>';
+			return '<p class="docspress-empty">' . esc_html__( 'No articles yet.', 'docspress' ) . '</p>';
 		}
 
 		$html = '';
@@ -814,7 +814,7 @@ class DocsPress_Help_Center_View {
 			$icon    = '';
 
 			if ( $group['collection'] ) {
-				$title   = '' === $group['title'] ? __( 'Untitled collection', '@@text_domain' ) : $group['title'];
+				$title   = '' === $group['title'] ? __( 'Untitled collection', 'docspress' ) : $group['title'];
 				$heading = '<h2><a class="docspress-collection-link" href="' . esc_url( get_permalink( $group['collection'] ) ) . '">'
 					. esc_html( $title ) . '</a></h2>';
 				$icon    = DocsPress_Collection_Icons::render( $group['collection'] );
@@ -915,7 +915,7 @@ class DocsPress_Help_Center_View {
 
 		$links = wp_link_pages(
 			array(
-				'before' => '<div class="page-links">' . esc_html__( 'Pages:', '@@text_domain' ),
+				'before' => '<div class="page-links">' . esc_html__( 'Pages:', 'docspress' ),
 				'after'  => '</div>',
 				'echo'   => false,
 			)
@@ -1093,7 +1093,7 @@ class DocsPress_Help_Center_View {
 				. self::block_markup( 'documentation-index', $items );
 		}
 
-		return $list ? $list : '<p class="docspress-empty">' . esc_html__( 'No documentation yet.', '@@text_domain' ) . '</p>';
+		return $list ? $list : '<p class="docspress-empty">' . esc_html__( 'No documentation yet.', 'docspress' ) . '</p>';
 	}
 
 	/**
@@ -1105,7 +1105,7 @@ class DocsPress_Help_Center_View {
 	private static function articles_count( $count ) {
 		return sprintf(
 			/* translators: %s: number of articles. */
-			_n( '%s article', '%s articles', $count, '@@text_domain' ),
+			_n( '%s article', '%s articles', $count, 'docspress' ),
 			number_format_i18n( $count )
 		);
 	}
@@ -1121,7 +1121,7 @@ class DocsPress_Help_Center_View {
 			'updated-date',
 			sprintf(
 			/* translators: %s: date the article was last changed. */
-				esc_html__( 'Updated %s', '@@text_domain' ),
+				esc_html__( 'Updated %s', 'docspress' ),
 				'<time datetime="' . esc_attr( get_the_modified_date( 'c', $post ) ) . '">' . esc_html( get_the_modified_date( '', $post ) ) . '</time>'
 			)
 		);
@@ -1162,7 +1162,7 @@ class DocsPress_Help_Center_View {
 
 		$title = sprintf(
 			/* translators: %s: search words. */
-			__( 'Search results for “%s”', '@@text_domain' ),
+			__( 'Search results for “%s”', 'docspress' ),
 			$query
 		);
 
@@ -1170,7 +1170,7 @@ class DocsPress_Help_Center_View {
 			$body = '<p class="docspress-empty">' . esc_html(
 				sprintf(
 					/* translators: %s: search words. */
-					__( 'No articles match “%s”. Try fewer or different words.', '@@text_domain' ),
+					__( 'No articles match “%s”. Try fewer or different words.', 'docspress' ),
 					$query
 				)
 			) . '</p>';

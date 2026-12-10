@@ -9,7 +9,7 @@
 	"usesContext": ["postId", "postType", "query"],
 	"render": "file:./render.php",
 	"editorScript": "docspress-help-center-editor",
-	"textdomain": "@@text_domain",
+	"textdomain": "docspress",
 	"editorStyle": "docspress-help-center",
 	"viewScriptModule": "docspress/reader",
 	"supports": {

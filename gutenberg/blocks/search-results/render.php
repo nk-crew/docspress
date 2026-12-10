@@ -2,7 +2,7 @@
 /**
  * Render the search results block.
  *
- * @package @@plugin_name
+ * @package docspress
  */
 
 if ( ! defined( 'ABSPATH' ) ) {

@@ -38,7 +38,7 @@ export function rowActions({ documentation, docs, from, siblings, onAction }) {
 	return [
 		{
 			id: 'edit',
-			label: __('Edit', '@@text_domain'),
+			label: __('Edit', 'docspress'),
 			icon: pencil,
 			isEligible: (row) => row.kind !== 'link' && canEdit(row),
 			callback: ([row]) => {
@@ -50,49 +50,49 @@ export function rowActions({ documentation, docs, from, siblings, onAction }) {
 		},
 		{
 			id: 'edit-link',
-			label: __('Edit link', '@@text_domain'),
+			label: __('Edit link', 'docspress'),
 			icon: pencil,
 			isEligible: (row) => row.kind === 'link' && row.caps.edit,
 			callback: run('edit-link'),
 		},
 		{
 			id: 'rename-shared',
-			label: __('Title in this documentation…', '@@text_domain'),
+			label: __('Title in this documentation…', 'docspress'),
 			icon: pencil,
 			isEligible: (row) => row.kind === 'shared' && row.caps.edit,
 			callback: run('rename-shared'),
 		},
 		{
 			id: 'view',
-			label: __('View on site', '@@text_domain'),
+			label: __('View on site', 'docspress'),
 			icon: seen,
 			isEligible: (row) => row.kind !== 'link' && !!row.link,
 			callback: ([row]) => window.open(row.link, '_blank', 'noopener'),
 		},
 		{
 			id: 'new-article',
-			label: __('New article here', '@@text_domain'),
+			label: __('New article here', 'docspress'),
 			icon: plus,
 			isEligible: (row) => row.kind === 'collection' && row.caps.edit,
 			callback: ([row]) => onAction('new-article', { collection: row }),
 		},
 		{
 			id: 'add-shared',
-			label: __('Add shared article…', '@@text_domain'),
+			label: __('Add shared article…', 'docspress'),
 			icon: share,
 			isEligible: (row) => row.kind === 'collection' && row.caps.edit,
 			callback: ([row]) => onAction('add-shared', { collection: row }),
 		},
 		{
 			id: 'add-link',
-			label: __('Add link…', '@@text_domain'),
+			label: __('Add link…', 'docspress'),
 			icon: linkIcon,
 			isEligible: (row) => row.kind === 'collection' && row.caps.edit,
 			callback: ([row]) => onAction('add-link', { collection: row }),
 		},
 		{
 			id: 'move',
-			label: __('Move to…', '@@text_domain'),
+			label: __('Move to…', 'docspress'),
 			icon: file,
 			supportsBulk: true,
 			isEligible: movable,
@@ -100,7 +100,7 @@ export function rowActions({ documentation, docs, from, siblings, onAction }) {
 		},
 		{
 			id: 'move-up',
-			label: __('Move up', '@@text_domain'),
+			label: __('Move up', 'docspress'),
 			icon: arrowUp,
 			isEligible: (row) => row.caps.edit && !!neighbour(row, -1),
 			callback: ([row]) =>
@@ -112,7 +112,7 @@ export function rowActions({ documentation, docs, from, siblings, onAction }) {
 		},
 		{
 			id: 'move-down',
-			label: __('Move down', '@@text_domain'),
+			label: __('Move down', 'docspress'),
 			icon: arrowDown,
 			isEligible: (row) => row.caps.edit && !!neighbour(row, 1),
 			callback: ([row]) =>
@@ -124,7 +124,7 @@ export function rowActions({ documentation, docs, from, siblings, onAction }) {
 		},
 		{
 			id: 'make-shared',
-			label: __('Make shared', '@@text_domain'),
+			label: __('Make shared', 'docspress'),
 			icon: share,
 			isEligible: (row) =>
 				row.kind === 'article' && !row.shared && row.caps.edit,
@@ -132,7 +132,7 @@ export function rowActions({ documentation, docs, from, siblings, onAction }) {
 		},
 		{
 			id: 'duplicate',
-			label: __('Duplicate', '@@text_domain'),
+			label: __('Duplicate', 'docspress'),
 			icon: copy,
 			isEligible: (row) =>
 				['documentation', 'collection', 'article'].includes(row.kind) &&
@@ -141,7 +141,7 @@ export function rowActions({ documentation, docs, from, siblings, onAction }) {
 		},
 		{
 			id: 'export',
-			label: __('Export as HTML', '@@text_domain'),
+			label: __('Export as HTML', 'docspress'),
 			icon: download,
 			isEligible: (row) => row.kind === 'documentation',
 			callback: ([row]) => onAction('export', { documentation: row }),
@@ -153,10 +153,10 @@ export function rowActions({ documentation, docs, from, siblings, onAction }) {
 				(rows[0].kind === 'shared' || rows[0].kind === 'link')
 					? sprintf(
 							// translators: %s - documentation title.
-							__('Remove from %s', '@@text_domain'),
+							__('Remove from %s', 'docspress'),
 							title(documentation && documentation.title)
 						)
-					: __('Move to trash', '@@text_domain'),
+					: __('Move to trash', 'docspress'),
 			icon: trash,
 			isDestructive: true,
 			supportsBulk: true,

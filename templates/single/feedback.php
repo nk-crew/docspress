@@ -5,7 +5,7 @@
  * This template can be overridden by copying it to yourtheme/docspress/single/feedback.php.
  *
  * @author  nK
- * @package @@plugin_name/Templates
+ * @package docspress/Templates
  * @version 1.0.0
  */
 
@@ -34,28 +34,28 @@ $show_counts = docspress()->get_option( 'show_feedback_buttons_likes', 'docspres
 		$negative = (int) get_post_meta( get_the_ID(), 'negative', true );
 
 		// translators: %s - likes number.
-		$positive_title = $positive ? sprintf( _n( '%d person found this useful', '%d persons found this useful', $positive, '@@text_domain' ), number_format_i18n( $positive ) ) : __( 'No votes yet', '@@text_domain' );
+		$positive_title = $positive ? sprintf( _n( '%d person found this useful', '%d persons found this useful', $positive, 'docspress' ), number_format_i18n( $positive ) ) : __( 'No votes yet', 'docspress' );
 
 		// translators: %s - dislikes number.
-		$negative_title = $negative ? sprintf( _n( '%d person found this not useful', '%d persons found this not useful', $negative, '@@text_domain' ), number_format_i18n( $negative ) ) : __( 'No votes yet', '@@text_domain' );
+		$negative_title = $negative ? sprintf( _n( '%d person found this not useful', '%d persons found this not useful', $negative, 'docspress' ), number_format_i18n( $negative ) ) : __( 'No votes yet', 'docspress' );
 	}
 	// phpcs:enable
 	?>
 
 	<div>
-		<?php echo esc_html__( 'Was this page helpful?', '@@text_domain' ); ?>
+		<?php echo esc_html__( 'Was this page helpful?', 'docspress' ); ?>
 	</div>
 
 	<div class="docspress-single-feedback-vote">
 		<a href="#" class="docspress-btn" data-id="<?php the_ID(); ?>" data-type="positive" title="<?php echo esc_attr( $positive_title ); ?>">
-			<?php echo esc_html__( 'Yes', '@@text_domain' ); ?>
+			<?php echo esc_html__( 'Yes', 'docspress' ); ?>
 
 			<?php if ( $positive ) { ?>
 				<span class="badge"><?php echo esc_html( number_format_i18n( $positive ) ); ?></span>
 			<?php } ?>
 		</a>
 		<a href="#" class="docspress-btn" data-id="<?php the_ID(); ?>" data-type="negative" title="<?php echo esc_attr( $negative_title ); ?>">
-			<?php echo esc_html__( 'No', '@@text_domain' ); ?>
+			<?php echo esc_html__( 'No', 'docspress' ); ?>
 
 			<?php if ( $negative ) { ?>
 				<span class="badge"><?php echo esc_html( number_format_i18n( $negative ) ); ?></span>

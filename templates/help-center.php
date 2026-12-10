@@ -5,7 +5,7 @@
  * The blocks come from the plugin's block template for the page, so classic and
  * block themes show the same page.
  *
- * @package @@plugin_name
+ * @package docspress
  */
 
 if ( ! defined( 'ABSPATH' ) ) {

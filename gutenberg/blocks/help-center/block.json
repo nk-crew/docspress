@@ -6,7 +6,7 @@
 	"title": "Help center",
 	"description": "Shows your docs with the documentation switcher, search, articles and table of contents. Fonts and colors come from the theme.",
 	"keywords": ["docs", "documentation", "sidebar"],
-	"textdomain": "@@text_domain",
+	"textdomain": "docspress",
 	"attributes": {
 		"sidebar": {
 			"type": "boolean",

@@ -2,7 +2,7 @@
 /**
  * Render the prev next block.
  *
- * @package @@plugin_name
+ * @package docspress
  */
 
 if ( ! defined( 'ABSPATH' ) ) {

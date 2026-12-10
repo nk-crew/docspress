@@ -25,9 +25,9 @@ const tabId = (name) => `docspress-tab-${name}`;
 const isPlainClick = ({ button, metaKey, ctrlKey, shiftKey, altKey }) =>
 	!button && !metaKey && !ctrlKey && !shiftKey && !altKey;
 const articleGroups = [
-	[__('Reading', '@@text_domain'), ['show_comments', 'show_anchor_links']],
+	[__('Reading', 'docspress'), ['show_comments', 'show_anchor_links']],
 	[
-		__('Feedback', '@@text_domain'),
+		__('Feedback', 'docspress'),
 		[
 			'show_feedback_buttons',
 			'show_feedback_buttons_likes',
@@ -37,7 +37,7 @@ const articleGroups = [
 		],
 	],
 	[
-		__('Search', '@@text_domain'),
+		__('Search', 'docspress'),
 		[
 			'sidebar_show_search',
 			'docsearch_app_id',
@@ -45,7 +45,7 @@ const articleGroups = [
 			'docsearch_index_name',
 		],
 	],
-	[__('Navigation', '@@text_domain'), ['ajax', 'ajax_custom_js']],
+	[__('Navigation', 'docspress'), ['ajax', 'ajax_custom_js']],
 ];
 
 const valuesOf = (fields) =>
@@ -231,10 +231,10 @@ function SettingsSection({ name, initial, onSave }) {
 					accessibleWhenDisabled
 					disabled={status === 'saving' || !canSave}
 				>
-					{__('Save changes', '@@text_domain')}
+					{__('Save changes', 'docspress')}
 				</Button>
 				<span role="status">
-					{status === 'saved' ? __('Saved.', '@@text_domain') : null}
+					{status === 'saved' ? __('Saved.', 'docspress') : null}
 				</span>
 			</div>
 		</form>
@@ -294,12 +294,12 @@ export default function Settings({ onSave, onSelect, setting }) {
 		<div className="docspress-manager-page docspress-manager-settings-page">
 			<div className="docspress-manager-settings__header">
 				<div className="docspress-manager-page__header">
-					<h2>{__('Settings', '@@text_domain')}</h2>
+					<h2>{__('Settings', 'docspress')}</h2>
 				</div>
 				{entries.length > 1 && (
 					<nav
 						className="docspress-manager-settings__tabs"
-						aria-label={__('Settings sections', '@@text_domain')}
+						aria-label={__('Settings sections', 'docspress')}
 					>
 						{entries.map(([name, section]) => (
 							<a
@@ -379,7 +379,7 @@ export default function Settings({ onSave, onSelect, setting }) {
 						<>
 							<p role="alert">{error}</p>
 							<Button variant="secondary" onClick={load}>
-								{__('Try again', '@@text_domain')}
+								{__('Try again', 'docspress')}
 							</Button>
 						</>
 					) : (

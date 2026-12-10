@@ -26,7 +26,7 @@ function PageOptions() {
 	return (
 		<PluginDocumentSettingPanel
 			name="DocsPressOptions"
-			title={__('DocsPress Options', '@@text_domain')}
+			title={__('DocsPress Options', 'docspress')}
 		>
 			{window.docspressCanChooseCollectionIcon &&
 				typeof meta?.docspress_collection_icon === 'string' && (
@@ -42,10 +42,10 @@ function PageOptions() {
 			<PanelRow className="docspress-nav-title-metabox">
 				<TextControl
 					type="text"
-					label={__('Nav Title', '@@text_domain')}
+					label={__('Nav Title', 'docspress')}
 					help={__(
 						'Optional custom title to display in the docs navigation.',
-						'@@text_domain'
+						'docspress'
 					)}
 					value={meta?.nav_title || ''}
 					placeholder={postTitle}
@@ -55,11 +55,11 @@ function PageOptions() {
 				/>
 			</PanelRow>
 			<PanelRow className="docspress-helpfullnes-metabox">
-				<BaseControl label={__('Helpfulness', '@@text_domain')}>
+				<BaseControl label={__('Helpfulness', 'docspress')}>
 					<div className="docspress-helpfullnes-metabox-inner">
 						<TextControl
 							type="number"
-							label={__('👍 Positive', '@@text_domain')}
+							label={__('👍 Positive', 'docspress')}
 							value={meta?.positive || ''}
 							onChange={(val) => {
 								setMeta({ positive: val });
@@ -68,7 +68,7 @@ function PageOptions() {
 						/>
 						<TextControl
 							type="number"
-							label={__('👎 Negative', '@@text_domain')}
+							label={__('👎 Negative', 'docspress')}
 							value={meta?.negative || ''}
 							onChange={(val) => {
 								setMeta({ negative: val });
@@ -96,13 +96,13 @@ function ExternalReferences() {
 	return (
 		<PluginDocumentSettingPanel
 			name="docspress-external-references"
-			title={__('External references', '@@text_domain')}
+			title={__('External references', 'docspress')}
 		>
 			<TextareaControl
-				label={__('References', '@@text_domain')}
+				label={__('References', 'docspress')}
 				help={__(
 					'Private to editors. Enter up to 100 references, one per line, in the form kind:identifier.',
-					'@@text_domain'
+					'docspress'
 				)}
 				placeholder="screen:Docs → Feedback"
 				rows={5}

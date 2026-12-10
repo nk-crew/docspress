@@ -2,7 +2,7 @@
 /**
  * Opt-in storage and legacy URLs for a single documentation.
  *
- * @package @@plugin_name
+ * @package docspress
  */
 
 if ( ! defined( 'ABSPATH' ) ) {
@@ -308,7 +308,7 @@ class DocsPress_Single_Documentation {
 		}
 
 		if ( DocsPress_Hierarchy_Operation::busy() ) {
-			return self::save_error( $previous, __( 'Another request is changing these docs. Save again to retry.', '@@text_domain' ) );
+			return self::save_error( $previous, __( 'Another request is changing these docs. Save again to retry.', 'docspress' ) );
 		}
 
 		if ( ! is_array( $settings ) || ! array_key_exists( self::SETTING, $settings ) ) {
@@ -321,7 +321,7 @@ class DocsPress_Single_Documentation {
 		$old      = self::selection_id( $previous );
 		$expected = apply_filters( 'docspress_expected_layout', null );
 		if ( null !== $expected && $expected !== $old ) {
-			return self::save_error( $previous, __( 'The documentation mode changed. Reload settings and try again.', '@@text_domain' ) );
+			return self::save_error( $previous, __( 'The documentation mode changed. Reload settings and try again.', 'docspress' ) );
 		}
 
 		$id                  = filter_var( $settings[ self::SETTING ], FILTER_VALIDATE_INT, array( 'options' => array( 'min_range' => 0 ) ) );
@@ -335,7 +335,7 @@ class DocsPress_Single_Documentation {
 		$doc = $id ? get_post( $id ) : null;
 
 		if ( false === $id || ( $id && $id !== $old && ( ! DocsPress_Markdown::is_public( $doc ) || ! DocsPress_Help_Center::is_documentation( $doc ) ) ) ) {
-			return self::save_error( $previous, __( 'Select a published documentation.', '@@text_domain' ) );
+			return self::save_error( $previous, __( 'Select a published documentation.', 'docspress' ) );
 		}
 
 		if ( ! $clearing_deleted_id && null === $expected && ! $old && ! $id && ! self::has_restore_records() ) {
@@ -348,12 +348,12 @@ class DocsPress_Single_Documentation {
 		$lock  = DocsPress_Lock::DOCS_WRITE_OPTION;
 		$token = DocsPress_Lock::acquire( $lock, 0, true );
 		if ( ! $token ) {
-			return self::save_error( $previous, __( 'Another request is changing these docs. Save again to retry.', '@@text_domain' ) );
+			return self::save_error( $previous, __( 'Another request is changing these docs. Save again to retry.', 'docspress' ) );
 		}
 
 		if ( self::stored_id() !== $old ) {
 			DocsPress_Lock::release( $lock, '% ' . $token );
-			return self::save_error( $previous, __( 'The documentation mode changed. Reload settings and try again.', '@@text_domain' ) );
+			return self::save_error( $previous, __( 'The documentation mode changed. Reload settings and try again.', 'docspress' ) );
 		}
 
 		if ( ! $clearing_deleted_id && ! $old && ! $id && ! self::has_restore_records() ) {
@@ -372,7 +372,7 @@ class DocsPress_Single_Documentation {
 		if ( ! $operation->layout( $id ) || ! $operation->apply() ) {
 			remove_action( 'clean_post_cache', $renew );
 			DocsPress_Lock::release( $lock, '% ' . $token );
-			return self::save_error( $previous, __( 'Some collections could not be moved. Save again to retry.', '@@text_domain' ) );
+			return self::save_error( $previous, __( 'Some collections could not be moved. Save again to retry.', 'docspress' ) );
 		}
 
 		$settings[ self::SETTING ] = $id;
@@ -499,7 +499,7 @@ class DocsPress_Single_Documentation {
 			unset( $pending[ $key ] );
 			$finish = self::prepare_saved_layout( false, $network_wide, true, $remaining, $removed );
 			if ( ! $finish ) {
-				wp_die( esc_html__( 'Some collections could not be moved. Try again.', '@@text_domain' ) );
+				wp_die( esc_html__( 'Some collections could not be moved. Try again.', 'docspress' ) );
 			}
 
 			$updated  = 'update_' . $option;
@@ -528,7 +528,7 @@ class DocsPress_Single_Documentation {
 	public static function apply_saved_layout( $active, $network_wide ) {
 		$finish = self::prepare_saved_layout( $active, $network_wide && is_multisite() );
 		if ( ! $finish ) {
-			wp_die( esc_html__( 'Some collections could not be moved. Try again.', '@@text_domain' ) );
+			wp_die( esc_html__( 'Some collections could not be moved. Try again.', 'docspress' ) );
 		}
 		$finish( true );
 	}
@@ -663,7 +663,7 @@ class DocsPress_Single_Documentation {
 				throw $failure;
 			}
 			if ( ! $restored ) {
-				wp_die( esc_html__( 'The documentation could not be restored after a failed change.', '@@text_domain' ) );
+				wp_die( esc_html__( 'The documentation could not be restored after a failed change.', 'docspress' ) );
 			}
 		};
 
@@ -972,7 +972,7 @@ class DocsPress_Single_Documentation {
 		$lock  = DocsPress_Lock::DOCS_WRITE_OPTION;
 		$token = DocsPress_Lock::acquire( $lock, 3, true );
 		if ( ! $token ) {
-			wp_die( esc_html__( 'Another request is changing these docs. Try again.', '@@text_domain' ) );
+			wp_die( esc_html__( 'Another request is changing these docs. Try again.', 'docspress' ) );
 		}
 
 		try {
@@ -989,7 +989,7 @@ class DocsPress_Single_Documentation {
 			if ( ! $ready ) {
 				DocsPress_Lock::release( $lock, '% ' . $token );
 				$token = false;
-				wp_die( esc_html__( 'The documentation could not be reorganized. Try again.', '@@text_domain' ) );
+				wp_die( esc_html__( 'The documentation could not be reorganized. Try again.', 'docspress' ) );
 			}
 
 			$site     = get_current_blog_id();
@@ -1037,7 +1037,7 @@ class DocsPress_Single_Documentation {
 							DocsPress_Lock::release( $lock, '% ' . $token );
 						}
 						if ( ! $restored ) {
-							wp_die( esc_html__( 'The documentation could not be restored after a failed change.', '@@text_domain' ) );
+							wp_die( esc_html__( 'The documentation could not be restored after a failed change.', 'docspress' ) );
 						}
 						if ( $reset && $committed ) {
 							flush_rewrite_rules( false );

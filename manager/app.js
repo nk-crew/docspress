@@ -131,7 +131,7 @@ function TitleDialog({ row, onClose, onDone }) {
 
 	return (
 		<Modal
-			title={__('Title in this documentation', '@@text_domain')}
+			title={__('Title in this documentation', 'docspress')}
 			onRequestClose={onClose}
 			size="medium"
 			className="docspress-manager-dialog"
@@ -147,13 +147,13 @@ function TitleDialog({ row, onClose, onDone }) {
 				<TextControl
 					__next40pxDefaultSize
 					__nextHasNoMarginBottom
-					label={__('Title', '@@text_domain')}
+					label={__('Title', 'docspress')}
 					value={value}
 					onChange={setValue}
 					placeholder={title(row.article_title)}
 					help={__(
 						'Leave empty to use the article title.',
-						'@@text_domain'
+						'docspress'
 					)}
 				/>
 				<div className="docspress-manager-dialog__footer">
@@ -162,7 +162,7 @@ function TitleDialog({ row, onClose, onDone }) {
 						variant="tertiary"
 						onClick={onClose}
 					>
-						{__('Cancel', '@@text_domain')}
+						{__('Cancel', 'docspress')}
 					</Button>
 					<Button
 						__next40pxDefaultSize
@@ -171,7 +171,7 @@ function TitleDialog({ row, onClose, onDone }) {
 						isBusy={busy}
 						disabled={busy}
 					>
-						{__('Save', '@@text_domain')}
+						{__('Save', 'docspress')}
 					</Button>
 				</div>
 			</form>
@@ -425,7 +425,7 @@ export default function App() {
 		createSuccessNotice(message, {
 			id: UNDO_NOTICE,
 			type: 'snackbar',
-			actions: [{ label: __('Undo', '@@text_domain'), onClick: run }],
+			actions: [{ label: __('Undo', 'docspress'), onClick: run }],
 		});
 	};
 
@@ -478,7 +478,7 @@ export default function App() {
 					rows.length === 1
 						? sprintf(
 								// translators: %s - item title.
-								__('“%s”', '@@text_domain'),
+								__('“%s”', 'docspress'),
 								title(rows[0].title)
 							)
 						: sprintf(
@@ -487,19 +487,19 @@ export default function App() {
 									'%d item',
 									'%d items',
 									rows.length,
-									'@@text_domain'
+									'docspress'
 								),
 								rows.length
 							);
 				const message = target.where
 					? sprintf(
 							// translators: 1 - moved item, 2 - destination.
-							__('Moved %1$s to %2$s.', '@@text_domain'),
+							__('Moved %1$s to %2$s.', 'docspress'),
 							label,
 							target.where
 						)
 					: // translators: %s - moved item.
-						sprintf(__('Moved %s.', '@@text_domain'), label);
+						sprintf(__('Moved %s.', 'docspress'), label);
 				undoable(
 					target.skipped
 						? `${message} ${sprintf(
@@ -508,7 +508,7 @@ export default function App() {
 									'%d shared article or link stays where it is: add it to the other documentation from its menu or from Shared articles.',
 									'%d shared articles or links stay where they are: add them to the other documentation from their menus or from Shared articles.',
 									target.skipped,
-									'@@text_domain'
+									'docspress'
 								),
 								target.skipped
 							)}`
@@ -518,7 +518,7 @@ export default function App() {
 							(p, undo) => p.then(() => api.move(undo)),
 							Promise.resolve()
 						),
-					__('Move undone.', '@@text_domain')
+					__('Move undone.', 'docspress')
 				);
 				// Focus the moved row once the list shows it in its new place.
 				return refresh().then(() =>
@@ -534,7 +534,7 @@ export default function App() {
 								'Moved %d item before an error.',
 								'Moved %d items before an error.',
 								undos.length,
-								'@@text_domain'
+								'docspress'
 							),
 							undos.length
 						),
@@ -543,7 +543,7 @@ export default function App() {
 								(p, undo) => p.then(() => api.move(undo)),
 								Promise.resolve()
 							),
-						__('Move undone.', '@@text_domain')
+						__('Move undone.', 'docspress')
 					);
 				}
 				return fail(error);
@@ -567,7 +567,7 @@ export default function App() {
 						rows.length === 1
 							? sprintf(
 									// translators: %s - item title.
-									__('“%s”', '@@text_domain'),
+									__('“%s”', 'docspress'),
 									title(rows[0].title)
 								)
 							: sprintf(
@@ -576,7 +576,7 @@ export default function App() {
 										'%d item',
 										'%d items',
 										rows.length,
-										'@@text_domain'
+										'docspress'
 									),
 									rows.length
 								);
@@ -584,7 +584,7 @@ export default function App() {
 						createSuccessNotice(
 							sprintf(
 								// translators: %s - item title in quotes, or a number of items.
-								__('Deleted %s.', '@@text_domain'),
+								__('Deleted %s.', 'docspress'),
 								label
 							),
 							{
@@ -595,11 +595,11 @@ export default function App() {
 						undoable(
 							sprintf(
 								// translators: %s - item title in quotes, or a number of items.
-								__('%s moved to trash.', '@@text_domain'),
+								__('%s moved to trash.', 'docspress'),
 								label
 							),
 							() => api.restore(result.ids),
-							__('Restored.', '@@text_domain')
+							__('Restored.', 'docspress')
 						);
 					}
 					return refresh();
@@ -704,7 +704,7 @@ export default function App() {
 					createErrorNotice(
 						__(
 							'Move collections and articles separately.',
-							'@@text_domain'
+							'docspress'
 						),
 						{
 							type: 'snackbar',
@@ -744,7 +744,7 @@ export default function App() {
 								// translators: %s - article title.
 								__(
 									'“%s” is now a shared article. Add it to other docs from Shared articles.',
-									'@@text_domain'
+									'docspress'
 								),
 								title(row.title)
 							),
@@ -760,7 +760,7 @@ export default function App() {
 						createSuccessNotice(
 							sprintf(
 								// translators: %s - item title.
-								__('Duplicated “%s”.', '@@text_domain'),
+								__('Duplicated “%s”.', 'docspress'),
 								title(row.title)
 							),
 							{ type: 'snackbar' }
@@ -821,13 +821,13 @@ export default function App() {
 		loadError || (viewError?.view === view ? viewError.message : '');
 	const fallback = loadMessage ? (
 		<div className="docspress-manager-empty" role="status">
-			<h3>{__('The docs could not be loaded', '@@text_domain')}</h3>
+			<h3>{__('The docs could not be loaded', 'docspress')}</h3>
 			<p>{loadMessage}</p>
 			<Button
 				variant="secondary"
 				onClick={loadError ? loadTree : loadCurrentView}
 			>
-				{__('Try again', '@@text_domain')}
+				{__('Try again', 'docspress')}
 			</Button>
 		</div>
 	) : (
@@ -840,7 +840,7 @@ export default function App() {
 
 	const inaccessible = (
 		<div className="docspress-manager-empty" role="status">
-			<h2>{__('You cannot access this screen.', '@@text_domain')}</h2>
+			<h2>{__('You cannot access this screen.', 'docspress')}</h2>
 		</div>
 	);
 
@@ -864,9 +864,7 @@ export default function App() {
 			<Screen key={screen.slug} {...props} />
 		) : (
 			<div className="docspress-manager-empty" role="status">
-				<h2>
-					{__('This screen could not be loaded.', '@@text_domain')}
-				</h2>
+				<h2>{__('This screen could not be loaded.', 'docspress')}</h2>
 			</div>
 		);
 	} else if (!canOpenDocs) {
@@ -877,11 +875,11 @@ export default function App() {
 		content = (
 			<div className="docspress-manager-empty is-start">
 				<Icon icon={postList} size={48} />
-				<h3>{__('Start your help center', '@@text_domain')}</h3>
+				<h3>{__('Start your help center', 'docspress')}</h3>
 				<p>
 					{__(
 						'Create and name your documentation. Then add collections such as Get started, and write articles in them.',
-						'@@text_domain'
+						'docspress'
 					)}
 				</p>
 				<Button
@@ -892,7 +890,7 @@ export default function App() {
 						setDialog({ kind: 'create', type: 'documentation' })
 					}
 				>
-					{__('Create your first documentation', '@@text_domain')}
+					{__('Create your first documentation', 'docspress')}
 				</Button>
 			</div>
 		);
@@ -1029,14 +1027,14 @@ export default function App() {
 							createSuccessNotice(
 								sprintf(
 									// translators: %s - article title.
-									__('Draft “%s” added.', '@@text_domain'),
+									__('Draft “%s” added.', 'docspress'),
 									title(result.title)
 								),
 								{
 									type: 'snackbar',
 									actions: [
 										{
-											label: __('Edit', '@@text_domain'),
+											label: __('Edit', 'docspress'),
 											url: editLink(
 												result.edit_link,
 												fromView(place)
@@ -1063,8 +1061,8 @@ export default function App() {
 					onClose={closeDialog}
 					onDone={dialogDone(
 						dialog.item
-							? __('Link saved.', '@@text_domain')
-							: __('Link added.', '@@text_domain')
+							? __('Link saved.', 'docspress')
+							: __('Link added.', 'docspress')
 					)}
 				/>
 			) : null}
@@ -1078,7 +1076,7 @@ export default function App() {
 						setDialog({ kind: 'create', type: 'shared' })
 					}
 					onDone={dialogDone(
-						__('Shared article added.', '@@text_domain')
+						__('Shared article added.', 'docspress')
 					)}
 				/>
 			) : null}
@@ -1088,7 +1086,7 @@ export default function App() {
 					docs={tree.docs}
 					onClose={closeDialog}
 					onDone={dialogDone(
-						__('Shared article added.', '@@text_domain')
+						__('Shared article added.', 'docspress')
 					)}
 				/>
 			) : null}
@@ -1099,9 +1097,7 @@ export default function App() {
 					onDone={(value) =>
 						api
 							.updateItem(dialog.row.id, { title: value })
-							.then(
-								dialogDone(__('Title saved.', '@@text_domain'))
-							)
+							.then(dialogDone(__('Title saved.', 'docspress')))
 							.catch((error) => {
 								setDialog(null);
 								return fail(error);

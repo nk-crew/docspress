@@ -6,14 +6,14 @@
 	"title": "Copy page",
 	"description": "Copies the article as Markdown or shows it as Markdown.",
 	"keywords": ["docspress", "docs"],
-	"textdomain": "@@text_domain",
+	"textdomain": "docspress",
 	"attributes": {},
 	"usesContext": ["postId", "postType", "query"],
 	"render": "file:./render.php",
 	"editorScript": "docspress-help-center-editor",
 	"style": "docspress-help-center",
 	"viewScriptModule": "file:../../../build/gutenberg/blocks/copy-page/view.js",
-	"version": "@@plugin_version",
+	"version": "3.0.0",
 	"supports": {
 		"interactivity": true,
 		"color": {

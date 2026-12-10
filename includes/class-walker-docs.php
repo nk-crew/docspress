@@ -2,7 +2,7 @@
 /**
  * Custom page walker for docs.
  *
- * @package @@plugin_name
+ * @package docspress
  */
 
 /**

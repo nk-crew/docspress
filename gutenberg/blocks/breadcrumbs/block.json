@@ -6,7 +6,7 @@
 	"title": "Docs breadcrumbs",
 	"description": "The documentation and collection the article is read in.",
 	"keywords": ["docspress", "docs"],
-	"textdomain": "@@text_domain",
+	"textdomain": "docspress",
 	"attributes": {},
 	"usesContext": ["postId", "postType", "query"],
 	"render": "file:./render.php",

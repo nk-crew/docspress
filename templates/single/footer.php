@@ -5,7 +5,7 @@
  * This template can be overridden by copying it to yourtheme/docspress/single/footer.php.
  *
  * @author  nK
- * @package @@plugin_name/Templates
+ * @package docspress/Templates
  * @version 1.0.0
  */
 
@@ -25,7 +25,7 @@ if ( ! defined( 'ABSPATH' ) ) {
 	<time itemprop="dateModified" datetime="<?php echo esc_attr( get_the_modified_date( 'c' ) ); ?>">
 		<?php
 		// translators: %s - last time modified.
-		printf( esc_html__( 'Last modified %s', '@@text_domain' ), esc_html( get_the_modified_date() ) );
+		printf( esc_html__( 'Last modified %s', 'docspress' ), esc_html( get_the_modified_date() ) );
 		?>
 	</time>
 </footer>

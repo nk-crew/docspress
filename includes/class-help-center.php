@@ -7,7 +7,7 @@
  * `docspress_item` placements; opened from such a documentation it carries the `docs_documentation` query
  * argument, so the documentation's sidebar and breadcrumbs follow it on a direct link and after reload.
  *
- * @package @@plugin_name
+ * @package docspress
  */
 
 if ( ! defined( 'ABSPATH' ) ) {

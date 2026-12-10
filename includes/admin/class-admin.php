@@ -2,7 +2,7 @@
 /**
  * Admin functionality.
  *
- * @package @@plugin_name
+ * @package docspress
  */
 
 /**
@@ -87,7 +87,7 @@ class DocsPress_Admin {
 			$asset['version'],
 			true
 		);
-		wp_set_script_translations( 'docspress-manager', '@@text_domain', docspress()->plugin_path . 'languages' );
+		wp_set_script_translations( 'docspress-manager', 'docspress', docspress()->plugin_path . 'languages' );
 		wp_localize_script(
 			'docspress-manager',
 			'docspressManager',
@@ -260,8 +260,8 @@ class DocsPress_Admin {
 		$menu_icon = 'data:image/svg+xml;base64,' . base64_encode( $menu_icon ); // phpcs:ignore WordPress.PHP.DiscouragedPHPFunctions.obfuscation_base64_encode -- WordPress requires a base64 SVG for menu recoloring.
 
 		$manager_hook = add_menu_page(
-			__( 'Docs', '@@text_domain' ),
-			__( 'Docs', '@@text_domain' ),
+			__( 'Docs', 'docspress' ),
+			__( 'Docs', 'docspress' ),
 			$default['capability'],
 			'docspress',
 			array( $this, 'page_index' ),
@@ -482,7 +482,7 @@ class DocsPress_Admin {
 		$documents_page_id = docspress()->get_option( 'docs_page_id', 'docspress_settings' );
 
 		if ( 'page' === $post->post_type && $documents_page_id && intval( $documents_page_id ) === $post->ID ) {
-			$post_states[] = esc_html__( 'DocsPress', '@@text_domain' );
+			$post_states[] = esc_html__( 'DocsPress', 'docspress' );
 		}
 
 		return $post_states;
@@ -499,7 +499,7 @@ class DocsPress_Admin {
 			printf(
 				'<p class="docspress-manager-fallback"><a href="%s">%s</a></p>',
 				esc_url( admin_url( 'edit.php?post_type=docs' ) ),
-				esc_html__( 'Open the classic docs list', '@@text_domain' )
+				esc_html__( 'Open the classic docs list', 'docspress' )
 			);
 		}
 	}
@@ -517,10 +517,10 @@ class DocsPress_Admin {
 
 		// Check to make sure we're on a docs admin page.
 		if ( isset( $current_screen->id ) && apply_filters( 'docspress_display_admin_footer_text', in_array( $current_screen->id, $pages, true ) ) ) {
-			$footer_text .= ' ' . __( 'Thank you for using <strong>DocsPress</strong>.', '@@text_domain' );
+			$footer_text .= ' ' . __( 'Thank you for using <strong>DocsPress</strong>.', 'docspress' );
 
 			// translators: %s - docs page url.
-			$footer_text .= ' ' . sprintf( __( 'Use the <a href="%s">classic UI</a>.', '@@text_domain' ), admin_url( 'edit.php?post_type=docs' ) );
+			$footer_text .= ' ' . sprintf( __( 'Use the <a href="%s">classic UI</a>.', 'docspress' ), admin_url( 'edit.php?post_type=docs' ) );
 		}
 
 		return $footer_text;

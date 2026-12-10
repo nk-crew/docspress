@@ -7,11 +7,11 @@ import { dragHandle, external, Icon, share } from '@wordpress/icons';
 import { formatDate, host, STATUS_LABELS, title } from './utils';
 
 const STATUSES = [
-	{ value: 'publish', label: __('Published', '@@text_domain') },
-	{ value: 'draft', label: __('Draft', '@@text_domain') },
-	{ value: 'pending', label: __('Pending', '@@text_domain') },
-	{ value: 'private', label: __('Private', '@@text_domain') },
-	{ value: 'future', label: __('Scheduled', '@@text_domain') },
+	{ value: 'publish', label: __('Published', 'docspress') },
+	{ value: 'draft', label: __('Draft', 'docspress') },
+	{ value: 'pending', label: __('Pending', 'docspress') },
+	{ value: 'private', label: __('Private', 'docspress') },
+	{ value: 'future', label: __('Scheduled', 'docspress') },
 ];
 
 const DEFAULT_VIEW = {
@@ -110,10 +110,10 @@ function TitleCell({ row, draggable }) {
 				{others.length
 					? sprintf(
 							// translators: %s - list of docs.
-							__('Shared · also in %s', '@@text_domain'),
+							__('Shared · also in %s', 'docspress'),
 							others.join(', ')
 						)
-					: __('Shared', '@@text_domain')}
+					: __('Shared', 'docspress')}
 			</span>
 		);
 	}
@@ -129,9 +129,7 @@ function TitleCell({ row, draggable }) {
 				className="docspress-manager-row__grip"
 				aria-hidden="true"
 				title={
-					draggable
-						? __('Drag to reorder', '@@text_domain')
-						: undefined
+					draggable ? __('Drag to reorder', 'docspress') : undefined
 				}
 			>
 				{draggable ? <Icon icon={dragHandle} size={16} /> : null}
@@ -198,7 +196,7 @@ export default function DocsList({
 		() => [
 			{
 				id: 'title',
-				label: __('Title', '@@text_domain'),
+				label: __('Title', 'docspress'),
 				enableHiding: false,
 				enableSorting: false,
 				enableGlobalSearch: true,
@@ -209,7 +207,7 @@ export default function DocsList({
 			},
 			{
 				id: 'modified',
-				label: __('Updated', '@@text_domain'),
+				label: __('Updated', 'docspress'),
 				enableSorting: false,
 				getValue: ({ item }) => item.modified,
 				render: ({ item }) => (
@@ -220,7 +218,7 @@ export default function DocsList({
 			},
 			{
 				id: 'status',
-				label: __('Status', '@@text_domain'),
+				label: __('Status', 'docspress'),
 				enableSorting: false,
 				elements: STATUSES,
 				filterBy: { operators: ['isAny'] },

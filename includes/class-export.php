@@ -2,7 +2,7 @@
 /**
  * Export to HTML.
  *
- * @package @@plugin_name
+ * @package docspress
  */
 
 /**

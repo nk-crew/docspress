@@ -69,7 +69,7 @@ export function plainText(value) {
 }
 
 export function docTitle(post) {
-	return plainText(post?.title) || __('Title', '@@text_domain');
+	return plainText(post?.title) || __('Title', 'docspress');
 }
 
 export function navigationTitle(post) {

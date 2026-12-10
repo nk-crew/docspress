@@ -5,7 +5,7 @@
  * This template can be overridden by copying it to yourtheme/docspress/archive/loop-articles.php.
  *
  * @author  nK
- * @package @@plugin_name/Templates
+ * @package docspress/Templates
  * @version 1.0.0
  */
 
@@ -64,7 +64,7 @@ if ( $top_articles->have_posts() ) : ?>
 				<a href="<?php echo esc_url( $parent_link ); ?>">
 					<?php
 					// translators: %s articles count.
-					printf( esc_html__( '+%s More', '@@text_domain' ), intval( $top_articles->post_count ) - $articles_number );
+					printf( esc_html__( '+%s More', 'docspress' ), intval( $top_articles->post_count ) - $articles_number );
 					?>
 				</a>
 			</li>

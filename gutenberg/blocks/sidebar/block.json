@@ -6,7 +6,7 @@
 	"title": "Docs sidebar",
 	"description": "A responsive sidebar for docs blocks, with a menu on narrow screens.",
 	"keywords": ["docspress", "docs"],
-	"textdomain": "@@text_domain",
+	"textdomain": "docspress",
 	"attributes": {},
 	"usesContext": ["postId", "postType", "query"],
 	"render": "file:./render.php",

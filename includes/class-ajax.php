@@ -2,7 +2,7 @@
 /**
  * AJAX.
  *
- * @package @@plugin_name
+ * @package docspress
  */
 
 /**
@@ -41,7 +41,7 @@ class DocsPress_Ajax {
 			! current_user_can( 'edit_doc', $doc_id ) ||
 			( 'publish' !== $doc->post_status && get_current_user_id() !== (int) $doc->post_author && ! current_user_can( 'read_post', $doc_id ) )
 		) {
-			wp_send_json_error( __( 'You are not allowed to export this item.', '@@text_domain' ) );
+			wp_send_json_error( __( 'You are not allowed to export this item.', 'docspress' ) );
 		}
 
 		include_once __DIR__ . '/class-export.php';
@@ -81,7 +81,7 @@ class DocsPress_Ajax {
 			'docs' !== get_post_type( (int) $post_id ) ||
 			( 'publish' !== get_post_status( (int) $post_id ) && ! current_user_can( 'read_post', (int) $post_id ) )
 		) {
-			wp_send_json_error( __( 'Sorry, something went wrong on the server side!', '@@text_domain' ) );
+			wp_send_json_error( __( 'Sorry, something went wrong on the server side!', 'docspress' ) );
 		}
 
 		if ( $type && ! in_array( $type, array( 'positive', 'negative' ), true ) ) {
@@ -96,7 +96,7 @@ class DocsPress_Ajax {
 				$type === $previous[ $post_id ]
 			)
 		) {
-			$message = __( 'Sorry, you\'ve already recorded your feedback!', '@@text_domain' );
+			$message = __( 'Sorry, you\'ve already recorded your feedback!', 'docspress' );
 			wp_send_json_error( $message );
 		}
 
@@ -117,7 +117,7 @@ class DocsPress_Ajax {
 			setcookie( 'docspress_response', $cookie_val, time() + WEEK_IN_SECONDS, COOKIEPATH, COOKIE_DOMAIN );
 		}
 
-		$message = __( 'Thank you for feedback!', '@@text_domain' );
+		$message = __( 'Thank you for feedback!', 'docspress' );
 		wp_send_json_success( $message );
 	}
 
@@ -161,7 +161,7 @@ class DocsPress_Ajax {
 			wp_send_json_error( $result->get_error_message() );
 		}
 
-		wp_send_json_success( __( 'Thank you for suggestions!', '@@text_domain' ) );
+		wp_send_json_success( __( 'Thank you for suggestions!', 'docspress' ) );
 	}
 
 	/**

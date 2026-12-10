@@ -1,7 +1,7 @@
 {
 	"extends": ["@nk-crew/plugin-toolkit/biome"],
 	"files": {
-		"includes": ["!src/assets/collection-icons"]
+		"includes": ["!assets/collection-icons"]
 	},
 	"linter": {
 		"rules": {

@@ -26,7 +26,7 @@ export default function SharedView({ list, onAction, onSelectPlace }) {
 		() => [
 			{
 				id: 'title',
-				label: __('Title', '@@text_domain'),
+				label: __('Title', 'docspress'),
 				enableGlobalSearch: true,
 				enableHiding: false,
 				getValue: ({ item }) => title(item.title),
@@ -52,7 +52,7 @@ export default function SharedView({ list, onAction, onSelectPlace }) {
 			},
 			{
 				id: 'places',
-				label: __('Where shown', '@@text_domain'),
+				label: __('Where shown', 'docspress'),
 				enableSorting: false,
 				getValue: ({ item }) =>
 					item.places
@@ -86,16 +86,13 @@ export default function SharedView({ list, onAction, onSelectPlace }) {
 						</ul>
 					) : (
 						<span className="docspress-manager-muted">
-							{__(
-								'Not in any documentation yet',
-								'@@text_domain'
-							)}
+							{__('Not in any documentation yet', 'docspress')}
 						</span>
 					),
 			},
 			{
 				id: 'modified',
-				label: __('Updated', '@@text_domain'),
+				label: __('Updated', 'docspress'),
 				type: 'datetime',
 				getValue: ({ item }) => item.modified,
 				render: ({ item }) => formatDate(item.modified),
@@ -108,7 +105,7 @@ export default function SharedView({ list, onAction, onSelectPlace }) {
 		() => [
 			{
 				id: 'edit',
-				label: __('Edit', '@@text_domain'),
+				label: __('Edit', 'docspress'),
 				icon: pencil,
 				isEligible: (item) => item.caps.edit,
 				callback: ([item]) => {
@@ -117,14 +114,14 @@ export default function SharedView({ list, onAction, onSelectPlace }) {
 			},
 			{
 				id: 'add-to-documentation',
-				label: __('Add to a set of docs…', '@@text_domain'),
+				label: __('Add to a set of docs…', 'docspress'),
 				icon: plus,
 				callback: ([item]) =>
 					onAction('add-to-documentation', { article: item }),
 			},
 			{
 				id: 'trash',
-				label: __('Move to trash', '@@text_domain'),
+				label: __('Move to trash', 'docspress'),
 				icon: trash,
 				isDestructive: true,
 				isEligible: (item) => item.caps.delete,
@@ -144,7 +141,7 @@ export default function SharedView({ list, onAction, onSelectPlace }) {
 		<div className="docspress-manager-page">
 			<div className="docspress-manager-page__header">
 				<div className="docspress-manager-page__title">
-					<h2>{__('Shared articles', '@@text_domain')}</h2>
+					<h2>{__('Shared articles', 'docspress')}</h2>
 				</div>
 				<div className="docspress-manager-page__actions">
 					<Button
@@ -153,14 +150,14 @@ export default function SharedView({ list, onAction, onSelectPlace }) {
 						icon={plus}
 						onClick={() => onAction('new-shared')}
 					>
-						{__('New shared article', '@@text_domain')}
+						{__('New shared article', 'docspress')}
 					</Button>
 				</div>
 			</div>
 			<p className="docspress-manager-page__note">
 				{__(
 					'Written once, listed in the sidebar of every documentation that needs them. Edit one and every documentation shows the change.',
-					'@@text_domain'
+					'docspress'
 				)}
 			</p>
 			{list.length ? (
@@ -186,19 +183,16 @@ export default function SharedView({ list, onAction, onSelectPlace }) {
 						paginationInfo={paginationInfo}
 						getItemId={(item) => String(item.id)}
 						defaultLayouts={{ table: {} }}
-						searchLabel={__(
-							'Search shared articles',
-							'@@text_domain'
-						)}
+						searchLabel={__('Search shared articles', 'docspress')}
 					/>
 				</div>
 			) : (
 				<div className="docspress-manager-empty">
-					<h3>{__('No shared articles yet', '@@text_domain')}</h3>
+					<h3>{__('No shared articles yet', 'docspress')}</h3>
 					<p>
 						{__(
 							'Write an answer that several docs share, such as Licenses or Refunds, once, then add it to each documentation.',
-							'@@text_domain'
+							'docspress'
 						)}
 					</p>
 					<Button
@@ -207,7 +201,7 @@ export default function SharedView({ list, onAction, onSelectPlace }) {
 						icon={plus}
 						onClick={() => onAction('new-shared')}
 					>
-						{__('New shared article', '@@text_domain')}
+						{__('New shared article', 'docspress')}
 					</Button>
 				</div>
 			)}

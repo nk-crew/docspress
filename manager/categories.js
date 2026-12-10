@@ -20,21 +20,21 @@ const path = '/wp/v2/docs_category';
 const fields = [
 	{
 		id: 'name',
-		label: __('Name', '@@text_domain'),
+		label: __('Name', 'docspress'),
 		render: ({ item }) => title(item.name),
 		enableHiding: false,
 	},
 	{
 		id: 'description',
-		label: __('Description', '@@text_domain'),
+		label: __('Description', 'docspress'),
 		enableSorting: false,
 		render: ({ item }) =>
 			item.description ? title(item.description) : null,
 	},
-	{ id: 'slug', label: __('Slug', '@@text_domain') },
+	{ id: 'slug', label: __('Slug', 'docspress') },
 	{
 		id: 'count',
-		label: __('Docs', '@@text_domain'),
+		label: __('Docs', 'docspress'),
 		type: 'integer',
 		render: ({ item }) =>
 			canOpenDocs ? (
@@ -100,11 +100,11 @@ function CategoryDialog({ item, deleting, onClose, onDone }) {
 			});
 	};
 
-	let heading = __('New category', '@@text_domain');
+	let heading = __('New category', 'docspress');
 	if (deleting) {
-		heading = __('Delete category?', '@@text_domain');
+		heading = __('Delete category?', 'docspress');
 	} else if (item.id) {
-		heading = __('Edit category', '@@text_domain');
+		heading = __('Edit category', 'docspress');
 	}
 
 	return (
@@ -125,7 +125,7 @@ function CategoryDialog({ item, deleting, onClose, onDone }) {
 							// translators: %s - category name.
 							__(
 								'“%s” will be deleted from the documentation it groups.',
-								'@@text_domain'
+								'docspress'
 							),
 							title(item.name)
 						)}
@@ -138,7 +138,7 @@ function CategoryDialog({ item, deleting, onClose, onDone }) {
 						<TextControl
 							__next40pxDefaultSize
 							__nextHasNoMarginBottom
-							label={__('Name', '@@text_domain')}
+							label={__('Name', 'docspress')}
 							value={name}
 							onChange={setName}
 							required
@@ -146,13 +146,13 @@ function CategoryDialog({ item, deleting, onClose, onDone }) {
 						<TextControl
 							__next40pxDefaultSize
 							__nextHasNoMarginBottom
-							label={__('Slug', '@@text_domain')}
+							label={__('Slug', 'docspress')}
 							value={slug}
 							onChange={setSlug}
 						/>
 						<TextareaControl
 							__nextHasNoMarginBottom
-							label={__('Description', '@@text_domain')}
+							label={__('Description', 'docspress')}
 							value={description}
 							onChange={setDescription}
 						/>
@@ -170,7 +170,7 @@ function CategoryDialog({ item, deleting, onClose, onDone }) {
 						onClick={onClose}
 						disabled={busy}
 					>
-						{__('Cancel', '@@text_domain')}
+						{__('Cancel', 'docspress')}
 					</Button>
 					<Button
 						__next40pxDefaultSize
@@ -181,8 +181,8 @@ function CategoryDialog({ item, deleting, onClose, onDone }) {
 						disabled={busy || (!deleting && !name.trim())}
 					>
 						{deleting
-							? __('Delete', '@@text_domain')
-							: __('Save', '@@text_domain')}
+							? __('Delete', 'docspress')
+							: __('Save', 'docspress')}
 					</Button>
 				</div>
 			</form>
@@ -286,7 +286,7 @@ export default function Categories({ onChange }) {
 		if (config.canEditTerms) {
 			list.push({
 				id: 'edit',
-				label: __('Edit', '@@text_domain'),
+				label: __('Edit', 'docspress'),
 				icon: pencil,
 				isPrimary: true,
 				callback: ([item]) => setDialog({ item }),
@@ -295,7 +295,7 @@ export default function Categories({ onChange }) {
 		if (config.canDeleteTerms) {
 			list.push({
 				id: 'delete',
-				label: __('Delete', '@@text_domain'),
+				label: __('Delete', 'docspress'),
 				icon: trash,
 				isDestructive: true,
 				callback: ([item]) => setDialog({ item, deleting: true }),
@@ -316,7 +316,7 @@ export default function Categories({ onChange }) {
 	return (
 		<div className="docspress-manager-page docspress-manager-categories">
 			<div className="docspress-manager-page__header">
-				<h2>{__('Categories', '@@text_domain')}</h2>
+				<h2>{__('Categories', 'docspress')}</h2>
 				{config.canEditTerms ? (
 					<Button
 						ref={newCategory}
@@ -325,7 +325,7 @@ export default function Categories({ onChange }) {
 						icon={plus}
 						onClick={() => setDialog({ item: {} })}
 					>
-						{__('New category', '@@text_domain')}
+						{__('New category', 'docspress')}
 					</Button>
 				) : null}
 			</div>
@@ -344,7 +344,7 @@ export default function Categories({ onChange }) {
 						variant="secondary"
 						onClick={() => setRevision((value) => value + 1)}
 					>
-						{__('Try again', '@@text_domain')}
+						{__('Try again', 'docspress')}
 					</Button>
 				</div>
 			) : (
@@ -363,16 +363,13 @@ export default function Categories({ onChange }) {
 					}}
 					getItemId={(item) => String(item.id)}
 					defaultLayouts={{ table: {} }}
-					searchLabel={__('Search categories', '@@text_domain')}
+					searchLabel={__('Search categories', 'docspress')}
 					empty={
 						<div className="docspress-manager-empty">
 							<h3>
 								{view.search
-									? __(
-											'No matching categories',
-											'@@text_domain'
-										)
-									: __('No categories yet', '@@text_domain')}
+									? __('No matching categories', 'docspress')
+									: __('No categories yet', 'docspress')}
 							</h3>
 						</div>
 					}
@@ -386,8 +383,8 @@ export default function Categories({ onChange }) {
 						closeDialog();
 						setNotice(
 							dialog.deleting
-								? __('Category deleted.', '@@text_domain')
-								: __('Category saved.', '@@text_domain')
+								? __('Category deleted.', 'docspress')
+								: __('Category saved.', 'docspress')
 						);
 						if (dialog.deleting) {
 							window.requestAnimationFrame(() =>

@@ -7,7 +7,7 @@
  * stored only when the reader typed them, and no IP address is stored. A vote alone only
  * updates the article's 2.x `positive` / `negative` counters.
  *
- * @package @@plugin_name
+ * @package docspress
  */
 
 /**
@@ -42,8 +42,8 @@ class DocsPress_Feedback {
 			self::POST_TYPE,
 			array(
 				'labels'              => array(
-					'name'          => __( 'Docs feedback', '@@text_domain' ),
-					'singular_name' => __( 'Docs feedback entry', '@@text_domain' ),
+					'name'          => __( 'Docs feedback', 'docspress' ),
+					'singular_name' => __( 'Docs feedback entry', 'docspress' ),
 				),
 				'public'              => false,
 				'publicly_queryable'  => false,
@@ -125,7 +125,7 @@ class DocsPress_Feedback {
 			'docs' !== get_post_type( $article ) ||
 			( 'publish' !== get_post_status( $article ) && ! current_user_can( 'read_post', $article ) )
 		) {
-			return new WP_Error( 'docspress_feedback_article', __( 'Sorry, something went wrong on the server side!', '@@text_domain' ), array( 'status' => 400 ) );
+			return new WP_Error( 'docspress_feedback_article', __( 'Sorry, something went wrong on the server side!', 'docspress' ), array( 'status' => 400 ) );
 		}
 
 		$comment = self::plain_text( $args['comment'] );
@@ -134,14 +134,14 @@ class DocsPress_Feedback {
 		$email   = trim( (string) $args['email'] );
 
 		if ( '' === $comment ) {
-			return new WP_Error( 'docspress_feedback_empty', __( 'Write your suggestion first.', '@@text_domain' ), array( 'status' => 400 ) );
+			return new WP_Error( 'docspress_feedback_empty', __( 'Write your suggestion first.', 'docspress' ), array( 'status' => 400 ) );
 		}
 
 		if ( '' !== $email ) {
 			$email = strtolower( sanitize_email( $email ) );
 
 			if ( ! is_email( $email ) ) {
-				return new WP_Error( 'docspress_feedback_email', __( 'Enter a valid email address or leave it empty.', '@@text_domain' ), array( 'status' => 400 ) );
+				return new WP_Error( 'docspress_feedback_email', __( 'Enter a valid email address or leave it empty.', 'docspress' ), array( 'status' => 400 ) );
 			}
 		}
 
@@ -156,7 +156,7 @@ class DocsPress_Feedback {
 		}
 
 		if ( ! self::count_submit( 1 ) ) {
-			return new WP_Error( 'docspress_feedback_limit', __( 'Too many suggestions, please try again later.', '@@text_domain' ), array( 'status' => 429 ) );
+			return new WP_Error( 'docspress_feedback_limit', __( 'Too many suggestions, please try again later.', 'docspress' ), array( 'status' => 429 ) );
 		}
 
 		// Visitors lack unfiltered_html, so kses would strip what the reader typed; the text is stored as typed and escaped on output.

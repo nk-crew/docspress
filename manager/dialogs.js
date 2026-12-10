@@ -54,7 +54,7 @@ function Dialog({
 						variant="tertiary"
 						onClick={onClose}
 					>
-						{__('Cancel', '@@text_domain')}
+						{__('Cancel', 'docspress')}
 					</Button>
 					{onSubmit ? (
 						<Button
@@ -102,7 +102,7 @@ function CollectionPicker({ collections, value, onChange }) {
 		<SelectControl
 			__next40pxDefaultSize
 			__nextHasNoMarginBottom
-			label={__('Collection', '@@text_domain')}
+			label={__('Collection', 'docspress')}
 			value={value}
 			onChange={(next) => onChange(parseInt(next, 10))}
 			options={collections.map((c) => ({
@@ -127,46 +127,46 @@ export function CreateDialog({
 
 	const texts = {
 		documentation: {
-			heading: __('New documentation', '@@text_domain'),
-			placeholder: __('For example: Ghost Kit', '@@text_domain'),
+			heading: __('New documentation', 'docspress'),
+			placeholder: __('For example: Ghost Kit', 'docspress'),
 			help: __(
 				'Each set of docs has its own home, sidebar and search.',
-				'@@text_domain'
+				'docspress'
 			),
-			submit: __('Create', '@@text_domain'),
+			submit: __('Create', 'docspress'),
 		},
 		collection: {
 			heading: parentTitle
 				? sprintf(
 						// translators: %s - documentation title.
-						__('New collection in %s', '@@text_domain'),
+						__('New collection in %s', 'docspress'),
 						parentTitle
 					)
-				: __('New collection', '@@text_domain'),
-			placeholder: __('For example: Get started', '@@text_domain'),
+				: __('New collection', 'docspress'),
+			placeholder: __('For example: Get started', 'docspress'),
 			help: __(
 				'Readers see a collection as a heading in the sidebar, with its articles under it.',
-				'@@text_domain'
+				'docspress'
 			),
-			submit: __('Create', '@@text_domain'),
+			submit: __('Create', 'docspress'),
 		},
 		article: {
-			heading: __('New article', '@@text_domain'),
-			placeholder: __('For example: Install the plugin', '@@text_domain'),
+			heading: __('New article', 'docspress'),
+			placeholder: __('For example: Install the plugin', 'docspress'),
 			help: __(
 				'It is saved as a draft. Open it from the list to write it.',
-				'@@text_domain'
+				'docspress'
 			),
-			submit: __('Add draft', '@@text_domain'),
+			submit: __('Add draft', 'docspress'),
 		},
 		shared: {
-			heading: __('New shared article', '@@text_domain'),
-			placeholder: __('For example: Refunds', '@@text_domain'),
+			heading: __('New shared article', 'docspress'),
+			placeholder: __('For example: Refunds', 'docspress'),
 			help: __(
 				'It opens in the editor as a draft. Add it to docs from the Shared articles list.',
-				'@@text_domain'
+				'docspress'
 			),
-			submit: __('Create and edit', '@@text_domain'),
+			submit: __('Create and edit', 'docspress'),
 		},
 	}[kind];
 
@@ -203,8 +203,8 @@ export function CreateDialog({
 				__nextHasNoMarginBottom
 				label={
 					kind === 'shared'
-						? __('Title', '@@text_domain')
-						: __('Name', '@@text_domain')
+						? __('Title', 'docspress')
+						: __('Name', 'docspress')
 				}
 				value={name}
 				onChange={setName}
@@ -234,18 +234,16 @@ export function LinkDialog({
 		<Dialog
 			heading={
 				item
-					? __('Edit link', '@@text_domain')
+					? __('Edit link', 'docspress')
 					: sprintf(
 							// translators: %s - collection title.
-							__('Add a link to %s', '@@text_domain'),
+							__('Add a link to %s', 'docspress'),
 							title(collection.title)
 						)
 			}
 			onClose={onClose}
 			submitLabel={
-				item
-					? __('Save', '@@text_domain')
-					: __('Add link', '@@text_domain')
+				item ? __('Save', 'docspress') : __('Add link', 'docspress')
 			}
 			busy={busy}
 			error={error}
@@ -275,22 +273,22 @@ export function LinkDialog({
 				<TextControl
 					__next40pxDefaultSize
 					__nextHasNoMarginBottom
-					label={__('Label', '@@text_domain')}
+					label={__('Label', 'docspress')}
 					value={label}
 					onChange={setLabel}
-					placeholder={__('For example: Changelog', '@@text_domain')}
+					placeholder={__('For example: Changelog', 'docspress')}
 				/>
 				<TextControl
 					__next40pxDefaultSize
 					__nextHasNoMarginBottom
 					type="url"
-					label={__('Address', '@@text_domain')}
+					label={__('Address', 'docspress')}
 					value={url}
 					onChange={setUrl}
 					placeholder="https://"
 					help={__(
 						'A full address, or a path on this site that starts with /.',
-						'@@text_domain'
+						'docspress'
 					)}
 				/>
 			</div>
@@ -340,12 +338,12 @@ export function AddSharedDialog({
 		<Dialog
 			heading={sprintf(
 				// translators: 1 - documentation title, 2 - collection title.
-				__('Add a shared article to %1$s › %2$s', '@@text_domain'),
+				__('Add a shared article to %1$s › %2$s', 'docspress'),
 				title(documentation.title),
 				title(collection.title)
 			)}
 			onClose={onClose}
-			submitLabel={__('Add to sidebar', '@@text_domain')}
+			submitLabel={__('Add to sidebar', 'docspress')}
 			busy={busy}
 			error={error || loadError}
 			canSubmit={!!article && !inHere.has(article)}
@@ -364,7 +362,7 @@ export function AddSharedDialog({
 			<p className="docspress-manager-dialog__intro">
 				{__(
 					'Shared articles are written once. Editing one changes it in every documentation.',
-					'@@text_domain'
+					'docspress'
 				)}
 			</p>
 			{collections ? (
@@ -377,16 +375,16 @@ export function AddSharedDialog({
 			{!list && !loadError ? <Spinner /> : null}
 			{list && !list.length ? (
 				<p>
-					{__('There are no shared articles yet.', '@@text_domain')}{' '}
+					{__('There are no shared articles yet.', 'docspress')}{' '}
 					<Button variant="link" onClick={onCreateShared}>
-						{__('Create one', '@@text_domain')}
+						{__('Create one', 'docspress')}
 					</Button>
 				</p>
 			) : null}
 			{list && list.length ? (
 				<fieldset className="docspress-manager-choices">
 					<legend className="screen-reader-text">
-						{__('Shared article', '@@text_domain')}
+						{__('Shared article', 'docspress')}
 					</legend>
 					{list.map((x) => {
 						const here = inHere.has(x.id);
@@ -394,12 +392,12 @@ export function AddSharedDialog({
 							title(p.documentation.title)
 						);
 						let note = here
-							? __('· already here', '@@text_domain')
+							? __('· already here', 'docspress')
 							: '';
 						if (!here && where.length) {
 							note = sprintf(
 								// translators: %s - list of docs.
-								__('· in %s', '@@text_domain'),
+								__('· in %s', 'docspress'),
 								where.join(', ')
 							);
 						}
@@ -435,14 +433,14 @@ export function AddSharedDialog({
 				__nextHasNoMarginBottom
 				label={__(
 					'Title in this documentation (optional)',
-					'@@text_domain'
+					'docspress'
 				)}
 				value={label}
 				onChange={setLabel}
-				placeholder={__('Same as the article', '@@text_domain')}
+				placeholder={__('Same as the article', 'docspress')}
 				help={__(
 					'For example, “Contact support” in one documentation and “Get help from our team” in another.',
-					'@@text_domain'
+					'docspress'
 				)}
 			/>
 		</Dialog>
@@ -459,7 +457,7 @@ function CollectionChoices({
 	return (
 		<fieldset className="docspress-manager-choices">
 			<legend className="screen-reader-text">
-				{__('Collection', '@@text_domain')}
+				{__('Collection', 'docspress')}
 			</legend>
 			{docs.map((p) => (
 				// biome-ignore lint/a11y/useSemanticElements: a nested fieldset needs a legend, and the visible title is a styled div.
@@ -511,11 +509,11 @@ export function AddToDocumentationDialog({ article, docs, onClose, onDone }) {
 		<Dialog
 			heading={sprintf(
 				// translators: %s - article title.
-				__('Add “%s” to a set of docs', '@@text_domain'),
+				__('Add “%s” to a set of docs', 'docspress'),
 				title(article.title)
 			)}
 			onClose={onClose}
-			submitLabel={__('Add to sidebar', '@@text_domain')}
+			submitLabel={__('Add to sidebar', 'docspress')}
 			busy={busy}
 			error={error}
 			canSubmit={!!dest}
@@ -536,7 +534,7 @@ export function AddToDocumentationDialog({ article, docs, onClose, onDone }) {
 				onChange={setDest}
 				name="docspress-dest"
 				disabled={(id) =>
-					shownIn.has(id) && __('· already here', '@@text_domain')
+					shownIn.has(id) && __('· already here', 'docspress')
 				}
 			/>
 		</Dialog>
@@ -555,15 +553,15 @@ export function MoveDialog({ items, docs, onClose, onMove }) {
 		heading = collections
 			? sprintf(
 					// translators: %d - number of collections.
-					__('Move %d collections', '@@text_domain'),
+					__('Move %d collections', 'docspress'),
 					items.length
 				)
 			: // translators: %d - number of articles.
-				sprintf(__('Move %d articles', '@@text_domain'), items.length);
+				sprintf(__('Move %d articles', 'docspress'), items.length);
 	} else {
 		heading = sprintf(
 			// translators: %s - article or collection title.
-			__('Move “%s”', '@@text_domain'),
+			__('Move “%s”', 'docspress'),
 			title(items[0].title)
 		);
 	}
@@ -572,7 +570,7 @@ export function MoveDialog({ items, docs, onClose, onMove }) {
 		<Dialog
 			heading={heading}
 			onClose={onClose}
-			submitLabel={__('Move', '@@text_domain')}
+			submitLabel={__('Move', 'docspress')}
 			busy={busy}
 			canSubmit={!!dest}
 			onSubmit={() => {
@@ -584,17 +582,17 @@ export function MoveDialog({ items, docs, onClose, onMove }) {
 				{collections
 					? __(
 							'Pick the documentation. The addresses of the collection and its articles change with it.',
-							'@@text_domain'
+							'docspress'
 						)
 					: __(
 							'Pick the collection. The article address changes with its place.',
-							'@@text_domain'
+							'docspress'
 						)}
 			</p>
 			{collections ? (
 				<fieldset className="docspress-manager-choices">
 					<legend className="screen-reader-text">
-						{__('Documentation', '@@text_domain')}
+						{__('Documentation', 'docspress')}
 					</legend>
 					{docs.map((p) => {
 						const here = from.has(p.id);
@@ -618,7 +616,7 @@ export function MoveDialog({ items, docs, onClose, onMove }) {
 									{title(p.title)}{' '}
 									{here ? (
 										<span className="docspress-manager-muted">
-											{__('· here now', '@@text_domain')}
+											{__('· here now', 'docspress')}
 										</span>
 									) : null}
 								</span>
@@ -635,21 +633,21 @@ export function MoveDialog({ items, docs, onClose, onMove }) {
 					disabled={(id) =>
 						items.length === 1 &&
 						from.has(id) &&
-						__('· here now', '@@text_domain')
+						__('· here now', 'docspress')
 					}
 				/>
 			)}
 			<SelectControl
 				__next40pxDefaultSize
 				__nextHasNoMarginBottom
-				label={__('Position', '@@text_domain')}
+				label={__('Position', 'docspress')}
 				value={position}
 				onChange={setPosition}
 				options={[
-					{ value: 'end', label: __('At the end', '@@text_domain') },
+					{ value: 'end', label: __('At the end', 'docspress') },
 					{
 						value: 'start',
-						label: __('At the start', '@@text_domain'),
+						label: __('At the start', 'docspress'),
 					},
 				]}
 			/>
@@ -662,9 +660,9 @@ export function ConfirmTrashDialog({ label, onClose, onConfirm }) {
 
 	return (
 		<Dialog
-			heading={__('Delete permanently?', '@@text_domain')}
+			heading={__('Delete permanently?', 'docspress')}
 			onClose={onClose}
-			submitLabel={__('Delete permanently', '@@text_domain')}
+			submitLabel={__('Delete permanently', 'docspress')}
 			busy={busy}
 			onSubmit={() => {
 				setBusy(true);
@@ -676,7 +674,7 @@ export function ConfirmTrashDialog({ label, onClose, onConfirm }) {
 					// translators: %s - item title.
 					__(
 						'“%s” and everything inside it will be deleted. This cannot be undone.',
-						'@@text_domain'
+						'docspress'
 					),
 					label
 				)}
@@ -687,7 +685,7 @@ export function ConfirmTrashDialog({ label, onClose, onConfirm }) {
 
 export function ExportDialog({ documentation, onClose }) {
 	const [state, setState] = useState({
-		message: __('Starting…', '@@text_domain'),
+		message: __('Starting…', 'docspress'),
 		progress: 0,
 	});
 
@@ -740,7 +738,7 @@ export function ExportDialog({ documentation, onClose }) {
 			setState({
 				error: __(
 					'The export stopped. Reload the page and try again.',
-					'@@text_domain'
+					'docspress'
 				),
 			});
 		};
@@ -757,7 +755,7 @@ export function ExportDialog({ documentation, onClose }) {
 		<Dialog
 			heading={sprintf(
 				// translators: %s - documentation title.
-				__('Export %s', '@@text_domain'),
+				__('Export %s', 'docspress'),
 				title(documentation.title)
 			)}
 			onClose={onClose}
@@ -771,7 +769,7 @@ export function ExportDialog({ documentation, onClose }) {
 						href={state.download}
 						download={state.filename}
 					>
-						{__('Download ZIP', '@@text_domain')}
+						{__('Download ZIP', 'docspress')}
 					</Button>
 				</p>
 			) : null}

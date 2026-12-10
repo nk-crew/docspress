@@ -2,7 +2,7 @@
 /**
  * Feedback in WordPress's personal-data export and erase tools.
  *
- * @package @@plugin_name
+ * @package docspress
  */
 
 /**
@@ -29,10 +29,10 @@ class DocsPress_Feedback_Privacy {
 		}
 
 		wp_add_privacy_policy_content(
-			__( 'DocsPress', '@@text_domain' ),
+			__( 'DocsPress', 'docspress' ),
 			wp_kses_post(
 				wpautop(
-					__( 'When you answer “Was this page helpful?” on a documentation article and write a suggestion, we store the suggestion with the article it is about. We store your name and email address only when you type them into the form, and we do not store your IP address with the suggestion. When email notifications are on, the suggestion, with the name and email you typed, is also emailed to our team. Our team reads suggestions to improve the documentation. Suggestions are kept until we delete them or you ask us to; you can request an export or erasure of the suggestions sent with your email address.', '@@text_domain' )
+					__( 'When you answer “Was this page helpful?” on a documentation article and write a suggestion, we store the suggestion with the article it is about. We store your name and email address only when you type them into the form, and we do not store your IP address with the suggestion. When email notifications are on, the suggestion, with the name and email you typed, is also emailed to our team. Our team reads suggestions to improve the documentation. Suggestions are kept until we delete them or you ask us to; you can request an export or erasure of the suggestions sent with your email address.', 'docspress' )
 				)
 			)
 		);
@@ -46,7 +46,7 @@ class DocsPress_Feedback_Privacy {
 	 */
 	public static function register_exporter( $exporters ) {
 		$exporters['docspress-feedback'] = array(
-			'exporter_friendly_name' => __( 'Docs feedback', '@@text_domain' ),
+			'exporter_friendly_name' => __( 'Docs feedback', 'docspress' ),
 			'callback'               => array( __CLASS__, 'export' ),
 		);
 
@@ -61,7 +61,7 @@ class DocsPress_Feedback_Privacy {
 	 */
 	public static function register_eraser( $erasers ) {
 		$erasers['docspress-feedback'] = array(
-			'eraser_friendly_name' => __( 'Docs feedback', '@@text_domain' ),
+			'eraser_friendly_name' => __( 'Docs feedback', 'docspress' ),
 			'callback'             => array( __CLASS__, 'erase' ),
 		);
 
@@ -112,8 +112,8 @@ class DocsPress_Feedback_Privacy {
 	public static function export( $email, $page = 1 ) {
 		$ids     = self::entries( $email, $page );
 		$answers = array(
-			'positive' => __( 'Helpful', '@@text_domain' ),
-			'negative' => __( 'Not helpful', '@@text_domain' ),
+			'positive' => __( 'Helpful', 'docspress' ),
+			'negative' => __( 'Not helpful', 'docspress' ),
 		);
 		$items   = array();
 
@@ -123,36 +123,36 @@ class DocsPress_Feedback_Privacy {
 			$vote    = get_post_meta( $id, DocsPress_Feedback::VOTE_META, true );
 			$data    = array(
 				array(
-					'name'  => __( 'Article', '@@text_domain' ),
-					'value' => $article ? get_the_title( $article ) . ' ' . get_permalink( $article ) : __( 'Deleted article', '@@text_domain' ),
+					'name'  => __( 'Article', 'docspress' ),
+					'value' => $article ? get_the_title( $article ) . ' ' . get_permalink( $article ) : __( 'Deleted article', 'docspress' ),
 				),
 				array(
-					'name'  => __( 'Received', '@@text_domain' ),
+					'name'  => __( 'Received', 'docspress' ),
 					'value' => get_date_from_gmt( $entry->post_date_gmt ),
 				),
 				array(
-					'name'  => __( 'Answer', '@@text_domain' ),
+					'name'  => __( 'Answer', 'docspress' ),
 					'value' => isset( $answers[ $vote ] ) ? $answers[ $vote ] : '',
 				),
 				array(
-					'name'  => __( 'Comment', '@@text_domain' ),
+					'name'  => __( 'Comment', 'docspress' ),
 					// WordPress renders export values as HTML, so the text is escaped to show as typed.
 					'value' => esc_html( $entry->post_content ),
 				),
 				array(
-					'name'  => __( 'Name', '@@text_domain' ),
+					'name'  => __( 'Name', 'docspress' ),
 					'value' => get_post_meta( $id, DocsPress_Feedback::NAME_META, true ),
 				),
 				array(
-					'name'  => __( 'Email', '@@text_domain' ),
+					'name'  => __( 'Email', 'docspress' ),
 					'value' => get_post_meta( $id, DocsPress_Feedback::EMAIL_META, true ),
 				),
 			);
 
 			$items[] = array(
 				'group_id'          => 'docspress-feedback',
-				'group_label'       => __( 'Docs feedback', '@@text_domain' ),
-				'group_description' => __( 'Comments sent under “Was this page helpful?” on documentation articles.', '@@text_domain' ),
+				'group_label'       => __( 'Docs feedback', 'docspress' ),
+				'group_description' => __( 'Comments sent under “Was this page helpful?” on documentation articles.', 'docspress' ),
 				'item_id'           => 'docspress-feedback-' . $id,
 				'data'              => array_values(
 					array_filter(
@@ -196,7 +196,7 @@ class DocsPress_Feedback_Privacy {
 		return array(
 			'items_removed'  => $removed > 0,
 			'items_retained' => $retained > 0,
-			'messages'       => $retained ? array( __( 'Some docs feedback could not be deleted.', '@@text_domain' ) ) : array(),
+			'messages'       => $retained ? array( __( 'Some docs feedback could not be deleted.', 'docspress' ) ) : array(),
 			// A batch that deleted nothing would come back unchanged on the next call.
 			'done'           => count( $ids ) < self::PER_PAGE || ! $removed,
 		);

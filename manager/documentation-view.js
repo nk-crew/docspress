@@ -173,7 +173,7 @@ export default function DocumentationView({
 	const addTarget =
 		collection || collections.find((c) => c.caps.edit) || collections[0];
 	const documentationHeading = single
-		? __('All articles', '@@text_domain')
+		? __('All articles', 'docspress')
 		: title(documentation.title);
 	const heading = collection ? title(collection.title) : documentationHeading;
 	const status = collection?.status || (!single && documentation.status);
@@ -198,14 +198,14 @@ export default function DocumentationView({
 						target="_blank"
 						rel="noopener noreferrer"
 					>
-						{__('View', '@@text_domain')}
+						{__('View', 'docspress')}
 					</Button>
 					<DropdownMenu
 						icon={plus}
-						text={__('Add', '@@text_domain')}
+						text={__('Add', 'docspress')}
 						label={__(
 							'Add a collection, shared article or link',
-							'@@text_domain'
+							'docspress'
 						)}
 						toggleProps={{
 							__next40pxDefaultSize: true,
@@ -224,7 +224,7 @@ export default function DocumentationView({
 										});
 									}}
 								>
-									{__('Collection', '@@text_domain')}
+									{__('Collection', 'docspress')}
 								</MenuItem>
 								<MenuItem
 									icon={share}
@@ -237,7 +237,7 @@ export default function DocumentationView({
 										});
 									}}
 								>
-									{__('Shared article…', '@@text_domain')}
+									{__('Shared article…', 'docspress')}
 								</MenuItem>
 								<MenuItem
 									icon={linkIcon}
@@ -250,7 +250,7 @@ export default function DocumentationView({
 										});
 									}}
 								>
-									{__('Link…', '@@text_domain')}
+									{__('Link…', 'docspress')}
 								</MenuItem>
 							</MenuGroup>
 						)}
@@ -268,14 +268,14 @@ export default function DocumentationView({
 							})
 						}
 					>
-						{__('New article', '@@text_domain')}
+						{__('New article', 'docspress')}
 					</Button>
 				</div>
 			</div>
 			<p className="docspress-manager-page__note">
 				{__(
 					'The order here is the order in the sidebar. Drag a row or use its menu to change it.',
-					'@@text_domain'
+					'docspress'
 				)}
 			</p>
 
@@ -301,7 +301,7 @@ export default function DocumentationView({
 					onChangeSelection={setSelection}
 					searchLabel={sprintf(
 						// translators: %s - documentation or collection title.
-						__('Search %s', '@@text_domain'),
+						__('Search %s', 'docspress'),
 						heading
 					)}
 					empty={
@@ -310,19 +310,17 @@ export default function DocumentationView({
 								<p>
 									{__(
 										'No articles in this collection yet.',
-										'@@text_domain'
+										'docspress'
 									)}
 								</p>
 							</div>
 						) : (
 							<div className="docspress-manager-empty">
-								<h3>
-									{__('No collections yet', '@@text_domain')}
-								</h3>
+								<h3>{__('No collections yet', 'docspress')}</h3>
 								<p>
 									{__(
 										'A collection is a heading in the sidebar, such as Get started. Articles go under it.',
-										'@@text_domain'
+										'docspress'
 									)}
 								</p>
 								<Button
@@ -335,7 +333,7 @@ export default function DocumentationView({
 										})
 									}
 								>
-									{__('Add a collection', '@@text_domain')}
+									{__('Add a collection', 'docspress')}
 								</Button>
 							</div>
 						)

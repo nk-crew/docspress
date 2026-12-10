@@ -2,7 +2,7 @@
 /**
  * Admin docspress list.
  *
- * @package @@plugin_name
+ * @package docspress
  */
 
 /**
@@ -58,7 +58,7 @@ class DocsPress_Docs_List_Table {
 	 * @return array
 	 */
 	public function docs_list_columns( $columns ) {
-		$vote = array( 'docspress-votes' => __( 'Votes', '@@text_domain' ) );
+		$vote = array( 'docspress-votes' => __( 'Votes', 'docspress' ) );
 
 		// insert before last element, date.
 		// remove first 3 items and store to $first_items, date remains to $columns.

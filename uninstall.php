@@ -2,7 +2,7 @@
 /**
  * Restore the nested documentation layout before deleting DocsPress.
  *
- * @package @@plugin_name
+ * @package docspress
  */
 
 if ( ! defined( 'WP_UNINSTALL_PLUGIN' ) ) {

@@ -5,7 +5,7 @@
  * This template can be overridden by copying it to yourtheme/docspress/archive/page.php.
  *
  * @author  nK
- * @package @@plugin_name/Templates
+ * @package docspress/Templates
  * @version 1.0.0
  */
 
@@ -67,7 +67,7 @@ if ( ! defined( 'ABSPATH' ) ) {
 		<?php
 			wp_link_pages(
 				array(
-					'before' => '<div class="page-links">' . __( 'Pages:', '@@text_domain' ),
+					'before' => '<div class="page-links">' . __( 'Pages:', 'docspress' ),
 					'after'  => '</div>',
 				)
 			);

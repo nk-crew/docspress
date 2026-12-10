@@ -2,7 +2,7 @@
 /**
  * Screens and links in Docs navigation.
  *
- * @package @@plugin_name
+ * @package docspress
  */
 
 /**
@@ -26,38 +26,38 @@ class DocsPress_Admin_Screens {
 		$classic    = ! current_user_can( $docs_cap ) || ! current_user_can( $create_cap );
 		$screens    = array(
 			'docs'       => array(
-				'title'      => __( 'All docs', '@@text_domain' ),
+				'title'      => __( 'All docs', 'docspress' ),
 				'group'      => 'content',
 				'capability' => $docs_cap,
 			),
 			'shared'     => array(
-				'title'      => __( 'Shared', '@@text_domain' ),
-				'label'      => __( 'Shared articles', '@@text_domain' ),
+				'title'      => __( 'Shared', 'docspress' ),
+				'label'      => __( 'Shared articles', 'docspress' ),
 				'group'      => 'content',
 				'capability' => $docs_cap,
 				'view'       => 'shared',
 			),
 			'feedback'   => array(
-				'title'      => __( 'Feedback', '@@text_domain' ),
+				'title'      => __( 'Feedback', 'docspress' ),
 				'group'      => 'inbox',
 				'capability' => DocsPress_Feedback::capability(),
 				'view'       => 'feedback',
 			),
 			'categories' => array(
-				'title'      => __( 'Categories', '@@text_domain' ),
+				'title'      => __( 'Categories', 'docspress' ),
 				'group'      => 'content',
 				'capability' => $taxonomy->cap->manage_terms,
 				'view'       => 'categories',
 				'href'       => $classic ? self::CLASSIC_CATEGORIES : '',
 			),
 			'settings'   => array(
-				'title'      => __( 'Settings', '@@text_domain' ),
+				'title'      => __( 'Settings', 'docspress' ),
 				'group'      => 'configuration',
 				'capability' => DocsPress_REST_Settings::CAPABILITY,
 				'view'       => 'settings',
 			),
 			'templates'  => array(
-				'title'      => __( 'Templates', '@@text_domain' ),
+				'title'      => __( 'Templates', 'docspress' ),
 				'group'      => 'configuration',
 				'submenu'    => false,
 				'capability' => 'edit_theme_options',

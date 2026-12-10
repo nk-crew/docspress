@@ -26,7 +26,7 @@ export function Part({ children, controls }) {
 export function Setting({ label, help, checked, onChange }) {
 	return (
 		<InspectorControls>
-			<PanelBody title={__('Settings', '@@text_domain')}>
+			<PanelBody title={__('Settings', 'docspress')}>
 				<ToggleControl
 					__nextHasNoMarginBottom
 					label={label}

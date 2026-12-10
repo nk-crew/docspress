@@ -7,7 +7,7 @@
  * This template can be overridden by copying it to yourtheme/docspress/feedback-mail.php.
  *
  * @author  nK
- * @package @@plugin_name/Templates
+ * @package docspress/Templates
  *
  * @version 1.0.0
  */
@@ -311,11 +311,11 @@
 				<td class="content-block">
 					<?php
 					if ( 'negative' === $data['feedback_type'] ) {
-						echo '<span style="color: #F24040;">' . esc_html__( '😡 Negative Feedback', '@@text_domain' ) . '</span>';
+						echo '<span style="color: #F24040;">' . esc_html__( '😡 Negative Feedback', 'docspress' ) . '</span>';
 					} elseif ( 'positive' === $data['feedback_type'] ) {
-						echo '<span style="color: #3f9c53;">' . esc_html__( '😀 Positive Feedback', '@@text_domain' ) . '</span>';
+						echo '<span style="color: #3f9c53;">' . esc_html__( '😀 Positive Feedback', 'docspress' ) . '</span>';
 					} else {
-						echo esc_html__( 'Suggestion', '@@text_domain' );
+						echo esc_html__( 'Suggestion', 'docspress' );
 					}
 					?>
 				</td>
@@ -336,7 +336,7 @@
 							<table role="presentation" border="0" cellpadding="0" cellspacing="0" class="field-row"><tbody>
 								<tr><td class="field-row-label">
 									<strong>
-										<?php echo esc_html__( 'Article', '@@text_domain' ); ?>
+										<?php echo esc_html__( 'Article', 'docspress' ); ?>
 									</strong>
 								</td></tr>
 								<tr><td class="field-row-value">
@@ -350,7 +350,7 @@
 							<table role="presentation" border="0" cellpadding="0" cellspacing="0" class="field-row"><tbody>
 								<tr><td class="field-row-label">
 									<strong>
-										<?php echo esc_html__( 'From', '@@text_domain' ); ?>
+										<?php echo esc_html__( 'From', 'docspress' ); ?>
 									</strong>
 								</td></tr>
 								<tr><td class="field-row-value">
@@ -361,7 +361,7 @@
 							<table role="presentation" border="0" cellpadding="0" cellspacing="0" class="field-row"><tbody>
 								<tr><td class="field-row-label">
 									<strong>
-										<?php echo esc_html__( 'Suggestion', '@@text_domain' ); ?>
+										<?php echo esc_html__( 'Suggestion', 'docspress' ); ?>
 									</strong>
 								</td></tr>
 								<tr><td class="field-row-value">
@@ -386,7 +386,7 @@
 			<table role="presentation" border="0" cellpadding="0" cellspacing="0">
 				<tr>
 				<td class="content-block">
-					<?php echo esc_html__( 'This e-mail was sent from a suggestion form on one of your DocsPress articles.', '@@text_domain' ); ?>
+					<?php echo esc_html__( 'This e-mail was sent from a suggestion form on one of your DocsPress articles.', 'docspress' ); ?>
 				</td>
 				</tr>
 			</table>

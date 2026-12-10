@@ -8,7 +8,7 @@
  * A custom link is a `docspress_item` post of the `link` kind. Items keep their place in
  * a collection with `post_parent` and `menu_order`, alongside the collection's articles.
  *
- * @package @@plugin_name
+ * @package docspress
  */
 
 /**
@@ -318,8 +318,8 @@ class DocsPress_Collection_Items {
 			self::POST_TYPE,
 			array(
 				'labels'              => array(
-					'name'          => __( 'Docs collection items', '@@text_domain' ),
-					'singular_name' => __( 'Docs collection item', '@@text_domain' ),
+					'name'          => __( 'Docs collection items', 'docspress' ),
+					'singular_name' => __( 'Docs collection item', 'docspress' ),
 				),
 				'public'              => false,
 				'publicly_queryable'  => false,

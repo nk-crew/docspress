@@ -2,7 +2,7 @@
 /**
  * Docs search: articles the current reader may open, grouped by documentation.
  *
- * @package @@plugin_name
+ * @package docspress
  */
 
 if ( ! defined( 'ABSPATH' ) ) {

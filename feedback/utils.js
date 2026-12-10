@@ -4,14 +4,14 @@ import { __ } from '@wordpress/i18n';
 import { Icon, thumbsDown, thumbsUp } from '@wordpress/icons';
 
 export const STATUSES = {
-	new: __('New', '@@text_domain'),
-	'in-progress': __('In progress', '@@text_domain'),
-	resolved: __('Resolved', '@@text_domain'),
+	new: __('New', 'docspress'),
+	'in-progress': __('In progress', 'docspress'),
+	resolved: __('Resolved', 'docspress'),
 };
 
 export const VOTE_LABELS = {
-	positive: __('Helpful', '@@text_domain'),
-	negative: __('Not helpful', '@@text_domain'),
+	positive: __('Helpful', 'docspress'),
+	negative: __('Not helpful', 'docspress'),
 };
 
 export const formatTime = (iso) => {

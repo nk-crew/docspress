@@ -2,7 +2,7 @@
 /**
  * Documentation search results.
  *
- * @package @@plugin_name/Templates
+ * @package docspress/Templates
  */
 
 if ( ! defined( 'ABSPATH' ) ) {

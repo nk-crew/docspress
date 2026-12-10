@@ -6,7 +6,7 @@
 	"title": "Documentation title",
 	"description": "The name of the current documentation.",
 	"keywords": ["docspress", "docs"],
-	"textdomain": "@@text_domain",
+	"textdomain": "docspress",
 	"attributes": {},
 	"usesContext": ["postId", "postType", "query"],
 	"render": "file:./render.php",

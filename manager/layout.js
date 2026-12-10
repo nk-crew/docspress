@@ -135,7 +135,7 @@ export default function Layout({
 			<aside
 				ref={navigation}
 				className="docspress-manager-sidebar"
-				aria-label={__('Docs navigation', '@@text_domain')}
+				aria-label={__('Docs navigation', 'docspress')}
 				hidden={showList}
 			>
 				<div className="docspress-manager-site-hub">
@@ -143,7 +143,7 @@ export default function Layout({
 						ref={dashboard}
 						className="docspress-manager-site-hub__dashboard"
 						href={config.dashboardUrl}
-						label={__('Go to the Dashboard', '@@text_domain')}
+						label={__('Go to the Dashboard', 'docspress')}
 						showTooltip
 					>
 						<img
@@ -168,7 +168,7 @@ export default function Layout({
 			<section
 				ref={list}
 				className="docspress-manager-frame"
-				aria-label={__('Docs workspace', '@@text_domain')}
+				aria-label={__('Docs workspace', 'docspress')}
 				hidden={isMobile && !showList}
 				tabIndex={-1}
 			>
@@ -177,7 +177,7 @@ export default function Layout({
 						<Button
 							ref={listBack}
 							icon={chevronLeft}
-							label={__('Back', '@@text_domain')}
+							label={__('Back', 'docspress')}
 							onClick={onBack}
 						/>
 					</div>

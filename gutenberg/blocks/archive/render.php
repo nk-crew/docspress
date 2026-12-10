@@ -2,7 +2,7 @@
 /**
  * Render the archive block.
  *
- * @package @@plugin_name
+ * @package docspress
  */
 
 if ( ! defined( 'ABSPATH' ) ) {

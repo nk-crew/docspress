@@ -6,7 +6,7 @@
 	"title": "Docs article navigation",
 	"description": "Collections and their articles in reading order.",
 	"keywords": ["docspress", "docs"],
-	"textdomain": "@@text_domain",
+	"textdomain": "docspress",
 	"attributes": {
 		"linkCollections": {
 			"type": "boolean",

@@ -32,7 +32,7 @@ export default function DocsView({
 		<div className="docspress-manager-page">
 			<div className="docspress-manager-page__header">
 				<div className="docspress-manager-page__title">
-					<h2>{__('Docs', '@@text_domain')}</h2>
+					<h2>{__('Docs', 'docspress')}</h2>
 				</div>
 				<div className="docspress-manager-page__actions">
 					<Button
@@ -41,14 +41,14 @@ export default function DocsView({
 						icon={plus}
 						onClick={() => onAdd({ kind: 'documentation' })}
 					>
-						{__('New documentation', '@@text_domain')}
+						{__('New documentation', 'docspress')}
 					</Button>
 				</div>
 			</div>
 			<p className="docspress-manager-page__note">
 				{__(
 					'Each set of docs has its own home and sidebar. Open one to manage its collections and articles.',
-					'@@text_domain'
+					'docspress'
 				)}
 			</p>
 			<DocsList
@@ -73,7 +73,7 @@ export default function DocsView({
 				onFocusDone={onFocusDone}
 				selection={selection}
 				onChangeSelection={setSelection}
-				searchLabel={__('Search docs', '@@text_domain')}
+				searchLabel={__('Search docs', 'docspress')}
 			/>
 		</div>
 	);

@@ -3,7 +3,7 @@
  * DocsPress_Block_Template_Utils class used for serving block templates from Docs Blocks.
  * IMPORTANT: These methods have been duplicated from Gutenberg/lib/full-site-editing/block-templates.php as those functions are not for public usage.
  *
- * @package @@plugin_name
+ * @package docspress
  */
 
 /**
@@ -129,7 +129,7 @@ class DocsPress_Block_Template_Utils {
 		}
 
 		if ( ! $terms ) {
-			return new \WP_Error( 'template_missing_theme', __( 'No theme is defined for this template.', '@@text_domain' ) );
+			return new \WP_Error( 'template_missing_theme', __( 'No theme is defined for this template.', 'docspress' ) );
 		}
 
 		$theme          = $terms[0]->name;
@@ -289,13 +289,13 @@ class DocsPress_Block_Template_Utils {
 	public static function convert_slug_to_title( $template_slug ) {
 		switch ( $template_slug ) {
 			case 'single-docs':
-				return __( 'Help center article', '@@text_domain' );
+				return __( 'Help center article', 'docspress' );
 			case 'archive-docs':
-				return __( 'Help center home', '@@text_domain' );
+				return __( 'Help center home', 'docspress' );
 			case 'docs-documentation':
-				return __( 'Documentation home', '@@text_domain' );
+				return __( 'Documentation home', 'docspress' );
 			case 'search-docs':
-				return __( 'Help center search', '@@text_domain' );
+				return __( 'Help center search', 'docspress' );
 			default:
 				// Replace all hyphens and underscores with spaces.
 				return ucwords( preg_replace( '/[\-_]/', ' ', $template_slug ) );

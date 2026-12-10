@@ -2,7 +2,7 @@
 /**
  * Render the documentation index block.
  *
- * @package @@plugin_name
+ * @package docspress
  */
 
 if ( ! defined( 'ABSPATH' ) ) {

@@ -5,7 +5,7 @@
  * This template can be overridden by copying it to yourtheme/docspress/search.php.
  *
  * @author  nK
- * @package @@plugin_name/Templates
+ * @package docspress/Templates
  * @version 1.0.0
  */
 
@@ -20,7 +20,7 @@ docspress()->get_template_part( 'global/wrap-start' );
 	<h1 class="page-title">
 		<?php
 		// translators: %s search query.
-		printf( esc_html__( 'Documentation search: "%s"', '@@text_domain' ), esc_html( get_search_query() ) );
+		printf( esc_html__( 'Documentation search: "%s"', 'docspress' ), esc_html( get_search_query() ) );
 		?>
 	</h1>
 </header><!-- .page-header -->
@@ -35,7 +35,7 @@ docspress()->get_template_part( 'global/wrap-start' );
 		<?php
 			wp_link_pages(
 				array(
-					'before' => '<div class="page-links">' . __( 'Pages:', '@@text_domain' ),
+					'before' => '<div class="page-links">' . __( 'Pages:', 'docspress' ),
 					'after'  => '</div>',
 				)
 			);

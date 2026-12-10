@@ -6,7 +6,7 @@
 	"title": "Docs index",
 	"description": "Lists your docs by category. If there is only one set of docs, lists its collections and articles.",
 	"keywords": ["docspress", "docs"],
-	"textdomain": "@@text_domain",
+	"textdomain": "docspress",
 	"attributes": {},
 	"render": "file:./render.php",
 	"editorScript": "docspress-help-center-editor",

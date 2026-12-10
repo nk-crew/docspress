@@ -5,7 +5,7 @@
  * This template can be overridden by copying it to yourtheme/docspress/archive/loop-title.php.
  *
  * @author  nK
- * @package @@plugin_name/Templates
+ * @package docspress/Templates
  * @version 1.0.0
  */
 
@@ -31,7 +31,7 @@ $articles_count = count( $articles );
 		<span>
 			<?php
 			// translators: %s articles count.
-			printf( esc_html( _n( '%s Article', '%s Articles', $articles_count, '@@text_domain' ) ), esc_html( $articles_count ) );
+			printf( esc_html( _n( '%s Article', '%s Articles', $articles_count, 'docspress' ) ), esc_html( $articles_count ) );
 			?>
 		</span>
 		<h2><?php the_title(); ?></h2>

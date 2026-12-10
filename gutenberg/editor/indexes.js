@@ -31,7 +31,7 @@ import {
 function formatArticleCount(count) {
 	return sprintf(
 		// translators: %s: number of articles.
-		_n('%s article', '%s articles', count, '@@text_domain'),
+		_n('%s article', '%s articles', count, 'docspress'),
 		count.toLocaleString()
 	);
 }
@@ -47,7 +47,7 @@ function CollectionSample({ loading }) {
 				<h2>
 					<PreviewLink className="docspress-collection-link" href="#">
 						<Sample loading={loading}>
-							{__('Collection', '@@text_domain')}
+							{__('Collection', 'docspress')}
 						</Sample>
 					</PreviewLink>
 				</h2>
@@ -55,7 +55,7 @@ function CollectionSample({ loading }) {
 					<li>
 						<PreviewLink href="#">
 							<Sample loading={loading}>
-								{__('Article title', '@@text_domain')}
+								{__('Article title', 'docspress')}
 							</Sample>
 						</PreviewLink>
 					</li>
@@ -75,7 +75,7 @@ function CollectionCards({ documentation, docs, loading }) {
 	if (!groups.length) {
 		return (
 			<p className="docspress-empty">
-				{__('No articles yet.', '@@text_domain')}
+				{__('No articles yet.', 'docspress')}
 			</p>
 		);
 	}
@@ -100,10 +100,7 @@ function CollectionCards({ documentation, docs, loading }) {
 									href={collectionDoc?.link || url}
 								>
 									{plainText(title) ||
-										__(
-											'Untitled collection',
-											'@@text_domain'
-										)}
+										__('Untitled collection', 'docspress')}
 								</PreviewLink>
 							</h2>
 						)}
@@ -170,7 +167,7 @@ function DocumentationCard({ doc, loading }) {
 						docTitle(doc)
 					) : (
 						<Sample loading={loading}>
-							{__('Documentation title', '@@text_domain')}
+							{__('Documentation title', 'docspress')}
 						</Sample>
 					)}
 				</b>
@@ -281,7 +278,7 @@ function DocsTitle() {
 	});
 	const title =
 		plainText(editorSettings.docsTitle) ||
-		(page ? docTitle(page) : __('Documentation', '@@text_domain'));
+		(page ? docTitle(page) : __('Documentation', 'docspress'));
 	return (
 		<>
 			<ViewElement view={docsTitleView}>{title}</ViewElement>
@@ -312,8 +309,8 @@ function SearchField({ compact, scoped, term }) {
 	const { tag: Tag, className, largeClassName, buttonClassName } = searchView;
 	const label =
 		scoped || searchMode === 'docsearch'
-			? __('Search', '@@text_domain')
-			: __('Search all docs', '@@text_domain');
+			? __('Search', 'docspress')
+			: __('Search all docs', 'docspress');
 	if (searchMode === false) {
 		return null;
 	}
@@ -357,7 +354,7 @@ export function SearchEdit({
 	const field =
 		requireDocumentation && !scoped ? (
 			<p className="docspress-empty">
-				{__('Shows on documentation pages.', '@@text_domain')}
+				{__('Shows on documentation pages.', 'docspress')}
 			</p>
 		) : (
 			<SearchField
@@ -373,16 +370,14 @@ export function SearchEdit({
 		<Part
 			controls={
 				<Setting
-					label={__('Compact search', '@@text_domain')}
+					label={__('Compact search', 'docspress')}
 					checked={compact}
 					onChange={(value) => setAttributes({ compact: value })}
 				/>
 			}
 		>
 			{editorSettings.searchMode === false ? (
-				<p className="docspress-empty">
-					{__('Search', '@@text_domain')}
-				</p>
+				<p className="docspress-empty">{__('Search', 'docspress')}</p>
 			) : (
 				field
 			)}
@@ -397,12 +392,12 @@ function SearchResultSample({ loading }) {
 				<PreviewLink href="#">
 					<b>
 						<Sample loading={loading}>
-							{__('Article title', '@@text_domain')}
+							{__('Article title', 'docspress')}
 						</Sample>
 					</b>
 					<small>
 						<Sample loading={loading}>
-							{__('Article excerpt', '@@text_domain')}
+							{__('Article excerpt', 'docspress')}
 						</Sample>
 					</small>
 				</PreviewLink>
@@ -414,7 +409,7 @@ function SearchResultSample({ loading }) {
 function SearchResults({ context }) {
 	const { documentation, query } = usePreviewDoc(context);
 	const search = typeof query.search === 'string' ? query.search.trim() : '';
-	const term = search || __('Getting started', '@@text_domain');
+	const term = search || __('Getting started', 'docspress');
 	const { records, hasResolved } = useEntityRecords(
 		'postType',
 		'docs',
@@ -453,7 +448,7 @@ function SearchResults({ context }) {
 					// translators: %s: search words.
 					__(
 						'No articles match “%s”. Try fewer or different words.',
-						'@@text_domain'
+						'docspress'
 					),
 					term
 				)}
@@ -467,7 +462,7 @@ function SearchResults({ context }) {
 			<h1 className="docspress-title">
 				{sprintf(
 					// translators: %s: search words.
-					__('Search results for “%s”', '@@text_domain'),
+					__('Search results for “%s”', 'docspress'),
 					term
 				)}
 			</h1>

@@ -2,7 +2,7 @@
 /**
  * Suggestion save and send email.
  *
- * @package @@plugin_name
+ * @package docspress
  */
 
 if ( ! defined( 'ABSPATH' ) ) {
@@ -60,7 +60,7 @@ class DocsPress_Suggestion {
 			$from     = $name ? $name . ' <' . $email . '>' : $email;
 			$reply_to = $name ? '"' . addcslashes( $name, '"\\' ) . '" <' . $email . '>' : $email;
 		} else {
-			$from     = $name ? $name : __( 'Anonymous', '@@text_domain' );
+			$from     = $name ? $name : __( 'Anonymous', 'docspress' );
 			$reply_to = '"' . addcslashes( $from, '"\\' ) . '" <' . $wp_email . '>';
 		}
 
@@ -74,7 +74,7 @@ class DocsPress_Suggestion {
 		$admin_email = docspress()->get_option( 'show_feedback_suggestion_email', 'docspress_single', '' ) ? docspress()->get_option( 'show_feedback_suggestion_email', 'docspress_single', '' ) : get_option( 'admin_email' );
 
 		// translators: %s - user name.
-		$subject = sprintf( __( 'New Doc Suggestion by "%s"', '@@text_domain' ), $initial_from );
+		$subject = sprintf( __( 'New Doc Suggestion by "%s"', 'docspress' ), $initial_from );
 
 		// Prepare headers.
 		$headers = array(

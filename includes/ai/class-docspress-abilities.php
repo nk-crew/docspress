@@ -28,8 +28,8 @@ class DocsPress_Abilities {
 		wp_register_ability_category(
 			'docspress',
 			array(
-				'label'       => __( 'DocsPress', '@@text_domain' ),
-				'description' => __( 'Find, read and draft documentation.', '@@text_domain' ),
+				'label'       => __( 'DocsPress', 'docspress' ),
+				'description' => __( 'Find, read and draft documentation.', 'docspress' ),
 			)
 		);
 	}
@@ -44,8 +44,8 @@ class DocsPress_Abilities {
 		);
 		self::ability(
 			'search-docs',
-			__( 'Search documentation', '@@text_domain' ),
-			__( 'Find up to 20 articles by title, excerpt or content.', '@@text_domain' ),
+			__( 'Search documentation', 'docspress' ),
+			__( 'Find up to 20 articles by title, excerpt or content.', 'docspress' ),
 			array(
 				'query' => array(
 					'type'      => 'string',
@@ -58,16 +58,16 @@ class DocsPress_Abilities {
 		);
 		self::ability(
 			'read-doc',
-			__( 'Read a documentation article', '@@text_domain' ),
-			__( 'Read an article as Markdown by its ID.', '@@text_domain' ),
+			__( 'Read a documentation article', 'docspress' ),
+			__( 'Read an article as Markdown by its ID.', 'docspress' ),
 			array( 'id' => $id ),
 			array( 'id' ),
 			'read'
 		);
 		self::ability(
 			'find-by-reference',
-			__( 'Find articles by external reference', '@@text_domain' ),
-			__( 'Find up to 20 editable articles for an exact kind:identifier or a prefix ending with *. Matching is case-sensitive.', '@@text_domain' ),
+			__( 'Find articles by external reference', 'docspress' ),
+			__( 'Find up to 20 editable articles for an exact kind:identifier or a prefix ending with *. Matching is case-sensitive.', 'docspress' ),
 			array(
 				'reference' => array(
 					'type'      => 'string',
@@ -80,8 +80,8 @@ class DocsPress_Abilities {
 		);
 		self::ability(
 			'create-draft',
-			__( 'Create a documentation draft', '@@text_domain' ),
-			__( 'Create an unpublished article from HTML or WordPress blocks. Reuse the same request ID when retrying.', '@@text_domain' ),
+			__( 'Create a documentation draft', 'docspress' ),
+			__( 'Create an unpublished article from HTML or WordPress blocks. Reuse the same request ID when retrying.', 'docspress' ),
 			array(
 				'request_id' => array(
 					'type'    => 'string',
@@ -194,7 +194,7 @@ class DocsPress_Abilities {
 	public static function search( $input ) {
 		$query = trim( $input['query'] );
 		if ( '' === $query ) {
-			return new WP_Error( 'docspress_empty_query', __( 'Enter a search query.', '@@text_domain' ), array( 'status' => 400 ) );
+			return new WP_Error( 'docspress_empty_query', __( 'Enter a search query.', 'docspress' ), array( 'status' => 400 ) );
 		}
 
 		return self::results( array( 's' => wp_slash( $query ) ), array( self::class, 'can_read' ) );
@@ -209,10 +209,10 @@ class DocsPress_Abilities {
 	public static function read( $input ) {
 		$post = get_post( $input['id'] );
 		if ( ! $post || ! self::can_read( $post ) ) {
-			return new WP_Error( 'docspress_article_not_found', __( 'Article not found.', '@@text_domain' ), array( 'status' => 404 ) );
+			return new WP_Error( 'docspress_article_not_found', __( 'Article not found.', 'docspress' ), array( 'status' => 404 ) );
 		}
 		if ( ! class_exists( DOMDocument::class ) ) {
-			return new WP_Error( 'docspress_markdown_unavailable', __( 'Markdown requires the PHP DOM extension.', '@@text_domain' ), array( 'status' => 503 ) );
+			return new WP_Error( 'docspress_markdown_unavailable', __( 'Markdown requires the PHP DOM extension.', 'docspress' ), array( 'status' => 503 ) );
 		}
 
 		return self::summary( $post ) + array( 'markdown' => DocsPress_Markdown::render( $post ) );
@@ -230,7 +230,7 @@ class DocsPress_Abilities {
 		$reference = $prefix ? substr( $reference, 0, -1 ) : $reference;
 
 		if ( ! DocsPress_External_References::valid( $reference, $prefix ) ) {
-			return new WP_Error( 'docspress_invalid_reference', __( 'Use kind:identifier for an exact match or end the prefix with an asterisk.', '@@text_domain' ), array( 'status' => 400 ) );
+			return new WP_Error( 'docspress_invalid_reference', __( 'Use kind:identifier for an exact match or end the prefix with an asterisk.', 'docspress' ), array( 'status' => 400 ) );
 		}
 
 		return self::results(
@@ -315,7 +315,7 @@ class DocsPress_Abilities {
 
 		$claim = self::claim_draft_request( $lock );
 		if ( ! $claim ) {
-			return new WP_Error( 'docspress_draft_in_progress', __( 'This draft request is already in progress. Retry with the same request ID.', '@@text_domain' ), array( 'status' => 409 ) );
+			return new WP_Error( 'docspress_draft_in_progress', __( 'This draft request is already in progress. Retry with the same request ID.', 'docspress' ), array( 'status' => 409 ) );
 		}
 
 		try {
@@ -326,12 +326,12 @@ class DocsPress_Abilities {
 
 			$parent = isset( $input['parent_id'] ) ? get_post( $input['parent_id'] ) : null;
 			if ( isset( $input['parent_id'] ) && ( ! $parent || 'docs' !== $parent->post_type || ! current_user_can( 'edit_post', $parent->ID ) ) ) {
-				return new WP_Error( 'docspress_parent_not_found', __( 'Choose a parent article that you can edit.', '@@text_domain' ), array( 'status' => 404 ) );
+				return new WP_Error( 'docspress_parent_not_found', __( 'Choose a parent article that you can edit.', 'docspress' ), array( 'status' => 404 ) );
 			}
 
 			$title = sanitize_text_field( $input['title'] );
 			if ( '' === $title ) {
-				return new WP_Error( 'docspress_empty_title', __( 'Enter a draft title.', '@@text_domain' ), array( 'status' => 400 ) );
+				return new WP_Error( 'docspress_empty_title', __( 'Enter a draft title.', 'docspress' ), array( 'status' => 400 ) );
 			}
 
 			$id = self::insert_draft(
@@ -349,7 +349,7 @@ class DocsPress_Abilities {
 				$claim
 			);
 			if ( null === $id ) {
-				return self::find_draft_result( $guid, $shared_guid ) ?? new WP_Error( 'docspress_draft_in_progress', __( 'This draft request is already in progress. Retry with the same request ID.', '@@text_domain' ), array( 'status' => 409 ) );
+				return self::find_draft_result( $guid, $shared_guid ) ?? new WP_Error( 'docspress_draft_in_progress', __( 'This draft request is already in progress. Retry with the same request ID.', 'docspress' ), array( 'status' => 409 ) );
 			}
 			return is_wp_error( $id ) ? $id : self::draft_result( get_post( $id ), $shared_guid );
 		} finally {
@@ -464,7 +464,7 @@ class DocsPress_Abilities {
 		// phpcs:ignore WordPress.DB.DirectDatabaseQuery, WordPress.DB.PreparedSQL.NotPrepared
 		$existing = $wpdb->get_var( $lookup );
 		if ( $wpdb->last_error ) {
-			return new WP_Error( 'docspress_draft_lookup_failed', __( 'Could not check whether this draft exists.', '@@text_domain' ), array( 'status' => 500 ) );
+			return new WP_Error( 'docspress_draft_lookup_failed', __( 'Could not check whether this draft exists.', 'docspress' ), array( 'status' => 500 ) );
 		}
 		if ( ! $existing ) {
 			return null;
@@ -473,7 +473,7 @@ class DocsPress_Abilities {
 		if ( $post && self::can_read( $post ) ) {
 			return self::draft_result( $post, $shared_guid );
 		}
-		return new WP_Error( 'docspress_draft_exists', __( 'A draft was already created for this request.', '@@text_domain' ), array( 'status' => 409 ) );
+		return new WP_Error( 'docspress_draft_exists', __( 'A draft was already created for this request.', 'docspress' ), array( 'status' => 409 ) );
 	}
 
 	/**
@@ -507,7 +507,7 @@ class DocsPress_Abilities {
 		$meta = DocsPress_Collection_Items::SHARED_META;
 		if ( $shared_guid === $post->guid && 'draft' === $post->post_status && ! $post->post_parent
 			&& ! metadata_exists( 'post', $post->ID, $meta ) && ! add_post_meta( $post->ID, $meta, '1', true ) ) {
-			return new WP_Error( 'docspress_draft_library_failed', __( 'Could not add the draft to the article library. Retry with the same request ID.', '@@text_domain' ), array( 'status' => 500 ) );
+			return new WP_Error( 'docspress_draft_library_failed', __( 'Could not add the draft to the article library. Retry with the same request ID.', 'docspress' ), array( 'status' => 500 ) );
 		}
 
 		return self::summary( $post );

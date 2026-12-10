@@ -2,7 +2,7 @@
 /**
  * DocsPress core.
  *
- * @package @@plugin_name
+ * @package docspress
  */
 
 if ( ! defined( 'ABSPATH' ) ) {
@@ -228,7 +228,7 @@ class DocsPress {
 		return array_merge(
 			$sizes,
 			array(
-				'docspress_archive' => esc_html__( 'Archive Thumbnail (DocsPress)', '@@text_domain' ),
+				'docspress_archive' => esc_html__( 'Archive Thumbnail (DocsPress)', 'docspress' ),
 			)
 		);
 	}
@@ -316,30 +316,30 @@ class DocsPress {
 			'search_url'      => rest_url( 'docspress/v1/search' ),
 			'search_nonce'    => is_user_logged_in() ? wp_create_nonce( 'wp_rest' ) : '',
 			'nonce'           => wp_create_nonce( 'docspress-ajax' ),
-			'error_message'   => __( 'Something went wrong, please reload the page.', '@@text_domain' ),
-			'copied'          => __( 'Copied', '@@text_domain' ),
-			'markdown'        => __( 'Page as Markdown', '@@text_domain' ),
-			'markdownLoading' => __( 'Loading Markdown…', '@@text_domain' ),
-			'markdownError'   => __( 'Could not load the Markdown version. Try again.', '@@text_domain' ),
-			'close'           => __( 'Close', '@@text_domain' ),
+			'error_message'   => __( 'Something went wrong, please reload the page.', 'docspress' ),
+			'copied'          => __( 'Copied', 'docspress' ),
+			'markdown'        => __( 'Page as Markdown', 'docspress' ),
+			'markdownLoading' => __( 'Loading Markdown…', 'docspress' ),
+			'markdownError'   => __( 'Could not load the Markdown version. Try again.', 'docspress' ),
+			'close'           => __( 'Close', 'docspress' ),
 			'search'          => array(
 				'mode'     => 'docsearch' === $search ? 'docsearch' : ( $search ? 'dialog' : '' ),
 				'icon'     => DocsPress_Help_Center_View::icon( 'search', 18 ),
 				'close'    => DocsPress_Help_Center_View::icon( 'close', 18 ),
-				'label'    => __( 'Search the docs', '@@text_domain' ),
-				'loading'  => __( 'Searching…', '@@text_domain' ),
-				'dismiss'  => __( 'Close search', '@@text_domain' ),
-				'results'  => __( 'Results', '@@text_domain' ),
+				'label'    => __( 'Search the docs', 'docspress' ),
+				'loading'  => __( 'Searching…', 'docspress' ),
+				'dismiss'  => __( 'Close search', 'docspress' ),
+				'results'  => __( 'Results', 'docspress' ),
 				/* translators: %s: documentation name. */
-				'in'       => __( 'In %s', '@@text_domain' ),
+				'in'       => __( 'In %s', 'docspress' ),
 				/* translators: %s: search words. */
-				'none'     => __( 'No articles match “%s”.', '@@text_domain' ),
+				'none'     => __( 'No articles match “%s”.', 'docspress' ),
 				/* translators: %s: search words. */
-				'fallback' => __( 'Show all results for “%s”', '@@text_domain' ),
+				'fallback' => __( 'Show all results for “%s”', 'docspress' ),
 				'page'     => home_url( '/' ),
-				'move'     => __( 'to move', '@@text_domain' ),
-				'open'     => __( 'to open', '@@text_domain' ),
-				'esc'      => __( 'to close', '@@text_domain' ),
+				'move'     => __( 'to move', 'docspress' ),
+				'open'     => __( 'to open', 'docspress' ),
+				'esc'      => __( 'to close', 'docspress' ),
 			),
 		);
 	}
@@ -423,7 +423,7 @@ class DocsPress {
 	 * Load plugin textdomain.
 	 */
 	public function load_textdomain() {
-		load_plugin_textdomain( '@@text_domain', false, basename( __DIR__ ) . '/languages' );
+		load_plugin_textdomain( 'docspress', false, basename( __DIR__ ) . '/languages' );
 	}
 
 	/**
@@ -436,7 +436,7 @@ class DocsPress {
 
 		global $wp_version;
 
-		$check_string = 'Plugin: @@plugin_version WP: ' . $wp_version . ' Caps: 2';
+		$check_string = 'Plugin: 3.0.0 WP: ' . $wp_version . ' Caps: 2';
 
 		if ( get_option( 'docspress_v3_updated_caps' ) === $check_string ) {
 			return;
@@ -450,7 +450,7 @@ class DocsPress {
 
 		$author = get_role( 'author' );
 		if ( $author ) {
-			add_role( 'docspress_manager', __( 'DocsPress Manager', '@@text_domain' ), $author->capabilities );
+			add_role( 'docspress_manager', __( 'DocsPress Manager', 'docspress' ), $author->capabilities );
 		}
 
 		$docspress_cap = array(
@@ -489,19 +489,19 @@ class DocsPress {
 		$docs_page            = $docspress_archive_id ? get_post( $docspress_archive_id ) : false;
 
 		$labels = array(
-			'name'               => $docs_page ? get_the_title( $docs_page ) : _x( 'DocsPress', 'Post Type General Name', '@@text_domain' ),
-			'singular_name'      => _x( 'Doc', 'Post Type Singular Name', '@@text_domain' ),
-			'menu_name'          => __( 'Documentation', '@@text_domain' ),
-			'parent_item_colon'  => __( 'Parent Doc', '@@text_domain' ),
-			'all_items'          => __( 'All Documentations', '@@text_domain' ),
-			'view_item'          => __( 'View Documentation', '@@text_domain' ),
-			'add_new_item'       => __( 'Add Documentation', '@@text_domain' ),
-			'add_new'            => __( 'Add New', '@@text_domain' ),
-			'edit_item'          => __( 'Edit Documentation', '@@text_domain' ),
-			'update_item'        => __( 'Update Documentation', '@@text_domain' ),
-			'search_items'       => __( 'Search Documentation', '@@text_domain' ),
-			'not_found'          => __( 'Not documentation found', '@@text_domain' ),
-			'not_found_in_trash' => __( 'Not found in Trash', '@@text_domain' ),
+			'name'               => $docs_page ? get_the_title( $docs_page ) : _x( 'DocsPress', 'Post Type General Name', 'docspress' ),
+			'singular_name'      => _x( 'Doc', 'Post Type Singular Name', 'docspress' ),
+			'menu_name'          => __( 'Documentation', 'docspress' ),
+			'parent_item_colon'  => __( 'Parent Doc', 'docspress' ),
+			'all_items'          => __( 'All Documentations', 'docspress' ),
+			'view_item'          => __( 'View Documentation', 'docspress' ),
+			'add_new_item'       => __( 'Add Documentation', 'docspress' ),
+			'add_new'            => __( 'Add New', 'docspress' ),
+			'edit_item'          => __( 'Edit Documentation', 'docspress' ),
+			'update_item'        => __( 'Update Documentation', 'docspress' ),
+			'search_items'       => __( 'Search Documentation', 'docspress' ),
+			'not_found'          => __( 'Not documentation found', 'docspress' ),
+			'not_found_in_trash' => __( 'Not found in Trash', 'docspress' ),
 		);
 
 		$rewrite = array(
@@ -551,9 +551,9 @@ class DocsPress {
 			'docs_category',
 			$this->post_type,
 			array(
-				'label'              => esc_html__( 'Docs Categories', '@@text_domain' ),
+				'label'              => esc_html__( 'Docs Categories', 'docspress' ),
 				'labels'             => array(
-					'menu_name' => esc_html__( 'Categories', '@@text_domain' ),
+					'menu_name' => esc_html__( 'Categories', 'docspress' ),
 				),
 				'rewrite'            => array(
 					'slug' => 'docs-category',
@@ -732,7 +732,7 @@ class DocsPress {
 	 * @return string
 	 */
 	public function get_docs_page_title() {
-		$title        = esc_html__( 'Documentation', '@@text_domain' );
+		$title        = esc_html__( 'Documentation', 'docspress' );
 		$docs_page_id = docspress()->get_option( 'docs_page_id', 'docspress_settings' );
 
 		if ( $docs_page_id ) {
@@ -805,13 +805,13 @@ class DocsPress {
 		}
 
 		$result[] = array(
-			'label'    => __( 'Home', '@@text_domain' ),
+			'label'    => __( 'Home', 'docspress' ),
 			'url'      => home_url( '/' ),
 		);
 
 		if ( $docs_page_id ) {
 			$result[] = array(
-				'label' => get_the_title( $docs_page_id ) ? get_the_title( $docs_page_id ) : __( 'Docs', '@@text_domain' ),
+				'label' => get_the_title( $docs_page_id ) ? get_the_title( $docs_page_id ) : __( 'Docs', 'docspress' ),
 				'url'   => get_permalink( $docs_page_id ),
 			);
 		}

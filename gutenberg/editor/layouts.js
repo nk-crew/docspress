@@ -81,7 +81,7 @@ function Switcher({ preview, where = 'side' }) {
 
 	const title = documentation
 		? docTitle(documentation)
-		: __('Documentation', '@@text_domain');
+		: __('Documentation', 'docspress');
 	const label = <Sample loading={loading && !documentation}>{title}</Sample>;
 
 	if (roots.length < 2) {
@@ -103,7 +103,7 @@ function Switcher({ preview, where = 'side' }) {
 			<summary
 				aria-label={sprintf(
 					// translators: %s: documentation name.
-					__('%s, switch documentation', '@@text_domain'),
+					__('%s, switch documentation', 'docspress'),
 					title
 				)}
 				aria-disabled="true"
@@ -131,7 +131,7 @@ function Switcher({ preview, where = 'side' }) {
 				})}
 				<hr />
 				<PreviewLink className="is-all" href="#">
-					{__('All documentation', '@@text_domain')}
+					{__('All documentation', 'docspress')}
 				</PreviewLink>
 			</div>
 		</Tag>
@@ -169,16 +169,16 @@ function navigationGroups({ groups, docs, documentation }) {
 	return [
 		{
 			collection: 'sample',
-			title: __('Getting started', '@@text_domain'),
+			title: __('Getting started', 'docspress'),
 			items: [
 				{
 					id: 'intro',
-					title: __('Introduction', '@@text_domain'),
+					title: __('Introduction', 'docspress'),
 					url: '#',
 				},
 				{
 					id: 'setup',
-					title: __('Set up your first project', '@@text_domain'),
+					title: __('Set up your first project', 'docspress'),
 					url: '#',
 				},
 			],
@@ -193,13 +193,13 @@ function ArticleNavigation({ preview, linkCollections = true }) {
 		documentation &&
 		documentation.id !== editorSettings.singleDocumentationId
 			? // translators: %s: documentation name.
-				sprintf(__('%s docs', '@@text_domain'), docTitle(documentation))
-			: __('Documentation', '@@text_domain');
+				sprintf(__('%s docs', 'docspress'), docTitle(documentation))
+			: __('Documentation', 'docspress');
 
 	return (
 		<ViewElement view={articleNavigationView} aria-label={label}>
 			{!groups.length && (
-				<span>{__('No articles yet.', '@@text_domain')}</span>
+				<span>{__('No articles yet.', 'docspress')}</span>
 			)}
 			{groups.map((group, index) => {
 				const heading = (
@@ -280,10 +280,10 @@ export function ArticleNavigationEdit({
 		<Part
 			controls={
 				<Setting
-					label={__('Link collection headings', '@@text_domain')}
+					label={__('Link collection headings', 'docspress')}
 					help={__(
 						'Turn off to show collection headings as plain text. Article links stay available.',
-						'@@text_domain'
+						'docspress'
 					)}
 					checked={linkCollections}
 					onChange={(value) =>
@@ -302,7 +302,7 @@ function SideClose() {
 		<button
 			type="button"
 			className="docspress-iconbtn docspress-side-close"
-			aria-label={__('Close navigation', '@@text_domain')}
+			aria-label={__('Close navigation', 'docspress')}
 			disabled
 		>
 			<PreviewIcon name="close" size={20} />
@@ -326,7 +326,7 @@ function SidebarBar({ preview, id, hasSwitcher = true, hasSearch = true }) {
 				disabled
 			>
 				<PreviewIcon name="menu" size={18} />
-				{__('Menu', '@@text_domain')}
+				{__('Menu', 'docspress')}
 			</button>
 			{showSwitcher && (
 				<>
@@ -339,7 +339,7 @@ function SidebarBar({ preview, id, hasSwitcher = true, hasSearch = true }) {
 					type="button"
 					className="docspress-iconbtn docspress-bar-search"
 					aria-controls={id}
-					aria-label={__('Search the docs', '@@text_domain')}
+					aria-label={__('Search the docs', 'docspress')}
 					disabled
 				>
 					<PreviewIcon name="search" size={18} />
@@ -462,56 +462,53 @@ function HelpCenterControls({ attributes, setAttributes }) {
 
 	return (
 		<InspectorControls>
-			<PanelBody title={__('Layout', '@@text_domain')}>
+			<PanelBody title={__('Layout', 'docspress')}>
 				{toggle(
 					'sidebar',
-					__('Sidebar', '@@text_domain'),
+					__('Sidebar', 'docspress'),
 					__(
 						'Documentation switcher, search and the list of articles.',
-						'@@text_domain'
+						'docspress'
 					)
 				)}
 				{toggle(
 					'toc',
-					__('Table of contents', '@@text_domain'),
-					__('On this page, on wide screens.', '@@text_domain')
+					__('Table of contents', 'docspress'),
+					__('On this page, on wide screens.', 'docspress')
 				)}
 				<ToggleGroupControl
 					__next40pxDefaultSize
 					__nextHasNoMarginBottom
 					isBlock
-					label={__('Content width', '@@text_domain')}
+					label={__('Content width', 'docspress')}
 					value={attributes.contentWidth}
 					onChange={(value) => setAttributes({ contentWidth: value })}
 				>
 					<ToggleGroupControlOption
 						value="narrow"
-						label={__('Narrow', '@@text_domain')}
+						label={__('Narrow', 'docspress')}
 					/>
 					<ToggleGroupControlOption
 						value="default"
-						label={__('Default', '@@text_domain')}
+						label={__('Default', 'docspress')}
 					/>
 					<ToggleGroupControlOption
 						value="wide"
-						label={__('Wide', '@@text_domain')}
+						label={__('Wide', 'docspress')}
 					/>
 				</ToggleGroupControl>
 			</PanelBody>
-			<PanelBody title={__('Elements', '@@text_domain')}>
-				{toggle('showBreadcrumbs', __('Breadcrumbs', '@@text_domain'))}
+			<PanelBody title={__('Elements', 'docspress')}>
+				{toggle('showBreadcrumbs', __('Breadcrumbs', 'docspress'))}
 				{toggle(
 					'showPrevNext',
-					__('Previous and next links', '@@text_domain')
+					__('Previous and next links', 'docspress')
 				)}
 				{toggle(
 					'showFeedback',
-					__('Was this page helpful?', '@@text_domain')
+					__('Was this page helpful?', 'docspress')
 				)}
-				{toggle(
-					'showCopyPage',
-					__('Copy page button', '@@text_domain')
-				)}
+				{toggle('showCopyPage', __('Copy page button', 'docspress'))}
 			</PanelBody>
 		</InspectorControls>
 	);
@@ -581,7 +578,7 @@ function HelpCenterMain({ context, preview, attributes, view }) {
 							!docId && (
 								<p>
 									<Sample loading={loading}>
-										{__('Article content', '@@text_domain')}
+										{__('Article content', 'docspress')}
 									</Sample>
 								</p>
 							)

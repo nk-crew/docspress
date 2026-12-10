@@ -48,7 +48,7 @@ function ArticlePart({ bare, controls, empty, children }) {
 function useBreadcrumbs(context) {
 	const { docId, view, documentation, docs, collection, post, loading } =
 		usePreviewDoc(context);
-	const documentationLabel = __('Documentation', '@@text_domain');
+	const documentationLabel = __('Documentation', 'docspress');
 	const home = {
 		key: 'home',
 		label: editorSettings.docsTitle || documentationLabel,
@@ -83,7 +83,7 @@ function useBreadcrumbs(context) {
 		return [
 			home,
 			...(documentation && !single ? [doc] : []),
-			{ key: 'search', label: __('Search', '@@text_domain') },
+			{ key: 'search', label: __('Search', 'docspress') },
 		];
 	}
 
@@ -93,7 +93,7 @@ function useBreadcrumbs(context) {
 			key: 'collection',
 			label: (
 				<Sample loading={loading}>
-					{__('Collection', '@@text_domain')}
+					{__('Collection', 'docspress')}
 				</Sample>
 			),
 			href: '#',
@@ -133,7 +133,7 @@ function useBreadcrumbs(context) {
 			key: 'collection',
 			label: (
 				<Sample loading={loading}>
-					{__('Collection', '@@text_domain')}
+					{__('Collection', 'docspress')}
 				</Sample>
 			),
 			href: '#',
@@ -146,11 +146,11 @@ export function BreadcrumbsEdit({ context, bare }) {
 	const crumbs = useBreadcrumbs(context);
 
 	return (
-		<ArticlePart bare={bare} empty={__('Breadcrumbs', '@@text_domain')}>
+		<ArticlePart bare={bare} empty={__('Breadcrumbs', 'docspress')}>
 			{crumbs.length > 0 && (
 				<ViewElement
 					view={breadcrumbsView}
-					aria-label={__('Breadcrumbs', '@@text_domain')}
+					aria-label={__('Breadcrumbs', 'docspress')}
 				>
 					<ol>
 						{crumbs.map(({ key, label, href }, index) => (
@@ -187,10 +187,7 @@ export function DocumentationTitleEdit({ context, bare }) {
 	const { tag: Tag, className } = documentationTitleView;
 
 	return (
-		<ArticlePart
-			bare={bare}
-			empty={__('Documentation title', '@@text_domain')}
-		>
+		<ArticlePart bare={bare} empty={__('Documentation title', 'docspress')}>
 			{(!documentation ||
 				documentation.id !== editorSettings.singleDocumentationId) && (
 				<Tag className={className}>
@@ -198,7 +195,7 @@ export function DocumentationTitleEdit({ context, bare }) {
 						docTitle(documentation)
 					) : (
 						<Sample loading={loading}>
-							{__('Title', '@@text_domain')}
+							{__('Title', 'docspress')}
 						</Sample>
 					)}
 				</Tag>
@@ -237,7 +234,7 @@ export function usePreviewHeadings({ docId, content, loading }) {
 					level: 2,
 					text: (
 						<Sample loading={loading}>
-							{__('Overview', '@@text_domain')}
+							{__('Overview', 'docspress')}
 						</Sample>
 					),
 				},
@@ -246,7 +243,7 @@ export function usePreviewHeadings({ docId, content, loading }) {
 					level: 3,
 					text: (
 						<Sample loading={loading}>
-							{__('Getting started', '@@text_domain')}
+							{__('Getting started', 'docspress')}
 						</Sample>
 					),
 				},
@@ -264,7 +261,7 @@ export function TableOfContentsEdit({
 	const { view } = preview;
 	const { collapsible = false } = attributes;
 	const headings = usePreviewHeadings(preview);
-	const title = __('On this page', '@@text_domain');
+	const title = __('On this page', 'docspress');
 	const {
 		tag: Tag,
 		className,
@@ -289,10 +286,10 @@ export function TableOfContentsEdit({
 	);
 	const controls = !bare && (
 		<Setting
-			label={__('Collapsible', '@@text_domain')}
+			label={__('Collapsible', 'docspress')}
 			help={__(
 				'A closed “On this page” list for narrow screens. It hides where a table of contents shows beside the article.',
-				'@@text_domain'
+				'docspress'
 			)}
 			checked={collapsible}
 			onChange={(value) => setAttributes({ collapsible: value })}
@@ -337,7 +334,7 @@ export function CopyPageEdit({ context, bare }) {
 		menuClassName,
 		buttonClassName,
 	} = copyView;
-	const label = __('Copy page', '@@text_domain');
+	const label = __('Copy page', 'docspress');
 
 	return (
 		<ArticlePart bare={bare} empty={label}>
@@ -353,7 +350,7 @@ export function CopyPageEdit({ context, bare }) {
 							className={buttonClassName}
 							aria-label={__(
 								'More ways to use this page',
-								'@@text_domain'
+								'docspress'
 							)}
 							tabIndex={-1}
 							aria-disabled="true"
@@ -372,7 +369,7 @@ export function FeedbackEdit({ context, bare }) {
 	const { view } = usePreviewDoc(context);
 	const id = useId();
 	const { tag: Tag, className, rowClassName, buttonClassName } = feedbackView;
-	const label = __('Was this page helpful?', '@@text_domain');
+	const label = __('Was this page helpful?', 'docspress');
 
 	return (
 		<ArticlePart bare={bare} empty={label}>
@@ -395,7 +392,7 @@ export function FeedbackEdit({ context, bare }) {
 								disabled
 							>
 								<PreviewIcon name="thumbsUp" />
-								<span>{__('Yes', '@@text_domain')}</span>
+								<span>{__('Yes', 'docspress')}</span>
 							</button>
 							<button
 								type="button"
@@ -404,7 +401,7 @@ export function FeedbackEdit({ context, bare }) {
 								disabled
 							>
 								<PreviewIcon name="thumbsDown" />
-								<span>{__('No', '@@text_domain')}</span>
+								<span>{__('No', 'docspress')}</span>
 							</button>
 						</div>
 					</div>
@@ -421,8 +418,8 @@ function PagerLink({ direction, item }) {
 			<span className="docspress-meta">
 				{previous && <PreviewIcon name="prev" size={14} />}
 				{previous
-					? __('Previous', '@@text_domain')
-					: __('Next', '@@text_domain')}
+					? __('Previous', 'docspress')
+					: __('Next', 'docspress')}
 				{!previous && <PreviewIcon name="next" size={14} />}
 			</span>
 			<b>
@@ -453,7 +450,7 @@ export function PrevNextEdit({ context, bare }) {
 			url: '#',
 			title: (
 				<Sample loading={loading}>
-					{__('Previous article', '@@text_domain')}
+					{__('Previous article', 'docspress')}
 				</Sample>
 			),
 		};
@@ -461,12 +458,12 @@ export function PrevNextEdit({ context, bare }) {
 			url: '#',
 			title: (
 				<Sample loading={loading}>
-					{__('Next article', '@@text_domain')}
+					{__('Next article', 'docspress')}
 				</Sample>
 			),
 		};
 	}
-	const label = __('Previous and next', '@@text_domain');
+	const label = __('Previous and next', 'docspress');
 
 	return (
 		<ArticlePart bare={bare} empty={label}>
@@ -482,20 +479,17 @@ export function PrevNextEdit({ context, bare }) {
 
 export function UpdatedDateEdit({ context, bare }) {
 	const { view, post, loading } = usePreviewDoc(context);
-	const label = __('Updated date', '@@text_domain');
+	const label = __('Updated date', 'docspress');
 	const value = post?.modified;
 	const date = value ? (
 		<time dateTime={value}>
 			{dateI18n(getSettings().formats.date, getDate(value))}
 		</time>
 	) : (
-		<Sample loading={loading}>{__('Date', '@@text_domain')}</Sample>
+		<Sample loading={loading}>{__('Date', 'docspress')}</Sample>
 	);
 	/* translators: %s: date the article was last changed. */
-	const formatted = __('Updated %s', '@@text_domain').replace(
-		'%s',
-		'<date />'
-	);
+	const formatted = __('Updated %s', 'docspress').replace('%s', '<date />');
 
 	return (
 		<ArticlePart bare={bare} empty={label}>
@@ -511,7 +505,7 @@ export function UpdatedDateEdit({ context, bare }) {
 export function ChildArticlesEdit({ context, bare }) {
 	const { docId, view, collection, groups, docs, loading } =
 		usePreviewDoc(context);
-	const label = __('Articles inside', '@@text_domain');
+	const label = __('Articles inside', 'docspress');
 	const group =
 		docId === collection?.id
 			? groups?.find((entry) => entry.collection === docId)
@@ -533,7 +527,7 @@ export function ChildArticlesEdit({ context, bare }) {
 				id: 'article-title',
 				title: (
 					<Sample loading={loading}>
-						{__('Article title', '@@text_domain')}
+						{__('Article title', 'docspress')}
 					</Sample>
 				),
 				url: '#',

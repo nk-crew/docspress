@@ -2,7 +2,7 @@
 /**
  * Copy league/html-to-markdown into the plugin under its own namespace.
  *
- * @package @@plugin_name
+ * @package docspress
  */
 
 $source = dirname( __DIR__ ) . '/vendor/league/html-to-markdown';

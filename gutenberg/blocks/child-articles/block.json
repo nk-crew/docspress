@@ -6,7 +6,7 @@
 	"title": "Articles inside",
 	"description": "The articles of the open collection, or the child articles of a 2.x article.",
 	"keywords": ["docspress", "docs"],
-	"textdomain": "@@text_domain",
+	"textdomain": "docspress",
 	"attributes": {},
 	"usesContext": ["postId", "postType", "query"],
 	"render": "file:./render.php",

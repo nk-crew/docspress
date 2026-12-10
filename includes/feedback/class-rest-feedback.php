@@ -2,7 +2,7 @@
 /**
  * REST API of reader feedback: the submit route readers use and the inbox routes.
  *
- * @package @@plugin_name
+ * @package docspress
  */
 
 /**
@@ -181,7 +181,7 @@ class DocsPress_REST_Feedback {
 
 		return rest_ensure_response(
 			array(
-				'message' => __( 'Thank you for suggestions!', '@@text_domain' ),
+				'message' => __( 'Thank you for suggestions!', 'docspress' ),
 			)
 		);
 	}
@@ -284,7 +284,7 @@ class DocsPress_REST_Feedback {
 		}
 
 		if ( isset( $request['assignee'] ) && $request['assignee'] && ! isset( $this->team()[ $request['assignee'] ] ) ) {
-			return new WP_Error( 'docspress_feedback_assignee', __( 'This person cannot work on feedback. Reload the page and pick someone else.', '@@text_domain' ), array( 'status' => 400 ) );
+			return new WP_Error( 'docspress_feedback_assignee', __( 'This person cannot work on feedback. Reload the page and pick someone else.', 'docspress' ), array( 'status' => 400 ) );
 		}
 
 		$changes = array(
@@ -337,7 +337,7 @@ class DocsPress_REST_Feedback {
 		$text = DocsPress_Feedback::plain_text( $request['text'] );
 
 		if ( '' === $text ) {
-			return new WP_Error( 'docspress_feedback_note', __( 'Write the note first.', '@@text_domain' ), array( 'status' => 400 ) );
+			return new WP_Error( 'docspress_feedback_note', __( 'Write the note first.', 'docspress' ), array( 'status' => 400 ) );
 		}
 
 		$request_id = (string) $request['request_id'];
@@ -348,7 +348,7 @@ class DocsPress_REST_Feedback {
 		$token = DocsPress_Lock::acquire( $lock );
 
 		if ( ! $token ) {
-			return new WP_Error( 'docspress_conflict', __( 'Someone else is changing this feedback right now. Try again in a moment.', '@@text_domain' ), array( 'status' => 409 ) );
+			return new WP_Error( 'docspress_conflict', __( 'Someone else is changing this feedback right now. Try again in a moment.', 'docspress' ), array( 'status' => 409 ) );
 		}
 
 		if ( $request_id ) {
@@ -385,7 +385,7 @@ class DocsPress_REST_Feedback {
 		$entry = get_post( $id );
 
 		if ( ! $entry || DocsPress_Feedback::POST_TYPE !== $entry->post_type ) {
-			return new WP_Error( 'docspress_feedback_missing', __( 'This feedback no longer exists. Reload the page.', '@@text_domain' ), array( 'status' => 404 ) );
+			return new WP_Error( 'docspress_feedback_missing', __( 'This feedback no longer exists. Reload the page.', 'docspress' ), array( 'status' => 404 ) );
 		}
 
 		return $entry;
@@ -458,13 +458,13 @@ class DocsPress_REST_Feedback {
 
 				if ( 'assignee' === $event['type'] ) {
 					$person = $value ? get_userdata( (int) $value ) : false;
-					$value  = $person ? $person->display_name : ( $value ? __( 'a deleted user', '@@text_domain' ) : '' );
+					$value  = $person ? $person->display_name : ( $value ? __( 'a deleted user', 'docspress' ) : '' );
 				}
 
 				$data['history'][] = array(
 					'type'  => $event['type'],
 					'value' => (string) $value,
-					'user'  => $who ? $who->display_name : __( 'Someone', '@@text_domain' ),
+					'user'  => $who ? $who->display_name : __( 'Someone', 'docspress' ),
 					'date'  => gmdate( 'c', (int) $event['time'] ),
 				);
 			}

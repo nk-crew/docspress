@@ -18,7 +18,7 @@ import { api } from './api';
 import Detail from './detail';
 import { formatTime, STATUSES, VOTE_LABELS, VoteIcon } from './utils';
 
-const TABS = [['all', __('All', '@@text_domain')], ...Object.entries(STATUSES)];
+const TABS = [['all', __('All', 'docspress')], ...Object.entries(STATUSES)];
 
 const DEFAULT_VIEW = {
 	type: 'table',
@@ -60,18 +60,18 @@ function emptyHint(config) {
 	if (!config.buttonsOn) {
 		return __(
 			'Readers do not see “Was this page helpful?” right now. Turn on “Helpfulness buttons” under Article features in Settings.',
-			'@@text_domain'
+			'docspress'
 		);
 	}
 	if (!config.suggestionsOn) {
 		return __(
 			'Readers can only vote right now. Turn on “Suggestion form” under Article features in Settings so they can write what to improve.',
-			'@@text_domain'
+			'docspress'
 		);
 	}
 	return __(
 		'Readers answer “Was this page helpful?” at the end of every article. What they write shows up here.',
-		'@@text_domain'
+		'docspress'
 	);
 }
 
@@ -223,8 +223,8 @@ export default function Feedback({ config, onCountChange, onSettings }) {
 				}
 				createSuccessNotice(
 					change.status
-						? __('Status changed.', '@@text_domain')
-						: __('Assignee changed.', '@@text_domain'),
+						? __('Status changed.', 'docspress')
+						: __('Assignee changed.', 'docspress'),
 					{ type: 'snackbar' }
 				);
 				return loadListRef.current();
@@ -242,7 +242,7 @@ export default function Feedback({ config, onCountChange, onSettings }) {
 				if (data.id === openRef.current) {
 					setEntry(data);
 				}
-				createSuccessNotice(__('Note added.', '@@text_domain'), {
+				createSuccessNotice(__('Note added.', 'docspress'), {
 					type: 'snackbar',
 				});
 				return true;
@@ -256,7 +256,7 @@ export default function Feedback({ config, onCountChange, onSettings }) {
 		() => [
 			{
 				id: 'vote',
-				label: __('Answer', '@@text_domain'),
+				label: __('Answer', 'docspress'),
 				elements: Object.keys(VOTE_LABELS).map((value) => ({
 					value,
 					label: VOTE_LABELS[value],
@@ -268,7 +268,7 @@ export default function Feedback({ config, onCountChange, onSettings }) {
 			},
 			{
 				id: 'comment',
-				label: __('Comment', '@@text_domain'),
+				label: __('Comment', 'docspress'),
 				enableSorting: false,
 				enableHiding: false,
 				getValue: ({ item }) => item.comment,
@@ -285,7 +285,7 @@ export default function Feedback({ config, onCountChange, onSettings }) {
 							<span className="docspress-feedback-muted docspress-feedback-article">
 								{item.article
 									? title(item.article.title)
-									: __('Deleted article', '@@text_domain')}
+									: __('Deleted article', 'docspress')}
 							</span>
 						</span>
 					</span>
@@ -293,7 +293,7 @@ export default function Feedback({ config, onCountChange, onSettings }) {
 			},
 			{
 				id: 'article',
-				label: __('Article', '@@text_domain'),
+				label: __('Article', 'docspress'),
 				elements: list
 					? list.articles.map((article) => ({
 							value: article.id,
@@ -308,13 +308,13 @@ export default function Feedback({ config, onCountChange, onSettings }) {
 					<span className="docspress-feedback-muted">
 						{item.article
 							? title(item.article.title)
-							: __('Deleted article', '@@text_domain')}
+							: __('Deleted article', 'docspress')}
 					</span>
 				),
 			},
 			{
 				id: 'status',
-				label: __('Status', '@@text_domain'),
+				label: __('Status', 'docspress'),
 				enableSorting: false,
 				getValue: ({ item }) => item.status,
 				render: ({ item }) => (
@@ -328,7 +328,7 @@ export default function Feedback({ config, onCountChange, onSettings }) {
 			},
 			{
 				id: 'assignee',
-				label: __('Assignee', '@@text_domain'),
+				label: __('Assignee', 'docspress'),
 				enableSorting: false,
 				getValue: ({ item }) =>
 					item.assignee ? item.assignee.name : '',
@@ -337,13 +337,13 @@ export default function Feedback({ config, onCountChange, onSettings }) {
 						item.assignee.name
 					) : (
 						<span className="docspress-feedback-muted">
-							{__('Unassigned', '@@text_domain')}
+							{__('Unassigned', 'docspress')}
 						</span>
 					),
 			},
 			{
 				id: 'date',
-				label: __('Received', '@@text_domain'),
+				label: __('Received', 'docspress'),
 				type: 'datetime',
 				enableHiding: false,
 				getValue: ({ item }) => item.date,
@@ -383,7 +383,7 @@ export default function Feedback({ config, onCountChange, onSettings }) {
 	const header = (
 		<div className="docspress-manager-page__header">
 			<h2 ref={listHeading} tabIndex={-1}>
-				{__('Feedback', '@@text_domain')}
+				{__('Feedback', 'docspress')}
 			</h2>
 			{onSettings ? (
 				<Button
@@ -391,7 +391,7 @@ export default function Feedback({ config, onCountChange, onSettings }) {
 					variant="tertiary"
 					onClick={onSettings}
 				>
-					{__('Email notifications', '@@text_domain')}
+					{__('Email notifications', 'docspress')}
 				</Button>
 			) : null}
 		</div>
@@ -406,7 +406,7 @@ export default function Feedback({ config, onCountChange, onSettings }) {
 						<h3>
 							{__(
 								'The feedback could not be loaded',
-								'@@text_domain'
+								'docspress'
 							)}
 						</h3>
 						<p role="alert">{loadError}</p>
@@ -415,7 +415,7 @@ export default function Feedback({ config, onCountChange, onSettings }) {
 							onClick={loadList}
 							disabled={isLoading}
 						>
-							{__('Try again', '@@text_domain')}
+							{__('Try again', 'docspress')}
 						</Button>
 					</div>
 				) : (
@@ -442,7 +442,7 @@ export default function Feedback({ config, onCountChange, onSettings }) {
 							isDismissible={false}
 							actions={[
 								{
-									label: __('Try again', '@@text_domain'),
+									label: __('Try again', 'docspress'),
 									onClick: loadList,
 								},
 							]}
@@ -456,7 +456,7 @@ export default function Feedback({ config, onCountChange, onSettings }) {
 							<div
 								className="docspress-feedback-tabs"
 								role="tablist"
-								aria-label={__('Status', '@@text_domain')}
+								aria-label={__('Status', 'docspress')}
 								ref={tabsRef}
 							>
 								{TABS.map(([key, label]) => (
@@ -498,29 +498,23 @@ export default function Feedback({ config, onCountChange, onSettings }) {
 								}}
 								getItemId={(item) => String(item.id)}
 								defaultLayouts={{ table: {} }}
-								searchLabel={__(
-									'Search feedback',
-									'@@text_domain'
-								)}
+								searchLabel={__('Search feedback', 'docspress')}
 								onClickItem={open}
 								isItemClickable={() => true}
 								empty={
 									<div className="docspress-feedback-empty">
 										<h3>
-											{__(
-												'Nothing here',
-												'@@text_domain'
-											)}
+											{__('Nothing here', 'docspress')}
 										</h3>
 										<p>
 											{filtered
 												? __(
 														'No feedback matches this status and these filters.',
-														'@@text_domain'
+														'docspress'
 													)
 												: __(
 														'No feedback yet.',
-														'@@text_domain'
+														'docspress'
 													)}
 										</p>
 									</div>
@@ -530,7 +524,7 @@ export default function Feedback({ config, onCountChange, onSettings }) {
 					) : (
 						<div className="docspress-feedback-empty is-start">
 							<Icon icon={inbox} size={48} />
-							<h3>{__('No feedback yet', '@@text_domain')}</h3>
+							<h3>{__('No feedback yet', 'docspress')}</h3>
 							<p>{emptyHint(config)}</p>
 						</div>
 					)}
@@ -546,7 +540,7 @@ export default function Feedback({ config, onCountChange, onSettings }) {
 						onNote={onNote}
 						onCopied={() =>
 							createSuccessNotice(
-								__('Email copied.', '@@text_domain'),
+								__('Email copied.', 'docspress'),
 								{ type: 'snackbar' }
 							)
 						}

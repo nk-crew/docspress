@@ -23,33 +23,33 @@ function CopyEmail({ email, onCopied }) {
 				window.navigator.clipboard.writeText(email).then(onCopied)
 			}
 		>
-			{__('Copy', '@@text_domain')}
+			{__('Copy', 'docspress')}
 		</Button>
 	);
 }
 
 const READER_ACTIONS = {
-	positive: __('said the page helped', '@@text_domain'),
-	negative: __('said the page did not help', '@@text_domain'),
+	positive: __('said the page helped', 'docspress'),
+	negative: __('said the page did not help', 'docspress'),
 };
 
 function historyText(event) {
 	if (event.type === 'status') {
 		return sprintf(
 			// translators: %s - status name.
-			__('set the status to %s', '@@text_domain'),
+			__('set the status to %s', 'docspress'),
 			STATUSES[event.value] || event.value
 		);
 	}
 	if (event.type === 'assignee') {
 		return event.value
 			? // translators: %s - person name.
-				sprintf(__('assigned it to %s', '@@text_domain'), event.value)
-			: __('removed the assignee', '@@text_domain');
+				sprintf(__('assigned it to %s', 'docspress'), event.value)
+			: __('removed the assignee', 'docspress');
 	}
 	return sprintf(
 		// translators: %s - note text.
-		__('noted: “%s”', '@@text_domain'),
+		__('noted: “%s”', 'docspress'),
 		event.value
 	);
 }
@@ -122,10 +122,10 @@ export default function Detail({
 					date: event.date,
 				})),
 				{
-					who: __('Reader', '@@text_domain'),
+					who: __('Reader', 'docspress'),
 					what:
 						READER_ACTIONS[entry.vote] ||
-						__('sent a suggestion', '@@text_domain'),
+						__('sent a suggestion', 'docspress'),
 					date: entry.date,
 				},
 			].sort((a, b) => (a.date < b.date ? 1 : -1))
@@ -134,19 +134,19 @@ export default function Detail({
 	return (
 		<aside
 			className="docspress-feedback-detail"
-			aria-label={__('Feedback details', '@@text_domain')}
+			aria-label={__('Feedback details', 'docspress')}
 		>
 			<div className="docspress-feedback-detail__head">
 				{entry ? <VoteIcon vote={entry.vote} /> : null}
 				<h2 ref={headingRef} tabIndex={-1}>
 					{entry
 						? VOTE_LABELS[entry.vote] ||
-							__('Suggestion', '@@text_domain')
+							__('Suggestion', 'docspress')
 						: ''}
 				</h2>
 				<Button
 					icon={close}
-					label={__('Close details', '@@text_domain')}
+					label={__('Close details', 'docspress')}
 					onClick={onClose}
 				/>
 			</div>
@@ -162,7 +162,7 @@ export default function Detail({
 					</blockquote>
 
 					<dl className="docspress-feedback-detail__facts">
-						<dt>{__('Article', '@@text_domain')}</dt>
+						<dt>{__('Article', 'docspress')}</dt>
 						<dd>
 							{entry.article ? (
 								<a
@@ -174,11 +174,11 @@ export default function Detail({
 								</a>
 							) : (
 								<span className="docspress-feedback-muted">
-									{__('Deleted article', '@@text_domain')}
+									{__('Deleted article', 'docspress')}
 								</span>
 							)}
 						</dd>
-						<dt>{__('From', '@@text_domain')}</dt>
+						<dt>{__('From', 'docspress')}</dt>
 						<dd>
 							{entry.name ? <div>{entry.name}</div> : null}
 							{entry.email ? (
@@ -192,11 +192,11 @@ export default function Detail({
 							) : null}
 							{!entry.name && !entry.email ? (
 								<span className="docspress-feedback-muted">
-									{__('Anonymous reader', '@@text_domain')}
+									{__('Anonymous reader', 'docspress')}
 								</span>
 							) : null}
 						</dd>
-						<dt>{__('Received', '@@text_domain')}</dt>
+						<dt>{__('Received', 'docspress')}</dt>
 						<dd>{formatTime(entry.date)}</dd>
 					</dl>
 
@@ -204,7 +204,7 @@ export default function Detail({
 						<SelectControl
 							__next40pxDefaultSize
 							__nextHasNoMarginBottom
-							label={__('Status', '@@text_domain')}
+							label={__('Status', 'docspress')}
 							value={entry.status}
 							options={Object.keys(STATUSES).map((value) => ({
 								value,
@@ -215,14 +215,14 @@ export default function Detail({
 						<SelectControl
 							__next40pxDefaultSize
 							__nextHasNoMarginBottom
-							label={__('Assignee', '@@text_domain')}
+							label={__('Assignee', 'docspress')}
 							value={
 								entry.assignee ? String(entry.assignee.id) : '0'
 							}
 							options={[
 								{
 									value: '0',
-									label: __('Unassigned', '@@text_domain'),
+									label: __('Unassigned', 'docspress'),
 								},
 								...team.map((person) => ({
 									value: String(person.id),
@@ -244,10 +244,10 @@ export default function Detail({
 					>
 						<TextareaControl
 							__nextHasNoMarginBottom
-							label={__('Internal note', '@@text_domain')}
+							label={__('Internal note', 'docspress')}
 							placeholder={__(
 								'Only your team sees this',
-								'@@text_domain'
+								'docspress'
 							)}
 							value={note}
 							onChange={(value) => {
@@ -266,14 +266,14 @@ export default function Detail({
 								disabled={noteBusy || !note.trim()}
 								accessibleWhenDisabled
 							>
-								{__('Add note', '@@text_domain')}
+								{__('Add note', 'docspress')}
 							</Button>
 						</div>
 					</form>
 
 					<div>
 						<h3 className="docspress-feedback-detail__label">
-							{__('History', '@@text_domain')}
+							{__('History', 'docspress')}
 						</h3>
 						<ul className="docspress-feedback-detail__history">
 							{history.map((event) => (
@@ -295,10 +295,7 @@ export default function Detail({
 							href={entry.article.edit_link}
 							className="docspress-feedback-detail__edit"
 						>
-							{__(
-								'Open the article in the editor',
-								'@@text_domain'
-							)}
+							{__('Open the article in the editor', 'docspress')}
 						</Button>
 					) : null}
 				</div>

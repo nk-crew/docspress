@@ -2,7 +2,7 @@
 /**
  * Settings for the DocsPress manager.
  *
- * @package @@plugin_name
+ * @package docspress
  */
 
 /**
@@ -174,7 +174,7 @@ class DocsPress_REST_Settings {
 
 		foreach ( $values as $name => $value ) {
 			if ( ! isset( $fields[ $name ] ) ) {
-				return new WP_Error( 'docspress_invalid_settings', __( 'This setting is unavailable.', '@@text_domain' ), array( 'status' => 400 ) );
+				return new WP_Error( 'docspress_invalid_settings', __( 'This setting is unavailable.', 'docspress' ), array( 'status' => 400 ) );
 			}
 
 			$field = $fields[ $name ];
@@ -198,7 +198,7 @@ class DocsPress_REST_Settings {
 		$expected    = static fn () => $request['expected_layout'];
 		if ( $save_layout ) {
 			if ( ! is_int( $request['expected_layout'] ) ) {
-				return new WP_Error( 'docspress_missing_layout', __( 'Reload settings before saving the documentation mode.', '@@text_domain' ), array( 'status' => 400 ) );
+				return new WP_Error( 'docspress_missing_layout', __( 'Reload settings before saving the documentation mode.', 'docspress' ), array( 'status' => 400 ) );
 			}
 			$settings[ $layout ] = (int) $values[ $layout ];
 			add_filter( 'docspress_expected_layout', $expected );
@@ -221,7 +221,7 @@ class DocsPress_REST_Settings {
 			if ( null !== $message || ( ! $updated && $changes ) || $rolled_back ) {
 				return new WP_Error(
 					'docspress_settings_not_saved',
-					$message ?? __( 'Settings could not be saved. Check your changes and try again.', '@@text_domain' ),
+					$message ?? __( 'Settings could not be saved. Check your changes and try again.', 'docspress' ),
 					array( 'status' => 409 )
 				);
 			}
@@ -258,7 +258,7 @@ class DocsPress_REST_Settings {
 		return new WP_Error(
 			'docspress_invalid_setting',
 			// translators: %s - field label.
-			sprintf( __( 'Enter a valid value for %s.', '@@text_domain' ), $field['label'] ),
+			sprintf( __( 'Enter a valid value for %s.', 'docspress' ), $field['label'] ),
 			array(
 				'status' => 400,
 				'field'  => $name,
@@ -340,19 +340,19 @@ class DocsPress_REST_Settings {
 		$export   = new DocsPress_Export();
 		$sections = array(
 			'documentation' => array(
-				'label'  => __( 'Documentation', '@@text_domain' ),
+				'label'  => __( 'Documentation', 'docspress' ),
 				'option' => 'docspress_settings',
 				'fields' => array(
 					'docs_page_id' => array(
-						'label'   => __( 'Documentation archive page', '@@text_domain' ),
-						'help'    => __( 'The selected page’s URL becomes the documentation archive. Only its content appears above the docs. If the archive returns 404, resave Settings → Permalinks in WordPress.', '@@text_domain' ),
+						'label'   => __( 'Documentation archive page', 'docspress' ),
+						'help'    => __( 'The selected page’s URL becomes the documentation archive. Only its content appears above the docs. If the archive returns 404, resave Settings → Permalinks in WordPress.', 'docspress' ),
 						'type'    => 'select',
 						'default' => 0,
 						'options' => self::archive_pages(),
 					),
 					DocsPress_Single_Documentation::SETTING => array(
-						'label'   => __( 'Single documentation', '@@text_domain' ),
-						'help'    => __( 'Move this documentation’s collections to the root and redirect their old URLs. Turn this off to restore the previous structure.', '@@text_domain' ),
+						'label'   => __( 'Single documentation', 'docspress' ),
+						'help'    => __( 'Move this documentation’s collections to the root and redirect their old URLs. Turn this off to restore the previous structure.', 'docspress' ),
 						'type'    => 'select',
 						'default' => 0,
 						'options' => self::documentation_layout_options(),
@@ -360,103 +360,103 @@ class DocsPress_REST_Settings {
 				),
 			),
 			'articles'      => array(
-				'label'  => __( 'Article features', '@@text_domain' ),
+				'label'  => __( 'Article features', 'docspress' ),
 				'option' => 'docspress_single',
 				'fields' => array(
 					'show_comments'                  => array(
-						'label'   => __( 'Comments', '@@text_domain' ),
-						'help'    => __( 'Show comments when the article template includes a Comments block.', '@@text_domain' ),
+						'label'   => __( 'Comments', 'docspress' ),
+						'help'    => __( 'Show comments when the article template includes a Comments block.', 'docspress' ),
 						'type'    => 'toggle',
 						'default' => DocsPress_Settings_Upgrade::has_legacy_settings(),
 					),
 					'show_anchor_links'              => array(
-						'label'   => __( 'Heading anchors', '@@text_domain' ),
+						'label'   => __( 'Heading anchors', 'docspress' ),
 						'type'    => 'toggle',
 						'default' => true,
 					),
 					'show_feedback_buttons' => array(
-						'label'   => __( 'Helpfulness buttons', '@@text_domain' ),
+						'label'   => __( 'Helpfulness buttons', 'docspress' ),
 						'type'    => 'toggle',
 						'default' => true,
 					),
 					'show_feedback_buttons_likes' => array(
-						'label'   => __( 'Show vote counts', '@@text_domain' ),
+						'label'   => __( 'Show vote counts', 'docspress' ),
 						'type'    => 'toggle',
 						'default' => true,
 					),
 					'show_feedback_suggestion' => array(
-						'label'   => __( 'Suggestion form', '@@text_domain' ),
+						'label'   => __( 'Suggestion form', 'docspress' ),
 						'type'    => 'toggle',
 						'default' => false,
 					),
 					'feedback_email'                 => array(
-						'label'   => __( 'Email new suggestions', '@@text_domain' ),
-						'help'    => __( 'Every suggestion appears in the feedback inbox.', '@@text_domain' ),
+						'label'   => __( 'Email new suggestions', 'docspress' ),
+						'help'    => __( 'Every suggestion appears in the feedback inbox.', 'docspress' ),
 						'type'    => 'toggle',
 						'default' => true,
 					),
 					'show_feedback_suggestion_email' => array(
-						'label'       => __( 'Feedback notification email', '@@text_domain' ),
-						'help'        => __( 'Leave empty to use the site administration email.', '@@text_domain' ),
+						'label'       => __( 'Feedback notification email', 'docspress' ),
+						'help'        => __( 'Leave empty to use the site administration email.', 'docspress' ),
 						'placeholder' => get_option( 'admin_email' ),
 						'type'        => 'email',
 						'default'     => '',
 					),
 					'sidebar_show_search'            => array(
-						'label'   => __( 'Search', '@@text_domain' ),
+						'label'   => __( 'Search', 'docspress' ),
 						'type'    => 'select',
 						'default' => 'on',
 						'options' => array(
-							''          => __( 'Off', '@@text_domain' ),
-							'on'        => __( 'DocsPress search', '@@text_domain' ),
-							'docsearch' => __( 'DocSearch by Algolia', '@@text_domain' ),
+							''          => __( 'Off', 'docspress' ),
+							'on'        => __( 'DocsPress search', 'docspress' ),
+							'docsearch' => __( 'DocSearch by Algolia', 'docspress' ),
 						),
 					),
 					'docsearch_app_id'               => array(
-						'label'   => __( 'DocSearch app ID', '@@text_domain' ),
+						'label'   => __( 'DocSearch app ID', 'docspress' ),
 						'type'    => 'text',
 						'default' => '',
 					),
 					'docsearch_api_key'              => array(
-						'label'   => __( 'DocSearch API key', '@@text_domain' ),
+						'label'   => __( 'DocSearch API key', 'docspress' ),
 						'type'    => 'text',
 						'default' => '',
 					),
 					'docsearch_index_name'           => array(
-						'label'   => __( 'DocSearch index name', '@@text_domain' ),
+						'label'   => __( 'DocSearch index name', 'docspress' ),
 						'type'    => 'text',
 						'default' => '',
 					),
 					'ajax'                           => array(
-						'label'   => __( 'AJAX navigation', '@@text_domain' ),
+						'label'   => __( 'AJAX navigation', 'docspress' ),
 						'type'    => 'toggle',
 						'default' => true,
 					),
 					'ajax_custom_js'                 => array(
-						'label'   => __( 'AJAX custom JavaScript', '@@text_domain' ),
-						'help'    => __( 'Run JavaScript after an article loads via AJAX. The new page is available as new_page.', '@@text_domain' ),
+						'label'   => __( 'AJAX custom JavaScript', 'docspress' ),
+						'help'    => __( 'Run JavaScript after an article loads via AJAX. The new page is available as new_page.', 'docspress' ),
 						'type'    => 'textarea',
 						'default' => '',
 					),
 				),
 			),
 			'export' => array(
-				'label'  => __( 'HTML export', '@@text_domain' ),
+				'label'  => __( 'HTML export', 'docspress' ),
 				'option' => 'docspress_export',
 				'fields' => array(
 					'custom_css' => array(
-						'label'   => __( 'Custom CSS', '@@text_domain' ),
+						'label'   => __( 'Custom CSS', 'docspress' ),
 						'type'    => 'textarea',
 						'default' => $export->custom_css,
 					),
 					'custom_js'  => array(
-						'label'   => __( 'Custom JavaScript', '@@text_domain' ),
+						'label'   => __( 'Custom JavaScript', 'docspress' ),
 						'type'    => 'textarea',
 						'default' => $export->custom_js,
 					),
 					'clean_html' => array(
-						'label'   => __( 'HTML cleanup patterns', '@@text_domain' ),
-						'help'    => __( 'Enter one regular expression per line.', '@@text_domain' ),
+						'label'   => __( 'HTML cleanup patterns', 'docspress' ),
+						'help'    => __( 'Enter one regular expression per line.', 'docspress' ),
 						'type'    => 'textarea',
 						'default' => $export->clean_html_regexp,
 					),
@@ -479,14 +479,14 @@ class DocsPress_REST_Settings {
 	 * @return array
 	 */
 	private static function archive_pages() {
-		$options = array( 0 => __( 'Use the default archive', '@@text_domain' ) );
+		$options = array( 0 => __( 'Use the default archive', 'docspress' ) );
 		$current = (int) docspress()->get_option( 'docs_page_id', 'docspress_settings', 0 );
 
 		foreach ( get_pages() as $page ) {
 			$options[ $page->ID ] = $page->post_title;
 		}
 		if ( $current && ! isset( $options[ $current ] ) ) {
-			$options[ $current ] = __( 'Current archive page', '@@text_domain' );
+			$options[ $current ] = __( 'Current archive page', 'docspress' );
 		}
 		return $options;
 	}
@@ -497,7 +497,7 @@ class DocsPress_REST_Settings {
 	 * @return array
 	 */
 	private static function documentation_layout_options() {
-		$options = array( 0 => __( 'Keep documentation in URLs', '@@text_domain' ) );
+		$options = array( 0 => __( 'Keep documentation in URLs', 'docspress' ) );
 		$current = DocsPress_Single_Documentation::id();
 
 		foreach ( DocsPress_Help_Center::get_documentation_ids() as $id ) {
@@ -508,7 +508,7 @@ class DocsPress_REST_Settings {
 
 		if ( $current && ! isset( $options[ $current ] ) ) {
 			$current_title       = get_the_title( $current );
-			$options[ $current ] = '' === $current_title ? __( 'Current documentation', '@@text_domain' ) : $current_title;
+			$options[ $current ] = '' === $current_title ? __( 'Current documentation', 'docspress' ) : $current_title;
 		}
 		return $options;
 	}

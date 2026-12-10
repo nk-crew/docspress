@@ -29,9 +29,9 @@ const pathOf = (view) =>
 	typeof view === 'number' ? `/documentation/${view}` : '/';
 
 const navigationGroups = {
-	content: __('Content', '@@text_domain'),
-	inbox: __('Inbox', '@@text_domain'),
-	configuration: __('Configuration', '@@text_domain'),
+	content: __('Content', 'docspress'),
+	inbox: __('Inbox', 'docspress'),
+	configuration: __('Configuration', 'docspress'),
 };
 
 // Navigator keeps its own location; the app's view decides which panel shows.
@@ -127,7 +127,7 @@ function Header({ title: heading, onBack, actions }) {
 				<Button
 					size="compact"
 					icon={chevronLeft}
-					label={__('Back', '@@text_domain')}
+					label={__('Back', 'docspress')}
 					className="docspress-manager-nav__button"
 					onClick={onBack}
 				/>
@@ -147,7 +147,7 @@ function DocumentationActions({ documentation, actions }) {
 			actions={actions}
 			label={sprintf(
 				// translators: %s - documentation title.
-				__('Actions for documentation %s', '@@text_domain'),
+				__('Actions for documentation %s', 'docspress'),
 				title(documentation.title)
 			)}
 			toggleProps={{
@@ -238,13 +238,13 @@ export default function Sidebar({
 
 			<Navigator.Screen path="/" ref={root}>
 				<Header
-					title={__('Docs', '@@text_domain')}
+					title={__('Docs', 'docspress')}
 					actions={
 						tree ? (
 							<>
 								<DropdownMenu
 									icon={plus}
-									label={__('Add new', '@@text_domain')}
+									label={__('Add new', 'docspress')}
 									toggleProps={{
 										size: 'compact',
 										className:
@@ -274,11 +274,11 @@ export default function Sidebar({
 												{single
 													? __(
 															'New collection',
-															'@@text_domain'
+															'docspress'
 														)
 													: __(
 															'New documentation',
-															'@@text_domain'
+															'docspress'
 														)}
 											</MenuItem>
 											<MenuItem
@@ -290,7 +290,7 @@ export default function Sidebar({
 											>
 												{__(
 													'New shared article',
-													'@@text_domain'
+													'docspress'
 												)}
 											</MenuItem>
 										</MenuGroup>
@@ -348,7 +348,7 @@ export default function Sidebar({
 												isRoot && single
 													? __(
 															'All articles',
-															'@@text_domain'
+															'docspress'
 														)
 													: screen.title
 											}
@@ -388,7 +388,7 @@ export default function Sidebar({
 				) : null}
 				<ul
 					className="docspress-manager-nav__list"
-					aria-label={__('Docs', '@@text_domain')}
+					aria-label={__('Docs', 'docspress')}
 				>
 					{single ? collectionItems(single) : null}
 					{groups.map((group) => {
@@ -432,15 +432,10 @@ export default function Sidebar({
 							className="docspress-manager-nav__separator"
 							aria-hidden="true"
 						/>
-						<ul
-							aria-label={__(
-								'Other docs screens',
-								'@@text_domain'
-							)}
-						>
+						<ul aria-label={__('Other docs screens', 'docspress')}>
 							<Item
 								icon={postList}
-								label={__('Classic docs list', '@@text_domain')}
+								label={__('Classic docs list', 'docspress')}
 								href={config.classicUrl}
 							/>
 						</ul>
@@ -463,7 +458,7 @@ export default function Sidebar({
 											// translators: %s - documentation title.
 											__(
 												'New collection in %s',
-												'@@text_domain'
+												'docspress'
 											),
 											title(documentation.title)
 										)}
@@ -486,13 +481,13 @@ export default function Sidebar({
 							className="docspress-manager-nav__list"
 							aria-label={sprintf(
 								// translators: %s - documentation title.
-								__('Collections in %s', '@@text_domain'),
+								__('Collections in %s', 'docspress'),
 								title(documentation.title)
 							)}
 						>
 							<Item
 								icon={postList}
-								label={__('All articles', '@@text_domain')}
+								label={__('All articles', 'docspress')}
 								count={documentation.count}
 								destination="all-articles"
 								selected={!isMobile && !collection}

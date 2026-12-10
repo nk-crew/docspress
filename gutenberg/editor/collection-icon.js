@@ -32,7 +32,7 @@ function IconResults({ icons, value, onChoose }) {
 	}, [limit]);
 
 	if (!icons.length) {
-		return <p role="status">{__('No icons found.', '@@text_domain')}</p>;
+		return <p role="status">{__('No icons found.', 'docspress')}</p>;
 	}
 
 	return (
@@ -60,7 +60,7 @@ function IconResults({ icons, value, onChoose }) {
 					variant="secondary"
 					onClick={() => setLimit(limit + pageSize)}
 				>
-					{__('Show more icons', '@@text_domain')}
+					{__('Show more icons', 'docspress')}
 				</Button>
 			)}
 		</>
@@ -112,7 +112,7 @@ function IconLibrary({ value, onChoose, onClose }) {
 			})
 		: [];
 	const tabs = [
-		{ name: '*', title: __('All', '@@text_domain') },
+		{ name: '*', title: __('All', 'docspress') },
 		...(library
 			? library.collections.map(({ slug, label }) => ({
 					name: slug,
@@ -123,20 +123,20 @@ function IconLibrary({ value, onChoose, onClose }) {
 
 	return (
 		<Modal
-			title={__('Choose a collection icon', '@@text_domain')}
+			title={__('Choose a collection icon', 'docspress')}
 			className="docspress-icon-library"
 			focusOnMount="firstContentElement"
 			onRequestClose={onClose}
 		>
 			<SearchControl
-				label={__('Search icons', '@@text_domain')}
+				label={__('Search icons', 'docspress')}
 				value={search}
 				onChange={setSearch}
 			/>
 			{library === null && (
 				<div
 					role="status"
-					aria-label={__('Loading icons', '@@text_domain')}
+					aria-label={__('Loading icons', 'docspress')}
 				>
 					<Spinner />
 				</div>
@@ -146,7 +146,7 @@ function IconLibrary({ value, onChoose, onClose }) {
 					<p role="alert">
 						{__(
 							'The icon library could not be loaded.',
-							'@@text_domain'
+							'docspress'
 						)}
 					</p>
 					<Button
@@ -156,7 +156,7 @@ function IconLibrary({ value, onChoose, onClose }) {
 							setAttempt(attempt + 1);
 						}}
 					>
-						{__('Try again', '@@text_domain')}
+						{__('Try again', 'docspress')}
 					</Button>
 				</>
 			)}
@@ -202,8 +202,8 @@ export default function CollectionIcon({ value, onChange }) {
 			>
 				{icon?.content && <IconPreview icon={icon} />}
 				{value
-					? __('Replace icon', '@@text_domain')
-					: __('Choose icon', '@@text_domain')}
+					? __('Replace icon', 'docspress')
+					: __('Choose icon', 'docspress')}
 			</Button>
 			{value && (
 				<Button
@@ -213,7 +213,7 @@ export default function CollectionIcon({ value, onChange }) {
 						onChange('');
 					}}
 				>
-					{__('Remove icon', '@@text_domain')}
+					{__('Remove icon', 'docspress')}
 				</Button>
 			)}
 			{open && (

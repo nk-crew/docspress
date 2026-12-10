@@ -2,7 +2,7 @@
 /**
  * Plan and apply changes to the opted-in documentation hierarchy.
  *
- * @package @@plugin_name
+ * @package docspress
  */
 
 if ( ! defined( 'ABSPATH' ) ) {
@@ -420,7 +420,7 @@ class DocsPress_Hierarchy_Operation {
 		$this->applied          = array();
 		unset( self::$running[ get_current_blog_id() ] );
 		if ( ! $restored && $report_failure ) {
-			wp_die( esc_html__( 'The documentation could not be restored after a failed change.', '@@text_domain' ) );
+			wp_die( esc_html__( 'The documentation could not be restored after a failed change.', 'docspress' ) );
 		}
 		return $restored;
 	}

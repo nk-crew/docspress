@@ -2,7 +2,7 @@
 /**
  * Block Template Controller.
  *
- * @package @@plugin_name
+ * @package docspress
  */
 
 /**

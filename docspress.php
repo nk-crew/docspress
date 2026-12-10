@@ -2,15 +2,15 @@
 /**
  * Plugin Name:  DocsPress
  * Description:  Online Documentation Engine for WordPress
- * Version:      @@plugin_version
+ * Version:      3.0.0
  * Requires at least: 6.9
  * Author:       nK
  * Author URI:   https://nkdev.info
  * License:      GPLv2 or later
  * License URI:  https://www.gnu.org/licenses/gpl-2.0.html
- * Text Domain:  @@text_domain
+ * Text Domain:  docspress
  *
- * @package @@plugin_name
+ * @package docspress
  */
 
 if ( ! defined( 'ABSPATH' ) ) {
@@ -76,7 +76,7 @@ if ( version_compare( get_bloginfo( 'version' ), '6.9', '<' ) ) {
 	add_action(
 		'all_admin_notices',
 		static function () {
-			echo '<div class="notice notice-error"><p>' . esc_html__( 'DocsPress 3.0 requires WordPress 6.9 or later. Update WordPress to use DocsPress.', '@@text_domain' ) . '</p></div>';
+			echo '<div class="notice notice-error"><p>' . esc_html__( 'DocsPress 3.0 requires WordPress 6.9 or later. Update WordPress to use DocsPress.', 'docspress' ) . '</p></div>';
 		}
 	);
 	return;

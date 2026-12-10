@@ -2,7 +2,7 @@
 /**
  * REST API of the docs manager.
  *
- * @package @@plugin_name
+ * @package docspress
  */
 
 /**
@@ -218,7 +218,7 @@ class DocsPress_REST_Manager {
 			$token = DocsPress_Lock::held_here( $lock ) ? false : DocsPress_Lock::acquire( $lock, 3, true );
 
 			if ( ! $token ) {
-				return $this->error( 'docspress_conflict', __( 'Someone else is changing these docs right now. Try again in a moment.', '@@text_domain' ), 409 );
+				return $this->error( 'docspress_conflict', __( 'Someone else is changing these docs right now. Try again in a moment.', 'docspress' ), 409 );
 			}
 
 			// Every post the write saves renews the lock, so a long duplicate or trash is never taken for dead.
@@ -774,7 +774,7 @@ class DocsPress_REST_Manager {
 		$documentation_id = (int) $request['id'];
 
 		if ( 'documentation' !== $this->kind( $documentation_id ) || ! $this->rows[ $documentation_id ]->visible ) {
-			return $this->error( 'docspress_not_found', __( 'This documentation no longer exists.', '@@text_domain' ), 404 );
+			return $this->error( 'docspress_not_found', __( 'This documentation no longer exists.', 'docspress' ), 404 );
 		}
 
 		$collection_ids = array_values(
@@ -864,7 +864,7 @@ class DocsPress_REST_Manager {
 		$parent = (int) $request['parent'];
 
 		if ( '' === $title ) {
-			return $this->error( 'docspress_empty_title', __( 'Enter a title.', '@@text_domain' ) );
+			return $this->error( 'docspress_empty_title', __( 'Enter a title.', 'docspress' ) );
 		}
 
 		$existing = $this->find_request( $request['request_id'] );
@@ -873,7 +873,7 @@ class DocsPress_REST_Manager {
 		}
 
 		if ( 'documentation' === $kind && DocsPress_Single_Documentation::id() ) {
-			return $this->error( 'docspress_single_documentation', __( 'Turn off Single documentation in Settings to add another documentation.', '@@text_domain' ) );
+			return $this->error( 'docspress_single_documentation', __( 'Turn off Single documentation in Settings to add another documentation.', 'docspress' ) );
 		}
 
 		$this->load();
@@ -888,7 +888,7 @@ class DocsPress_REST_Manager {
 		$parent_kind = $parent ? $this->kind( $parent ) : '';
 
 		if ( ! in_array( $parent_kind, $parent_kinds[ $kind ], true ) || ( $parent && ! $this->rows[ $parent ]->visible ) ) {
-			return $this->error( 'docspress_invalid_parent', __( 'This place no longer exists. Reload the page and try again.', '@@text_domain' ) );
+			return $this->error( 'docspress_invalid_parent', __( 'This place no longer exists. Reload the page and try again.', 'docspress' ) );
 		}
 
 		$status = in_array( $kind, array( 'documentation', 'collection' ), true ) ? $this->allowed_status( 'publish' ) : 'draft';
@@ -936,7 +936,7 @@ class DocsPress_REST_Manager {
 		$this->load();
 
 		if ( 'collection' !== $this->kind( $collection ) || ! $this->rows[ $collection ]->visible ) {
-			return $this->error( 'docspress_invalid_parent', __( 'This collection no longer exists. Reload the page and try again.', '@@text_domain' ) );
+			return $this->error( 'docspress_invalid_parent', __( 'This collection no longer exists. Reload the page and try again.', 'docspress' ) );
 		}
 
 		if ( ! current_user_can( 'edit_post', $collection ) ) {
@@ -960,7 +960,7 @@ class DocsPress_REST_Manager {
 			$article = (int) $request['article'];
 
 			if ( ! isset( $this->rows[ $article ], $this->shared[ $article ] ) || 'docs' !== $this->rows[ $article ]->post_type || ! $this->rows[ $article ]->visible ) {
-				return $this->error( 'docspress_not_shared', __( 'This shared article no longer exists.', '@@text_domain' ) );
+				return $this->error( 'docspress_not_shared', __( 'This shared article no longer exists.', 'docspress' ) );
 			}
 
 			foreach ( $this->children_of( $collection, false ) as $child ) {
@@ -970,7 +970,7 @@ class DocsPress_REST_Manager {
 			}
 
 			if ( $this->shows_article( $collection, $article ) ) {
-				return $this->error( 'docspress_already_here', __( 'This article is already in this collection.', '@@text_domain' ), 409 );
+				return $this->error( 'docspress_already_here', __( 'This article is already in this collection.', 'docspress' ), 409 );
 			}
 
 			$title = sanitize_text_field( $request['title'] );
@@ -1009,7 +1009,7 @@ class DocsPress_REST_Manager {
 		$post = get_post( $id );
 
 		if ( ! $post || DocsPress_Collection_Items::POST_TYPE !== $post->post_type || 'trash' === $post->post_status ) {
-			return $this->error( 'docspress_not_found', __( 'This item no longer exists.', '@@text_domain' ), 404 );
+			return $this->error( 'docspress_not_found', __( 'This item no longer exists.', 'docspress' ), 404 );
 		}
 
 		if ( ! current_user_can( 'edit_post', $id ) ) {
@@ -1054,7 +1054,7 @@ class DocsPress_REST_Manager {
 		$kind = $this->kind( $id );
 
 		if ( ! $kind || ! $this->rows[ $id ]->visible ) {
-			return $this->error( 'docspress_not_found', __( 'This item no longer exists. Reload the page.', '@@text_domain' ), 404 );
+			return $this->error( 'docspress_not_found', __( 'This item no longer exists. Reload the page.', 'docspress' ), 404 );
 		}
 
 		if ( ! current_user_can( 'edit_post', $id ) ) {
@@ -1064,7 +1064,7 @@ class DocsPress_REST_Manager {
 		$current = $this->rows[ $id ]->post_parent;
 
 		if ( isset( $request['from'] ) && (int) $request['from'] !== $current && $parent !== $current ) {
-			return $this->error( 'docspress_conflict', __( 'Someone else has moved this item. The list now shows where it is.', '@@text_domain' ), 409 );
+			return $this->error( 'docspress_conflict', __( 'Someone else has moved this item. The list now shows where it is.', 'docspress' ), 409 );
 		}
 
 		$parent_kinds = array(
@@ -1082,7 +1082,7 @@ class DocsPress_REST_Manager {
 			$parent === $id ||
 			in_array( $parent, $this->descendants( $id ), true )
 		) {
-			return $this->error( 'docspress_invalid_parent', __( 'This item cannot go there.', '@@text_domain' ) );
+			return $this->error( 'docspress_invalid_parent', __( 'This item cannot go there.', 'docspress' ) );
 		}
 
 		if ( $parent && $parent !== $current && ! current_user_can( 'edit_post', $parent ) ) {
@@ -1093,7 +1093,7 @@ class DocsPress_REST_Manager {
 		if ( $target && $target !== $this->collection_of( $id ) ) {
 			foreach ( array_merge( array( $id ), $this->descendants( $id ) ) as $moving ) {
 				if ( $this->shows_article( $target, $this->shown_article( $moving ) ) ) {
-					return $this->error( 'docspress_already_here', __( 'This shared article is already in that collection.', '@@text_domain' ), 409 );
+					return $this->error( 'docspress_already_here', __( 'This shared article is already in that collection.', 'docspress' ), 409 );
 				}
 			}
 		}
@@ -1191,7 +1191,7 @@ class DocsPress_REST_Manager {
 		$this->load();
 
 		if ( 'article' !== $this->kind( $id ) || ! $this->rows[ $id ]->visible ) {
-			return $this->error( 'docspress_not_article', __( 'Only an article can become a shared article.', '@@text_domain' ) );
+			return $this->error( 'docspress_not_article', __( 'Only an article can become a shared article.', 'docspress' ) );
 		}
 
 		if ( ! current_user_can( 'edit_post', $id ) ) {
@@ -1303,7 +1303,7 @@ class DocsPress_REST_Manager {
 		$this->load();
 
 		if ( ! in_array( $this->kind( $id ), array( 'documentation', 'collection', 'article' ), true ) || ! $this->rows[ $id ]->visible ) {
-			return $this->error( 'docspress_not_found', __( 'This item no longer exists.', '@@text_domain' ), 404 );
+			return $this->error( 'docspress_not_found', __( 'This item no longer exists.', 'docspress' ), 404 );
 		}
 
 		if ( ! current_user_can( 'edit_post', $id ) ) {
@@ -1318,7 +1318,7 @@ class DocsPress_REST_Manager {
 
 		$source = get_post( $id );
 		// translators: %s - title of the copied item.
-		$title  = sprintf( __( '%s Copy', '@@text_domain' ), $source->post_title );
+		$title  = sprintf( __( '%s Copy', 'docspress' ), $source->post_title );
 		$parent = $this->rows[ $id ]->post_parent;
 		$copy   = $this->copy_post( $source, $parent, $title, (string) $request['request_id'] );
 
@@ -1408,11 +1408,11 @@ class DocsPress_REST_Manager {
 		$url   = DocsPress_Collection_Items::sanitize_link_url( $request['url'] );
 
 		if ( '' === $title ) {
-			return $this->error( 'docspress_empty_title', __( 'Enter a label.', '@@text_domain' ) );
+			return $this->error( 'docspress_empty_title', __( 'Enter a label.', 'docspress' ) );
 		}
 
 		if ( ! $url ) {
-			return $this->error( 'docspress_invalid_url', __( 'Enter a full address that starts with https://, or a path on this site that starts with /.', '@@text_domain' ) );
+			return $this->error( 'docspress_invalid_url', __( 'Enter a full address that starts with https://, or a path on this site that starts with /.', 'docspress' ) );
 		}
 
 		return array(
@@ -1499,7 +1499,7 @@ class DocsPress_REST_Manager {
 	 * @return WP_Error
 	 */
 	private function forbidden() {
-		return $this->error( 'docspress_forbidden', __( 'You are not allowed to change this item.', '@@text_domain' ), rest_authorization_required_code() );
+		return $this->error( 'docspress_forbidden', __( 'You are not allowed to change this item.', 'docspress' ), rest_authorization_required_code() );
 	}
 }
 

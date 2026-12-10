@@ -2,7 +2,7 @@
 /**
  * Gutenberg blocks.
  *
- * @package @@plugin_name
+ * @package docspress
  */
 
 if ( ! defined( 'ABSPATH' ) ) {
@@ -43,7 +43,7 @@ class DocsPress_Gutenberg {
 			array(
 				array(
 					'slug'  => 'docspress',
-					'title' => __( 'DocsPress', '@@text_domain' ),
+					'title' => __( 'DocsPress', 'docspress' ),
 				),
 			)
 		);
@@ -130,7 +130,7 @@ class DocsPress_Gutenberg {
 			$asset['version'],
 			false
 		);
-		wp_set_script_translations( 'docspress-help-center-editor', '@@text_domain' );
+		wp_set_script_translations( 'docspress-help-center-editor', 'docspress' );
 
 		foreach ( glob( __DIR__ . '/blocks/*/block.json' ) as $metadata ) {
 			register_block_type_from_metadata( $metadata );
@@ -138,13 +138,13 @@ class DocsPress_Gutenberg {
 
 		register_block_pattern_category(
 			'docspress',
-			array( 'label' => __( 'DocsPress', '@@text_domain' ) )
+			array( 'label' => __( 'DocsPress', 'docspress' ) )
 		);
 		register_block_pattern(
 			'docspress/documentation-home',
 			array(
-				'title'       => __( 'Documentation home', '@@text_domain' ),
-				'description' => __( 'Breadcrumbs, the documentation title, summary and text, and its collections in two columns.', '@@text_domain' ),
+				'title'       => __( 'Documentation home', 'docspress' ),
+				'description' => __( 'Breadcrumbs, the documentation title, summary and text, and its collections in two columns.', 'docspress' ),
 				'categories'  => array( 'docspress' ),
 				'blockTypes'  => array( 'docspress/collections-index' ),
 				'content'     => '<!-- wp:group {"layout":{"type":"constrained"}} --><div class="wp-block-group">'
@@ -365,7 +365,7 @@ class DocsPress_Gutenberg {
 			$asset['version'],
 			false
 		);
-		wp_set_script_translations( 'docspress-page-options', '@@text_domain' );
+		wp_set_script_translations( 'docspress-page-options', 'docspress' );
 		if ( DocsPress_Collection_Icons::can_choose( get_post() ) ) {
 			wp_add_inline_script( 'docspress-page-options', 'window.docspressCanChooseCollectionIcon = true;', 'before' );
 		}
