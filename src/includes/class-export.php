@@ -64,6 +64,60 @@ body {
     public $custom_js = '';
 
     /**
+     * Opens and closes the docs menu on narrow screens.
+     *
+     * Browsers load no module scripts for a page opened from disk, so the reader's own script never runs there.
+     *
+     * @var string
+     */
+    private const MENU_JS = <<<'JS'
+(function () {
+    var disabled = [];
+    function openMenu() {
+        return document.querySelector(':is(.docspress-help-center, .docspress-sidebar).is-menu-open');
+    }
+    function toggle(menu, open) {
+        var button = menu.querySelector('.docspress-menubtn');
+        var side = menu.querySelector('.docspress-side');
+        var current = side.querySelector('[aria-current="page"]');
+        menu.classList.toggle('is-menu-open', open);
+        document.body.classList.toggle('docspress-menu-open', open);
+        button.setAttribute('aria-expanded', String(open));
+        disabled.splice(0).forEach(function (element) {
+            element.inert = false;
+        });
+        for (var node = side; open && node !== document.body; node = node.parentElement) {
+            Array.from(node.parentElement.children).forEach(function (sibling) {
+                if (sibling !== node && !sibling.inert) {
+                    sibling.inert = true;
+                    disabled.push(sibling);
+                }
+            });
+        }
+        (open ? side.querySelector('.docspress-side-close') : button).focus({ preventScroll: true });
+        if (open && current) {
+            current.scrollIntoView({ block: 'center' });
+        }
+    }
+    document.addEventListener('click', function (event) {
+        var opened = openMenu();
+        var button = event.target.closest('.docspress-menubtn');
+        if (opened ? event.target.closest('.docspress-side') && !event.target.closest('.docspress-side-close') : !button) {
+            return;
+        }
+        event.preventDefault();
+        toggle(opened || button.closest('.docspress-sidebar-composed') || button.closest('.docspress-help-center, .docspress-sidebar'), !opened);
+    });
+    document.addEventListener('keydown', function (event) {
+        var opened = openMenu();
+        if (opened && event.key === 'Escape') {
+            toggle(opened, false);
+        }
+    });
+})();
+JS;
+
+    /**
      * Max delta.
      *
      * @var integer
@@ -742,7 +796,10 @@ body {
         // replace all document links.
         $content = $this->replace_urls( $content );
 
-        // add custom js and css.
+        // add js and css.
+        // Copying and searching need the site, so their buttons do nothing in an archive.
+        $offline   = '<style>.docspress-copy, .docspress-bar-search { display: none !important; }</style>' . "\n<script>" . self::MENU_JS . "</script>\n";
+        $content   = str_replace( '</head>', $offline . '</head>', $content );
         $custom_js = docspress()->get_option( 'custom_js', 'docspress_export', $this->custom_js );
         if ( $custom_js ) {
             $content = str_replace( '</head>', "\n<script>" . $custom_js . "</script>\n\n</head>", $content );
