@@ -48,6 +48,59 @@ class DocsPress_Single_Documentation {
         add_action( 'template_redirect', array( __CLASS__, 'redirect' ), -1 );
         add_filter( 'do_redirect_guess_404_permalink', array( __CLASS__, 'allow_redirect_guess' ) );
         add_filter( 'the_posts', array( __CLASS__, 'feed_posts' ), 10, 2 );
+        add_filter( 'wp_import_posts', array( __CLASS__, 'nest_imported_collections' ) );
+        add_action( 'import_end', array( __CLASS__, 'flatten_imported_collections' ) );
+    }
+
+    /**
+     * Undo the flat storage in a WXR file, so WordPress Importer maps each collection's documentation like any parent.
+     *
+     * @param array $posts Source posts from the WXR file.
+     * @return array
+     */
+    public static function nest_imported_collections( $posts ) {
+        foreach ( $posts as &$source ) {
+            if ( 'docs' !== $source['post_type'] || empty( $source['postmeta'] ) ) {
+                continue;
+            }
+
+            // WordPress reads the first value when a post has duplicate meta entries.
+            $values = wp_list_pluck( array_reverse( $source['postmeta'] ), 'value', 'key' );
+            $parent = (int) ( $values[ self::PREVIOUS_PARENT ] ?? 0 );
+            $slug   = $values[ self::PREVIOUS_SLUG ] ?? '';
+            if ( $parent && ! (int) $source['post_parent'] ) {
+                $source['post_parent'] = $parent;
+                if ( '' !== $slug && 'trash' !== $source['status'] ) {
+                    $source['post_name'] = $slug;
+                }
+            }
+
+            $source['postmeta'] = array_filter( $source['postmeta'], static fn ( $entry ) => ! in_array( $entry['key'], array( self::PREVIOUS_PARENT, self::PREVIOUS_SLUG ), true ) );
+        }
+        unset( $source );
+
+        return $posts;
+    }
+
+    /**
+     * Store collections imported into the selected documentation at the root, once WordPress reads fresh posts again.
+     */
+    public static function flatten_imported_collections() {
+        if ( ! self::id() ) {
+            return;
+        }
+
+        $collections = get_posts(
+            array(
+                'post_type'      => 'docs',
+                'post_status'    => array_keys( get_post_stati() ),
+                'post_parent'    => self::id(),
+                'posts_per_page' => -1, // phpcs:ignore WordPress.WP.PostsPerPage.posts_per_page_posts_per_page
+            )
+        );
+        foreach ( $collections as $post ) {
+            self::update_collection( $post->ID, $post, false, null );
+        }
     }
 
     /**
