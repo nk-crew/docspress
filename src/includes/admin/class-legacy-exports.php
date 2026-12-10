@@ -53,7 +53,7 @@ final class DocsPress_Legacy_Exports {
      */
     private static function archive( $directory, $name ) {
         $file = $directory . '/' . $name . '.zip';
-        if ( ! $directory || ! class_exists( ZipArchive::class ) || ! preg_match( '/^(?:[a-z0-9_-]|%[a-f0-9]{2})+$/D', $name ) || is_link( $file ) || ! is_file( $file ) ) {
+        if ( ! $directory || ! class_exists( ZipArchive::class ) || ! preg_match( '/^(?:[a-z0-9_-]|%[a-f0-9]{2})*$/D', $name ) || is_link( $file ) || ! is_file( $file ) ) {
             return false;
         }
 
@@ -62,13 +62,19 @@ final class DocsPress_Legacy_Exports {
             return false;
         }
 
-        $index = $archive->getFromName( 'index.html', 1024 * 1024 );
-        // The old exporter copied the plugin assets into the ZIP or inlined the legacy default CSS on its pages.
-        if ( ! $index || ! preg_match( '~(?:["\']\./assets/plugins/docspress/|\.docspress-single-feedback,\s*\.docspress-search-form,\s*\.docspress-search-form-result\s*\{)~', $index ) ) {
-            $archive->close();
-            return false;
+        // Some 2.x archives have only numbered article pages if the index fetch failed.
+        for ( $i = 0; $i < $archive->numFiles; ++$i ) { // phpcs:ignore WordPress.NamingConventions.ValidVariableName.UsedPropertyNotSnakeCase
+            $entry = $archive->getNameIndex( $i );
+            if ( ! $entry || ! preg_match( '/^(?:index|[0-9]+\.[^\/]+)\.html$/D', $entry ) ) {
+                continue;
+            }
+            $page = $archive->getFromIndex( $i, 1024 * 1024 );
+            if ( $page && preg_match( '~(?:<link[^>]*\bid=["\']docspress-css["\']|["\']\./assets/plugins/docspress/|\.docspress-single-feedback,\s*\.docspress-search-form,\s*\.docspress-search-form-result\s*\{)~i', $page ) ) {
+                return $archive;
+            }
         }
-        return $archive;
+        $archive->close();
+        return false;
     }
 
     /**
@@ -78,15 +84,25 @@ final class DocsPress_Legacy_Exports {
         if ( ! current_user_can( 'manage_options' ) ) {
             return;
         }
-        $directory = self::directory();
-        $files     = $directory ? glob( $directory . '/*.zip' ) : array();
-        $exports   = array();
-        foreach ( is_array( $files ) ? $files : array() as $file ) {
-            $name    = basename( $file, '.zip' );
-            $archive = self::archive( $directory, $name );
-            if ( $archive ) {
-                $exports[] = $name;
-                $archive->close();
+        $directory  = self::directory();
+        $entries    = $directory ? scandir( $directory ) : array();
+        $exports    = array();
+        $unverified = array();
+        foreach ( is_array( $entries ) ? $entries : array() as $file ) {
+            if ( '.' === $file || '..' === $file ) {
+                continue;
+            }
+            if ( str_ends_with( $file, '.zip' ) ) {
+                $name    = substr( $file, 0, -4 );
+                $archive = self::archive( $directory, $name );
+                if ( $archive ) {
+                    $exports[] = $name;
+                    $archive->close();
+                    continue;
+                }
+            }
+            if ( ! is_file( $directory . '/' . $file . '.zip' ) ) {
+                $unverified[] = $file;
             }
         }
         // phpcs:ignore WordPress.Security.NonceVerification.Recommended -- Selecting a display-only notice.
@@ -97,7 +113,7 @@ final class DocsPress_Legacy_Exports {
             <?php if ( 'deleted' === $result ) : ?>
                 <div class="notice notice-success"><p><?php esc_html_e( 'Legacy export deleted.', '@@text_domain' ); ?></p></div>
             <?php elseif ( 'failed' === $result ) : ?>
-                <div class="notice notice-error"><p><?php esc_html_e( 'The legacy export could not be deleted. Check file permissions and try again.', '@@text_domain' ); ?></p></div>
+                <div class="notice notice-error"><p><?php esc_html_e( 'The legacy export could not be fully deleted. Its ZIP is kept for another attempt.', '@@text_domain' ); ?></p></div>
             <?php endif; ?>
             <p><?php esc_html_e( 'Delete a legacy ZIP and its matching unpacked files to retire their public links. Download any copy you want to keep first.', '@@text_domain' ); ?></p>
             <?php if ( ! $exports ) : ?>
@@ -114,6 +130,14 @@ final class DocsPress_Legacy_Exports {
                                 <?php submit_button( __( 'Delete legacy export', '@@text_domain' ), 'secondary', 'submit', false ); ?>
                             </form>
                         </li>
+                    <?php endforeach; ?>
+                </ul>
+            <?php endif; ?>
+            <?php if ( $unverified ) : ?>
+                <p><?php esc_html_e( 'These public files or folders could not be verified. Review them with your hosting file manager.', '@@text_domain' ); ?></p>
+                <ul>
+                    <?php foreach ( $unverified as $file ) : ?>
+                        <li><?php echo esc_html( $file ); ?></li>
                     <?php endforeach; ?>
                 </ul>
             <?php endif; ?>
@@ -162,43 +186,55 @@ final class DocsPress_Legacy_Exports {
             return false;
         }
 
-        $root    = $directory . '/' . $name;
+        // The 2.x exporter used the export directory itself when the post slug was empty.
+        $root   = '' === $name ? $directory : $directory . '/' . $name;
+        $remove = array();
+        try {
+            for ( $i = 0; $i < $archive->numFiles; ++$i ) { // phpcs:ignore WordPress.NamingConventions.ValidVariableName.UsedPropertyNotSnakeCase
+                $entry = $archive->statIndex( $i );
+                $path  = $entry['name'] ?? '';
+                if ( ! $path || validate_file( $path ) || preg_match( '~(?:^|/)\.\.?(/|$)|[\\\\:]~', $path ) || str_ends_with( $path, '/' ) ) {
+                    continue;
+                }
+
+                $file = $root . '/' . $path;
+                if ( ! file_exists( $file ) && ! is_link( $file ) ) {
+                    continue;
+                }
+                if ( str_ends_with( $path, '.zip' ) || wp_normalize_path( (string) realpath( $file ) ) !== $file || ! is_file( $file ) || filesize( $file ) !== $entry['size'] ) {
+                    return false;
+                }
+                $stream = $archive->getStream( $path );
+                if ( false === $stream ) {
+                    return false;
+                }
+                $hash  = hash_init( 'sha256' );
+                $bytes = hash_update_stream( $hash, $stream, $entry['size'] + 1 );
+                fclose( $stream ); // phpcs:ignore WordPress.WP.AlternativeFunctions.file_system_operations_fclose -- ZipArchive returns a read stream.
+                if ( $entry['size'] !== $bytes || hash_file( 'sha256', $file ) !== hash_final( $hash ) ) {
+                    return false;
+                }
+                $remove[] = $file;
+            }
+        } finally {
+            $archive->close();
+        }
+
         $parents = array();
-        $ok      = true;
-        for ( $i = 0; $i < $archive->numFiles; ++$i ) { // phpcs:ignore WordPress.NamingConventions.ValidVariableName.UsedPropertyNotSnakeCase
-            $entry = $archive->statIndex( $i );
-            $path  = $entry['name'] ?? '';
-            if ( ! $path || validate_file( $path ) || preg_match( '~(?:^|/)\.\.?(/|$)|[\\\\:]~', $path ) ) {
-                continue;
+        foreach ( $remove as $file ) {
+            if ( ! wp_delete_file_from_directory( $file, $root ) ) {
+                return false;
             }
-            $file = $root . '/' . $path;
-            if ( wp_normalize_path( (string) realpath( $file ) ) !== $file || ! is_file( $file ) || filesize( $file ) !== $entry['size'] ) {
-                continue;
-            }
-            $stream = $archive->getStream( $path );
-            if ( false === $stream ) {
-                $ok = false;
-                continue;
-            }
-            $hash = hash_init( 'sha256' );
-            hash_update_stream( $hash, $stream, $entry['size'] + 1 );
-            fclose( $stream ); // phpcs:ignore WordPress.WP.AlternativeFunctions.file_system_operations_fclose -- ZipArchive returns a read stream.
-            if ( hash_file( 'sha256', $file ) !== hash_final( $hash ) ) {
-                continue;
-            }
-            $ok = wp_delete_file_from_directory( $file, $root ) && $ok;
             for ( $parent = dirname( $file ); $parent !== $directory; $parent = dirname( $parent ) ) {
                 $parents[ $parent ] = strlen( $parent );
             }
         }
-        $archive->close();
-
         arsort( $parents );
         foreach ( array_keys( $parents ) as $parent ) {
             if ( wp_normalize_path( (string) realpath( $parent ) ) === $parent ) {
                 @rmdir( $parent ); // phpcs:ignore WordPress.WP.AlternativeFunctions.file_system_operations_rmdir,WordPress.PHP.NoSilencedErrors.Discouraged -- An unrelated file can keep a directory nonempty.
             }
         }
-        return $ok && wp_delete_file_from_directory( $directory . '/' . $name . '.zip', $directory );
+        return wp_delete_file_from_directory( $directory . '/' . $name . '.zip', $directory );
     }
 }
