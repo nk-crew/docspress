@@ -480,7 +480,7 @@ body {
             remove_action( 'wp_before_load_template', $reload_part );
             remove_action( 'wp_enqueue_scripts', $block_assets );
             remove_filter( 'post_password_required', $require_password, PHP_INT_MAX );
-            if ( false !== $enqueue_priority && $enqueue_emoji_callback === $enqueue_emoji_styles ) {
+            if ( false !== $enqueue_priority && $emoji_enqueue_callback === $enqueue_emoji_styles ) {
                 $emoji_enqueue_callback = $previous_emoji_enqueue;
             }
             // Core consumes this hook when enqueuing emoji CSS, once for each page's style queue.
