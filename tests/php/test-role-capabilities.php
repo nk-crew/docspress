@@ -352,6 +352,42 @@ function docspress_capture_export( $root, $during = null ) {
 }
 
 docspress_test(
+    'HTML export renders front-end emoji styles on every page without deprecations',
+    static function () {
+        require_once ABSPATH . 'wp-admin/includes/screen.php';
+        require_once ABSPATH . 'wp-admin/includes/class-wp-screen.php';
+
+        $previous_screen = $GLOBALS['current_screen'] ?? null;
+        $admin_screen = WP_Screen::get( 'admin-ajax' );
+        $deprecated = array();
+        $record = static function ( $name ) use ( &$deprecated ) {
+            $deprecated[] = $name;
+        };
+        $root = docspress_doc( 'Emoji export manual' );
+        $child = docspress_doc( 'Emoji export article', $root );
+        wp_set_current_user( 1 );
+        $GLOBALS['current_screen'] = $admin_screen;
+        add_action( 'deprecated_function_run', $record );
+        try {
+            list( $pages ) = docspress_capture_export( $root );
+
+            docspress_same( array(), $deprecated, 'no deprecated functions run during export' );
+            docspress_same( array( '1.emoji-export-article.html', 'index.html' ), array_keys( $pages ), 'the ZIP contains the manual and article' );
+            foreach ( $pages as $page ) {
+                docspress_assert( preg_match( '/<style id=[\'\"]wp-emoji-styles-inline-css[\'\"]/', $page ), 'every page retains the front-end emoji styles' );
+            }
+            docspress_same( $admin_screen, get_current_screen(), 'export restores the admin screen' );
+        } finally {
+            remove_action( 'deprecated_function_run', $record );
+            $GLOBALS['current_screen'] = $previous_screen;
+            wp_delete_post( $child, true );
+            wp_delete_post( $root, true );
+            wp_set_current_user( 0 );
+        }
+    }
+);
+
+docspress_test(
     'HTML export includes the permitted draft body and isolates overlapping exports',
     function () {
         wp_set_current_user( docspress_user( 'docs-categories' ) );
