@@ -76,13 +76,14 @@ function docspress_admin_menu_for( $user ) {
         $admin = ( new ReflectionClass( DocsPress_Admin::class ) )->newInstanceWithoutConstructor();
         $admin->admin_menu();
         if ( ! isset( $GLOBALS['menu'][48] ) ) {
-            return array( false, array() );
+            return array( false, array(), array() );
         }
         $slug = $GLOBALS['menu'][48][2];
         $hook = get_plugin_page_hookname( $slug, '' );
         return array(
             false !== has_action( $hook, array( $admin, 'page_index' ) ),
             array_column( $GLOBALS['submenu'][ $slug ] ?? array(), 2 ),
+            array_column( $GLOBALS['submenu'][ $slug ] ?? array(), 4, 2 ),
         );
     } finally {
         if ( isset( $hook ) ) {
@@ -145,12 +146,13 @@ docspress_test(
         $user->add_cap( 'manage_categories' );
         $user->add_cap( 'manage_options' );
         try {
-            list( , $links ) = docspress_admin_menu_for( $user->ID );
+            list( , $links, $classes ) = docspress_admin_menu_for( $user->ID );
             docspress_same(
                 array( 'docspress', 'edit-tags.php?taxonomy=docs_category&post_type=docs', 'admin.php?page=docspress&view=settings' ),
                 $links,
                 'the first link opens the app and both settings destinations are present'
             );
+            docspress_same( array( 'admin.php?page=docspress&view=settings' => 'docspress-menu-group' ), $classes, 'only Settings starts a new group' );
         } finally {
             $user->remove_cap( 'manage_options' );
             $user->remove_cap( 'manage_categories' );
@@ -159,13 +161,13 @@ docspress_test(
 );
 
 docspress_test(
-    'the Docs submenu lists its screens in order and includes only permitted extensions',
+    'the Docs submenu groups its screens like the sidebar and includes only permitted extensions',
     function () {
         require_once ABSPATH . 'wp-admin/includes/plugin.php';
         add_theme_support( 'block-template-parts' );
         $register = static function ( $screens ) {
             $screens['example-reports'] = array( 'title' => 'Reports', 'capability' => 'manage_options', 'position' => 20, 'script' => 'example-reports' );
-            $screens['example-requests'] = array( 'title' => 'Requests', 'capability' => 'manage_options', 'position' => 10, 'script' => 'example-requests' );
+            $screens['example-requests'] = array( 'title' => 'Requests', 'capability' => 'manage_options', 'position' => 10, 'script' => 'example-requests', 'group' => 'inbox' );
             return $screens;
         };
         $register_settings = static function ( $sections ) {
@@ -175,37 +177,40 @@ docspress_test(
                 'sanitize_callback'   => '__return_empty_array',
                 'save_callback'       => '__return_null',
                 'menu_title'          => 'Preferences',
-                'position'            => 15,
             );
-            $sections['feedback'] = $section;
-            $sections['example-denied'] = array( 'permission_callback' => '__return_false' ) + $section;
+            $sections['example-preferences'] = $section;
             return $sections;
         };
         add_filter( 'docspress_manager_screens', $register );
         add_filter( 'docspress_manager_settings_sections', $register_settings );
         try {
-            list( , $links ) = docspress_admin_menu_for( docspress_user( 'administrator' ) );
+            list( , $links, $classes ) = docspress_admin_menu_for( docspress_user( 'administrator' ) );
             docspress_same(
                 array(
                     'docspress',
                     'admin.php?page=docspress&view=shared',
-                    'admin.php?page=docspress&view=feedback',
                     'admin.php?page=docspress&view=categories',
-                    'admin.php?page=docspress&view=settings',
-                    'site-editor.php?p=%2Ftemplate&activeView=DocsPress',
+                    'admin.php?page=docspress&view=feedback',
                     'admin.php?page=docspress&view=example-requests',
-                    'admin.php?page=docspress&view=settings&setting=feedback',
+                    'admin.php?page=docspress&view=settings',
                     'admin.php?page=docspress&view=example-reports',
                 ),
                 $links,
-                'the submenu order follows the registry'
+                'the submenu keeps app screens in their groups, without settings tabs or the Site Editor'
+            );
+            docspress_same(
+                array(
+                    'admin.php?page=docspress&view=feedback' => 'docspress-menu-group',
+                    'admin.php?page=docspress&view=settings' => 'docspress-menu-group',
+                ),
+                $classes,
+                'a separator opens each group after the first'
             );
 
             list( , $links ) = docspress_admin_menu_for( docspress_user( 'editor' ) );
             docspress_assert(
                 ! in_array( 'admin.php?page=docspress&view=settings', $links, true ) &&
-                ! in_array( 'admin.php?page=docspress&view=example-requests', $links, true ) &&
-                ! in_array( 'admin.php?page=docspress&view=settings&setting=feedback', $links, true ),
+                ! in_array( 'admin.php?page=docspress&view=example-requests', $links, true ),
                 'the submenu omits settings and extensions the editor cannot open'
             );
         } finally {

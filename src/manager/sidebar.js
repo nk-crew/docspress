@@ -163,11 +163,8 @@ export default function Sidebar({
   const groups = tree ? [{ id: 0, name: '' }, ...tree.groups] : [];
   const navigation = { content: [], inbox: [], configuration: [] };
   screens.forEach((screen) => {
-    if (screen.allowed && !screen.setting) {
-      const { group } = getPresentation(screen.slug) ?? {};
-      (Object.hasOwn(navigation, group) ? navigation[group] : navigation.configuration).push(
-        screen
-      );
+    if (screen.allowed) {
+      navigation[screen.group].push(screen);
     }
   });
   const counts = new Map([

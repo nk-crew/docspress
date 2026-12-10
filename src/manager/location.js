@@ -1,5 +1,5 @@
 // eslint-disable-next-line import/extensions -- The routing tests import this module directly in Node.
-import { canOpenDocs, canOpenScreen, screenForLocation, screenForView } from './screens.js';
+import { canOpenDocs, canOpenScreen, screenForView } from './screens.js';
 
 export const settingsFragment = (hash) =>
   /^#docspress-settings-([a-z][a-z0-9_-]*)$/.exec(hash)?.[1];
@@ -64,16 +64,13 @@ export function writeLocation(place, push, clearHash = false) {
     window.history[push ? 'pushState' : 'replaceState'](null, '', href);
   }
 
-  const screen = screenForLocation(place);
+  const screen = screenForView(place.view);
   const canHighlight = screen ? canOpenScreen(screen) : canOpenDocs;
   const activeView = screen?.view ?? null;
   document.querySelectorAll('#toplevel_page_docspress .wp-submenu a').forEach((item) => {
     const params = new URL(item.href).searchParams;
     const current =
-      canHighlight &&
-      params.get('page') === 'docspress' &&
-      params.get('view') === activeView &&
-      params.get('setting') === (screen?.setting ?? null);
+      canHighlight && params.get('page') === 'docspress' && params.get('view') === activeView;
     item.classList.toggle('current', current);
     item.parentElement.classList.toggle('current', current);
     if (current) {

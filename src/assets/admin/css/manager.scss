@@ -484,7 +484,7 @@ body.toplevel_page_docspress:has(.docspress-manager:not(:empty)) {
     justify-content: space-between;
   }
 
-  .components-toggle-control .components-base-control__help {
+  .components-toggle-control__help {
     margin-inline-start: 0;
   }
 }
@@ -530,6 +530,14 @@ body.toplevel_page_docspress:has(.docspress-manager:not(:empty)) {
     label,
     .components-base-control__help {
       grid-column: 1;
+    }
+
+    label {
+      margin-bottom: 0;
+    }
+
+    &:not(:has(.components-base-control__help)) label {
+      grid-row: 1 / span 2;
     }
 
     .components-base-control__help {
