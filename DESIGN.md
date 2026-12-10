@@ -108,6 +108,8 @@ Muted text never goes below 72%, because some themes already use a translucent t
   loads. Search starts with the input and shows keyboard hints with results.
 - Controls: radius 10px (`--dp-radius`), 1px `--dp-line-strong` border, no fill; 32px tall, 36px
   for the feedback votes, 38px for the sidebar search, 52px for the home search.
+- A search block outside the help center, such as in a theme header, has no fill and no margin of
+  its own, so it reads on the header's colors and stays centered in its row.
 - Callouts: a quote block in an article reads as a callout: `--dp-surface` fill, 1px line,
   radius 14px, 16 by 20px padding. A details block is a bordered box with the same radius.
 - Tables: 14px, no outer border, a line under the header row and under every row.
