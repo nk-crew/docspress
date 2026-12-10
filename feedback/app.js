@@ -1,0 +1,552 @@
+import { Button, Notice, Spinner } from '@wordpress/components';
+import { useDispatch } from '@wordpress/data';
+import { DataViews } from '@wordpress/dataviews/wp';
+import {
+	useCallback,
+	useEffect,
+	useMemo,
+	useRef,
+	useState,
+} from '@wordpress/element';
+import { __ } from '@wordpress/i18n';
+import { Icon, inbox } from '@wordpress/icons';
+import { store as noticesStore } from '@wordpress/notices';
+
+import { errorMessage, title } from '../manager/utils';
+
+import { api } from './api';
+import Detail from './detail';
+import { formatTime, STATUSES, VOTE_LABELS, VoteIcon } from './utils';
+
+const TABS = [['all', __('All', 'docspress')], ...Object.entries(STATUSES)];
+
+const DEFAULT_VIEW = {
+	type: 'table',
+	search: '',
+	page: 1,
+	perPage: 20,
+	sort: { field: 'date', direction: 'desc' },
+	titleField: 'comment',
+	fields: ['status', 'assignee', 'date'],
+	filters: [],
+	layout: {},
+};
+
+function readLocation() {
+	const params = new URLSearchParams(window.location.search);
+	const status = params.get('status');
+
+	return {
+		status: Object.hasOwn(STATUSES, status) ? status : 'all',
+		id: parseInt(params.get('id'), 10) || null,
+	};
+}
+
+function writeLocation(status, id) {
+	const url = new URL(window.location.href);
+	['status', 'id'].forEach((key) => {
+		url.searchParams.delete(key);
+	});
+	if (status !== 'all') {
+		url.searchParams.set('status', status);
+	}
+	if (id) {
+		url.searchParams.set('id', id);
+	}
+	window.history.replaceState(null, '', url.toString());
+}
+
+function emptyHint(config) {
+	if (!config.buttonsOn) {
+		return __(
+			'Readers do not see “Was this page helpful?” right now. Turn on “Helpfulness buttons” under Article features in Settings.',
+			'docspress'
+		);
+	}
+	if (!config.suggestionsOn) {
+		return __(
+			'Readers can only vote right now. Turn on “Suggestion form” under Article features in Settings so they can write what to improve.',
+			'docspress'
+		);
+	}
+	return __(
+		'Readers answer “Was this page helpful?” at the end of every article. What they write shows up here.',
+		'docspress'
+	);
+}
+
+const filterValue = (view, field) => {
+	const filter = (view.filters || []).find((f) => f.field === field);
+	return filter && filter.value !== undefined && filter.value !== ''
+		? filter.value
+		: null;
+};
+
+export default function Feedback({ config, onCountChange, onSettings }) {
+	const initial = useRef(readLocation()).current;
+	const [status, setStatus] = useState(initial.status);
+	const [view, setView] = useState(DEFAULT_VIEW);
+	const [list, setList] = useState(null);
+	const [loadError, setLoadError] = useState('');
+	const [isLoading, setIsLoading] = useState(false);
+	const [openId, setOpenId] = useState(initial.id);
+	const [entry, setEntry] = useState(null);
+	const listRequest = useRef(0);
+	const entryRequest = useRef(0);
+	const opener = useRef(null);
+	const listHeading = useRef(null);
+	const hadDetail = useRef(!!initial.id);
+	const tabsRef = useRef(null);
+
+	const { createSuccessNotice, createErrorNotice } =
+		useDispatch(noticesStore);
+	const query = useMemo(
+		() => ({
+			status,
+			article: filterValue(view, 'article') || 0,
+			vote: filterValue(view, 'vote') || '',
+			search: view.search || '',
+			page: view.page,
+			per_page: view.perPage,
+			order: view.sort && view.sort.direction === 'asc' ? 'asc' : 'desc',
+		}),
+		[status, view]
+	);
+
+	const loadList = useCallback(() => {
+		listRequest.current += 1;
+		const request = listRequest.current;
+		setIsLoading(true);
+		return api
+			.list(query)
+			.then((data) => {
+				if (request === listRequest.current) {
+					// A change can empty the last page; step back to a page that still has entries.
+					if (!data.items.length && query.page > 1) {
+						setView((current) =>
+							current.page === query.page
+								? { ...current, page: current.page - 1 }
+								: current
+						);
+					}
+					setList(data);
+					setLoadError('');
+					onCountChange(data.counts.new);
+				}
+			})
+			.catch(
+				(error) =>
+					request === listRequest.current &&
+					setLoadError(errorMessage(error))
+			)
+			.finally(
+				() => request === listRequest.current && setIsLoading(false)
+			);
+	}, [query, onCountChange]);
+
+	const loadEntry = useCallback((id) => {
+		entryRequest.current += 1;
+		const request = entryRequest.current;
+		return api
+			.entry(id)
+			.then((data) => request === entryRequest.current && setEntry(data))
+			.catch((error) => {
+				if (request === entryRequest.current) {
+					setOpenId(null);
+					createErrorNotice(errorMessage(error), {
+						type: 'snackbar',
+					});
+				}
+			});
+	}, []);
+
+	useEffect(() => {
+		loadList();
+	}, [loadList]);
+
+	const loadListRef = useRef(loadList);
+	loadListRef.current = loadList;
+
+	useEffect(() => {
+		writeLocation(status, openId);
+		setEntry(null);
+		if (openId) {
+			loadEntry(openId);
+		} else {
+			entryRequest.current += 1;
+		}
+	}, [openId, status, loadEntry]);
+
+	// Someone else may have worked the inbox while this tab was in the background.
+	useEffect(() => {
+		const onFocus = () => {
+			loadList();
+			if (openId) {
+				loadEntry(openId);
+			}
+		};
+		window.addEventListener('focus', onFocus);
+		return () => window.removeEventListener('focus', onFocus);
+	}, [loadList, loadEntry, openId]);
+
+	// Replies to a save land after the person may have opened another entry.
+	const openRef = useRef(openId);
+	openRef.current = openId;
+
+	const open = (item) => {
+		opener.current = document.activeElement;
+		setOpenId(item.id);
+	};
+
+	const closeDetail = () => setOpenId(null);
+
+	// On narrow screens the list is hidden while details are open, so focus returns once it shows again.
+	useEffect(() => {
+		if (!openId && hadDetail.current) {
+			const back = opener.current;
+			opener.current = null;
+			back?.focus();
+			if (!back || document.activeElement !== back) {
+				listHeading.current?.focus();
+			}
+		}
+		hadDetail.current = !!openId;
+	}, [openId]);
+
+	const onUpdate = (change) => {
+		const id = openId;
+		return api
+			.update(id, change)
+			.then((data) => {
+				if (data.id === openRef.current) {
+					setEntry(data);
+				}
+				createSuccessNotice(
+					change.status
+						? __('Status changed.', 'docspress')
+						: __('Assignee changed.', 'docspress'),
+					{ type: 'snackbar' }
+				);
+				return loadListRef.current();
+			})
+			.catch((error) => {
+				createErrorNotice(errorMessage(error), { type: 'snackbar' });
+				return id === openRef.current ? loadEntry(id) : null;
+			});
+	};
+
+	const onNote = (text, request) =>
+		api
+			.note(openId, text, request)
+			.then((data) => {
+				if (data.id === openRef.current) {
+					setEntry(data);
+				}
+				createSuccessNotice(__('Note added.', 'docspress'), {
+					type: 'snackbar',
+				});
+				return true;
+			})
+			.catch((error) => {
+				createErrorNotice(errorMessage(error), { type: 'snackbar' });
+				return false;
+			});
+
+	const fields = useMemo(
+		() => [
+			{
+				id: 'vote',
+				label: __('Answer', 'docspress'),
+				elements: Object.keys(VOTE_LABELS).map((value) => ({
+					value,
+					label: VOTE_LABELS[value],
+				})),
+				filterBy: { operators: ['is'], isPrimary: true },
+				enableSorting: false,
+				enableHiding: false,
+				getValue: ({ item }) => item.vote,
+			},
+			{
+				id: 'comment',
+				label: __('Comment', 'docspress'),
+				enableSorting: false,
+				enableHiding: false,
+				getValue: ({ item }) => item.comment,
+				render: ({ item }) => (
+					<span
+						className="docspress-feedback-row"
+						data-open={item.id === openId || undefined}
+					>
+						<VoteIcon vote={item.vote} />
+						<span>
+							<span className="docspress-feedback-comment">
+								{item.comment}
+							</span>
+							<span className="docspress-feedback-muted docspress-feedback-article">
+								{item.article
+									? title(item.article.title)
+									: __('Deleted article', 'docspress')}
+							</span>
+						</span>
+					</span>
+				),
+			},
+			{
+				id: 'article',
+				label: __('Article', 'docspress'),
+				elements: list
+					? list.articles.map((article) => ({
+							value: article.id,
+							label: title(article.title),
+						}))
+					: [],
+				filterBy: { operators: ['is'], isPrimary: true },
+				enableSorting: false,
+				enableHiding: false,
+				getValue: ({ item }) => (item.article ? item.article.id : 0),
+				render: ({ item }) => (
+					<span className="docspress-feedback-muted">
+						{item.article
+							? title(item.article.title)
+							: __('Deleted article', 'docspress')}
+					</span>
+				),
+			},
+			{
+				id: 'status',
+				label: __('Status', 'docspress'),
+				enableSorting: false,
+				getValue: ({ item }) => item.status,
+				render: ({ item }) => (
+					<span
+						className="docspress-feedback-status"
+						data-status={item.status}
+					>
+						{STATUSES[item.status] || item.status}
+					</span>
+				),
+			},
+			{
+				id: 'assignee',
+				label: __('Assignee', 'docspress'),
+				enableSorting: false,
+				getValue: ({ item }) =>
+					item.assignee ? item.assignee.name : '',
+				render: ({ item }) =>
+					item.assignee ? (
+						item.assignee.name
+					) : (
+						<span className="docspress-feedback-muted">
+							{__('Unassigned', 'docspress')}
+						</span>
+					),
+			},
+			{
+				id: 'date',
+				label: __('Received', 'docspress'),
+				type: 'datetime',
+				enableHiding: false,
+				getValue: ({ item }) => item.date,
+				render: ({ item }) => (
+					<span className="docspress-feedback-date">
+						{formatTime(item.date)}
+					</span>
+				),
+			},
+		],
+		[list, openId]
+	);
+
+	const onTabKey = (event) => {
+		const index = TABS.findIndex(([key]) => key === status);
+		const targets = {
+			ArrowRight: (index + 1) % TABS.length,
+			ArrowLeft: (index - 1 + TABS.length) % TABS.length,
+			Home: 0,
+			End: TABS.length - 1,
+		};
+		if (targets[event.key] === undefined) {
+			return;
+		}
+		const next = TABS[targets[event.key]][0];
+		event.preventDefault();
+		setStatus(next);
+		setView((current) => ({ ...current, page: 1 }));
+		const button =
+			tabsRef.current &&
+			tabsRef.current.querySelector(`[data-tab="${next}"]`);
+		if (button) {
+			button.focus();
+		}
+	};
+
+	const header = (
+		<div className="docspress-manager-page__header">
+			<h2 ref={listHeading} tabIndex={-1}>
+				{__('Feedback', 'docspress')}
+			</h2>
+			{onSettings ? (
+				<Button
+					__next40pxDefaultSize
+					variant="tertiary"
+					onClick={onSettings}
+				>
+					{__('Email notifications', 'docspress')}
+				</Button>
+			) : null}
+		</div>
+	);
+
+	if (!list) {
+		return (
+			<div>
+				{header}
+				{loadError ? (
+					<div className="docspress-feedback-empty">
+						<h3>
+							{__(
+								'The feedback could not be loaded',
+								'docspress'
+							)}
+						</h3>
+						<p role="alert">{loadError}</p>
+						<Button
+							variant="secondary"
+							onClick={loadList}
+							disabled={isLoading}
+						>
+							{__('Try again', 'docspress')}
+						</Button>
+					</div>
+				) : (
+					<div className="docspress-feedback-loading">
+						<Spinner />
+					</div>
+				)}
+			</div>
+		);
+	}
+
+	const filtered =
+		status !== 'all' || query.article || query.vote || query.search;
+	const showDetail = !!openId;
+
+	return (
+		<div className="docspress-feedback">
+			<div className="docspress-feedback-inbox" data-open={showDetail}>
+				<div className="docspress-feedback-list">
+					{header}
+					{loadError ? (
+						<Notice
+							status="error"
+							isDismissible={false}
+							actions={[
+								{
+									label: __('Try again', 'docspress'),
+									onClick: loadList,
+								},
+							]}
+						>
+							{loadError}
+						</Notice>
+					) : null}
+
+					{list.counts.all ? (
+						<>
+							<div
+								className="docspress-feedback-tabs"
+								role="tablist"
+								aria-label={__('Status', 'docspress')}
+								ref={tabsRef}
+							>
+								{TABS.map(([key, label]) => (
+									<button
+										key={key}
+										type="button"
+										role="tab"
+										data-tab={key}
+										aria-selected={status === key}
+										tabIndex={status === key ? 0 : -1}
+										onKeyDown={onTabKey}
+										onClick={() => {
+											setStatus(key);
+											setView((current) => ({
+												...current,
+												page: 1,
+											}));
+										}}
+									>
+										{label}
+										<small>
+											{(
+												list.counts[key] || 0
+											).toLocaleString()}
+										</small>
+									</button>
+								))}
+							</div>
+							<DataViews
+								data={list.items}
+								fields={fields}
+								view={view}
+								onChangeView={setView}
+								actions={[]}
+								isLoading={isLoading}
+								paginationInfo={{
+									totalItems: list.total,
+									totalPages: list.pages,
+								}}
+								getItemId={(item) => String(item.id)}
+								defaultLayouts={{ table: {} }}
+								searchLabel={__('Search feedback', 'docspress')}
+								onClickItem={open}
+								isItemClickable={() => true}
+								empty={
+									<div className="docspress-feedback-empty">
+										<h3>
+											{__('Nothing here', 'docspress')}
+										</h3>
+										<p>
+											{filtered
+												? __(
+														'No feedback matches this status and these filters.',
+														'docspress'
+													)
+												: __(
+														'No feedback yet.',
+														'docspress'
+													)}
+										</p>
+									</div>
+								}
+							/>
+						</>
+					) : (
+						<div className="docspress-feedback-empty is-start">
+							<Icon icon={inbox} size={48} />
+							<h3>{__('No feedback yet', 'docspress')}</h3>
+							<p>{emptyHint(config)}</p>
+						</div>
+					)}
+				</div>
+
+				{openId ? (
+					<Detail
+						id={openId}
+						entry={entry && entry.id === openId ? entry : null}
+						team={list.team}
+						onClose={closeDetail}
+						onUpdate={onUpdate}
+						onNote={onNote}
+						onCopied={() =>
+							createSuccessNotice(
+								__('Email copied.', 'docspress'),
+								{ type: 'snackbar' }
+							)
+						}
+					/>
+				) : null}
+			</div>
+		</div>
+	);
+}

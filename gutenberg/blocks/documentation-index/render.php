@@ -1,0 +1,13 @@
+<?php
+/**
+ * Render the documentation index block.
+ *
+ * @package docspress
+ */
+
+if ( ! defined( 'ABSPATH' ) ) {
+	exit;
+}
+
+// phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- The view escapes its values when building the markup.
+echo DocsPress_Gutenberg::part( DocsPress_Help_Center_View::documentation_index() );

@@ -1,0 +1,45 @@
+import { dateI18n, getSettings } from '@wordpress/date';
+import { __ } from '@wordpress/i18n';
+
+import { Icon, thumbsDown, thumbsUp } from '@wordpress/icons';
+
+export const STATUSES = {
+	new: __('New', 'docspress'),
+	'in-progress': __('In progress', 'docspress'),
+	resolved: __('Resolved', 'docspress'),
+};
+
+export const VOTE_LABELS = {
+	positive: __('Helpful', 'docspress'),
+	negative: __('Not helpful', 'docspress'),
+};
+
+export const formatTime = (iso) => {
+	if (!iso) {
+		return '';
+	}
+	const { formats } = getSettings();
+	const sameYear = new Date(iso).getFullYear() === new Date().getFullYear();
+
+	return dateI18n(sameYear ? `M j, ${formats.time}` : formats.date, iso);
+};
+
+export function VoteIcon({ vote }) {
+	if (!VOTE_LABELS[vote]) {
+		return <span className="docspress-feedback-vote" aria-hidden="true" />;
+	}
+
+	return (
+		<span
+			className="docspress-feedback-vote"
+			data-vote={vote}
+			title={VOTE_LABELS[vote]}
+		>
+			<Icon
+				icon={vote === 'positive' ? thumbsUp : thumbsDown}
+				size={16}
+			/>
+			<span className="screen-reader-text">{VOTE_LABELS[vote]}</span>
+		</span>
+	);
+}

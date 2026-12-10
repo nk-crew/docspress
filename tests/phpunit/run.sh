@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Runs PHPUnit against the built plugin in wp-env. An environment this script starts, it also stops.
+# Runs PHPUnit in wp-env. An environment this script starts, it also stops.
 set -euo pipefail
 cd "$(dirname "$0")/../.."
 

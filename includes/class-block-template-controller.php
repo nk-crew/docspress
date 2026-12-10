@@ -1,0 +1,577 @@
+<?php
+/**
+ * Block Template Controller.
+ *
+ * @package docspress
+ */
+
+/**
+ * DocsPress_Block_Template_Controller class.
+ *
+ * @internal
+ */
+class DocsPress_Block_Template_Controller {
+
+	/**
+	 * Holds the path for the directory where the block templates will be kept.
+	 *
+	 * @var string
+	 */
+	private $templates_directory;
+
+	/**
+	 * Holds the path for the directory where the block template parts will be kept.
+	 *
+	 * @var string
+	 */
+	private $template_parts_directory;
+
+	/**
+	 * Directory which contains all templates
+	 *
+	 * @var string
+	 */
+	const TEMPLATES_DIR_NAME = 'block-templates';
+
+	/**
+	 * Directory name of the block template parts directory.
+	 *
+	 * @var string
+	 */
+	const TEMPLATE_PARTS_DIR_NAME = 'block-template-parts';
+
+	/**
+	 * Constructor.
+	 */
+	public function __construct() {
+		$this->templates_directory      = plugin_dir_path( __DIR__ ) . 'templates/' . self::TEMPLATES_DIR_NAME;
+		$this->template_parts_directory = plugin_dir_path( __DIR__ ) . 'templates/' . self::TEMPLATE_PARTS_DIR_NAME;
+
+		$this->init();
+	}
+
+	/**
+	 * Initialization method.
+	 */
+	protected function init() {
+		if ( ! function_exists( 'get_plugins' ) ) {
+			require_once ABSPATH . 'wp-admin/includes/plugin.php';
+		}
+		add_action( 'template_redirect', array( $this, 'render_block_template' ) );
+		add_filter( 'pre_get_block_file_template', array( $this, 'maybe_return_blocks_template' ), 10, 3 );
+		add_filter( 'get_block_templates', array( $this, 'add_block_templates' ), 10, 3 );
+		add_filter( 'search_template_hierarchy', array( $this, 'add_docs_search_template' ) );
+		add_filter( 'single_template_hierarchy', array( $this, 'add_docs_documentation_template' ) );
+	}
+
+	/**
+	 * A documentation page looks for the `docs-documentation` template before `single-docs`, after the
+	 * templates for that one documentation.
+	 *
+	 * @param string[] $templates Template candidates.
+	 * @return string[]
+	 */
+	public function add_docs_documentation_template( $templates ) {
+		if ( self::documentation_template_slug() !== 'docs-documentation' ) {
+			return $templates;
+		}
+
+		$at = array_search( 'single-docs.php', $templates, true );
+		array_splice( $templates, false === $at ? 0 : $at, 0, array( 'docs-documentation.php' ) );
+
+		return $templates;
+	}
+
+	/**
+	 * Block template a documentation page renders: `docs-documentation`, or `single-docs` where the site has
+	 * no `docs-documentation` of its own and its saved or theme `single-docs` still holds a 2.x-era
+	 * block that lays out docs itself. Empty outside documentation pages and for themes with 2.x PHP templates.
+	 *
+	 * @return string
+	 */
+	public static function documentation_template_slug() {
+		if ( ! is_singular( 'docs' ) || DocsPress_Template_Loader::uses_legacy_templates() ) {
+			return '';
+		}
+
+		$context = DocsPress_Help_Center::get_context();
+
+		if ( 'documentation' !== $context['view'] ) {
+			return '';
+		}
+
+		if ( null !== self::site_template_content( 'docs-documentation' ) ) {
+			return 'docs-documentation';
+		}
+
+		$article = self::site_template_content( 'single-docs' );
+
+		return null !== $article && ( has_block( 'docspress/help-center', $article ) || has_block( 'docspress/single', $article ) ) ? 'single-docs' : 'docs-documentation';
+	}
+
+	/**
+	 * Content of a template the site saved in the Site Editor or its theme ships, or null.
+	 *
+	 * @param string $slug Template slug.
+	 * @return string|null
+	 */
+	private static function site_template_content( $slug ) {
+		$saved = get_posts(
+			array(
+				'post_type'      => 'wp_template',
+				'post_status'    => 'publish',
+				'name'           => $slug,
+				'posts_per_page' => 1,
+				'no_found_rows'  => true,
+				'tax_query'      => array( // phpcs:ignore WordPress.DB.SlowDBQuery.slow_db_query_tax_query
+					array(
+						'taxonomy' => 'wp_theme',
+						'field'    => 'name',
+						'terms'    => array( 'docspress', DocsPress_Block_Template_Utils::PLUGIN_SLUG, get_stylesheet() ),
+					),
+				),
+			)
+		);
+
+		if ( $saved ) {
+			return $saved[0]->post_content;
+		}
+
+		$file = DocsPress_Block_Template_Utils::theme_has_template( $slug ) ? DocsPress_Block_Template_Utils::get_theme_template_path( $slug ) : '';
+
+		return $file ? (string) file_get_contents( $file ) : null; // phpcs:ignore WordPress.WP.AlternativeFunctions.file_get_contents_file_get_contents
+	}
+
+	/**
+	 * Docs searches look for the `search-docs` template first.
+	 *
+	 * @param string[] $templates Template candidates.
+	 * @return string[]
+	 */
+	public function add_docs_search_template( $templates ) {
+		if ( DocsPress_Help_Center::is_docs_search() && ! DocsPress_Template_Loader::uses_legacy_templates() ) {
+			array_unshift( $templates, 'search-docs.php' );
+		}
+
+		return $templates;
+	}
+
+	/**
+	 * This function checks if there's a blocks template (ultimately it resolves either a saved blocks template from the
+	 * database or a template file in `docspress/templates/block-templates/`)
+	 * to return to pre_get_posts short-circuiting the query in Gutenberg.
+	 *
+	 * @param \WP_Block_Template|null $template Return a block template object to short-circuit the default query,
+	 *                                               or null to allow WP to run its normal queries.
+	 * @param string                  $id Template unique identifier (example: theme_slug//template_slug).
+	 * @param array                   $template_type wp_template or wp_template_part.
+	 *
+	 * @return mixed|\WP_Block_Template|\WP_Error
+	 */
+	public function maybe_return_blocks_template( $template, $id, $template_type ) {
+		// 'get_block_template' was introduced in WP 5.9. We need to support
+		// 'gutenberg_get_block_template' for previous versions of WP with
+		// Gutenberg enabled.
+		if (
+			! function_exists( 'gutenberg_get_block_template' ) &&
+			! function_exists( 'get_block_template' )
+		) {
+			return $template;
+		}
+		$template_name_parts = explode( '//', $id );
+		if ( count( $template_name_parts ) < 2 ) {
+			return $template;
+		}
+		list( , $slug ) = $template_name_parts;
+		// Remove the filter at this point because if we don't then this function will infinite loop.
+		remove_filter( 'pre_get_block_file_template', array( $this, 'maybe_return_blocks_template' ), 10, 3 );
+
+		// Check if the theme has a saved version of this template before falling back to the docs one. Please note how
+		// the slug has not been modified at this point, we're still using the default one passed to this hook.
+		$maybe_template = function_exists( 'gutenberg_get_block_template' ) ?
+			gutenberg_get_block_template( $id, $template_type ) :
+			get_block_template( $id, $template_type );
+
+		if ( null !== $maybe_template ) {
+			add_filter( 'pre_get_block_file_template', array( $this, 'maybe_return_blocks_template' ), 10, 3 );
+			return $maybe_template;
+		}
+
+		// Theme-based template didn't exist, try switching the theme to docspress and try again. This function has
+		// been unhooked so won't run again.
+		add_filter( 'get_block_file_template', array( $this, 'get_single_block_template' ), 10, 3 );
+		$maybe_template = function_exists( 'gutenberg_get_block_template' ) ?
+			gutenberg_get_block_template( DocsPress_Block_Template_Utils::PLUGIN_SLUG . '//' . $slug, $template_type ) :
+			get_block_template( DocsPress_Block_Template_Utils::PLUGIN_SLUG . '//' . $slug, $template_type );
+
+		// Re-hook this function, it was only unhooked to stop recursion.
+		add_filter( 'pre_get_block_file_template', array( $this, 'maybe_return_blocks_template' ), 10, 3 );
+		remove_filter( 'get_block_file_template', array( $this, 'get_single_block_template' ), 10, 3 );
+		if ( null !== $maybe_template ) {
+			return $maybe_template;
+		}
+
+		// At this point we haven't had any luck finding a template. Give up and let Gutenberg take control again.
+		return $template;
+	}
+
+	/**
+	 * Runs on the get_block_template hook. If a template is already found and passed to this function, then return it
+	 * and don't run.
+	 * If a template is *not* passed, try to look for one that matches the ID in the database, if that's not found defer
+	 * to Blocks templates files. Priority goes: DB-Theme, DB-Blocks, Filesystem-Theme, Filesystem-Blocks.
+	 *
+	 * @param \WP_Block_Template $template The found block template.
+	 * @param string             $id Template unique identifier (example: theme_slug//template_slug).
+	 * @param array              $template_type wp_template or wp_template_part.
+	 *
+	 * @return mixed|null
+	 */
+	public function get_single_block_template( $template, $id, $template_type ) {
+
+		// The template was already found before the filter runs, just return it immediately.
+		if ( null !== $template ) {
+			return $template;
+		}
+
+		$template_name_parts = explode( '//', $id );
+		if ( count( $template_name_parts ) < 2 ) {
+			return $template;
+		}
+		list( , $slug ) = $template_name_parts;
+
+		// If this blocks template doesn't exist then we should just skip the function and let Gutenberg handle it.
+		if ( ! $this->block_template_is_available( $slug, $template_type ) ) {
+			return $template;
+		}
+
+		$available_templates = $this->get_block_templates_from_docspress(
+			array( $slug ),
+			$this->get_block_templates_from_db( array( $slug ), $template_type ),
+			$template_type
+		);
+
+		return ( is_array( $available_templates ) && count( $available_templates ) > 0 )
+			? DocsPress_Block_Template_Utils::gutenberg_build_template_result_from_file( $available_templates[0], $available_templates[0]->type )
+			: $template;
+	}
+
+	/**
+	 * Add the block template objects to be used.
+	 *
+	 * @param array $query_result Array of template objects.
+	 * @param array $query Optional. Arguments to retrieve templates.
+	 * @param array $template_type wp_template or wp_template_part.
+	 * @return array
+	 */
+	public function add_block_templates( $query_result, $query, $template_type ) {
+		if ( ! DocsPress_Block_Template_Utils::supports_block_templates() ) {
+			return $query_result;
+		}
+
+		$post_type      = isset( $query['post_type'] ) ? $query['post_type'] : '';
+		$slugs          = isset( $query['slug__in'] ) ? $query['slug__in'] : array();
+		$template_files = $this->get_block_templates( $slugs, $template_type );
+
+		// @todo: Add apply_filters to _gutenberg_get_template_files() in Gutenberg to prevent duplication of logic.
+		foreach ( $template_files as $template_file ) {
+
+			// If we have a template which is eligible for a fallback, we need to explicitly tell Gutenberg that
+			// it has a theme file (because it is using the fallback template file). And then `continue` to avoid
+			// adding duplicates.
+			if ( DocsPress_Block_Template_Utils::set_has_theme_file_if_fallback_is_available( $query_result, $template_file ) ) {
+				continue;
+			}
+
+			// If the current $post_type is set (e.g. on an Edit Post screen), and isn't included in the available post_types
+			// on the template file, then lets skip it so that it doesn't get added. This is typically used to hide templates
+			// in the template dropdown on the Edit Post page.
+			if ( $post_type &&
+				isset( $template_file->post_types ) &&
+				! in_array( $post_type, $template_file->post_types, true )
+			) {
+				continue;
+			}
+
+			// It would be custom if the template was modified in the editor, so if it's not custom we can load it from
+			// the filesystem.
+			if ( 'custom' !== $template_file->source ) {
+				$template = DocsPress_Block_Template_Utils::gutenberg_build_template_result_from_file( $template_file, $template_type );
+			} else {
+				$template_file->title = DocsPress_Block_Template_Utils::convert_slug_to_title( $template_file->slug );
+				$template_file->theme = 'docspress' === $template_file->theme ? 'docspress/docspress' : $template_file->theme;
+				$query_result[]       = $template_file;
+				continue;
+			}
+
+			$is_not_custom   = false === array_search(
+				wp_get_theme()->get_stylesheet() . '//' . $template_file->slug,
+				array_column( $query_result, 'id' ),
+				true
+			);
+			$fits_slug_query =
+				! isset( $query['slug__in'] ) || in_array( $template_file->slug, $query['slug__in'], true );
+			$fits_area_query =
+				! isset( $query['area'] ) || $template_file->area === $query['area'];
+			$should_include  = $is_not_custom && $fits_slug_query && $fits_area_query;
+			if ( $should_include ) {
+				$query_result[] = $template;
+			}
+		}
+
+		$query_result = $this->remove_theme_templates_with_custom_alternative( $query_result );
+		return $query_result;
+	}
+
+	/**
+	 * Removes templates that were added to a theme's block-templates directory, but already had a customised version saved in the database.
+	 *
+	 * @param \WP_Block_Template[]|\stdClass[] $templates List of templates to run the filter on.
+	 *
+	 * @return array List of templates with duplicates removed. The customised alternative is preferred over the theme default.
+	 */
+	public function remove_theme_templates_with_custom_alternative( $templates ) {
+
+		// Get the slugs of all templates that have been customised and saved in the database.
+		$customised_template_slugs = array_map(
+			function ( $template ) {
+				return $template->slug;
+			},
+			array_values(
+				array_filter(
+					$templates,
+					function ( $template ) {
+						// This template has been customised and saved as a post.
+						return 'custom' === $template->source;
+					}
+				)
+			)
+		);
+
+		// Remove theme (i.e. filesystem) templates that have the same slug as a customised one. We don't need to check
+		// for `docspress` in $template->source here because docspress templates won't have been added to $templates
+		// if a saved version was found in the db. This only affects saved templates that were saved BEFORE a theme
+		// template with the same slug was added.
+		return array_values(
+			array_filter(
+				$templates,
+				function ( $template ) use ( $customised_template_slugs ) {
+					// This template has been customised and saved as a post, so return it.
+					return ! ( 'theme' === $template->source && in_array( $template->slug, $customised_template_slugs, true ) );
+				}
+			)
+		);
+	}
+
+	/**
+	 * Gets the templates saved in the database.
+	 *
+	 * @param array $slugs An array of slugs to retrieve templates for.
+	 * @param array $template_type wp_template or wp_template_part.
+	 *
+	 * @return int[]|\WP_Post[] An array of found templates.
+	 */
+	public function get_block_templates_from_db( $slugs = array(), $template_type = 'wp_template' ) {
+		// This was the previously incorrect slug used to save DB templates against.
+		// To maintain compatibility with users sites who have already customised DocsPress block templates using this slug we have to still use it to query those.
+		$invalid_plugin_slug = 'docspress';
+
+		$check_query_args = array(
+			'post_type'      => $template_type,
+			'posts_per_page' => -1,
+			'no_found_rows'  => true,
+			'tax_query'      => array( // phpcs:ignore WordPress.DB.SlowDBQuery.slow_db_query_tax_query
+				array(
+					'taxonomy' => 'wp_theme',
+					'field'    => 'name',
+					'terms'    => array( $invalid_plugin_slug, DocsPress_Block_Template_Utils::PLUGIN_SLUG, get_stylesheet() ),
+				),
+			),
+		);
+
+		if ( is_array( $slugs ) && count( $slugs ) > 0 ) {
+			$check_query_args['post_name__in'] = $slugs;
+		}
+
+		$check_query          = new \WP_Query( $check_query_args );
+		$saved_docs_templates = $check_query->posts;
+
+		return array_map(
+			function ( $saved_docs_templates ) {
+				return DocsPress_Block_Template_Utils::gutenberg_build_template_result_from_post( $saved_docs_templates );
+			},
+			$saved_docs_templates
+		);
+	}
+
+	/**
+	 * Gets the templates from the DocsPress blocks directory, skipping those for which a template already exists
+	 * in the theme directory.
+	 *
+	 * @param string[] $slugs An array of slugs to filter templates by. Templates whose slug does not match will not be returned.
+	 * @param array    $already_found_templates Templates that have already been found, these are customised templates that are loaded from the database.
+	 * @param string   $template_type wp_template or wp_template_part.
+	 *
+	 * @return array Templates from the DocsPress blocks plugin directory.
+	 */
+	public function get_block_templates_from_docspress( $slugs, $already_found_templates, $template_type = 'wp_template' ) {
+		$directory      = $this->get_templates_directory( $template_type );
+		$template_files = DocsPress_Block_Template_Utils::gutenberg_get_template_paths( $directory );
+		$templates      = array();
+
+		foreach ( $template_files as $template_file ) {
+			$template_slug = DocsPress_Block_Template_Utils::generate_template_slug_from_path( $template_file );
+
+			// This template does not have a slug we're looking for. Skip it.
+			if ( is_array( $slugs ) && count( $slugs ) > 0 && ! in_array( $template_slug, $slugs, true ) ) {
+				continue;
+			}
+
+			// If the theme already has a template, or the template is already in the list (i.e. it came from the
+			// database) then we should not overwrite it with the one from the filesystem.
+			if (
+				DocsPress_Block_Template_Utils::theme_has_template( $template_slug ) ||
+				count(
+					array_filter(
+						$already_found_templates,
+						function ( $template ) use ( $template_slug ) {
+							return ( (object) $template )->slug === $template_slug;
+						}
+					)
+				) > 0 ) {
+				continue;
+			}
+
+			// If the theme has an archive-docs.html template.
+			if ( DocsPress_Block_Template_Utils::template_is_eligible_for_docs_archive_fallback( $template_slug ) ) {
+				$template_file = DocsPress_Block_Template_Utils::get_theme_template_path( 'archive-docs' );
+				$templates[]   = DocsPress_Block_Template_Utils::create_new_block_template_object( $template_file, $template_type, $template_slug, true );
+				continue;
+			}
+
+			// At this point the template only exists in the Blocks filesystem and has not been saved in the DB,
+			// or superseded by the theme.
+			$templates[] = DocsPress_Block_Template_Utils::create_new_block_template_object( $template_file, $template_type, $template_slug );
+		}
+
+		return $templates;
+	}
+
+	/**
+	 * Get and build the block template objects from the block template files.
+	 *
+	 * @param array $slugs An array of slugs to retrieve templates for.
+	 * @param array $template_type wp_template or wp_template_part.
+	 *
+	 * @return array WP_Block_Template[] An array of block template objects.
+	 */
+	public function get_block_templates( $slugs = array(), $template_type = 'wp_template' ) {
+		$templates_from_db   = $this->get_block_templates_from_db( $slugs, $template_type );
+		$templates_from_docs = $this->get_block_templates_from_docspress( $slugs, $templates_from_db, $template_type );
+		$templates           = array_merge( $templates_from_db, $templates_from_docs );
+		return $templates;
+	}
+
+	/**
+	 * Gets the directory where templates of a specific template type can be found.
+	 *
+	 * @param array $template_type wp_template or wp_template_part.
+	 *
+	 * @return string
+	 */
+	protected function get_templates_directory( $template_type = 'wp_template' ) {
+		if ( 'wp_template_part' === $template_type ) {
+			return $this->template_parts_directory;
+		}
+		return $this->templates_directory;
+	}
+
+	/**
+	 * Checks whether a block template with that name exists in Docs Blocks
+	 *
+	 * @param string $template_name Template to check.
+	 * @param array  $template_type wp_template or wp_template_part.
+	 *
+	 * @return boolean
+	 */
+	public function block_template_is_available( $template_name, $template_type = 'wp_template' ) {
+		if ( ! $template_name ) {
+			return false;
+		}
+		$directory = $this->get_templates_directory( $template_type ) . '/' . $template_name . '.html';
+
+		return is_readable(
+			$directory
+		) || $this->get_block_templates( array( $template_name ), $template_type );
+	}
+
+	/**
+	 * Renders the default block template from Docs Blocks if no theme templates exist.
+	 */
+	public function render_block_template() {
+		if ( is_embed() || ! DocsPress_Block_Template_Utils::supports_block_templates() ) {
+			return;
+		}
+
+		$archive_page = (int) docspress()->get_option( 'docs_page_id', 'docspress_settings', 0 );
+		$is_docs_page = $archive_page && is_page( $archive_page );
+
+		if (
+			DocsPress_Help_Center::is_docs_search() &&
+			! DocsPress_Template_Loader::uses_legacy_templates() &&
+			! DocsPress_Block_Template_Utils::theme_has_template( 'search-docs' ) &&
+			$this->block_template_is_available( 'search-docs' )
+		) {
+			add_filter( 'docspress_has_block_template', '__return_true', 10, 0 );
+		} elseif (
+			is_singular( 'docs' ) &&
+			$this->should_use_block_template( 'single-docs', 'single.php' )
+		) {
+			add_filter( 'docspress_has_block_template', '__return_true', 10, 0 );
+		} elseif (
+			( is_post_type_archive( 'docs' ) || $is_docs_page ) &&
+			( DocsPress_Block_Template_Utils::theme_has_template( 'archive-docs' ) || $this->should_use_block_template( 'archive-docs', 'archive.php' ) )
+		) {
+			if ( $is_docs_page ) {
+				$assigned        = get_page_template_slug( $archive_page );
+				$prepend_archive = static function ( $templates ) use ( $assigned ) {
+					array_unshift( $templates, 'archive-docs.php' );
+					if ( $assigned && 0 === validate_file( $assigned ) ) {
+						$slug = preg_replace( '/\.(php|html)$/', '', $assigned );
+						if ( get_block_template( get_stylesheet() . '//' . $slug ) ) {
+							array_unshift( $templates, $assigned );
+						}
+					}
+					return array_values( array_unique( $templates ) );
+				};
+				add_filter( 'page_template_hierarchy', $prepend_archive );
+				add_filter( 'frontpage_template_hierarchy', $prepend_archive );
+			}
+			add_filter( 'docspress_has_block_template', '__return_true', 10, 0 );
+		}
+	}
+
+	/**
+	 * Keep block layouts unless a theme overrides the entire PHP template.
+	 *
+	 * @param string $slug Block template slug.
+	 * @param string $legacy_file Legacy PHP template name.
+	 * @return bool
+	 */
+	private function should_use_block_template( $slug, $legacy_file ) {
+		if ( DocsPress_Block_Template_Utils::theme_has_template( $slug ) || ! $this->block_template_is_available( $slug ) ) {
+			return false;
+		}
+
+		if ( ! DocsPress_Template_Loader::uses_legacy_templates() ) {
+			return true;
+		}
+
+		$theme_dir = docspress()->theme_dir_path;
+		$wrapper   = locate_template( array( $theme_dir . 'global/wrap-start.php', $theme_dir . 'global/wrap-end.php' ) );
+
+		return ( ! $wrapper && ! DocsPress_Template_Loader::locate_legacy_template( $legacy_file ) ) ||
+			! empty( $this->get_block_templates_from_db( array( $slug ) ) );
+	}
+}
+new DocsPress_Block_Template_Controller();

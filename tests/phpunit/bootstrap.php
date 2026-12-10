@@ -1,6 +1,6 @@
 <?php
 /**
- * PHPUnit bootstrap: WordPress with the built plugin active.
+ * PHPUnit bootstrap: WordPress with the plugin active.
  *
  * @package docspress
  */

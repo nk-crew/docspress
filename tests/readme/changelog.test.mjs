@@ -1,14 +1,8 @@
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
-import {
-	mkdirSync,
-	mkdtempSync,
-	readFileSync,
-	rmSync,
-	writeFileSync,
-} from 'node:fs';
+import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
-import { dirname, join } from 'node:path';
+import { join } from 'node:path';
 import { test } from 'node:test';
 import { fileURLToPath } from 'node:url';
 
@@ -22,14 +16,12 @@ function fixture(
 	t,
 	changelog,
 	archive = changelog,
-	section = '## Changelog ##',
-	name = 'readme.txt'
+	section = '## Changelog ##'
 ) {
 	const cwd = mkdtempSync(join(tmpdir(), 'changelog-test-'));
 	t.after(() => rmSync(cwd, { recursive: true, force: true }));
 	const readme = `${before}${section}\n\n${changelog}\n\n${link}${after}`;
-	const file = join(cwd, name);
-	mkdirSync(dirname(file), { recursive: true });
+	const file = join(cwd, 'readme.txt');
 	writeFileSync(file, readme);
 	writeFileSync(join(cwd, 'CHANGELOG.md'), `# Changelog\n\n${archive}\n`);
 
@@ -124,22 +116,4 @@ test('duplicate changelog headings fail instead of undercounting the combined se
 
 	assert.equal(result.status, 1);
 	assert.match(result.stderr, /single Changelog section/);
-});
-
-test('trim works on a readme kept in src', (t) => {
-	const newest = `= 2.0.0 =\n\n* ${words(4850)}`;
-	const example = fixture(
-		t,
-		`${newest}\n\n= 1.0.0 =\n\n* ${words(100)}`,
-		undefined,
-		'## Changelog',
-		'src/readme.md'
-	);
-	const trim = example.run('--trim');
-
-	assert.equal(trim.status, 0, trim.stderr);
-	assert.equal(
-		example.read(),
-		`${before}## Changelog\n\n${newest}\n\n${link}${after}`
-	);
 });

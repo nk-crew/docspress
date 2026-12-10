@@ -28,12 +28,18 @@ jobs:
       - uses: actions/checkout@v7
       - uses: ./.github/setup
 
+      # WordPress.org offers every published version to all sites, so a prerelease such as v3.0.1-alpha.1 stops here.
       - name: Check the tag against the plugin version
         if: env.PUBLISH == 'true'
-        run: test "$GITHUB_REF_NAME" = "v$(node -p "require('./package.json').version")"
+        run: |
+          test "$GITHUB_REF_NAME" = "v$(node -p "require('./package.json').version")"
+          [[ "$GITHUB_REF_NAME" != *-* ]]
 
       - name: Run Production Task
         run: npm run build:prod
+
+      - name: Check the package
+        run: node --test tests/js/build.cjs
 
       - name: WordPress Plugin Deploy
         uses: 10up/action-wordpress-plugin-deploy@54bd289b8525fd23a5c365ec369185f2966529c2 # 2.3.0
@@ -44,5 +50,5 @@ jobs:
           SVN_USERNAME: ${{ env.PUBLISH == 'true' && secrets.SVN_USERNAME || 'dry-run' }}
           # An empty value takes the version from the tag.
           VERSION: ${{ env.PUBLISH != 'true' && 'dry-run' || '' }}
-          BUILD_DIR: dist/docspress/
+          BUILD_DIR: dist-zip/docspress/
           SLUG: docspress

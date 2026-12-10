@@ -1,6 +1,7 @@
 const path = require('node:path');
 
 const DependencyExtractionWebpackPlugin = require('@wordpress/dependency-extraction-webpack-plugin');
+const CopyPlugin = require('copy-webpack-plugin');
 const TerserPlugin = require('terser-webpack-plugin');
 const RemoveEmptyScriptsPlugin = require('webpack-remove-empty-scripts');
 
@@ -13,7 +14,7 @@ const entries = (names, extension = 'js') =>
 	Object.fromEntries(
 		names.map((name) => [
 			name,
-			path.resolve(__dirname, 'src', `${name}.${extension}`),
+			path.resolve(__dirname, `${name}.${extension}`),
 		])
 	);
 
@@ -26,6 +27,24 @@ const moduleNames = [
 
 const without = (plugins, ...names) =>
 	plugins.filter((plugin) => !names.includes(plugin.constructor.name));
+
+// PHP registers these files from node_modules as they are.
+const vendorFiles = new CopyPlugin({
+	patterns: [
+		{
+			context: 'node_modules',
+			from: '{anchor-js/anchor.min.js,ivent/dist/ivent.min.js*}',
+		},
+		{
+			context: 'node_modules/@wordpress',
+			from: 'dataviews/build-style/*.css',
+		},
+	].map((pattern) => ({
+		...pattern,
+		to: path.resolve(__dirname, 'assets/vendor'),
+		info: { minimized: true },
+	})),
+});
 
 const minimizer = [
 	new TerserPlugin({
@@ -100,6 +119,7 @@ module.exports = [
 		plugins: [
 			// WordPress reads block.json and render.php from gutenberg/blocks, not from the build.
 			...without(scripts.plugins, 'CopyPlugin', 'PhpFilePathsPlugin'),
+			vendorFiles,
 			new RemoveEmptyScriptsPlugin({
 				// Runs after the .asset.php files with the stylesheet versions are written.
 				stage: RemoveEmptyScriptsPlugin.STAGE_AFTER_PROCESS_PLUGINS,

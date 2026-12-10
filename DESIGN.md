@@ -1,8 +1,8 @@
 # DocsPress design
 
-The reader styles live in `src/assets/css/help-center.scss`, with markup in
-`src/includes/class-help-center-view.php` and block templates in `src/templates/block-templates/`.
-The Docs admin styles live in `src/assets/admin/css/manager.scss`.
+The reader styles live in `assets/css/help-center.scss`, with markup in
+`includes/class-help-center-view.php` and block templates in `templates/block-templates/`.
+The Docs admin styles live in `assets/admin/css/manager.scss`.
 
 ## Docs admin
 

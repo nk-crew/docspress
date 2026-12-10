@@ -5,7 +5,7 @@ const { test } = require('node:test');
 const { runInNewContext } = require('node:vm');
 
 const root = join(__dirname, '../..');
-const blocksPath = join(root, 'src/gutenberg/blocks');
+const blocksPath = join(root, 'gutenberg/blocks');
 
 test('Docs blocks use their metadata when the manager has no editor preload', () => {
 	const registered = [];
