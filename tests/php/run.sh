@@ -40,17 +40,19 @@ npx -y @wp-playground/cli@3.1.65 php --wp=6.9 --php=8.3 --verbosity=quiet \
   trap 'rm -rf "$importer"' EXIT
   curl -fsSL https://downloads.wordpress.org/plugin/wordpress-importer.0.9.7.zip -o "$importer/importer.zip"
   unzip -q "$importer/importer.zip" -d "$importer"
-  import_output="$(npx -y @wp-playground/cli@3.1.65 php --wp=6.9 --php=8.3 --verbosity=quiet \
-    --mount="$ROOT/src:/wordpress/wp-content/plugins/docspress" \
-    --mount="$ROOT/tests/php:/docspress-tests" \
-    --mount="$importer/wordpress-importer:/wordpress/wp-content/plugins/wordpress-importer" \
-    --blueprint="$ROOT/tests/php/blueprint.json" \
-    -- /docspress-tests/run.php import-placements.php)" || {
+  for test in import-placements.php import-single-documentation.php; do
+    import_output="$(npx -y @wp-playground/cli@3.1.65 php --wp=6.9 --php=8.3 --verbosity=quiet \
+      --mount="$ROOT/src:/wordpress/wp-content/plugins/docspress" \
+      --mount="$ROOT/tests/php:/docspress-tests" \
+      --mount="$importer/wordpress-importer:/wordpress/wp-content/plugins/wordpress-importer" \
+      --blueprint="$ROOT/tests/php/blueprint.json" \
+      -- /docspress-tests/run.php "$test")" || {
+      printf '%s\n' "$import_output"
+      exit 1
+    }
     printf '%s\n' "$import_output"
-    exit 1
-  }
-  printf '%s\n' "$import_output"
-  [[ "$import_output" == *"1 tests, 0 failures" ]]
+    [[ "$import_output" == *"1 tests, 0 failures" ]]
+  done
 )
 # Playground 3.1.65 can substitute the latest stable release for these selectors.
 wp_archives="$(mktemp -d "${TMPDIR:-/tmp}/docspress-collection-icons.XXXXXX")"
