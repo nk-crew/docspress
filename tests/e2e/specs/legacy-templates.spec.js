@@ -62,6 +62,62 @@ test.describe('DocsPress 2.x templates', () => {
 		await expect(title(page, 'Install the widget')).toBeVisible();
 	});
 
+	test.describe('with DocSearch', () => {
+		const saveSearch = (requestUtils, values) =>
+			requestUtils.rest({
+				method: 'PATCH',
+				path: '/docspress/v1/manager/settings/articles',
+				data: { values },
+			});
+
+		test.beforeAll(({ requestUtils }) =>
+			saveSearch(requestUtils, {
+				sidebar_show_search: 'docsearch',
+				docsearch_app_id: 'app',
+				docsearch_api_key: 'key',
+				docsearch_index_name: 'docs',
+			})
+		);
+
+		test.afterAll(({ requestUtils }) =>
+			saveSearch(requestUtils, {
+				sidebar_show_search: 'on',
+				docsearch_app_id: '',
+				docsearch_api_key: '',
+				docsearch_index_name: '',
+			})
+		);
+
+		test('keep the search of every article working', async ({ page }) => {
+			await page.route(/@docsearch\/js/, (route) =>
+				route.fulfill({
+					contentType: 'text/javascript',
+					body: `window.docsearch = ({ container }) => {
+						const button = document.createElement('button');
+						button.textContent = 'DocSearch';
+						button.addEventListener('click', () => {
+							button.textContent = 'DocSearch is open';
+						});
+						container.replaceChildren(button);
+					};`,
+				})
+			);
+			const openSearch = async () => {
+				await page.getByRole('button', { name: 'DocSearch' }).click();
+				await expect(page.getByText('DocSearch is open')).toBeVisible();
+			};
+
+			await page.goto(ARTICLE);
+			await openSearch();
+			await openArticle(page, 'Configure the widget');
+			await expect(title(page, 'Configure the widget')).toBeVisible();
+			await openSearch();
+			await page.goBack();
+			await expect(title(page, 'Install the widget')).toBeVisible();
+			await openSearch();
+		});
+	});
+
 	test('search the docs and take a vote', async ({ page }) => {
 		await page.goto(ARTICLE);
 		await page.getByRole('searchbox').fill('Configure');

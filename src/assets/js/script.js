@@ -30,10 +30,12 @@ class DocsPress {
 
 	init() {
 		this.initSearch();
-		this.initDocSearch();
 		this.initAnchors();
 		this.initFeedbacks();
 		this.initAjax();
+
+		// After initAjax(), so the cached page keeps an empty container.
+		this.initDocSearch();
 	}
 
 	initSearch() {
@@ -537,6 +539,7 @@ class DocsPress {
 
 		// init new anchors.
 		this.initAnchors();
+		this.initDocSearch();
 
 		trigger(document, 'docspress_ajax_loaded', { data: cached });
 
