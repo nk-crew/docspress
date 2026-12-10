@@ -583,7 +583,7 @@ docspress_test(
         $other_collection = docspress_doc( 'Lending collection', $other );
         $items = array();
         $lent = array();
-        foreach ( array( 'Only hidden' => array( $hidden ), 'Hidden and open' => array( $hidden, $open ) ) as $title => $collections ) {
+        foreach ( array( 'Only hidden' => array( $hidden ), 'Hidden and open' => array( $hidden, $open ), 'Outside collections' => array( $root ) ) as $title => $collections ) {
             $lent[] = docspress_doc( $title, $other_collection );
             update_post_meta( end( $lent ), 'docspress_shared', '1' );
             foreach ( $collections as $collection ) {
@@ -602,8 +602,16 @@ docspress_test(
                 list( $pages ) = docspress_capture_export( $root );
                 docspress_assert( isset( $pages['1.1.only-hidden.html'] ), "an administrator gets the article of a draft collection ($status)" );
                 docspress_assert( ! str_contains( $pages['1.1.only-hidden.html'] ?? '', 'Lending collection' ), "its page does not show the documentation it comes from ($status)" );
+                docspress_assert( ! preg_grep( '/outside-collections/', array_keys( $pages ) ), "a placement the sidebar skips is not exported ($status)" );
             }
+
+            wp_update_post( array( 'ID' => $root, 'post_status' => 'publish' ) );
+            wp_update_post( array( 'ID' => $hidden, 'post_status' => 'publish', 'post_password' => 'locked' ) );
+            docspress_single_setting( $root );
+            list( $pages ) = docspress_capture_export( $root );
+            docspress_assert( ! preg_grep( '/only-hidden/', array_keys( $pages ) ), 'a locked collection keeps its shared articles out, like its own' );
         } finally {
+            docspress_single_setting( 0 );
             foreach ( array( ...$items, ...$lent, $other_collection, $other, $hidden, $open, $root ) as $post ) {
                 wp_delete_post( $post, true );
             }

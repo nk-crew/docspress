@@ -807,7 +807,9 @@ body {
         $walk   = static function ( $parent_id, $prefix, &$number ) use ( $children, &$listed, &$walk, &$result ) {
             foreach ( $children[ $parent_id ] ?? array() as $doc ) {
                 if ( DocsPress_Collection_Items::POST_TYPE === $doc->post_type ) {
-                    if ( ! self::can_read( get_post( $doc->post_parent ) ) ) {
+                    $collection = get_post( $doc->post_parent );
+                    if ( DocsPress_Help_Center::is_documentation( $collection ) || ! self::can_read( $collection ) ||
+                        ( DocsPress_Single_Documentation::id() && '' !== $collection->post_password ) ) {
                         continue;
                     }
                     $article = get_post( (int) get_post_meta( $doc->ID, DocsPress_Collection_Items::ARTICLE_META, true ) );
