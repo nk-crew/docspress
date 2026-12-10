@@ -223,7 +223,21 @@ body {
                 'order'          => 'ASC',
             )
         );
-        $docs   = $this->build_tree( $docs, $doc_id );
+        $placed = get_posts(
+            array(
+                'post_type'       => DocsPress_Collection_Items::POST_TYPE,
+                'post_parent__in' => array( $doc_id, ...wp_list_pluck( $docs, 'ID' ) ),
+                'posts_per_page'  => -1, // phpcs:ignore WordPress.WP.PostsPerPage.posts_per_page_posts_per_page
+                'orderby'         => array(
+                    'menu_order' => 'ASC',
+                    'date'       => 'DESC',
+                    'ID'         => 'ASC',
+                ),
+                'meta_key'        => DocsPress_Collection_Items::KIND_META, // phpcs:ignore WordPress.DB.SlowDBQuery.slow_db_query_meta_key
+                'meta_value'      => 'shared', // phpcs:ignore WordPress.DB.SlowDBQuery.slow_db_query_meta_value
+            )
+        );
+        $docs   = $this->build_tree( array_merge( $docs, $placed ), $doc_id );
 
         array_unshift(
             $docs,
@@ -243,11 +257,19 @@ body {
         $this->max_delta     = count( $docs ) + 1;
         $permalinks          = array_count_values( array_column( $docs, 'permalink' ) );
         $page_urls           = array();
+        $ancestors           = DocsPress_Single_Documentation::ancestors( get_post( $doc_id ) );
+        $documentation_id    = $ancestors ? (int) end( $ancestors ) : $doc_id;
+        $documentation_slug  = get_post_field( 'post_name', $documentation_id );
         foreach ( $docs as $doc ) {
             $page_urls[ $doc['id'] ] = add_query_arg( 'p', $doc['id'], home_url( '/' ) );
             $this->save_url( $page_urls[ $doc['id'] ], $doc['file_name'] );
             if ( 1 === ( $permalinks[ $doc['permalink'] ] ?? 0 ) ) {
                 $this->save_url( $doc['permalink'], $doc['file_name'] );
+            }
+            if ( DocsPress_Help_Center::article_url( $doc['id'], $documentation_id ) !== $doc['permalink'] ) {
+                foreach ( array( $page_urls[ $doc['id'] ], $doc['permalink'] ) as $url ) {
+                    $this->save_url( esc_url( add_query_arg( DocsPress_Help_Center::DOCUMENTATION_ARG, $documentation_slug, $url ) ), $doc['file_name'] );
+                }
             }
         }
 
@@ -270,7 +292,7 @@ body {
                 $pages = $directory . '/pages';
                 foreach ( $docs as $doc ) {
                     $this->emit_sse_message( $doc['file_name'] );
-                    if ( connection_aborted() || ! $this->run_single( $doc['id'], $doc['file_name'], $pages ) ) {
+                    if ( connection_aborted() || ! $this->run_single( $doc['id'], $doc['file_name'], $pages, $documentation_slug ) ) {
                         $this->emit_sse_message( '', 'error' );
                         return;
                     }
@@ -351,10 +373,11 @@ body {
     /**
      * Render the same single-post template WordPress uses on the front end.
      *
-     * @param int $post_id Document ID.
+     * @param int    $post_id Document ID.
+     * @param string $documentation_slug Documentation whose sidebar frames shared articles.
      * @return string
      */
-    private function render_page( $post_id ) {
+    private function render_page( $post_id, $documentation_slug ) {
         global $wp_query, $wp_the_query, $post, $wp_scripts, $wp_styles, $wp_script_modules, $wp_filter;
 
         $document = get_post( $post_id );
@@ -450,6 +473,7 @@ body {
             $locale_changed = switch_to_locale( get_locale() );
             wp_set_current_user( 0 );
             DocsPress_Help_Center::forget();
+            DocsPress_Help_Center::set_context( DocsPress_Help_Center::context_for_post( $post, $documentation_slug ) );
             $template = get_single_template();
             if ( ! $template ) {
                 $template = get_singular_template();
@@ -633,10 +657,11 @@ body {
      * @param int    $post_id Document ID.
      * @param string $file_name File name.
      * @param string $export_path Export path.
+     * @param string $documentation_slug Documentation whose sidebar frames shared articles.
      * @return bool
      */
-    private function run_single( $post_id, $file_name, $export_path ) {
-        $content = $this->render_page( $post_id );
+    private function run_single( $post_id, $file_name, $export_path, $documentation_slug ) {
+        $content = $this->render_page( $post_id, $documentation_slug );
 
         // check if html.
         if ( ( ( stripos( $content, '<html' ) === false ) && ( stripos( $content, '<!DOCTYPE html' ) === false ) ) || preg_match( '/<html[^>]*(?:amp|⚡)/', $content ) === 1 || stripos( $content, '<xsl:stylesheet' ) !== false ) {
@@ -739,7 +764,7 @@ body {
     /**
      * Build tree.
      *
-     * @param array  $docs - all documents array.
+     * @param array  $docs - all documents array, with the placements of shared articles.
      * @param int    $parent_id - parent doc id.
      * @param string $name_pre - name of parent doc.
      */
@@ -758,9 +783,38 @@ body {
             $parent                = isset( $collections[ $doc->ID ] ) ? (int) $parent_id : (int) $doc->post_parent;
             $children[ $parent ][] = $doc;
         }
+        foreach ( $children as &$siblings ) {
+            usort( $siblings, static fn ( $a, $b ) => (int) $a->menu_order <=> (int) $b->menu_order );
+        }
+        unset( $siblings );
 
-        $walk   = static function ( $parent_id, $prefix, &$number ) use ( $children, &$walk, &$result ) {
+        // An article placed in several collections gets one page, at its own place when it lives in this tree.
+        $listed = array();
+        $queue  = array( (int) $parent_id );
+        while ( $queue ) {
+            foreach ( $children[ array_pop( $queue ) ] ?? array() as $doc ) {
+                if ( 'docs' === $doc->post_type ) {
+                    $listed[ $doc->ID ] = true;
+                    $queue[]            = $doc->ID;
+                }
+            }
+        }
+
+        $walk   = static function ( $parent_id, $prefix, &$number ) use ( $children, &$listed, &$walk, &$result ) {
             foreach ( $children[ $parent_id ] ?? array() as $doc ) {
+                if ( DocsPress_Collection_Items::POST_TYPE === $doc->post_type ) {
+                    $article = get_post( (int) get_post_meta( $doc->ID, DocsPress_Collection_Items::ARTICLE_META, true ) );
+                    if ( $article && ! isset( $listed[ $article->ID ] ) && DocsPress_Collection_Items::is_shared( $article->ID ) &&
+                        in_array( $article->post_status, array( 'publish', 'draft' ), true ) && self::can_read( $article ) ) {
+                        $listed[ $article->ID ] = true;
+                        $result[]               = array(
+                            'id'        => $article->ID,
+                            'file_name' => $prefix . ( $number++ ) . '.' . $article->post_name . '.html',
+                            'permalink' => get_permalink( $article ),
+                        );
+                    }
+                    continue;
+                }
                 if ( ! self::can_read( $doc ) ) {
                     $walk( $doc->ID, $prefix, $number );
                     continue;
