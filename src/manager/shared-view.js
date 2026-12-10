@@ -2,7 +2,7 @@ import { __ } from '@wordpress/i18n';
 import { useMemo, useRef, useState } from '@wordpress/element';
 import { Button } from '@wordpress/components';
 
-import { DataViews, filterSortAndPaginate } from '@wordpress/dataviews';
+import { DataViews, filterSortAndPaginate } from '@wordpress/dataviews/wp';
 import { pencil, plus, trash } from '@wordpress/icons';
 
 import { onRowClick, useTableColumns } from './list';
@@ -16,7 +16,7 @@ const DEFAULT_VIEW = {
   sort: { field: 'title', direction: 'asc' },
   titleField: 'title',
   fields: ['places', 'modified'],
-  layout: {},
+  layout: { styles: { places: { width: '40%' } } },
 };
 
 export default function SharedView({ list, onAction, onSelectPlace }) {

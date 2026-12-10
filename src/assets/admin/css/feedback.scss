@@ -161,6 +161,7 @@ $accent: var(--wp-admin-theme-color, #3858e9);
 
 .docspress-feedback-row {
   display: flex;
+  flex-wrap: nowrap;
   gap: 12px;
   align-items: flex-start;
   min-width: 14rem;

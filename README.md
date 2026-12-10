@@ -94,6 +94,10 @@ The optional `icon` is a WordPress icon element. The component receives the loca
 `wp-admin/admin.php?page=docspress&view=example-requests`. Apply equivalent permission
 checks to any REST routes or actions the screen uses.
 
+For a table, use `window.docspress.manager.DataViews`. It is the
+[DataViews](https://developer.wordpress.org/block-editor/reference-guides/packages/packages-dataviews/)
+component of the Docs app, so your screen always matches the stylesheet DocsPress loads.
+
 Use `docspress_manager_settings_sections` to add sections to Settings. The filter
 receives an array keyed by section slug, using the same slug format as screens.
 The slugs `documentation`, `articles`, and `export` are reserved.

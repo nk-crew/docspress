@@ -4,7 +4,7 @@ import apiFetch from '@wordpress/api-fetch';
 import { Button, Modal, Notice, TextControl, TextareaControl } from '@wordpress/components';
 import { addQueryArgs } from '@wordpress/url';
 
-import { DataViews } from '@wordpress/dataviews';
+import { DataViews } from '@wordpress/dataviews/wp';
 import { pencil, plus, trash } from '@wordpress/icons';
 
 import { canOpenDocs } from './screens';
@@ -173,6 +173,7 @@ export default function Categories({ onChange }) {
     sort: { field: 'name', direction: 'asc' },
     titleField: 'name',
     fields: ['description', 'slug', 'count'],
+    layout: { styles: { description: { width: '40%' } } },
   });
   const [result, setResult] = useState({ items: [], totalItems: 0, totalPages: 0 });
   const [dialog, setDialog] = useState(null);

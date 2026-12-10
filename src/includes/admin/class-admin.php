@@ -126,14 +126,15 @@ class DocsPress_Admin {
             wp_enqueue_script( $script );
         }
 
-        wp_enqueue_style( 'docspress-dataviews', docspress()->plugin_url . 'assets/vendor/dataviews/build-style/style.css', array( 'wp-components' ), '10.1.6' );
+        // The editor stylesheet carries the DataViews styles of the running WordPress version. These replace them.
+        wp_enqueue_style( 'docspress-dataviews', docspress()->plugin_url . 'assets/vendor/dataviews/build-style/style.css', array( 'wp-components', 'wp-editor' ), '22.2.0' );
         wp_style_add_data( 'docspress-dataviews', 'rtl', 'replace' );
 
         $manager_style = 'assets/admin/css/manager.min.css';
         $manager_file  = docspress()->plugin_path . ( is_rtl() ? 'assets/admin/css/manager-rtl.min.css' : $manager_style );
         $style_version = is_file( $manager_file ) ? (string) filemtime( $manager_file ) : '@@plugin_version';
 
-        wp_enqueue_style( 'docspress-manager', docspress()->plugin_url . $manager_style, array( 'wp-editor', 'docspress-dataviews' ), $style_version );
+        wp_enqueue_style( 'docspress-manager', docspress()->plugin_url . $manager_style, array( 'docspress-dataviews' ), $style_version );
         wp_style_add_data( 'docspress-manager', 'rtl', 'replace' );
         wp_style_add_data( 'docspress-manager', 'suffix', '.min' );
 

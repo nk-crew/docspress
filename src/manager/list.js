@@ -3,7 +3,7 @@ import { useEffect, useMemo, useRef, useState } from '@wordpress/element';
 
 // eslint-disable-next-line import/no-extraneous-dependencies -- WordPress provides wp-compose.
 import { useMediaQuery } from '@wordpress/compose';
-import { DataViews } from '@wordpress/dataviews';
+import { DataViews } from '@wordpress/dataviews/wp';
 import { Icon, dragHandle, external, share } from '@wordpress/icons';
 
 import { STATUS_LABELS, formatDate, host, title } from './utils';

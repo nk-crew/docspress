@@ -4,7 +4,7 @@ import { useDispatch } from '@wordpress/data';
 import { store as noticesStore } from '@wordpress/notices';
 import { Button, Notice, Spinner } from '@wordpress/components';
 
-import { DataViews } from '@wordpress/dataviews';
+import { DataViews } from '@wordpress/dataviews/wp';
 import { Icon, inbox } from '@wordpress/icons';
 
 import { errorMessage, title } from '../manager/utils';
