@@ -699,6 +699,7 @@ $docspress-reading-widths: (
 
 // On its own, such as in a theme header, the field sits on colors and spacing the help center does not set.
 .wp-block-docspress-search:not(.docspress-help-center *, .docspress-side *) > .docspress-search {
+  --dp-strong: currentcolor;
   --dp-base: transparent;
 
   margin-bottom: 0;
