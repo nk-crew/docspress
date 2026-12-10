@@ -197,7 +197,7 @@ function searchWorld() {
 			assert.equal(status.textContent, expectedStatus, label);
 			assert.equal(fixture.foot.hidden === false, false, label);
 			if (expectedStatus && expectedOpen)
-				assert.equal(expectedStatus, 'No matches for ' + query, label);
+				assert.equal(expectedStatus, `No matches for ${query}`, label);
 		},
 	};
 }

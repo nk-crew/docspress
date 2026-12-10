@@ -10,6 +10,7 @@ const blocksPath = join(__dirname, '../../src/gutenberg/blocks');
 
 test('Docs blocks use their metadata when the manager has no editor preload', () => {
 	const registered = [];
+	const icons = [];
 	const wp = {
 		blocks: {
 			registerBlockType(metadata, settings) {
@@ -23,12 +24,13 @@ test('Docs blocks use their metadata when the manager has no editor preload', ()
 					title,
 				} = { ...definition, ...settings };
 				registered.push([name, apiVersion, title]);
+				icons.push(settings.icon.src);
 			},
-			updateCategory() {},
+			updateCategory: (slug, { icon }) => icons.push(icon),
 		},
 		element: {
 			cloneElement: (icon) => icon,
-			createElement: () => null,
+			createElement: (type, props) => ({ type, props }),
 		},
 	};
 
@@ -76,4 +78,12 @@ test('Docs blocks use their metadata when the manager has no editor preload', ()
 		)
 		.map(({ name, apiVersion, title }) => [name, apiVersion, title]);
 	assert.deepEqual(registered.sort(), expected.sort());
+
+	const drawn = icons.filter((icon) => icon?.type === 'svg');
+	assert.equal(drawn.length, 2);
+	assert.deepEqual(
+		drawn.map(({ props }) => props['aria-hidden']),
+		['true', 'true'],
+		'screen readers skip the icon beside a block or category name'
+	);
 });

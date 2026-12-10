@@ -99,6 +99,7 @@ function Switcher({ preview, where = 'side' }) {
 
 	return (
 		<Tag className={className} data-where={where}>
+			{/* biome-ignore lint/a11y/noStaticElementInteractions: a summary is interactive, and the preview keeps it closed. */}
 			<summary
 				aria-label={sprintf(
 					// translators: %s: documentation name.

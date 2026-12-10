@@ -37,16 +37,16 @@ function readLocation() {
 	const status = params.get('status');
 
 	return {
-		status: Object.prototype.hasOwnProperty.call(STATUSES, status)
-			? status
-			: 'all',
+		status: Object.hasOwn(STATUSES, status) ? status : 'all',
 		id: parseInt(params.get('id'), 10) || null,
 	};
 }
 
 function writeLocation(status, id) {
 	const url = new URL(window.location.href);
-	['status', 'id'].forEach((key) => url.searchParams.delete(key));
+	['status', 'id'].forEach((key) => {
+		url.searchParams.delete(key);
+	});
 	if (status !== 'all') {
 		url.searchParams.set('status', status);
 	}

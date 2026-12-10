@@ -25,7 +25,7 @@ export const STATUS_LABELS = {
 export function host(url) {
 	try {
 		return new URL(url, window.location.origin).host;
-	} catch (e) {
+	} catch {
 		return url;
 	}
 }

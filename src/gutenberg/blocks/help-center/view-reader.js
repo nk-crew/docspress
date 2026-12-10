@@ -1,4 +1,4 @@
-// eslint-disable-next-line import/extensions -- Browser modules resolve the full relative filename.
+// Browser modules resolve the full relative filename.
 import { dismissOnBackdrop } from '../copy-page/view-dialog.js';
 
 export function initializeReader({
@@ -30,7 +30,7 @@ export function initializeReader({
 	const decodeHash = (hash) => {
 		try {
 			return decodeURIComponent(hash.slice(1));
-		} catch (e) {
+		} catch {
 			return hash.slice(1);
 		}
 	};
@@ -39,7 +39,9 @@ export function initializeReader({
 	const menuScroll = new Map();
 
 	function setOutsideInert(root, side) {
-		inertNodes.forEach((node) => node.removeAttribute('inert'));
+		inertNodes.forEach((node) => {
+			node.removeAttribute('inert');
+		});
 		inertNodes = [];
 		if (!side) {
 			return;
@@ -58,7 +60,9 @@ export function initializeReader({
 			);
 		}
 		inertNodes = outside.filter((node) => !node.hasAttribute('inert'));
-		inertNodes.forEach((node) => node.setAttribute('inert', ''));
+		inertNodes.forEach((node) => {
+			node.setAttribute('inert', '');
+		});
 	}
 
 	// Scroll the sidebar, not the page, so the open article shows.
@@ -635,7 +639,9 @@ export function initializeReader({
         <div class="docspress-search-foot" aria-hidden="true" hidden><span><kbd>↑</kbd><kbd>↓</kbd> </span><span><kbd>↵</kbd> </span><span><kbd>Esc</kbd> </span></div>`;
 		const hints = [searchVars.move, searchVars.open, searchVars.esc];
 		root.querySelectorAll('.docspress-search-foot > span').forEach(
-			(span, i) => span.append(hints[i])
+			(span, i) => {
+				span.append(hints[i]);
+			}
 		);
 		root.setAttribute('aria-label', searchVars.label);
 		search.input = root.querySelector('input');
@@ -665,9 +671,9 @@ export function initializeReader({
 			return;
 		}
 		search.sel = (index + options.length) % options.length;
-		options.forEach((option, i) =>
-			option.setAttribute('aria-selected', String(i === search.sel))
-		);
+		options.forEach((option, i) => {
+			option.setAttribute('aria-selected', String(i === search.sel));
+		});
 		const current = options[search.sel];
 		search.input.setAttribute('aria-activedescendant', current.id);
 		current.scrollIntoView({ block: 'nearest' });

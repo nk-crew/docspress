@@ -69,7 +69,7 @@ test('repeated navigation, reloading and browser history keep the canvas and scr
 	const { readLocation, locationFor } = await source;
 	const screens = ['feedback', 'categories', 'settings', 'example-requests'];
 	const events = [...screens, 'close', 'back', 'forward', 'reload'];
-	const initial = manager + '&view=feedback&id=19&status=resolved';
+	const initial = `${manager}&view=feedback&id=19&status=resolved`;
 	let visited = 0;
 
 	function explore(history, cursor, screen, sequence) {
@@ -145,7 +145,7 @@ test('a utility-only landing opens its permitted screen and preserves explicit r
 
 test('a registered extension screen round-trips through the manager URL', async () => {
 	const { readLocation, locationFor } = await source;
-	const url = manager + '&view=example-requests';
+	const url = `${manager}&view=example-requests`;
 	const place = readLocation(new URL(url).search);
 	assert.deepEqual(place, {
 		view: 'example-requests',
@@ -159,13 +159,13 @@ test('a registered extension screen round-trips through the manager URL', async 
 
 test('a settings section address survives reload and is cleared when leaving Settings', async () => {
 	const { readLocation, locationFor } = await source;
-	const url = manager + '&view=settings&setting=example-preferences';
+	const url = `${manager}&view=settings&setting=example-preferences`;
 	const place = readLocation(new URL(url).search);
 	assert.equal(place.setting, 'example-preferences');
 	assert.equal(locationFor(url, place), url);
 	assert.equal(
 		locationFor(url, { view: 'shared', canvas: true }),
-		manager + '&view=shared'
+		`${manager}&view=shared`
 	);
 });
 
@@ -182,7 +182,7 @@ test('an unresolved fragment leaves an explicit settings address intact', async 
 
 test('the feedback email shortcut has its own address outside the extension slug namespace', async () => {
 	const { readLocation, locationFor, feedbackEmailSetting } = await source;
-	const url = manager + '&view=settings&setting=articles%3Afeedback-email';
+	const url = `${manager}&view=settings&setting=articles%3Afeedback-email`;
 	const place = readLocation(new URL(url).search);
 	assert.equal(place.setting, feedbackEmailSetting);
 	assert.equal(locationFor(url, place), url);

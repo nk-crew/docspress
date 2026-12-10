@@ -348,6 +348,7 @@ export function CopyPageEdit({ context, bare }) {
 						<span>{label}</span>
 					</button>
 					<Menu className={menuClassName}>
+						{/* biome-ignore lint/a11y/noStaticElementInteractions: a summary is interactive, and the preview keeps it closed. */}
 						<summary
 							className={buttonClassName}
 							aria-label={__(
@@ -381,6 +382,7 @@ export function FeedbackEdit({ context, bare }) {
 						<h2 className="docspress-meta" id={id}>
 							{label}
 						</h2>
+						{/* biome-ignore lint/a11y/useSemanticElements: the preview uses the markup of the published block. */}
 						<div
 							className="docspress-actions"
 							role="group"

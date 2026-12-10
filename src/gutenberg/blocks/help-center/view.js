@@ -5,7 +5,7 @@ import {
 	withSyncEvent,
 } from '@wordpress/interactivity';
 
-// eslint-disable-next-line import/extensions -- Browser modules resolve the full relative filename.
+// Browser modules resolve the full relative filename.
 import { initializeReader } from './view-reader.js';
 
 const namespace = 'docspress/reader';

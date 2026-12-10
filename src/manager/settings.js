@@ -334,7 +334,7 @@ export default function Settings({ onSave, onSelect, setting }) {
 						const CustomSection =
 							section.extension && getSettingsSection(name);
 						return (
-							// eslint-disable-next-line jsx-a11y/click-events-have-key-events, jsx-a11y/no-noninteractive-element-interactions -- Existing extension links delegate their native click.
+							// biome-ignore lint/a11y/useKeyWithClickEvents: Enter on a link of an extension section arrives here as a click.
 							<section
 								key={name}
 								id={panelId(name)}

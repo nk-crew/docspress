@@ -1,5 +1,4 @@
-/* eslint-disable import/no-extraneous-dependencies */
-const path = require('path');
+const path = require('node:path');
 
 const pkg = require('json-file').read('./package.json').data;
 

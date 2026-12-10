@@ -1,4 +1,3 @@
-// eslint-disable-next-line import/no-extraneous-dependencies -- WordPress provides wp-compose.
 import { useMediaQuery } from '@wordpress/compose';
 import { DataViews } from '@wordpress/dataviews/wp';
 import { useEffect, useMemo, useRef, useState } from '@wordpress/element';
@@ -244,7 +243,9 @@ export default function DocsList({
 	const clearMarks = () =>
 		wrapper.current
 			.querySelectorAll(MARKS.map((m) => `.${m}`).join(','))
-			.forEach((el) => el.classList.remove(...MARKS));
+			.forEach((el) => {
+				el.classList.remove(...MARKS);
+			});
 	const open = (row) => {
 		if (opensItself(row)) {
 			onOpen(row);
@@ -315,7 +316,7 @@ export default function DocsList({
 	};
 
 	return (
-		// eslint-disable-next-line jsx-a11y/no-static-element-interactions, jsx-a11y/click-events-have-key-events
+		// biome-ignore lint/a11y/noStaticElementInteractions: a row click only repeats its title link, and the row menu moves items without dragging.
 		<div
 			ref={wrapper}
 			className="docspress-manager-list"
@@ -393,7 +394,6 @@ export default function DocsList({
 				isItemClickable={(row) => opensItself(row) || !!hrefFor(row)}
 				renderItemLink={({ item, ...props }) => (
 					// DataViews passes the title as children.
-					// eslint-disable-next-line jsx-a11y/anchor-has-content
 					<a
 						{...props}
 						href={hrefFor(item) || '#'}

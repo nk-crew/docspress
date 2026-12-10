@@ -2,27 +2,23 @@ const { on, trigger } = window.ivent;
 
 class DocsPress {
 	constructor() {
-		const self = this;
+		this.cache = {};
+		this.pendingStylesheets = new WeakMap();
+		this.pendingAjax = false;
+		this.xhrAjaxSearch = false;
 
-		self.cache = {};
-		self.pendingStylesheets = new WeakMap();
-		self.pendingAjax = false;
-		self.xhrAjaxSearch = false;
+		this.$preloader = document.createElement('div');
+		this.$preloader.className = 'docspress-preloader';
+		this.$preloader.innerHTML = '<span><span></span></span>';
 
-		self.$preloader = document.createElement('div');
-		self.$preloader.className = 'docspress-preloader';
-		self.$preloader.innerHTML = '<span><span></span></span>';
+		this.$singleAjax = document.querySelector('.docspress-single-ajax');
 
-		self.$singleAjax = document.querySelector('.docspress-single-ajax');
-
-		self.initEarlier();
+		this.initEarlier();
 
 		on(document, 'ready', () => {
-			self.init();
+			this.init();
 		});
 	}
-
-	// eslint-disable-next-line class-methods-use-this
 	stripHash(href) {
 		return href.replace(/#.*/, '');
 	}
@@ -40,7 +36,6 @@ class DocsPress {
 	}
 
 	initSearch() {
-		const self = this;
 		let timeout = false;
 
 		on(document, 'input', '.docspress-search-form', (e) => {
@@ -48,13 +43,12 @@ class DocsPress {
 
 			clearTimeout(timeout);
 			timeout = setTimeout(() => {
-				self.prepareSearchResults(e.delegateTarget);
+				this.prepareSearchResults(e.delegateTarget);
 			}, 500);
 		});
 	}
 
 	prepareSearchResults($form) {
-		const self = this;
 		const searchField = $form.querySelector('.docspress-search-field');
 		const query = searchField?.value;
 		const $resultEl = $form.parentElement.querySelector(
@@ -62,8 +56,8 @@ class DocsPress {
 		);
 
 		// abort if any request is in process already
-		if (self.xhrAjaxSearch) {
-			self.xhrAjaxSearch.abort();
+		if (this.xhrAjaxSearch) {
+			this.xhrAjaxSearch.abort();
 		}
 
 		// if empty search field.
@@ -85,20 +79,20 @@ class DocsPress {
 			url.searchParams.set('child_of', parent);
 		}
 
-		self.xhrAjaxSearch = new XMLHttpRequest();
-		self.xhrAjaxSearch.open('GET', url);
-		self.xhrAjaxSearch.responseType = 'json';
+		this.xhrAjaxSearch = new XMLHttpRequest();
+		this.xhrAjaxSearch.open('GET', url);
+		this.xhrAjaxSearch.responseType = 'json';
 		if (searchNonce) {
-			self.xhrAjaxSearch.setRequestHeader('X-WP-Nonce', searchNonce);
+			this.xhrAjaxSearch.setRequestHeader('X-WP-Nonce', searchNonce);
 		}
 
-		self.xhrAjaxSearch.onload = function () {
+		this.xhrAjaxSearch.onload = () => {
 			if (!$form.isConnected || searchField.value !== query) {
 				return;
 			}
 
-			if (self.xhrAjaxSearch.status === 200) {
-				const { response } = self.xhrAjaxSearch;
+			if (this.xhrAjaxSearch.status === 200) {
+				const { response } = this.xhrAjaxSearch;
 				const parser = new DOMParser();
 				const data = parser.parseFromString(
 					typeof response === 'string' ? response : '',
@@ -114,22 +108,16 @@ class DocsPress {
 					!!result
 				);
 			} else {
-				// eslint-disable-next-line no-console
-				console.log('Error:', self.xhrAjaxSearch.status);
+				console.log('Error:', this.xhrAjaxSearch.status);
 			}
-
-			// self.xhrAjaxSearch = false;
 		};
-		self.xhrAjaxSearch.onerror = function () {
-			// eslint-disable-next-line no-console
+		this.xhrAjaxSearch.onerror = () => {
 			console.log('Request failed');
-			self.xhrAjaxSearch = false;
+			this.xhrAjaxSearch = false;
 		};
 
-		self.xhrAjaxSearch.send();
+		this.xhrAjaxSearch.send();
 	}
-
-	// eslint-disable-next-line class-methods-use-this
 	initDocSearch() {
 		if (typeof window.docsearch === 'undefined') {
 			return;
@@ -154,8 +142,6 @@ class DocsPress {
 			}
 		});
 	}
-
-	// eslint-disable-next-line class-methods-use-this
 	initAnchors() {
 		const anchors = window.AnchorJS ? new window.AnchorJS() : false;
 
@@ -174,11 +160,9 @@ class DocsPress {
 	}
 
 	initFeedbacks() {
-		const self = this;
-
 		// feedback links click
 		on(document, 'click', '.docspress-single-feedback a', (e) => {
-			self.onFeedbackClick(e);
+			this.onFeedbackClick(e);
 		});
 
 		// feedback suggestion form send
@@ -187,12 +171,10 @@ class DocsPress {
 			'submit',
 			'.docspress-single-feedback + .docspress-single-feedback-suggestion',
 			(e) => {
-				self.onFeedbackSuggestionSend(e);
+				this.onFeedbackSuggestionSend(e);
 			}
 		);
 	}
-
-	// eslint-disable-next-line class-methods-use-this
 	initSidebarScroll() {
 		const sidebar = document.querySelector(
 			'.docspress-single-sidebar-wrap'
@@ -226,30 +208,28 @@ class DocsPress {
 	}
 
 	initAjax() {
-		const self = this;
-
-		if (!self.$singleAjax) {
+		if (!this.$singleAjax) {
 			return;
 		}
 
 		// save current page data
-		self.setCache(window.location.href, {
+		this.setCache(window.location.href, {
 			href: window.location.href,
 			editHref: document
 				.querySelector('#wp-admin-bar-edit .ab-item')
 				?.getAttribute('href'),
 			title: document.title,
-			doc: self.$singleAjax.innerHTML,
+			doc: this.$singleAjax.innerHTML,
 			html: document.documentElement.outerHTML,
 		});
 
 		// click on links
 		on(
-			self.$singleAjax,
+			this.$singleAjax,
 			'click',
 			'.docspress-nav-list a, .docspress-single-breadcrumbs a, .docspress-single-articles a, .docspress-single-adjacent-nav a, .docspress-search-form-result a',
 			(e) => {
-				self.onDocLinksClick(e);
+				this.onDocLinksClick(e);
 			}
 		);
 
@@ -264,7 +244,7 @@ class DocsPress {
 
 			// Path changed.
 			if (popNew !== popOld) {
-				self.renderDoc(e.delegateTarget.location.href);
+				this.renderDoc(e.delegateTarget.location.href);
 			}
 
 			popOld = popNew;
@@ -273,16 +253,14 @@ class DocsPress {
 
 	onFeedbackClick(e) {
 		e.preventDefault();
-
-		const self = this;
 		const $button = e.delegateTarget;
 
 		// return if any request is in process already
-		if (self.pendingAjax) {
+		if (this.pendingAjax) {
 			return;
 		}
 
-		self.pendingAjax = true;
+		this.pendingAjax = true;
 
 		const $wrap = $button.closest('.docspress-single-feedback');
 		const $suggestionForm = $button
@@ -300,7 +278,7 @@ class DocsPress {
 			_wpnonce: window.docspress_vars.nonce,
 		};
 
-		$wrap.appendChild(self.$preloader.cloneNode(true));
+		$wrap.appendChild(this.$preloader.cloneNode(true));
 
 		fetch(window.docspress_vars.ajaxurl, {
 			method: 'POST',
@@ -312,7 +290,7 @@ class DocsPress {
 				const shouldFocusSuggestion = $wrap.contains(
 					document.activeElement
 				);
-				$wrap.innerHTML = `<div>${self.getResponseMessage(resp)}</div>`;
+				$wrap.innerHTML = `<div>${this.getResponseMessage(resp)}</div>`;
 
 				if (resp && resp.success && $suggestionForm) {
 					$suggestionForm.style.display = 'block';
@@ -324,12 +302,11 @@ class DocsPress {
 
 				$wrap.classList.remove('docspress-single-feedback-loading');
 
-				self.pendingAjax = false;
+				this.pendingAjax = false;
 			});
 	}
 
 	// A stale nonce makes check_ajax_referer() answer -1, which has no message to show.
-	// eslint-disable-next-line class-methods-use-this
 	getResponseMessage(resp) {
 		return resp && resp.data
 			? resp.data
@@ -338,16 +315,14 @@ class DocsPress {
 
 	onFeedbackSuggestionSend(e) {
 		e.preventDefault();
-
-		const self = this;
 		const form = e.delegateTarget;
 
 		// return if any request is in process already
-		if (self.pendingAjax) {
+		if (this.pendingAjax) {
 			return;
 		}
 
-		self.pendingAjax = true;
+		this.pendingAjax = true;
 
 		const wrap = form.closest('.docspress-single-feedback-suggestion');
 		const button = form.querySelector('button');
@@ -376,7 +351,7 @@ class DocsPress {
 			_wpnonce: window.docspress_vars.nonce,
 		};
 
-		wrap.appendChild(self.$preloader.cloneNode(true));
+		wrap.appendChild(this.$preloader.cloneNode(true));
 
 		button.disabled = true;
 
@@ -390,10 +365,10 @@ class DocsPress {
 				wrap.classList.remove(
 					'docspress-single-feedback-suggestion-loading'
 				);
-				self.pendingAjax = false;
+				this.pendingAjax = false;
 
 				if (resp && resp.success) {
-					wrap.innerHTML = `<div>${self.getResponseMessage(resp)}</div>`;
+					wrap.innerHTML = `<div>${this.getResponseMessage(resp)}</div>`;
 					return;
 				}
 
@@ -412,7 +387,7 @@ class DocsPress {
 					error.setAttribute('role', 'alert');
 					button.before(error);
 				}
-				error.textContent = self.getResponseMessage(resp);
+				error.textContent = this.getResponseMessage(resp);
 				button.disabled = false;
 			});
 	}
@@ -601,44 +576,43 @@ class DocsPress {
 	}
 
 	loadDocPage(href) {
-		const self = this;
 		href = href || false;
 
 		// stop when the same urls
 		if (
 			!href ||
-			self.stripHash(href) === self.stripHash(window.location.href)
+			this.stripHash(href) === this.stripHash(window.location.href)
 		) {
 			return;
 		}
 
-		if (self.xhr) {
-			self.xhr.abort();
+		if (this.xhr) {
+			this.xhr.abort();
 		}
 
-		if (self.getCache(href)) {
-			self.renderDoc(href, true);
+		if (this.getCache(href)) {
+			this.renderDoc(href, true);
 			return;
 		}
 
 		const xhr = new XMLHttpRequest();
-		self.xhr = xhr;
-		self.navigation = xhr;
+		this.xhr = xhr;
+		this.navigation = xhr;
 
 		if (
-			!self.$singleAjax.classList.contains(
+			!this.$singleAjax.classList.contains(
 				'docspress-single-ajax-loading'
 			)
 		) {
-			self.$singleAjax.classList.add('docspress-single-ajax-loading');
-			self.$singleAjax
+			this.$singleAjax.classList.add('docspress-single-ajax-loading');
+			this.$singleAjax
 				.querySelector('.docspress-single-content')
-				.appendChild(self.$preloader.cloneNode(true));
+				.appendChild(this.$preloader.cloneNode(true));
 		}
 
 		xhr.open('GET', href);
-		xhr.onload = function () {
-			if (self.navigation !== xhr) {
+		xhr.onload = () => {
+			if (this.navigation !== xhr) {
 				return;
 			}
 
@@ -667,7 +641,7 @@ class DocsPress {
 				}
 
 				// save cache
-				self.setCache(href, {
+				this.setCache(href, {
 					href,
 					editHref,
 					title,
@@ -676,19 +650,18 @@ class DocsPress {
 					responseUrl: xhr.responseURL,
 				});
 
-				self.renderDoc(href, true);
+				this.renderDoc(href, true);
 
 				$HTML.remove();
 				$HTML = null;
 			} else {
 				if (xhr.status !== 0) {
-					// eslint-disable-next-line no-console
 					console.log('error', xhr);
 				} else {
 					window.location = href;
 				}
 
-				self.$singleAjax.classList.remove(
+				this.$singleAjax.classList.remove(
 					'docspress-single-ajax-loading'
 				);
 			}
@@ -697,6 +670,4 @@ class DocsPress {
 		xhr.send();
 	}
 }
-
-// eslint-disable-next-line no-new
 new DocsPress();

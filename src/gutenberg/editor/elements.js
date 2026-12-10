@@ -54,7 +54,7 @@ export function PreviewIcon({ name, size = 16 }) {
 			strokeWidth="1.75"
 			strokeLinecap="round"
 			strokeLinejoin="round"
-			// eslint-disable-next-line react/no-danger -- PHP supplies the static help center SVG paths.
+			// PHP supplies the static help center SVG paths.
 			dangerouslySetInnerHTML={{ __html: paths }}
 		/>
 	) : null;
@@ -62,7 +62,7 @@ export function PreviewIcon({ name, size = 16 }) {
 
 export function PreviewLink({ href, children, ...props }) {
 	return (
-		// eslint-disable-next-line jsx-a11y/anchor-is-valid -- An anchor without href is an inert link placeholder.
+		// An anchor without href is an inert link placeholder.
 		<a
 			{...props}
 			role={href ? 'link' : undefined}

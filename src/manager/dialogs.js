@@ -462,6 +462,7 @@ function CollectionChoices({
 				{__('Collection', '@@text_domain')}
 			</legend>
 			{docs.map((p) => (
+				// biome-ignore lint/a11y/useSemanticElements: a nested fieldset needs a legend, and the visible title is a styled div.
 				<div key={p.id} role="group" aria-label={title(p.title)}>
 					<div className="docspress-manager-choices__group">
 						{title(p.title)}

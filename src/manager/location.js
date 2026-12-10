@@ -1,4 +1,4 @@
-// eslint-disable-next-line import/extensions -- The routing tests import this module directly in Node.
+// The routing tests import this module directly in Node.
 import { canOpenDocs, canOpenScreen, screenForView } from './screens.js';
 
 export const settingsFragment = (hash) =>
@@ -42,14 +42,18 @@ export function readLocation(search, defaultView = null) {
 
 export function locationFor(href, { view, collection, canvas, setting }) {
 	const url = new URL(href);
-	['view', 'collection', 'canvas', 'focus', 'setting'].forEach((key) =>
-		url.searchParams.delete(key)
-	);
+	['view', 'collection', 'canvas', 'focus', 'setting'].forEach((key) => {
+		url.searchParams.delete(key);
+	});
 	if (view !== 'feedback') {
-		['status', 'id'].forEach((key) => url.searchParams.delete(key));
+		['status', 'id'].forEach((key) => {
+			url.searchParams.delete(key);
+		});
 	}
 	if (view !== 'categories') {
-		['s', 'term'].forEach((key) => url.searchParams.delete(key));
+		['s', 'term'].forEach((key) => {
+			url.searchParams.delete(key);
+		});
 	}
 	if (view) {
 		url.searchParams.set('view', view);

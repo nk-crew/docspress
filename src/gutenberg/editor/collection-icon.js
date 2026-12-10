@@ -11,7 +11,6 @@ function IconPreview({ icon }) {
 			className="docspress-icon-preview"
 			aria-hidden="true"
 			// The public icon REST API returns SVG sanitized by the WordPress registry.
-			// eslint-disable-next-line react/no-danger
 			dangerouslySetInnerHTML={{ __html: icon.content }}
 		/>
 	);

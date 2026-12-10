@@ -99,7 +99,7 @@ function blockIcon(icon) {
 
 updateCategory('docspress', {
 	icon: (
-		<svg viewBox="4 4 24 24" fill={iconForeground}>
+		<svg viewBox="4 4 24 24" fill={iconForeground} aria-hidden="true">
 			<path
 				fillRule="evenodd"
 				d="M8.1875 11.9375L12.1458 7.97917H16.9375C21.5208 7.97917 24.5417 10.8958 24.5417 15.1667C24.5417 19.2292 21.625 22.25 16.9375 22.25H12.0417L8.1875 25.375V11.9375ZM13.7121 11.5208L12.1458 13.0833V18.7083H16.625C19.125 18.7083 20.7917 17.3542 20.7917 15.1667C20.7917 12.875 19.2292 11.5208 16.625 11.5208H13.7121Z"
@@ -109,7 +109,7 @@ updateCategory('docspress', {
 });
 
 const prevNextIcon = (
-	<svg viewBox="0 0 24 24">
+	<svg viewBox="0 0 24 24" aria-hidden="true">
 		<path d="M10.6 7l-1.2-1L4 12l5.4 6 1.2-1L6 12l4.6-5zm4-1-1.2 1 4.6 5-4.6 5 1.2 1 5.4-6-5.4-6z" />
 	</svg>
 );

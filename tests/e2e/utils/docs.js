@@ -11,7 +11,6 @@ export async function deleteAllDocs(requestUtils) {
 	let docs;
 
 	do {
-		// eslint-disable-next-line no-await-in-loop
 		docs = await requestUtils.rest({
 			path: '/wp/v2/docs',
 			params: {
@@ -22,7 +21,6 @@ export async function deleteAllDocs(requestUtils) {
 		});
 
 		for (const { id } of docs) {
-			// eslint-disable-next-line no-await-in-loop
 			await requestUtils.rest({
 				method: 'DELETE',
 				path: `/wp/v2/docs/${id}`,

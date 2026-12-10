@@ -5,7 +5,6 @@ import {
 	Spinner,
 	TextControl,
 } from '@wordpress/components';
-// eslint-disable-next-line import/no-extraneous-dependencies -- WordPress provides wp-compose.
 import { useViewportMatch } from '@wordpress/compose';
 import { useDispatch, useSelect } from '@wordpress/data';
 import { useCallback, useEffect, useRef, useState } from '@wordpress/element';

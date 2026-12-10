@@ -34,14 +34,14 @@ function buildRows(data, collectionId) {
 			});
 		}
 		if (!collectionId || collectionId === c.id) {
-			c.items.forEach((item) =>
+			c.items.forEach((item) => {
 				rows.push({
 					...item,
 					kind: item.type,
 					level: item.depth + nested,
 					collection: c.id,
-				})
-			);
+				});
+			});
 		}
 	});
 

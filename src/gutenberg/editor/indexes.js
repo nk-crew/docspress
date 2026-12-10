@@ -331,6 +331,7 @@ function SearchField({ compact, scoped, term }) {
 			<button type="button" className={buttonClassName} disabled>
 				<PreviewIcon name="search" size={compact ? 16 : 18} />
 				<span>{term || label}</span>
+				{/* biome-ignore lint/a11y/noAriaHiddenOnFocusable: a kbd element takes no focus. */}
 				<kbd className="docspress-kbd" aria-hidden="true">
 					<span className="docspress-kbd-ctrl">Ctrl</span>
 					<span className="docspress-kbd-cmd">⌘</span>K
