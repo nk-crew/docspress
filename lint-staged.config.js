@@ -2,8 +2,9 @@ const {
 	createLintStagedConfig,
 } = require('@nk-crew/plugin-toolkit/lint-staged');
 
+// The shared config skips templates directories and module extensions.
 module.exports = {
 	...createLintStagedConfig(),
-	// The shared config skips every templates directory.
 	'src/templates/**/*.php': 'composer run-script lint',
+	'**/*.{cjs,mjs}': 'biome check --write',
 };
