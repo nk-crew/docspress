@@ -162,6 +162,9 @@ class DocsPress {
     private function setup_site_on_activation() {
         DocsPress_Settings_Upgrade::migrate();
 
+        // WordPress reads the user's capabilities before init, so granting them there is one page load too late.
+        $this->add_role_caps();
+
         // Create Docs page if not created.
         $settings = (array) get_option( 'docspress_v3_settings', array() );
         if ( empty( $settings['docs_page_id'] ) ) {
