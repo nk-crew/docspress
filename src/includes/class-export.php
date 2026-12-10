@@ -64,6 +64,46 @@ body {
     public $custom_js = '';
 
     /**
+     * Opens and closes the docs menu on narrow screens.
+     *
+     * Browsers load no module scripts for a page opened from disk, so the reader's own script never runs there.
+     * Capturing the click keeps that script from handling it again where it does run.
+     *
+     * @var string
+     */
+    private const MENU_JS = <<<'JS'
+(function () {
+    function openMenu() {
+        return document.querySelector(':is(.docspress-help-center, .docspress-sidebar).is-menu-open');
+    }
+    function toggle(menu, open) {
+        var button = menu.querySelector('.docspress-menubtn');
+        menu.classList.toggle('is-menu-open', open);
+        document.body.classList.toggle('docspress-menu-open', open);
+        button.setAttribute('aria-expanded', String(open));
+        (open ? menu.querySelector('.docspress-side-close') : button).focus({ preventScroll: true });
+    }
+    document.addEventListener('click', function (event) {
+        var opened = openMenu();
+        var button = event.target.closest('.docspress-menubtn');
+        if (opened ? event.target.closest('.docspress-side') && !event.target.closest('.docspress-side-close') : !button) {
+            return;
+        }
+        event.preventDefault();
+        event.stopImmediatePropagation();
+        toggle(opened || button.closest('.docspress-sidebar-composed') || button.closest('.docspress-help-center, .docspress-sidebar'), !opened);
+    }, true);
+    document.addEventListener('keydown', function (event) {
+        var opened = openMenu();
+        if (opened && event.key === 'Escape') {
+            event.stopImmediatePropagation();
+            toggle(opened, false);
+        }
+    }, true);
+})();
+JS;
+
+    /**
      * Max delta.
      *
      * @var integer
@@ -742,7 +782,8 @@ body {
         // replace all document links.
         $content = $this->replace_urls( $content );
 
-        // add custom js and css.
+        // add js and css.
+        $content   = str_replace( '</head>', '<script>' . self::MENU_JS . "</script>\n</head>", $content );
         $custom_js = docspress()->get_option( 'custom_js', 'docspress_export', $this->custom_js );
         if ( $custom_js ) {
             $content = str_replace( '</head>', "\n<script>" . $custom_js . "</script>\n\n</head>", $content );
