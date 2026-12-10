@@ -178,7 +178,7 @@ docspress_test(
         docspress_same( $expected . '…', $data['groups'][0]['items'][0]['excerpt'], 'the REST response uses a literal ellipsis after 24 words' );
 
         $localize = static function ( $translation, $text ) {
-            return '&hellip;' === $text ? ' [continued]&hellip;' : $translation;
+            return '&hellip;' === $text ? ' <span>[continued]&hellip;</span>' : $translation;
         };
         add_filter( 'gettext_default', $localize, 10, 2 );
         $data = docspress_search( $query );
