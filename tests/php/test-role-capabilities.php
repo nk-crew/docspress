@@ -522,13 +522,15 @@ docspress_test(
         $library = docspress_doc( 'Library article' );
         $private = docspress_doc( 'Private shared article', $other_collection, 0, 'private' );
         $unshared = docspress_doc( 'No longer shared article', $other_collection );
-        foreach ( array( $own, $lent, $library, $private ) as $id ) {
+        $draft = docspress_doc( 'Shared draft', $other_collection, 0, 'draft' );
+        wp_update_post( array( 'ID' => $draft, 'post_name' => 'shared-draft' ) );
+        foreach ( array( $own, $lent, $library, $private, $draft ) as $id ) {
             update_post_meta( $id, 'docspress_shared', '1' );
         }
         DocsPress_Collection_Items::forget_shared_roots();
         wp_update_post( array( 'ID' => $lent, 'post_content' => 'Body of the lent article.' ) );
         $items = array();
-        foreach ( array( array( $lent, $collection, 1 ), array( $library, $collection, 3 ), array( $private, $collection, 4 ), array( $unshared, $collection, 5 ), array( $lent, $second, 0 ), array( $own, $second, 1 ) ) as list( $article, $parent, $order ) ) {
+        foreach ( array( array( $lent, $collection, 1 ), array( $library, $collection, 3 ), array( $private, $collection, 4 ), array( $unshared, $collection, 5 ), array( $draft, $collection, 6 ), array( $lent, $second, 0 ), array( $own, $second, 1 ) ) as list( $article, $parent, $order ) ) {
             $items[] = wp_insert_post(
                 array(
                     'post_type'   => 'docspress_item',
@@ -539,7 +541,7 @@ docspress_test(
                 )
             );
         }
-        $files = array( '1.1.own-article.html', '1.2.lent-article.html', '1.3.last-article.html', '1.4.library-article.html', '1.sharing-collection.html', '2.second-sharing-collection.html', 'index.html' );
+        $files = array( '1.1.own-article.html', '1.2.lent-article.html', '1.3.last-article.html', '1.4.library-article.html', '1.5.shared-draft.html', '1.sharing-collection.html', '2.second-sharing-collection.html', 'index.html' );
         try {
             foreach ( array( 0, $root ) as $single ) {
                 docspress_single_setting( $single );
@@ -552,15 +554,59 @@ docspress_test(
                     docspress_assert( str_contains( $page, '"1.2.lent-article.html"' ) && str_contains( $page, '"1.4.library-article.html"' ), 'the sidebar opens the shared articles inside the ZIP' );
                     docspress_assert( ! str_contains( $page, 'docs_documentation=' ), 'no shared article link leads back to the site' );
                 }
-                docspress_assert( str_contains( $lent_page, '"1.3.last-article.html"' ), 'the shared article keeps the sidebar of the exported documentation' );
-                docspress_assert( ! str_contains( $lent_page, 'Lending collection' ), 'the shared article does not show the documentation it comes from' );
+                foreach ( array( $lent_page, $pages['1.5.shared-draft.html'] ?? '' ) as $page ) {
+                    docspress_assert( str_contains( $page, '"1.3.last-article.html"' ), 'the shared article keeps the sidebar of the exported documentation' );
+                    docspress_assert( ! str_contains( $page, 'Lending collection' ), 'the shared article does not show the documentation it comes from' );
+                }
             }
         } finally {
             docspress_single_setting( 0 );
-            foreach ( array( ...$items, $unshared, $private, $library, $lent, $other_collection, $other, $last, $own, $second, $collection, $root ) as $post ) {
+            foreach ( array( ...$items, $draft, $unshared, $private, $library, $lent, $other_collection, $other, $last, $own, $second, $collection, $root ) as $post ) {
                 wp_delete_post( $post, true );
             }
             DocsPress_Collection_Items::forget_shared_roots();
+            wp_set_current_user( 0 );
+        }
+    }
+);
+
+docspress_test(
+    'HTML export keeps shared articles inside unpublished collections out of other exports',
+    function () {
+        wp_set_current_user( docspress_user( 'docs-categories' ) );
+        $root = docspress_doc( 'Half published manual' );
+        $open = docspress_doc( 'Open collection', $root, 1 );
+        wp_set_current_user( 1 );
+        $hidden = docspress_doc( 'Hidden collection', $root, 0, 'draft' );
+        wp_update_post( array( 'ID' => $hidden, 'post_name' => 'hidden-collection' ) );
+        $other = docspress_doc( 'Lending manual' );
+        $other_collection = docspress_doc( 'Lending collection', $other );
+        $items = array();
+        $lent = array();
+        foreach ( array( 'Only hidden' => array( $hidden ), 'Hidden and open' => array( $hidden, $open ) ) as $title => $collections ) {
+            $lent[] = docspress_doc( $title, $other_collection );
+            update_post_meta( end( $lent ), 'docspress_shared', '1' );
+            foreach ( $collections as $collection ) {
+                $items[] = wp_insert_post( array( 'post_type' => 'docspress_item', 'post_status' => 'publish', 'post_parent' => $collection, 'meta_input' => array( 'docspress_item_kind' => 'shared', 'docspress_article' => end( $lent ) ) ) );
+            }
+        }
+        try {
+            wp_set_current_user( docspress_user( 'docs-categories' ) );
+            list( $pages ) = docspress_capture_export( $root );
+            ksort( $pages );
+            docspress_same( array( '1.1.hidden-and-open.html', '1.open-collection.html', 'index.html' ), array_keys( $pages ), 'an exporter who cannot read a collection does not get what it shows' );
+
+            wp_set_current_user( 1 );
+            foreach ( array( 'publish', 'draft' ) as $status ) {
+                wp_update_post( array( 'ID' => $root, 'post_status' => $status ) );
+                list( $pages ) = docspress_capture_export( $root );
+                docspress_assert( isset( $pages['1.1.only-hidden.html'] ), "an administrator gets the article of a draft collection ($status)" );
+                docspress_assert( ! str_contains( $pages['1.1.only-hidden.html'] ?? '', 'Lending collection' ), "its page does not show the documentation it comes from ($status)" );
+            }
+        } finally {
+            foreach ( array( ...$items, ...$lent, $other_collection, $other, $hidden, $open, $root ) as $post ) {
+                wp_delete_post( $post, true );
+            }
             wp_set_current_user( 0 );
         }
     }
