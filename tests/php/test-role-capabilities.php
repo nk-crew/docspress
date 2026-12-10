@@ -422,22 +422,28 @@ docspress_test(
 docspress_test(
     'HTML export includes collections and articles in single documentation mode',
     function () {
+        global $wpdb;
+
         wp_set_current_user( 1 );
         $root = docspress_doc( 'Single export manual' );
         $collection = docspress_doc( 'Single export collection', $root );
         $article = docspress_doc( 'Single export article', $collection );
+        $nested = docspress_doc( 'Unpromoted export collection', $root, 10 );
         $other = docspress_doc( 'Unrelated export manual' );
         wp_update_post( array( 'ID' => $article, 'post_content' => 'The article stays in the archive when its collection is flat.' ) );
         try {
             docspress_single_setting( $root );
             docspress_same( 0, (int) get_post_field( 'post_parent', $collection ), 'single documentation flattens the collection' );
+            wp_update_post( array( 'ID' => $root, 'post_status' => 'private' ) );
+            $wpdb->update( $wpdb->posts, array( 'post_parent' => $root ), array( 'ID' => $nested ) );
+            clean_post_cache( $nested );
             list( $pages ) = docspress_capture_export( $root );
             ksort( $pages );
-            docspress_same( array( '1.1.single-export-article.html', '1.single-export-collection.html', 'index.html' ), array_keys( $pages ), 'the ZIP contains only the selected manual, collection and article' );
+            docspress_same( array( '1.1.single-export-article.html', '1.single-export-collection.html', '2.unpromoted-export-collection.html', 'index.html' ), array_keys( $pages ), 'the ZIP contains only the selected manual, collection and article' );
             docspress_assert( str_contains( $pages['1.1.single-export-article.html'] ?? '', 'The article stays in the archive when its collection is flat.' ), 'the article body is in the ZIP' );
         } finally {
             docspress_single_setting( 0 );
-            foreach ( array( $article, $collection, $root, $other ) as $post ) {
+            foreach ( array( $article, $collection, $nested, $root, $other ) as $post ) {
                 wp_delete_post( $post, true );
             }
             wp_set_current_user( 0 );

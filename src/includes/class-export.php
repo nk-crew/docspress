@@ -211,17 +211,19 @@ body {
      * @param int $doc_id Documentation ID.
      */
     public function run( $doc_id ) {
-        $docs = get_pages(
+        $single = DocsPress_Single_Documentation::id() === (int) $doc_id;
+        $docs   = get_pages(
             array(
                 'post_type'      => 'docs',
-                'child_of'       => DocsPress_Single_Documentation::id() === (int) $doc_id ? 0 : $doc_id,
+                'child_of'       => $single ? 0 : $doc_id,
+                'hierarchical'   => ! $single,
                 'post_status'    => array( 'publish', 'draft' ),
                 'posts_per_page' => '-1', // phpcs:ignore
                 'sort_column'    => 'menu_order',
                 'order'          => 'ASC',
             )
         );
-        $docs = $this->build_tree( $docs, $doc_id );
+        $docs   = $this->build_tree( $docs, $doc_id );
 
         array_unshift(
             $docs,
