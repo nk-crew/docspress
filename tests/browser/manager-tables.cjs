@@ -49,6 +49,19 @@ test('the tables open without deprecated or removed WordPress components', async
                 Object.entries(query).forEach(([key, value]) => url.searchParams.set(key, value));
                 await page.goto(url.href);
                 await expect(page.locator('.docspress-manager table tbody tr').first()).toBeVisible();
+                const viewOptions = page.getByRole('button', { name: 'View options' });
+                const appearance = page.getByRole('heading', { name: 'Appearance' });
+                await viewOptions.click();
+                await expect(appearance).toBeVisible();
+                await viewOptions.click();
+                await expect(appearance).toBeHidden();
+
+                const rowActions = page.locator('tbody').getByRole('button', { name: 'Actions' }).first();
+                if (query.view !== 'feedback') {
+                    await rowActions.click();
+                    await expect(page.getByRole('menuitem').first()).toBeVisible();
+                    await page.keyboard.press('Escape');
+                }
             }
             assert.deepEqual(problems, []);
         });
