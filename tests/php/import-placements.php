@@ -65,6 +65,8 @@ docspress_test(
         wp_delete_post( $collection, true );
         wp_delete_post( $root, true );
         wp_update_post( array( 'ID' => $article, 'post_title' => 'Unrelated local shared article' ) );
+        $wpdb->update( $wpdb->posts, array( 'guid' => home_url( '/?unrelated-local-article=1' ) ), array( 'ID' => $article ) );
+        clean_post_cache( $article );
         $local_link = wp_insert_post(
             array(
                 'post_type'   => 'docspress_item',
@@ -120,9 +122,12 @@ docspress_test(
         try {
             $first = $import( $first_part );
             docspress_same( '', get_post_meta( $first[ $placement ], 'docspress_article', true ), 'the missing article never binds to an occupied destination ID' );
+            wp_trash_post( $other_article );
             $second = $import( $second_part );
             docspress_same( (string) $second[ $article ], get_post_meta( $first[ $placement ], 'docspress_article', true ), 'the placement resolves when the article arrives in a later file' );
             docspress_same( (string) $first[ $other_article ], get_post_meta( $second[ $sibling ], 'docspress_article', true ), 'the placement also resolves when the article arrived first' );
+            docspress_same( 'trash', get_post_status( $other_article ), 'linking a trashed article does not restore it' );
+            wp_untrash_post( $other_article );
 
             $ids = $import();
             $destination_article = $ids[ $article ];
@@ -147,6 +152,16 @@ docspress_test(
                 array( 'ID' => $destination_sibling )
             );
             clean_post_cache( $destination_sibling );
+            $xml = new DOMDocument();
+            $xml->load( $file, LIBXML_NONET );
+            foreach ( $xml->getElementsByTagName( 'item' ) as $item ) {
+                $id = (int) $item->getElementsByTagNameNS( 'http://wordpress.org/export/1.2/', 'post_id' )->item( 0 )->textContent;
+                if ( $other_article === $id ) {
+                    $item->getElementsByTagName( 'guid' )->item( 0 )->textContent = 'https://rewritten.example.test/shared-article';
+                    break;
+                }
+            }
+            $xml->save( $file );
             $second = $import();
             docspress_same( $destination_placement, $second[ $placement ], 'WordPress matches the existing placement during reimport' );
             docspress_same( array( (string) $article ), get_post_meta( $destination_placement, 'docspress_article', false ), 'reimport preserves the local placement target' );
