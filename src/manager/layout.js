@@ -1,6 +1,6 @@
-import { __ } from '@wordpress/i18n';
-import { useEffect, useLayoutEffect, useRef } from '@wordpress/element';
 import { Button } from '@wordpress/components';
+import { useEffect, useLayoutEffect, useRef } from '@wordpress/element';
+import { __ } from '@wordpress/i18n';
 
 import { chevronLeft } from '@wordpress/icons';
 

@@ -1,6 +1,6 @@
-import { __ } from '@wordpress/i18n';
-import { useMemo, useState } from '@wordpress/element';
 import { Button } from '@wordpress/components';
+import { useMemo, useState } from '@wordpress/element';
+import { __ } from '@wordpress/i18n';
 
 import { plus } from '@wordpress/icons';
 

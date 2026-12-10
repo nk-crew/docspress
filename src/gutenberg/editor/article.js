@@ -8,13 +8,13 @@ import {
 import { __ } from '@wordpress/i18n';
 
 import breadcrumbsView from '../blocks/breadcrumbs/view.json';
-import pagerView from '../blocks/prev-next/view.json';
-import updatedDateView from '../blocks/updated-date/view.json';
 import childArticlesView from '../blocks/child-articles/view.json';
 import copyView from '../blocks/copy-page/view.json';
 import documentationTitleView from '../blocks/documentation-title/view.json';
 import feedbackView from '../blocks/feedback/view.json';
+import pagerView from '../blocks/prev-next/view.json';
 import contentsViews from '../blocks/table-of-contents/view.json';
+import updatedDateView from '../blocks/updated-date/view.json';
 
 import {
 	docParent,

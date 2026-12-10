@@ -1,7 +1,3 @@
-import { __, _n, sprintf } from '@wordpress/i18n';
-import { useCallback, useEffect, useRef, useState } from '@wordpress/element';
-import { useDispatch, useSelect } from '@wordpress/data';
-import { store as noticesStore } from '@wordpress/notices';
 import {
 	Button,
 	Modal,
@@ -9,24 +5,28 @@ import {
 	Spinner,
 	TextControl,
 } from '@wordpress/components';
-
 // eslint-disable-next-line import/no-extraneous-dependencies -- WordPress provides wp-compose.
 import { useViewportMatch } from '@wordpress/compose';
+import { useDispatch, useSelect } from '@wordpress/data';
+import { useCallback, useEffect, useRef, useState } from '@wordpress/element';
+import { __, _n, sprintf } from '@wordpress/i18n';
 import {
-	Icon,
 	category,
 	comment,
+	Icon,
 	layout,
 	plus,
 	postList,
 	settings,
 	share,
 } from '@wordpress/icons';
+import { store as noticesStore } from '@wordpress/notices';
 
 import Feedback from '../feedback/app';
 
 import { rowActions } from './actions';
 import { api } from './api';
+import Categories from './categories';
 import {
 	AddSharedDialog,
 	AddToDocumentationDialog,
@@ -36,7 +36,8 @@ import {
 	LinkDialog,
 	MoveDialog,
 } from './dialogs';
-import Categories from './categories';
+import DocsView from './docs-view';
+import DocumentationView from './documentation-view';
 import Layout from './layout';
 import {
 	feedbackEmailSetting,
@@ -45,11 +46,6 @@ import {
 	readLocation,
 	writeLocation,
 } from './location';
-import Settings, { focusSetting } from './settings';
-import DocumentationView from './documentation-view';
-import DocsView from './docs-view';
-import SharedView from './shared-view';
-import Sidebar from './sidebar';
 import {
 	canOpenDocs,
 	canOpenScreen,
@@ -58,6 +54,9 @@ import {
 	registerCoreScreen,
 	screenForView,
 } from './screens';
+import Settings, { focusSetting } from './settings';
+import SharedView from './shared-view';
+import Sidebar from './sidebar';
 import { config, editLink, errorMessage, fromView, title } from './utils';
 
 // One undo notice at a time: a newer one replaces the older, and Ctrl+Z works while it shows.

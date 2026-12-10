@@ -15,10 +15,10 @@ import { __, sprintf } from '@wordpress/i18n';
 
 import articleNavigationView from '../blocks/article-navigation/view.json';
 import documentationSidebarView from '../blocks/documentation-sidebar/view.json';
-import sidebarView from '../blocks/sidebar/view.json';
 import switcherView from '../blocks/documentation-switcher/view.json';
-import helpCenterView from '../blocks/help-center/view.json';
 import helpCenter from '../blocks/help-center/block.json';
+import helpCenterView from '../blocks/help-center/view.json';
+import sidebarView from '../blocks/sidebar/view.json';
 
 import {
 	BreadcrumbsEdit,

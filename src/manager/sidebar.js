@@ -1,5 +1,3 @@
-import { __, sprintf } from '@wordpress/i18n';
-import { useEffect, useLayoutEffect, useRef } from '@wordpress/element';
 import {
 	Button,
 	DropdownMenu,
@@ -8,14 +6,16 @@ import {
 	Navigator,
 	useNavigator,
 } from '@wordpress/components';
+import { useEffect, useLayoutEffect, useRef } from '@wordpress/element';
+import { __, sprintf } from '@wordpress/i18n';
 
 import {
-	Icon,
 	box,
 	category,
 	chevronLeft,
 	chevronRight,
 	external,
+	Icon,
 	plus,
 	postList,
 	share,

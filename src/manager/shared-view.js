@@ -1,12 +1,11 @@
-import { __ } from '@wordpress/i18n';
-import { useMemo, useRef, useState } from '@wordpress/element';
 import { Button } from '@wordpress/components';
-
 import { DataViews, filterSortAndPaginate } from '@wordpress/dataviews/wp';
+import { useMemo, useRef, useState } from '@wordpress/element';
+import { __ } from '@wordpress/i18n';
 import { pencil, plus, trash } from '@wordpress/icons';
 
 import { onRowClick, useTableColumns } from './list';
-import { STATUS_LABELS, editLink, formatDate, title } from './utils';
+import { editLink, formatDate, STATUS_LABELS, title } from './utils';
 
 const DEFAULT_VIEW = {
 	type: 'table',

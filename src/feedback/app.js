@@ -1,4 +1,6 @@
-import { __ } from '@wordpress/i18n';
+import { Button, Notice, Spinner } from '@wordpress/components';
+import { useDispatch } from '@wordpress/data';
+import { DataViews } from '@wordpress/dataviews/wp';
 import {
 	useCallback,
 	useEffect,
@@ -6,18 +8,15 @@ import {
 	useRef,
 	useState,
 } from '@wordpress/element';
-import { useDispatch } from '@wordpress/data';
-import { store as noticesStore } from '@wordpress/notices';
-import { Button, Notice, Spinner } from '@wordpress/components';
-
-import { DataViews } from '@wordpress/dataviews/wp';
+import { __ } from '@wordpress/i18n';
 import { Icon, inbox } from '@wordpress/icons';
+import { store as noticesStore } from '@wordpress/notices';
 
 import { errorMessage, title } from '../manager/utils';
 
 import { api } from './api';
 import Detail from './detail';
-import { STATUSES, VOTE_LABELS, VoteIcon, formatTime } from './utils';
+import { formatTime, STATUSES, VOTE_LABELS, VoteIcon } from './utils';
 
 const TABS = [['all', __('All', '@@text_domain')], ...Object.entries(STATUSES)];
 

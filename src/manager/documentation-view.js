@@ -1,5 +1,3 @@
-import { __, sprintf } from '@wordpress/i18n';
-import { useEffect, useMemo, useState } from '@wordpress/element';
 import {
 	Button,
 	DropdownMenu,
@@ -7,6 +5,8 @@ import {
 	MenuItem,
 	Spinner,
 } from '@wordpress/components';
+import { useEffect, useMemo, useState } from '@wordpress/element';
+import { __, sprintf } from '@wordpress/i18n';
 
 import {
 	category,
@@ -18,7 +18,7 @@ import {
 
 import { rowActions } from './actions';
 import DocsList from './list';
-import { STATUS_LABELS, editLink, fromView, title } from './utils';
+import { editLink, fromView, STATUS_LABELS, title } from './utils';
 
 function buildRows(data, collectionId) {
 	const rows = [];

@@ -1,7 +1,7 @@
+import { dateI18n, getSettings } from '@wordpress/date';
+import { decodeEntities } from '@wordpress/html-entities';
 import { __ } from '@wordpress/i18n';
 import { addQueryArgs } from '@wordpress/url';
-import { decodeEntities } from '@wordpress/html-entities';
-import { dateI18n, getSettings } from '@wordpress/date';
 
 export const config = window.docspressManager || {};
 

@@ -499,23 +499,19 @@ test('native navigation commits the latest page, reopens cached pages and stops 
 
 	vm.runInContext('initAjax()', reader);
 	vm.runInContext('load("/first")', reader);
-	fetched
-		.shift()
-		.resolve({
-			ok: true,
-			url: '/first',
-			text: async () => 'First article',
-		});
+	fetched.shift().resolve({
+		ok: true,
+		url: '/first',
+		text: async () => 'First article',
+	});
 	await flush();
 	vm.runInContext('load("/second")', reader);
 	prepared.shift()();
-	fetched
-		.shift()
-		.resolve({
-			ok: true,
-			url: '/second',
-			text: async () => 'Second article',
-		});
+	fetched.shift().resolve({
+		ok: true,
+		url: '/second',
+		text: async () => 'Second article',
+	});
 	await flush();
 	prepared.shift()();
 	assert.deepEqual(shown, ['Second article']);
@@ -527,13 +523,11 @@ test('native navigation commits the latest page, reopens cached pages and stops 
 
 	vm.runInContext('load("/leaving")', reader);
 	browserHandlers.get('pagehide')();
-	fetched
-		.shift()
-		.resolve({
-			ok: true,
-			url: '/leaving',
-			text: async () => 'Abandoned article',
-		});
+	fetched.shift().resolve({
+		ok: true,
+		url: '/leaving',
+		text: async () => 'Abandoned article',
+	});
 	await flush();
 	assert.deepEqual(prepared, []);
 });

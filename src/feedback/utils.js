@@ -1,5 +1,5 @@
-import { __ } from '@wordpress/i18n';
 import { dateI18n, getSettings } from '@wordpress/date';
+import { __ } from '@wordpress/i18n';
 
 import { Icon, thumbsDown, thumbsUp } from '@wordpress/icons';
 

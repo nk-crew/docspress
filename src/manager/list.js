@@ -1,12 +1,11 @@
-import { __, sprintf } from '@wordpress/i18n';
-import { useEffect, useMemo, useRef, useState } from '@wordpress/element';
-
 // eslint-disable-next-line import/no-extraneous-dependencies -- WordPress provides wp-compose.
 import { useMediaQuery } from '@wordpress/compose';
 import { DataViews } from '@wordpress/dataviews/wp';
-import { Icon, dragHandle, external, share } from '@wordpress/icons';
+import { useEffect, useMemo, useRef, useState } from '@wordpress/element';
+import { __, sprintf } from '@wordpress/i18n';
+import { dragHandle, external, Icon, share } from '@wordpress/icons';
 
-import { STATUS_LABELS, formatDate, host, title } from './utils';
+import { formatDate, host, STATUS_LABELS, title } from './utils';
 
 const STATUSES = [
 	{ value: 'publish', label: __('Published', '@@text_domain') },

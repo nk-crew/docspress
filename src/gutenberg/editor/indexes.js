@@ -3,11 +3,11 @@ import { Fragment } from '@wordpress/element';
 import { __, _n, sprintf } from '@wordpress/i18n';
 
 import collectionsView from '../blocks/collections-index/view.json';
-import directoryView from '../blocks/documentation-index/view.json';
 import docsTitleView from '../blocks/docs-title/view.json';
-import searchResultsView from '../blocks/search-results/view.json';
+import directoryView from '../blocks/documentation-index/view.json';
 import searchView from '../blocks/search/view.json';
-
+import searchResultsView from '../blocks/search-results/view.json';
+import { BreadcrumbsEdit } from './article';
 import {
 	docExcerpt,
 	docTitle,
@@ -27,7 +27,6 @@ import {
 	Setting,
 	ViewElement,
 } from './elements';
-import { BreadcrumbsEdit } from './article';
 
 function formatArticleCount(count) {
 	// translators: %s: number of articles.

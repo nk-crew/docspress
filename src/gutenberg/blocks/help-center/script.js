@@ -1,5 +1,5 @@
-import { registerBlockType, updateCategory } from '@wordpress/blocks';
 import { InnerBlocks } from '@wordpress/block-editor';
+import { registerBlockType, updateCategory } from '@wordpress/blocks';
 import { cloneElement } from '@wordpress/element';
 
 import {
@@ -51,24 +51,24 @@ import {
 	SingleEdit,
 } from '../../editor/layouts';
 import archive from '../archive/block.json';
-import single from '../single/block.json';
 import articleNavigation from '../article-navigation/block.json';
+import breadcrumbs from '../breadcrumbs/block.json';
+import childArticles from '../child-articles/block.json';
+import collectionsIndex from '../collections-index/block.json';
+import copyPage from '../copy-page/block.json';
+import docsTitle from '../docs-title/block.json';
+import documentationIndex from '../documentation-index/block.json';
 import documentationSidebar from '../documentation-sidebar/block.json';
 import documentationSwitcher from '../documentation-switcher/block.json';
 import documentationTitle from '../documentation-title/block.json';
-import breadcrumbs from '../breadcrumbs/block.json';
-import tableOfContents from '../table-of-contents/block.json';
-import copyPage from '../copy-page/block.json';
 import feedback from '../feedback/block.json';
 import prevNext from '../prev-next/block.json';
-import collectionsIndex from '../collections-index/block.json';
 import search from '../search/block.json';
-import documentationIndex from '../documentation-index/block.json';
-import docsTitle from '../docs-title/block.json';
-import updatedDate from '../updated-date/block.json';
-import childArticles from '../child-articles/block.json';
 import searchResults from '../search-results/block.json';
 import sidebar from '../sidebar/block.json';
+import single from '../single/block.json';
+import tableOfContents from '../table-of-contents/block.json';
+import updatedDate from '../updated-date/block.json';
 
 import helpCenter from './block.json';
 

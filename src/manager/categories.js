@@ -1,17 +1,16 @@
-import { __, sprintf } from '@wordpress/i18n';
-import { useEffect, useMemo, useRef, useState } from '@wordpress/element';
 import apiFetch from '@wordpress/api-fetch';
 import {
 	Button,
 	Modal,
 	Notice,
-	TextControl,
 	TextareaControl,
+	TextControl,
 } from '@wordpress/components';
-import { addQueryArgs } from '@wordpress/url';
-
 import { DataViews } from '@wordpress/dataviews/wp';
+import { useEffect, useMemo, useRef, useState } from '@wordpress/element';
+import { __, sprintf } from '@wordpress/i18n';
 import { pencil, plus, trash } from '@wordpress/icons';
+import { addQueryArgs } from '@wordpress/url';
 
 import { canOpenDocs } from './screens';
 import { config, errorMessage, title } from './utils';

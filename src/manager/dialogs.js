@@ -1,5 +1,3 @@
-import { __, sprintf } from '@wordpress/i18n';
-import { useEffect, useMemo, useRef, useState } from '@wordpress/element';
 import {
 	Button,
 	Modal,
@@ -8,6 +6,8 @@ import {
 	Spinner,
 	TextControl,
 } from '@wordpress/components';
+import { useEffect, useMemo, useRef, useState } from '@wordpress/element';
+import { __, sprintf } from '@wordpress/i18n';
 
 import { api, requestId } from './api';
 import { config, errorMessage, title } from './utils';

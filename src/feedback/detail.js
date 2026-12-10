@@ -1,18 +1,18 @@
-import { __, sprintf } from '@wordpress/i18n';
-import { useEffect, useRef, useState } from '@wordpress/element';
 import {
 	Button,
 	SelectControl,
 	Spinner,
 	TextareaControl,
 } from '@wordpress/components';
+import { useEffect, useRef, useState } from '@wordpress/element';
+import { __, sprintf } from '@wordpress/i18n';
 
 import { close, pencil } from '@wordpress/icons';
 
 import { requestId } from '../manager/api';
 import { title } from '../manager/utils';
 
-import { STATUSES, VoteIcon, VOTE_LABELS, formatTime } from './utils';
+import { formatTime, STATUSES, VOTE_LABELS, VoteIcon } from './utils';
 
 function CopyEmail({ email, onCopied }) {
 	return (
