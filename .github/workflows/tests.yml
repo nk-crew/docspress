@@ -1,0 +1,80 @@
+name: Tests
+
+on:
+  workflow_call:
+  pull_request:
+  push:
+    branches:
+      - master
+
+permissions:
+  contents: read
+
+concurrency:
+  group: tests-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  lint:
+    name: Lint
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v7
+      - uses: ./.github/setup
+      - run: npm run lint
+
+  js:
+    name: JavaScript tests
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v7
+      - uses: ./.github/setup
+      - run: npm test
+
+  phpunit:
+    name: PHPUnit (WordPress ${{ matrix.wordpress }})
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        # The minimum version, the first one with collection icons, and the one .wp-env.json resolves to.
+        wordpress: ['6.9', '7.1', latest]
+    env:
+      WP_ENV_CORE: ${{ matrix.wordpress != 'latest' && format('https://wordpress.org/wordpress-{0}.zip', matrix.wordpress) || '' }}
+    steps:
+      - uses: actions/checkout@v7
+      - uses: ./.github/setup
+      - run: npm run env:start
+      - uses: ./.github/check-wordpress
+        with:
+          version: ${{ matrix.wordpress }}
+      - run: npm run test:unit:php
+
+  e2e:
+    name: End-to-end tests (WordPress ${{ matrix.wordpress }})
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        wordpress: ['6.9', latest]
+    env:
+      WP_ENV_CORE: ${{ matrix.wordpress != 'latest' && format('https://wordpress.org/wordpress-{0}.zip', matrix.wordpress) || '' }}
+    steps:
+      - uses: actions/checkout@v7
+      - uses: ./.github/setup
+      # The runner image has Chrome, so the libraries Chromium needs are there already.
+      - run: npx playwright install chromium
+      - run: npm run env:start
+      - uses: ./.github/check-wordpress
+        with:
+          version: ${{ matrix.wordpress }}
+      - run: npm run test:e2e
+      - uses: actions/upload-artifact@v7
+        if: failure()
+        with:
+          name: e2e-wordpress-${{ matrix.wordpress }}
+          path: artifacts/test-results

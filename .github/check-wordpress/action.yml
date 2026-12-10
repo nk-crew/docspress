@@ -1,0 +1,18 @@
+name: Check the WordPress version
+description: Fails when wp-env runs another WordPress than the job asked for.
+
+inputs:
+  version:
+    description: The expected version, or "latest".
+    required: true
+
+runs:
+  using: composite
+  steps:
+    - run: |
+        actual="$(npx wp-env run tests-cli wp core version 2>/dev/null | tr -d '[:space:]')"
+        echo "WordPress $actual"
+        [[ -n "$actual" ]] && [[ "$EXPECTED" == latest || "$actual" == "$EXPECTED" ]]
+      shell: bash
+      env:
+        EXPECTED: ${{ inputs.version }}
