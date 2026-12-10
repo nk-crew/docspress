@@ -55,9 +55,12 @@ test('WordPress.org finds every string of the sources in the package', () => {
 	);
 });
 
-const files = readdirSync(plugin, { recursive: true, withFileTypes: true })
-	.filter((entry) => entry.isFile())
-	.map((entry) => relative(plugin, join(entry.parentPath, entry.name)));
+const entries = readdirSync(plugin, { recursive: true, withFileTypes: true });
+const paths = (kind) =>
+	entries
+		.filter((entry) => entry[kind]())
+		.map((entry) => relative(plugin, join(entry.parentPath, entry.name)));
+const files = paths('isFile');
 
 test('no line of the package is longer than 500,000 characters', () => {
 	assert.ok(files.length > 300, `${files.length} files in the package`);
@@ -91,6 +94,12 @@ test('the package holds the plugin without its sources and development files', (
 			(file) =>
 				/\.(js|scss)$/.test(file) &&
 				!/^(build|assets\/vendor)\//.test(file)
+		),
+		[]
+	);
+	assert.deepEqual(
+		paths('isDirectory').filter(
+			(directory) => readdirSync(join(plugin, directory)).length === 0
 		),
 		[]
 	);

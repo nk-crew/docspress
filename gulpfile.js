@@ -35,9 +35,9 @@ const zipFiles = [
 	'uninstall.php',
 
 	// The sources of build/.
-	'!assets/{admin/js,js}/**/*',
-	'!gutenberg/**/*.js',
-	'!{assets,gutenberg}/**/*.scss',
+	'!assets/{admin/css,admin/js,css,js}{,/**}',
+	'!gutenberg/{editor,page-options}{,/**}',
+	'!gutenberg/blocks/*/*.js',
 ];
 
 function getNewVersion() {
