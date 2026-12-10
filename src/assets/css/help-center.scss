@@ -1189,7 +1189,7 @@ body:has(.docspress-md[open]) {
   }
 }
 
-.is-dark-theme .docspress-copy .docspress-pop {
+.is-dark-theme :is(.docspress-copy .docspress-pop, .docspress-dialog, .docspress-pager) {
   color-scheme: dark;
 }
 
@@ -1671,6 +1671,10 @@ textarea.docspress-input {
     text-wrap: balance;
     overflow-wrap: anywhere;
   }
+}
+
+.wp-theme-twentytwentyfive .docspress-pager {
+  --dp-muted: var(--dp-body);
 }
 
 .docspress-comments {
