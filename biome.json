@@ -3,10 +3,6 @@
 	"files": {
 		"includes": ["!src/assets/collection-icons"]
 	},
-	"javascript": {
-		"globals": ["wp"],
-		"jsxRuntime": "reactClassic"
-	},
 	"linter": {
 		"rules": {
 			"correctness": {

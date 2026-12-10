@@ -1,1 +1,10 @@
-extends browserslist-config-nk
+> 1%
+last 2 versions
+not dead
+Firefox ESR
+iOS >= 14
+Safari >= 14
+
+# These cannot load the script modules of the help center.
+not op_mini all
+not kaios > 0

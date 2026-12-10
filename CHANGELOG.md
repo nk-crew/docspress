@@ -31,6 +31,7 @@ Read [what to check before updating from 2.x](https://docspress.org/docs/upgrade
 * fixed search not finding nested articles on block themes
 * fixed documentation not fitting narrow screens
 * fixed most of the Docs menu missing on the first page after the plugin is activated
+* fixed the DocsPress options in the article editor staying in English on sites in other languages
 * deprecated PHP templates in `your-theme/docspress/` and the `docspress_template_loader_files` filter; they still work, but will be removed in the next major version
 * deprecated the settings for top articles, parent documentation links, and always expanded child links; the new help center does not use them, except that the parent links setting still controls where the basic search looks
 * changed the `docspress_breadcrumbs_array` filter: in the new help center, breadcrumbs start at the documentation, without Home and Docs

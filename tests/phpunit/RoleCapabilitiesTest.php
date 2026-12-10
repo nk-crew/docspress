@@ -187,13 +187,6 @@ class RoleCapabilitiesTest extends DocsPress_TestCase {
 	}
 
 	private static function role_manager_config( $user ) {
-		$plugin = docspress();
-		$path   = $plugin->plugin_path;
-		$asset  = sys_get_temp_dir() . '/docspress-admin-app-assets/assets/admin/js/manager.asset.min.php';
-		wp_mkdir_p( dirname( $asset ) );
-		file_put_contents( $asset, '<?php return array( "dependencies" => array(), "version" => "test" );' );
-		$plugin->plugin_path = dirname( $asset, 4 ) . '/';
-
 		wp_set_current_user( $user );
 		try {
 			$scripts = wp_scripts();
@@ -203,12 +196,7 @@ class RoleCapabilitiesTest extends DocsPress_TestCase {
 			$data = $scripts->get_data( 'docspress-manager', 'data' );
 			return json_decode( substr( $data, strlen( 'var docspressManager = ' ), -1 ), true, 512, JSON_THROW_ON_ERROR );
 		} finally {
-			$plugin->plugin_path = $path;
 			wp_set_current_user( 0 );
-			unlink( $asset );
-			for ( $dir = dirname( $asset ); basename( $dir ) !== basename( sys_get_temp_dir() ); $dir = dirname( $dir ) ) {
-				rmdir( $dir );
-			}
 		}
 	}
 
@@ -475,7 +463,8 @@ class RoleCapabilitiesTest extends DocsPress_TestCase {
 			$this->assertTrue( str_contains( $pages['2.published-export-article.html'], 'Body of the other published article.' ), 'the archive contains the other article body' );
 			$this->assertTrue( ! str_contains( implode( '', $pages ), 'Keep this draft out of the ZIP.' ), 'the unauthorized draft body never appears in the archive' );
 			foreach ( $pages as $page ) {
-				$this->assertTrue( str_contains( $page, 'docspress/reader-js-module' ), 'every block-theme page gets the reader module' );
+				$this->assertTrue( str_contains( $page, 'wp-importmap' ), 'every block-theme page prints its script modules' );
+				$this->assertTrue( ! str_contains( $page, 'docspress/reader-js-module' ), 'the archive has its own menu script instead of the reader' );
 			}
 		} finally {
 			foreach ( array( $same_slug, $article, $draft, $root ) as $post ) {

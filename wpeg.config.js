@@ -1,6 +1,6 @@
 const path = require('node:path');
 
-const pkg = require('json-file').read('./package.json').data;
+const pkg = require('./package.json');
 
 const cfg = {};
 
@@ -14,7 +14,7 @@ cfg.dist = '{dist_root}/{name}';
 cfg.clean_files = '{dist}/*';
 
 // Template variables that will be automatically replaced.
-cfg.template_files_src = '{dist}/**/*.{md,php,js,css,pot,json}';
+cfg.template_files_src = '{dist}/**/*.{md,php,js,css,json}';
 cfg.template_files_variables = {
 	text_domain: pkg.name,
 	plugin_version: pkg.version,
@@ -23,11 +23,10 @@ cfg.template_files_variables = {
 	plugin_author: pkg.author,
 };
 
-// Copy files.
+// Copy files. wp-scripts compiles the scripts and styles into ./build.
 cfg.copy_files_src = [
 	'{src}/**/!(*.js|*.scss)',
-	'{src}/**/gutenberg/blocks/*/view*.js',
-	'{src}/**/vendor/**/*.{js,scss}',
+	'./build/**/*',
 	'./node_modules/@wordpress/*dataviews/build-style/*.css',
 	'./node_modules/*anchor-js/anchor.min.js',
 	'./node_modules/*ivent/dist/ivent.min.js',
@@ -35,31 +34,15 @@ cfg.copy_files_src = [
 ];
 
 cfg.copy_files_dist = (file) => {
-	let destPath = `${cfg.dist_root}/${cfg.name}`;
-	const filePath = path.relative(process.cwd(), file.path);
+	const destPath = `${cfg.dist_root}/${cfg.name}`;
+	const [root] = path.relative(process.cwd(), file.path).split(path.sep);
 
-	if (filePath && /^node_modules/g.test(filePath)) {
-		destPath += '/assets/vendor';
+	if (root === 'node_modules') {
+		return `${destPath}/assets/vendor`;
 	}
 
-	return destPath;
+	return root === 'build' ? `${destPath}/build` : destPath;
 };
-
-// Compile SCSS files.
-cfg.compile_scss_files_src = [
-	'{src}/*assets/**/*.scss',
-	'{src}/*gutenberg/page-options/**/*.scss',
-];
-cfg.compile_scss_files_rtl = true;
-
-// Compile JS files.
-cfg.compile_js_files_src = [
-	'{src}/*assets/**/*.js',
-	'{src}/*gutenberg/blocks/**/*.js',
-	'{src}/*gutenberg/page-options/**/*.js',
-	'!{src}/gutenberg/blocks/**/view*.js',
-	'!{src}/**/vendor/**/*',
-];
 
 // Correct line endings files.
 cfg.correct_line_endings_files_src = '{dist}/**/*.{js,css}';
@@ -76,14 +59,6 @@ cfg.zip_files = [
 ];
 
 // Watch files.
-cfg.watch_files = [
-	'{src}/**/*',
-	'!{src}/**/*.{js,scss}',
-	'{src}/gutenberg/blocks/**/view*.js',
-];
-
-cfg.watch_js_files = ['{src}/**/*.js', '!{src}/*vendor/**/*'];
-
-cfg.watch_scss_files = '{src}/**/*.scss';
+cfg.watch_files = ['{src}/**/!(*.js|*.scss)', './build/**/*'];
 
 module.exports = cfg;

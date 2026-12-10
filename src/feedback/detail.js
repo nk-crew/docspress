@@ -47,8 +47,11 @@ function historyText(event) {
 				sprintf(__('assigned it to %s', '@@text_domain'), event.value)
 			: __('removed the assignee', '@@text_domain');
 	}
-	// translators: %s - note text.
-	return sprintf(__('noted: “%s”', '@@text_domain'), event.value);
+	return sprintf(
+		// translators: %s - note text.
+		__('noted: “%s”', '@@text_domain'),
+		event.value
+	);
 }
 
 export default function Detail({

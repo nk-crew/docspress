@@ -21,7 +21,7 @@ for (const width of [1440, 390]) {
 	}) => {
 		await page.route(
 			(url) =>
-				url.pathname.endsWith('/assets/admin/css/manager.min.css') &&
+				url.pathname.endsWith('/assets/admin/css/manager.css') &&
 				url.searchParams.get('ver') === version,
 			async (route) => {
 				const response = await route.fetch();

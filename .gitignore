@@ -3,9 +3,9 @@
 .publish
 .git
 .idea
-/src/languages/*
 /node_modules
 /vendor
+/build
 /dist
 npm-debug.log
 .phpcs.xml
