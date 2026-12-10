@@ -67,6 +67,8 @@ If you need to run JavaScript after AJAX navigation, use **Docs > Settings > Art
 
 ## Changelog
 
+**[See the full, up-to-date changelog](https://github.com/nk-crew/docspress/blob/master/CHANGELOG.md)**
+
 = 3.0.0 =
 
 * Requires WordPress 6.9 or later.
@@ -254,6 +256,8 @@ If you need to run JavaScript after AJAX navigation, use **Docs > Settings > Art
 = 1.0.0 =
 
 * Initial Release
+
+The full history is in the [CHANGELOG.md](https://github.com/nk-crew/docspress/blob/master/CHANGELOG.md) file.
 
 ## Upgrade Notice
 
