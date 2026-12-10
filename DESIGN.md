@@ -104,6 +104,7 @@ Muted text never goes below 72%, because some themes already use a translucent t
   An optional 24px collection icon uses the accent on a 48px tile with a 12px radius and a 12%
   accent tint above the title. On phones, the icon is 22px and its 44px tile sits beside the title.
 - Dialogs: search and Markdown share the same top inset, hairline border and two-layer shadow.
+  The Markdown title is 14px/600.
   Escape and the backdrop dismiss them and return focus. Markdown shows a skeleton while it
   loads. Search starts with the input and shows keyboard hints with results.
 - Controls: radius 10px (`--dp-radius`), 1px `--dp-line-strong` border, no fill; 32px tall, 36px

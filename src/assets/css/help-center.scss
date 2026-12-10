@@ -300,16 +300,16 @@ $docspress-reading-widths: (
   margin: 0;
 }
 
+:where(.docspress-help-center, .docspress-part, .docspress-dialog) .docspress-meta {
+  font-size: var(--dp-fs-s);
+  font-weight: 600;
+  line-height: 1.45;
+}
+
 :where(.docspress-help-center, .docspress-part) {
   .docspress-icon {
     display: block;
     flex: none;
-  }
-
-  .docspress-meta {
-    font-size: var(--dp-fs-s);
-    font-weight: 600;
-    line-height: 1.45;
   }
 
   .docspress-quiet {
