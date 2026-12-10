@@ -176,6 +176,7 @@ docspress_test(
                 'read_callback'       => '__return_empty_array',
                 'sanitize_callback'   => '__return_empty_array',
                 'save_callback'       => '__return_null',
+                'menu_title'          => 'Preferences',
             );
             $sections['example-preferences'] = $section;
             return $sections;

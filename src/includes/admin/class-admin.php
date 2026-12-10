@@ -282,22 +282,24 @@ class DocsPress_Admin {
                     mask: url('$menu_icon') center / 20px no-repeat;
                 }
             }
-            #adminmenu .wp-submenu .docspress-menu-group {
+            #adminmenu .wp-submenu li.docspress-menu-group {
                 margin-top: 13px;
             }
-            #adminmenu .wp-submenu .docspress-menu-group > a {
+            #adminmenu .wp-submenu li.docspress-menu-group > a {
                 position: relative;
             }
-            #adminmenu .wp-submenu .docspress-menu-group > a::before {
+            #adminmenu .wp-submenu li.docspress-menu-group > a::before {
                 content: '';
                 position: absolute;
                 inset: -7px 0 auto;
                 height: 1px;
                 padding: inherit;
                 padding-block: 0;
-                background: linear-gradient(currentColor, currentColor) content-box;
-                opacity: 0.2;
+                background: rgb(255 255 255 / 0.18) content-box;
                 pointer-events: none;
+            }
+            .admin-color-light #adminmenu .wp-submenu li.docspress-menu-group > a::before {
+                background-color: rgb(0 0 0 / 0.12);
             }"
         );
         add_action( 'load-' . $manager_hook, array( $this, 'enable_manager_fullscreen' ) );

@@ -532,6 +532,10 @@ body.toplevel_page_docspress:has(.docspress-manager:not(:empty)) {
       grid-column: 1;
     }
 
+    label {
+      margin-bottom: 0;
+    }
+
     &:not(:has(.components-base-control__help)) label {
       grid-row: 1 / span 2;
     }
