@@ -4,7 +4,7 @@ const { pathToFileURL } = require('node:url');
 const { test } = require('node:test');
 const { chromium } = require('playwright');
 
-test('the menu of an exported article works from disk on a narrow screen', async (t) => {
+test('an exported article opened from disk has a working menu and no dead buttons', async (t) => {
     const article = process.env.DOCSPRESS_EXPORTED_ARTICLE;
     assert.ok(article, 'Set the path of an article page unpacked from an HTML export');
     const browser = await chromium.launch({ channel: process.env.DOCSPRESS_BROWSER_CHANNEL });
@@ -14,6 +14,8 @@ test('the menu of an exported article works from disk on a narrow screen', async
     const menu = page.locator('.docspress-menubtn');
     const side = page.locator('.docspress-side');
     const focused = (selector) => page.evaluate((value) => document.activeElement.matches(value), selector);
+
+    assert.equal(await page.locator('.docspress-copy, .docspress-bar-search').filter({ visible: true }).count(), 0);
 
     await menu.click();
     assert.equal(await side.isVisible(), true);

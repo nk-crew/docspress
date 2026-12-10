@@ -790,7 +790,9 @@ JS;
         $content = $this->replace_urls( $content );
 
         // add js and css.
-        $content   = str_replace( '</head>', '<script>' . self::MENU_JS . "</script>\n</head>", $content );
+        // Copying and searching need the site, so their buttons do nothing in an archive.
+        $offline   = '<style>.docspress-copy, .docspress-bar-search { display: none !important; }</style>' . "\n<script>" . self::MENU_JS . "</script>\n";
+        $content   = str_replace( '</head>', $offline . '</head>', $content );
         $custom_js = docspress()->get_option( 'custom_js', 'docspress_export', $this->custom_js );
         if ( $custom_js ) {
             $content = str_replace( '</head>', "\n<script>" . $custom_js . "</script>\n\n</head>", $content );
