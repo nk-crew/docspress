@@ -20,8 +20,8 @@ docspress_test(
         require_once $class;
         $base = wp_get_upload_dir()['basedir'] . '/docspress-export';
         wp_mkdir_p( $base . '/manual/assets' );
-        $index = '<html><head><link id="docspress-css" href="https://cdn.example.test/renamed/plugins/docspress/style.css" rel="stylesheet"></head></html>';
-        $files = array( 'index.html' => $index, 'assets/article.css' => 'body{}', 'assets/changed.css' => 'content:original' );
+        $index = '<html><head><link id="docspress-css" href="https://cdn.example.test/renamed/plugins/docspress/style.css" rel="stylesheet"></head><body><a href="1..html">Draft</a></body></html>';
+        $files = array( 'index.html' => $index, '1..html' => 'Draft body', 'assets/article.css' => 'body{}', 'assets/bundle.zip' => 'Asset fixture', 'assets/changed.css' => 'content:original' );
         $zip = new ZipArchive();
         $zip->open( $base . '/manual.zip', ZipArchive::CREATE );
         foreach ( $files as $name => $content ) {
@@ -29,20 +29,24 @@ docspress_test(
             file_put_contents( $base . '/manual/' . $name, $content );
         }
         $zip->addFromString( '../unrelated.html', $index );
+        $zip->addFromString( 'assets/previous-attempt/gone.css', 'gone' );
+        wp_mkdir_p( $base . '/manual/assets/previous-attempt' );
         $zip->close();
         file_put_contents( $base . '/manual/assets/changed.css', 'content:modified' );
         file_put_contents( $base . '/unrelated.html', $index );
         file_put_contents( $base . '/manual/unrelated.txt', 'Keep this file.' );
         $zip = new ZipArchive();
         $zip->open( $base . '/unrelated.zip', ZipArchive::CREATE );
-        $zip->addFromString( 'index.html', '<html>Other archive.</html>' );
+        $zip->addFromString( 'index.html', '<html><head><link id="docspress-css" href="https://site.example.test/plugins/docspress/style.css" rel="stylesheet"></head><body>Browser-saved documentation.</body></html>' );
         $zip->close();
         $zip = new ZipArchive();
         $zip->open( $base . '/.zip', ZipArchive::CREATE );
-        $zip->addFromString( '1.slugless-draft.html', $index );
+        $draft = '<html><head><link href="./assets/plugins/docspress/assets/css/style.min.css" rel="stylesheet"></head><body>Draft</body></html>';
+        $zip->addFromString( '1..html', $draft );
         $zip->close();
-        file_put_contents( $base . '/1.slugless-draft.html', $index );
+        file_put_contents( $base . '/1..html', $draft );
         wp_mkdir_p( $base . '/abandoned' );
+        wp_mkdir_p( $base . '/unrelated' );
         file_put_contents( $base . '/abandoned/index.html', $index );
         wp_set_current_user( 1 );
         try {
@@ -57,6 +61,8 @@ docspress_test(
             docspress_assert( str_contains( $markup, 'manual.zip' ), 'the verified archive is listed' );
             docspress_assert( ! str_contains( $markup, 'unrelated.zip</a>' ), 'an unrelated ZIP has no delete form' );
             docspress_assert( str_contains( $markup, '<li>abandoned</li>' ), 'an unpacked-only export needs manual review' );
+            docspress_assert( str_contains( $markup, '<li>unrelated</li>' ), 'an unverified ZIP does not hide its unpacked folder' );
+            docspress_assert( ! str_contains( $markup, '<li>1..html</li>' ), 'a page covered by the slugless ZIP is not listed as unverified' );
             wp_set_current_user( docspress_user( 'editor' ) );
             docspress_same( false, DocsPress_Legacy_Exports::retire( 'manual' ), 'an editor cannot retire the verified export' );
             docspress_assert( file_exists( $base . '/manual.zip' ), 'merely listing the archive does not remove it' );
@@ -67,11 +73,12 @@ docspress_test(
             docspress_assert( file_exists( $base . '/manual/index.html' ), 'no verified mirror file is deleted when another file differs' );
             file_put_contents( $base . '/manual/assets/changed.css', $files['assets/changed.css'] );
             docspress_same( true, DocsPress_Legacy_Exports::retire( 'manual' ), 'an administrator can retire the verified export' );
-            foreach ( array( '/manual.zip', '/manual/index.html', '/manual/assets/article.css', '/manual/assets/changed.css' ) as $file ) {
+            foreach ( array( '/manual.zip', '/manual/index.html', '/manual/1..html', '/manual/assets/article.css', '/manual/assets/bundle.zip', '/manual/assets/changed.css' ) as $file ) {
                 docspress_assert( ! file_exists( $base . $file ), "$file no longer has a public copy" );
             }
+            docspress_assert( ! is_dir( $base . '/manual/assets/previous-attempt' ), 'retry also removes directories left empty by an earlier attempt' );
             docspress_same( true, DocsPress_Legacy_Exports::retire( '' ), 'the slugless archive is recognized by its numbered article page' );
-            docspress_assert( ! file_exists( $base . '/.zip' ) && ! file_exists( $base . '/1.slugless-draft.html' ), 'the verified slugless copies are removed from the export root' );
+            docspress_assert( ! file_exists( $base . '/.zip' ) && ! file_exists( $base . '/1..html' ), 'the verified slugless copies are removed from the export root' );
             foreach ( array( '/abandoned/index.html', '/manual/unrelated.txt', '/unrelated.zip', '/unrelated.html' ) as $file ) {
                 docspress_assert( file_exists( $base . $file ), "$file remains untouched" );
             }
