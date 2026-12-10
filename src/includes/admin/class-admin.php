@@ -92,7 +92,7 @@ class DocsPress_Admin {
                         static fn ( $slug, $screen ) => array(
                             'slug'      => $slug,
                             'view'      => $screen['view'],
-                            'setting'   => $screen['setting'],
+                            'group'     => $screen['group'],
                             'title'     => $screen['label'] ?? $screen['title'],
                             'allowed'   => $screen['allowed'],
                             'href'      => $screen['href'],
@@ -243,7 +243,7 @@ class DocsPress_Admin {
      * @return void
      */
     public function admin_menu() {
-        $screens = array_filter( $this->get_screens(), static fn ( $screen ) => $screen['allowed'] );
+        $screens = array_filter( $this->get_screens(), static fn ( $screen ) => $screen['allowed'] && $screen['submenu'] );
         if ( ! $screens ) {
             return;
         }
@@ -281,9 +281,28 @@ class DocsPress_Admin {
                     -webkit-mask: url('$menu_icon') center / 20px no-repeat;
                     mask: url('$menu_icon') center / 20px no-repeat;
                 }
+            }
+            #adminmenu .wp-submenu .docspress-menu-group {
+                margin-top: 13px;
+            }
+            #adminmenu .wp-submenu .docspress-menu-group > a {
+                position: relative;
+            }
+            #adminmenu .wp-submenu .docspress-menu-group > a::before {
+                content: '';
+                position: absolute;
+                inset: -7px 0 auto;
+                height: 1px;
+                padding: inherit;
+                padding-block: 0;
+                background: linear-gradient(currentColor, currentColor) content-box;
+                opacity: 0.2;
+                pointer-events: none;
             }"
         );
         add_action( 'load-' . $manager_hook, array( $this, 'enable_manager_fullscreen' ) );
+        global $submenu;
+        $group = $first['group'];
         foreach ( $screens as $screen ) {
             add_submenu_page(
                 'docspress',
@@ -292,6 +311,11 @@ class DocsPress_Admin {
                 $screen['capability'],
                 $screen['menu']
             );
+            if ( $screen['group'] !== $group ) {
+                $group = $screen['group'];
+                // WordPress prints the fifth value of a submenu entry as the class of its list item.
+                $submenu['docspress'][ array_key_last( $submenu['docspress'] ) ][4] = 'docspress-menu-group'; // phpcs:ignore WordPress.WP.GlobalVariablesOverride.Prohibited -- No function sets this class.
+            }
         }
 
         if ( ! isset( $screens['docs'] ) && ( ! $app_screens || ! $first['href'] ) ) {
@@ -321,7 +345,7 @@ class DocsPress_Admin {
      * @return array Screen definitions keyed by slug.
      */
     private function get_screens() {
-        return $this->screens ??= DocsPress_Admin_Screens::get( DocsPress_REST_Settings::accessible_extensions() );
+        return $this->screens ??= DocsPress_Admin_Screens::get();
     }
 
     /**
@@ -410,28 +434,24 @@ class DocsPress_Admin {
      * @return string|null
      */
     public function submenu_highlight( $submenu_file, $parent_file ) {
-        global $plugin_page, $pagenow;
+        global $plugin_page;
         if ( 'docspress' !== $parent_file ) {
             return $submenu_file;
         }
 
         $screens = $this->get_screens();
-        if ( 'edit-tags.php' === $pagenow && 'docs_category' === get_current_screen()->taxonomy && $screens['categories']['href'] ) {
-            return DocsPress_Admin_Screens::CLASSIC_CATEGORIES;
-        }
         if ( 'docspress' !== $plugin_page ) {
-            return $submenu_file;
+            $current = get_current_screen();
+            if ( 'docs_category' === $current->taxonomy ) {
+                return $screens['categories']['menu'];
+            }
+            return 'docs' === $current->post_type ? $screens['docs']['menu'] : $submenu_file;
         }
 
         // phpcs:ignore WordPress.Security.NonceVerification.Recommended -- Read-only route, compared to the registry.
         $view = isset( $_GET['view'] ) && is_string( $_GET['view'] ) ? sanitize_text_field( wp_unslash( $_GET['view'] ) ) : '';
         if ( isset( $screens[ $view ] ) && $screens[ $view ]['view'] ) {
             $screen = $screens[ $view ];
-            if ( 'settings' === $view ) {
-                // phpcs:ignore WordPress.Security.NonceVerification.Recommended -- Read-only route, compared to the registry.
-                $setting = isset( $_GET['setting'] ) && is_string( $_GET['setting'] ) ? sanitize_text_field( wp_unslash( $_GET['setting'] ) ) : '';
-                $screen  = $screens[ 'settings:' . $setting ] ?? $screen;
-            }
             return $screen['allowed'] && ! $screen['href'] ? $screen['menu'] : '';
         }
 

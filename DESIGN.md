@@ -9,12 +9,16 @@ The Docs admin styles live in `src/assets/admin/css/manager.scss`.
 - Follow Appearance → Editor for the dark navigation and framed workspace. Group sidebar links
   under Content, Inbox and Configuration. Omit empty groups, give each screen a recognizable icon
   and reserve the external arrow for links that leave Docs.
+- The WordPress Docs submenu lists the same app screens in the same groups, with a hairline in the
+  submenu's own text color at 20% between groups and no group names. Links that leave Docs, such
+  as Templates, and single Settings tabs stay out of it.
 - Give Settings one sidebar entry and keep it highlighted on all its tabs. Show accessible core
   and extension sections as URL-backed tabs in the white header. Tabs wrap on narrow screens.
-  WordPress submenu links may open individual tabs directly.
 - Follow Visual Portfolio's settings hierarchy. Group related WordPress controls into white,
   bordered cards on the light workspace. Use sentence case for labels and keep help text with
-  its field. Let text and select fields stack when the workspace gets narrow.
+  its field, aligned with the start of its label. A field sits to the right of its label and
+  centers on the label and help together. A long value, such as a license key, takes its own row under the
+  label with its button beside it. Let text and select fields stack when the workspace gets narrow.
 - Show one Save changes action per editable tab and keep it reachable on narrow screens. Keep
   drafts when switching tabs, including values in temporarily hidden fields. Give independent
   actions, such as a widget test, their own card, label and status.

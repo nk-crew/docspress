@@ -92,10 +92,10 @@ function SettingsScreen({ setting, select, setFeedback, refresh }) {
   );
 }
 
-registerCoreScreen('docs', { component: DocsView, icon: postList, group: 'content' });
-registerCoreScreen('shared', { component: SharedView, icon: share, group: 'content' });
-registerCoreScreen('feedback', { component: FeedbackScreen, icon: comment, group: 'inbox' });
-registerCoreScreen('categories', { component: CategoriesScreen, icon: category, group: 'content' });
+registerCoreScreen('docs', { component: DocsView, icon: postList });
+registerCoreScreen('shared', { component: SharedView, icon: share });
+registerCoreScreen('feedback', { component: FeedbackScreen, icon: comment });
+registerCoreScreen('categories', { component: CategoriesScreen, icon: category });
 registerCoreScreen('settings', { component: SettingsScreen, icon: settings });
 registerCoreScreen('templates', { icon: layout });
 

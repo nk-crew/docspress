@@ -35,6 +35,18 @@ test('Settings keeps one visible form and its draft through tab navigation', asy
             await email.fill('docs@example.test');
             await expect(visibleForm).toHaveCount(1);
             await expect(visibleForm).not.toHaveAttribute('aria-disabled', 'true');
+            const misaligned = await workspace.locator('.docspress-manager-settings__row').evaluateAll((rows) => {
+                const left = (element) => {
+                    const range = document.createRange();
+                    range.selectNodeContents(element);
+                    return range.getBoundingClientRect().left;
+                };
+                return rows
+                    .filter((row) => row.offsetParent && row.querySelector('.components-base-control__help'))
+                    .filter((row) => Math.abs(left(row.querySelector('label')) - left(row.querySelector('.components-base-control__help'))) > 1)
+                    .map((row) => row.querySelector('label').textContent);
+            });
+            assert.deepEqual(misaligned, [], 'Help text starts where its label starts');
 
             await documentation.focus();
             await page.keyboard.press('Enter');
