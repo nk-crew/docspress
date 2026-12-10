@@ -67,7 +67,6 @@ body {
      * Opens and closes the docs menu on narrow screens.
      *
      * Browsers load no module scripts for a page opened from disk, so the reader's own script never runs there.
-     * Capturing the click keeps that script from handling it again where it does run.
      *
      * @var string
      */
@@ -78,10 +77,20 @@ body {
     }
     function toggle(menu, open) {
         var button = menu.querySelector('.docspress-menubtn');
+        var side = menu.querySelector('.docspress-side');
+        var current = side.querySelector('[aria-current="page"]');
         menu.classList.toggle('is-menu-open', open);
         document.body.classList.toggle('docspress-menu-open', open);
         button.setAttribute('aria-expanded', String(open));
-        (open ? menu.querySelector('.docspress-side-close') : button).focus({ preventScroll: true });
+        for (var node = side; node !== document.body; node = node.parentElement) {
+            Array.from(node.parentElement.children).forEach(function (sibling) {
+                sibling.inert = open && sibling !== node;
+            });
+        }
+        (open ? side.querySelector('.docspress-side-close') : button).focus({ preventScroll: true });
+        if (open && current) {
+            current.scrollIntoView({ block: 'nearest' });
+        }
     }
     document.addEventListener('click', function (event) {
         var opened = openMenu();
@@ -90,16 +99,14 @@ body {
             return;
         }
         event.preventDefault();
-        event.stopImmediatePropagation();
         toggle(opened || button.closest('.docspress-sidebar-composed') || button.closest('.docspress-help-center, .docspress-sidebar'), !opened);
-    }, true);
+    });
     document.addEventListener('keydown', function (event) {
         var opened = openMenu();
         if (opened && event.key === 'Escape') {
-            event.stopImmediatePropagation();
             toggle(opened, false);
         }
-    }, true);
+    });
 })();
 JS;
 

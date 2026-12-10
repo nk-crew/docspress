@@ -20,6 +20,9 @@ test('the menu of an exported article works from disk on a narrow screen', async
     assert.equal(await menu.getAttribute('aria-expanded'), 'true');
     assert.equal(await focused('.docspress-side-close'), true);
 
+    await page.keyboard.press('Shift+Tab');
+    assert.equal(await focused('.docspress-side *, body'), true);
+
     await page.keyboard.press('Escape');
     assert.equal(await side.isVisible(), false);
     assert.equal(await menu.getAttribute('aria-expanded'), 'false');
