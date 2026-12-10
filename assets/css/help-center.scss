@@ -2309,6 +2309,10 @@ $saved-contents-width: max(1081px, 54rem);
 
 	.docspress-pager {
 		flex-direction: column;
+
+		a {
+			flex: none;
+		}
 	}
 
 	.docspress-info .docspress-copy {
