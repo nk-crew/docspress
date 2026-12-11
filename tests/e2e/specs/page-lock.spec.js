@@ -174,5 +174,23 @@ test.describe('Page under a window', () => {
 				await page.locator('body').getAttribute('style')
 			).toBeFalsy();
 		});
+
+		test('DocSearch opens on the screen from the middle of a narrow page', async ({
+			page,
+		}) => {
+			await page.setViewportSize({ width: 700, height: 600 });
+			await openArticle(page);
+			await page.evaluate(() => window.scrollTo(0, 400));
+			await page
+				.locator('.DocSearch-Button')
+				.waitFor({ state: 'attached' });
+			const before = await places(page);
+			await page.keyboard.press('ControlOrMeta+k');
+			await expect(page.locator('.DocSearch-Input')).toBeInViewport();
+			await expect(
+				page.getByRole('button', { name: 'Cancel' })
+			).toBeInViewport({ ratio: 1 });
+			expect(await places(page)).toEqual(before);
+		});
 	});
 });
