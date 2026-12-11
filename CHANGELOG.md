@@ -2,6 +2,15 @@
 
 All notable changes to this project will be documented in this file.
 
+= 3.0.1 - Dec 11, 2026 =
+
+* changed opening an article with an image lightbox, accordion, tabs, or another interactive block to a normal page load on sites with a classic theme, 2.x PHP templates, or AJAX custom JavaScript
+* fixed image lightboxes, accordions, tabs, and other interactive blocks not working after a reader switched to another article on sites updated from 2.x and on classic themes
+* fixed an accordion opened in one article staying open in the next one
+* fixed the next article opening scrolled below the top of the page
+* fixed the page sliding to its position after a reader switched articles on themes with smooth scrolling
+* fixed the Back and Forward buttons losing the place where the reader left a long article
+
 = 3.0.0 - Dec 11, 2026 =
 
 Read [what to check before updating from 2.x](https://docspress.org/docs/upgrade/move-from-docspress-2/) and try the update on a staging copy first. Articles, their addresses, and settings stay in place, and the original 2.x settings are kept in case you roll back. If a page cache or a CDN serves your docs, clear it after the update, because pages saved by the earlier version load without their styles.
