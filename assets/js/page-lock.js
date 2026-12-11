@@ -162,8 +162,10 @@ let docSearchOpen = false;
 /**
  * DocSearch reports no opening and closing, and its own lock moves the page: it hides the overflow of the body and
  * puts a margin there in place of the scrollbar.
+ *
+ * @param {Function} [onToggle] Gets whether DocSearch has opened.
  */
-export function lockPageForDocSearch() {
+export function lockPageForDocSearch(onToggle) {
 	if (docSearchWatched) {
 		return;
 	}
@@ -179,6 +181,7 @@ export function lockPageForDocSearch() {
 		if (!open) {
 			body.style.removeProperty('overflow');
 			unlockPage('docsearch');
+			onToggle?.(false);
 			return;
 		}
 		// DocSearch hides it a moment later.
@@ -187,5 +190,6 @@ export function lockPageForDocSearch() {
 		if (!body.classList.contains('docspress-page-locked')) {
 			body.style.setProperty('overflow', overflow, 'important');
 		}
+		onToggle?.(true);
 	}).observe(body, { childList: true });
 }

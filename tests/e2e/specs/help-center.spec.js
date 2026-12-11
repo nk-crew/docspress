@@ -44,6 +44,64 @@ test.describe('Help center', () => {
 		test.beforeAll(({ requestUtils }) => useDocSearch(requestUtils, true));
 		test.afterAll(({ requestUtils }) => useDocSearch(requestUtils, false));
 
+		test('opens in place of the phone menu and gives the focus back', async ({
+			page,
+		}) => {
+			await page.route(/algolia/, (route) =>
+				route.fulfill({ json: { results: [] } })
+			);
+			await page.setViewportSize({ width: 390, height: 700 });
+			await page.goto(ARTICLE);
+			const menu = page.getByRole('button', {
+				name: 'Menu',
+				exact: true,
+			});
+			const search = page.locator('.DocSearch-Modal');
+
+			for (const close of [
+				() => page.keyboard.press('Escape'),
+				() => search.getByRole('button', { name: 'Cancel' }).click(),
+			]) {
+				await menu.click();
+				await page
+					.locator('.docspress-side')
+					.getByRole('button', { name: 'Search' })
+					.click();
+				await search.getByRole('searchbox').click();
+				await page.keyboard.type('widget');
+				await expect(search.getByRole('searchbox')).toHaveValue(
+					'widget'
+				);
+				await expect(menu).toHaveAttribute('aria-expanded', 'false');
+				await close();
+				await expect(search).toBeHidden();
+				await expect(menu).toBeFocused();
+			}
+		});
+
+		test('closes when Back brings the previous article', async ({
+			page,
+		}) => {
+			await page.setViewportSize({ width: 1280, height: 700 });
+			await page.goto(ARTICLE);
+			await page
+				.locator('.docspress-nav')
+				.getByRole('link', { name: 'Configure the widget' })
+				.click();
+			await expect(page).toHaveURL(/configure-the-widget/);
+			await page.getByRole('button', { name: 'Search' }).click();
+			await expect(page.locator('.DocSearch-Modal')).toBeVisible();
+
+			await page.goBack();
+			await expect(
+				page.getByRole('heading', {
+					name: 'Install the widget',
+					level: 1,
+				})
+			).toBeVisible();
+			await expect(page.locator('.DocSearch-Modal')).toBeHidden();
+		});
+
 		test('asks no server except Algolia for the search', async ({
 			page,
 			baseURL,
