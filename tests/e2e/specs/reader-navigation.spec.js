@@ -1,0 +1,161 @@
+import { expect, test } from '@wordpress/e2e-test-utils-playwright';
+import {
+	createInteractiveDocs,
+	deleteDocs,
+	expectLightbox,
+} from '../utils/interactive-docs';
+
+// Readers have no WordPress account.
+test.use({ storageState: { cookies: [], origins: [] } });
+
+const setCustomScript = (requestUtils, code) =>
+	requestUtils.rest({
+		method: 'PATCH',
+		path: '/docspress/v1/manager/settings/articles',
+		data: { values: { ajax_custom_js: code } },
+	});
+
+const open = async (page, name) => {
+	await page
+		.locator('.docspress-nav')
+		.getByRole('link', { name, exact: true })
+		.click();
+	await expect(
+		page.getByRole('heading', { name, level: 1, exact: true })
+	).toBeVisible();
+};
+
+const countLoads = (page) => {
+	const loads = [];
+	page.on('load', () => loads.push(page.url()));
+	return loads;
+};
+
+// Loading by the WordPress router and by the reader itself end at the same position.
+async function expectPageLoadPositions(page) {
+	// Every position painted since the last call, once the page rests at `top`.
+	const positionsUntil = async (top) => {
+		await expect
+			.poll(() => page.evaluate(() => window.positions.at(-1)))
+			.toBe(top);
+		return page.evaluate(() => [...new Set(window.positions.splice(0))]);
+	};
+	const scrollTo = async (top) => {
+		await page.evaluate(
+			(y) => window.scrollTo({ top: y, behavior: 'instant' }),
+			top
+		);
+		await positionsUntil(top);
+	};
+
+	await page.goto('/docs/blocks/only-text/');
+	await page.evaluate(() => {
+		// The router switches off the style elements that the opened page does not have.
+		const theme = new CSSStyleSheet();
+		theme.replaceSync(
+			'html { scroll-behavior: smooth } html :target { scroll-margin-top: 90px }'
+		);
+		document.adoptedStyleSheets = [theme];
+	});
+	await page.evaluate(() => {
+		window.positions = [];
+		const watch = () => {
+			window.positions.push(Math.round(window.scrollY));
+			window.requestAnimationFrame(watch);
+		};
+		watch();
+	});
+
+	await scrollTo(700);
+	await open(page, 'Short text');
+	expect((await positionsUntil(0)).slice(-2)).toEqual([700, 0]);
+
+	await page.goBack();
+	await expect(page).toHaveURL(/only-text/);
+	// The browser may first cut the position to the height of the short article.
+	expect((await positionsUntil(700)).length).toBeLessThan(4);
+
+	await open(page, 'Short text');
+	await positionsUntil(0);
+	await page
+		.locator('.docspress-nav')
+		.getByRole('link', { name: 'Only text', exact: true })
+		.evaluate((link) => {
+			link.hash = '2-connect';
+		});
+	await open(page, 'Only text');
+	const target = await page
+		.getByRole('heading', { name: '2. Connect' })
+		.evaluate((heading) =>
+			Math.round(
+				heading.getBoundingClientRect().top + window.scrollY - 90
+			)
+		);
+	expect(target).toBeGreaterThan(0);
+	expect(await positionsUntil(target)).toEqual([0, target]);
+}
+
+test.describe('Reader navigation', () => {
+	let docs = [];
+
+	test.beforeAll(async ({ requestUtils }) => {
+		docs = await createInteractiveDocs(requestUtils);
+	});
+
+	test.afterAll(({ requestUtils }) => deleteDocs(requestUtils, docs));
+
+	test('starts the interactive blocks of every article it opens', async ({
+		page,
+	}) => {
+		const loads = countLoads(page);
+		const question = page.getByRole('button', { name: 'Question' });
+
+		await page.goto('/docs/blocks/only-text/');
+		await open(page, 'First blocks');
+		await expectLightbox(page);
+		await question.click();
+		await expect(question).toHaveAttribute('aria-expanded', 'true');
+
+		await open(page, 'Second blocks');
+		await expect(question).toHaveAttribute('aria-expanded', 'false');
+		await expectLightbox(page);
+
+		await page.goBack();
+		await expect(page).toHaveURL(/first-blocks/);
+		await expectLightbox(page);
+		expect(loads).toHaveLength(1);
+	});
+
+	test.describe('with custom JavaScript', () => {
+		test.beforeAll(({ requestUtils }) =>
+			setCustomScript(requestUtils, 'window.articleLoaded = new_page;')
+		);
+		test.afterAll(({ requestUtils }) => setCustomScript(requestUtils, ''));
+
+		test('loads the page for an article with interactive blocks', async ({
+			page,
+		}) => {
+			const loads = countLoads(page);
+
+			await page.goto('/docs/blocks/only-text/');
+			await open(page, 'Short text');
+			expect(loads).toHaveLength(1);
+
+			await open(page, 'First blocks');
+			await expectLightbox(page);
+			await open(page, 'Second blocks');
+			await expectLightbox(page);
+			await page.goBack();
+			await expect(page).toHaveURL(/first-blocks/);
+			await expectLightbox(page);
+		});
+
+		test('lands like a page load in a theme with smooth scrolling', ({
+			page,
+		}) => expectPageLoadPositions(page));
+	});
+
+	test('lands like a page load in a theme with smooth scrolling', ({
+		page,
+	}) => expectPageLoadPositions(page));
+});

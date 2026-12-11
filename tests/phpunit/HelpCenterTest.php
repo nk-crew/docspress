@@ -161,6 +161,14 @@ class HelpCenterTest extends DocsPress_TestCase {
 			$html = self::render( $markup, self::$hc['a1'] );
 			$this->assertTrue( str_contains( $html, 'data-docspress-ajax="1"' ), 'configured code retains the legacy AJAX path' );
 			$this->assertTrue( ! str_contains( $html, 'data-wp-router-region="docspress/reader"' ), 'legacy settings retain the original response payload' );
+
+			$saved_by_2x = "/*\r\n * New page content loaded via ajax you can get in variable 'new_page'\r\n * Example: console.log(new_page);\r\n */";
+			update_option( $key, array( 'ajax' => 'on', 'ajax_custom_js' => $saved_by_2x ) );
+			$html = self::render( $markup, self::$hc['a1'] );
+			$this->assertTrue( str_contains( $html, 'data-wp-router-region="docspress/reader"' ), 'the comment that 2.x saved as the default is not custom code' );
+			update_option( $key, array( 'ajax' => 'on', 'ajax_custom_js' => $saved_by_2x . ' highlight( new_page );' ) );
+			$html = self::render( $markup, self::$hc['a1'] );
+			$this->assertTrue( ! str_contains( $html, 'data-wp-router-region="docspress/reader"' ), 'code after the 2.x comment still runs' );
 		} finally {
 			switch_theme( $theme );
 			if ( false === $saved ) {
