@@ -79,6 +79,29 @@ test.describe('Help center', () => {
 			}
 		});
 
+		test('closes when Back brings the previous article', async ({
+			page,
+		}) => {
+			await page.setViewportSize({ width: 1280, height: 700 });
+			await page.goto(ARTICLE);
+			await page
+				.locator('.docspress-nav')
+				.getByRole('link', { name: 'Configure the widget' })
+				.click();
+			await expect(page).toHaveURL(/configure-the-widget/);
+			await page.getByRole('button', { name: 'Search' }).click();
+			await expect(page.locator('.DocSearch-Modal')).toBeVisible();
+
+			await page.goBack();
+			await expect(
+				page.getByRole('heading', {
+					name: 'Install the widget',
+					level: 1,
+				})
+			).toBeVisible();
+			await expect(page.locator('.DocSearch-Modal')).toBeHidden();
+		});
+
 		test('asks no server except Algolia for the search', async ({
 			page,
 			baseURL,

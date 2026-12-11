@@ -213,20 +213,33 @@ export function initializeReader({
 	}
 
 	let docSearchOpener = null;
+	let docSearchAddress = '';
 
 	// DocSearch leaves the open menu and the focus to the page.
 	function onDocSearchToggle(open) {
 		if (!open) {
-			const opener = docSearchOpener;
-			// A press next to the window closes it, and then the browser moves the focus to the pressed place.
-			setTimeout(() => opener?.focus({ preventScroll: true }));
+			// The focus returns after a press next to the window has moved it there, and stays with a chosen result.
+			setTimeout(() => {
+				if (window.location.href === docSearchAddress) {
+					docSearchOpener.focus({ preventScroll: true });
+				}
+			});
 			return;
 		}
 		closeMenu();
-		docSearchOpener = document.activeElement;
+		docSearchAddress = window.location.href;
+		// Safari does not focus a pressed button.
+		docSearchOpener =
+			document.activeElement === document.body
+				? document.querySelector('.DocSearch-Button')
+				: document.activeElement;
 		document
 			.querySelector('.DocSearch-Input')
 			?.focus({ preventScroll: true });
+	}
+
+	function closeDocSearch() {
+		document.querySelector('.DocSearch-Cancel')?.click();
 	}
 
 	function initDocSearch() {
@@ -987,6 +1000,7 @@ export function initializeReader({
 	// Back and Forward can bring another page in under an open window.
 	window.addEventListener('popstate', () => {
 		closeSearch();
+		closeDocSearch();
 		closeMarkdown();
 		closeMenu();
 	});
