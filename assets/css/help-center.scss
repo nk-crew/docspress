@@ -153,6 +153,10 @@ $docspress-reading-widths: (
 	background: var(--dp-scrim);
 }
 
+.DocSearch-Dropdown {
+	overscroll-behavior-y: contain;
+}
+
 .docspress-help-center *,
 .docspress-help-center *::before,
 .docspress-help-center *::after,
@@ -2302,6 +2306,7 @@ textarea.docspress-input {
 		padding: 16px calc(18px - var(--dp-bar)) 16px 18px;
 		margin: 0;
 		overflow: auto;
+		overscroll-behavior-y: contain;
 		font-family: var(--wp--preset--font-family--monospace, ui-monospace, monospace);
 		font-size: 0.8125rem;
 		line-height: 1.6;

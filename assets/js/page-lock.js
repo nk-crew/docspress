@@ -1,63 +1,43 @@
-const SCROLL_KEYS = {
-	ArrowUp: -1,
-	ArrowDown: 1,
-	PageUp: -1,
-	PageDown: 1,
-	Home: -1,
-	End: 1,
-	' ': 1,
-};
+const isScroller = (overflow) => ['auto', 'scroll'].includes(overflow);
 
 function createPageLock() {
 	const { documentElement: root, body } = document;
 	const windows = new Set();
 	let positions = [];
 
-	const isScroller = (overflow) => ['auto', 'scroll'].includes(overflow);
-
-	function canScroll(target, axis, direction) {
-		const [size, client, position] =
-			axis === 'x'
-				? ['scrollWidth', 'clientWidth', 'scrollLeft']
-				: ['scrollHeight', 'clientHeight', 'scrollTop'];
-		for (
-			let el = target;
-			el instanceof Element && el !== body && el !== root;
-			el = el.parentElement
-		) {
-			const style = window.getComputedStyle(el);
-			const room = el[size] - el[client];
-			// Right to left, the position counts down from zero.
-			const passed = Math.abs(el[position]);
-			const forward =
-				axis === 'x' && style.direction === 'rtl'
-					? direction < 0
-					: direction > 0;
-			if (
-				isScroller(axis === 'x' ? style.overflowX : style.overflowY) &&
-				(forward ? passed < room - 1 : passed > 0)
-			) {
-				return true;
+	// The shadow DOM hides the scrolled element from `event.target`.
+	function scrollsInside(event, deltaX, deltaY) {
+		return event.composedPath().some((el) => {
+			if (!(el instanceof Element) || el === body || el === root) {
+				return false;
 			}
+			const { overflowX, overflowY } = window.getComputedStyle(el);
+			return (
+				(deltaX &&
+					isScroller(overflowX) &&
+					el.scrollWidth > el.clientWidth) ||
+				(deltaY &&
+					isScroller(overflowY) &&
+					el.scrollHeight > el.clientHeight)
+			);
+		});
+	}
+
+	function keepPage(event, deltaX, deltaY) {
+		if (
+			event.cancelable &&
+			// A zoomed page moves on the screen with the same gestures.
+			!(window.visualViewport?.scale > 1) &&
+			!scrollsInside(event, deltaX, deltaY)
+		) {
+			event.preventDefault();
 		}
-		return false;
 	}
 
 	function onWheel(event) {
-		// The browser zooms with the same gesture.
-		if (event.ctrlKey) {
-			return;
-		}
-		const { deltaX, deltaY } = event;
-		const sideways = Math.abs(deltaX) > Math.abs(deltaY);
-		if (
-			!canScroll(
-				event.target,
-				sideways ? 'x' : 'y',
-				sideways ? deltaX : deltaY
-			)
-		) {
-			event.preventDefault();
+		// The browser zooms with Ctrl and the wheel.
+		if (!event.ctrlKey) {
+			keepPage(event, event.deltaX, event.deltaY);
 		}
 	}
 
@@ -67,43 +47,13 @@ function createPageLock() {
 	}
 
 	function onTouchMove(event) {
-		if (!touch || event.touches.length !== 1) {
-			return;
-		}
-		const [{ clientX, clientY }] = event.touches;
-		const deltaX = touch.clientX - clientX;
-		const deltaY = touch.clientY - clientY;
-		const sideways = Math.abs(deltaX) > Math.abs(deltaY);
-		if (
-			event.cancelable &&
-			!canScroll(
-				event.target,
-				sideways ? 'x' : 'y',
-				sideways ? deltaX : deltaY
-			)
-		) {
-			event.preventDefault();
+		if (touch && event.touches.length === 1) {
+			const [{ clientX, clientY }] = event.touches;
+			keepPage(event, clientX - touch.clientX, clientY - touch.clientY);
 		}
 	}
 
-	function onKeyDown(event) {
-		const { key, target } = event;
-		const direction = SCROLL_KEYS[key];
-		if (
-			!direction ||
-			event.defaultPrevented ||
-			target.closest('textarea, select, [contenteditable]') ||
-			(target.closest('input') && !key.startsWith('Page')) ||
-			(key === ' ' && target.closest('button, summary'))
-		) {
-			return;
-		}
-		if (!canScroll(target, 'y', event.shiftKey ? -direction : direction)) {
-			event.preventDefault();
-		}
-	}
-
-	// What the events above cannot stop, such as a dragged scrollbar or a search of the browser.
+	// Keys, a dragged scrollbar and a search of the browser still move the page.
 	function onScroll() {
 		for (const { el, left, top } of positions) {
 			if (el.scrollLeft !== left || el.scrollTop !== top) {
@@ -116,9 +66,13 @@ function createPageLock() {
 		['wheel', onWheel, { passive: false }],
 		['touchstart', onTouchStart, { passive: true }],
 		['touchmove', onTouchMove, { passive: false }],
-		['keydown', onKeyDown, {}],
 		['scroll', onScroll, { capture: true }],
 	];
+
+	// Content wider than a phone makes `innerWidth` larger too, and touch screens lay scrollbars over the page.
+	const takesSpace = () =>
+		window.innerWidth > root.clientWidth &&
+		!window.matchMedia('(hover: none)').matches;
 
 	/**
 	 * Without its scrollbar the page gets wider, and everything in it moves. No replacement holds the place in every
@@ -160,7 +114,7 @@ function createPageLock() {
 			const bodyScrolls =
 				!bodyScrollsPage && isScroller(bodyStyle.overflowY);
 			if (
-				window.innerWidth > root.clientWidth ||
+				takesSpace() ||
 				(bodyScrolls && body.offsetWidth > body.clientWidth)
 			) {
 				hold();

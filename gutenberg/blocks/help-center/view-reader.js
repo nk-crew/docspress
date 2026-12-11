@@ -362,6 +362,7 @@ export function initializeReader({
 		const sideScroll = side?.getClientRects().length
 			? side.scrollTop
 			: undefined;
+		closeSearch(false);
 		closeMarkdown();
 		closeMenu(false);
 		const holder = document.createElement('div');
