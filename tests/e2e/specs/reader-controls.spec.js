@@ -6,13 +6,13 @@ test.use({
 	launchOptions: { ignoreDefaultArgs: ['--hide-scrollbars'] },
 });
 
-const refuseCopying = (page) =>
+const refuseClipboard = (page) =>
 	page.evaluate(() => {
 		const refuse = () => Promise.reject(new Error('Refused'));
+		window.realClipboard = navigator.clipboard;
 		Object.defineProperty(navigator, 'clipboard', {
 			value: { write: refuse, writeText: refuse },
 		});
-		document.execCommand = () => false;
 	});
 
 test.describe('Reader controls', () => {
@@ -69,7 +69,10 @@ test.describe('Reader controls', () => {
 		).toContain('# Install the widget');
 		await expect(control.getByRole('status')).toBeEmpty();
 
-		await refuseCopying(page);
+		await refuseClipboard(page);
+		await page.evaluate(() => {
+			document.execCommand = () => false;
+		});
 		await button.click();
 		await expect(control.locator('[data-copy="failed"]')).toHaveText(
 			'Copy page'
@@ -77,6 +80,67 @@ test.describe('Reader controls', () => {
 		const dialog = page.getByRole('dialog', { name: 'Page as Markdown' });
 		await expect(dialog.getByText('Copy failed')).toBeVisible();
 		await expect(dialog).toContainText('# Install the widget');
+	});
+
+	test('copying without the Clipboard API works and leaves an open search alone', async ({
+		page,
+		context,
+	}) => {
+		await context.grantPermissions(['clipboard-read', 'clipboard-write']);
+		await page.goto(ARTICLE);
+		await refuseClipboard(page);
+		const button = page.getByRole('button', {
+			name: 'Copy page',
+			exact: true,
+		});
+
+		await button.click();
+		await expect(
+			page.locator('.docspress-copy').getByRole('status')
+		).toHaveText('Copied');
+		expect(
+			await page.evaluate(() => window.realClipboard.readText())
+		).toContain('# Install the widget');
+		await expect(button).toBeFocused();
+
+		let answer;
+		await page.route(/\.md$|format=markdown/, async (route) => {
+			await new Promise((resolve) => {
+				answer = resolve;
+			});
+			await route.continue();
+		});
+		await button.click();
+		await expect.poll(() => Boolean(answer)).toBe(true);
+		await page.keyboard.press('/');
+		await page.keyboard.type('ab');
+		answer();
+		await expect(
+			page.locator('.docspress-copy [data-copy="failed"]')
+		).toBeAttached();
+		await page.keyboard.type('cd');
+		await expect(page.getByRole('combobox')).toHaveValue('abcd');
+	});
+
+	test('a copy result stays with its article', async ({ page, context }) => {
+		await context.grantPermissions(['clipboard-read', 'clipboard-write']);
+		await page.goto(ARTICLE);
+		await page
+			.getByRole('button', { name: 'Copy page', exact: true })
+			.click();
+		const result = page.locator('.docspress-copy [data-copy]');
+		await expect(result).toHaveCount(1);
+		await page
+			.locator('.docspress-nav')
+			.getByRole('link', { name: 'Configure the widget' })
+			.click();
+		await expect(
+			page.getByRole('heading', {
+				name: 'Configure the widget',
+				level: 1,
+			})
+		).toBeVisible();
+		expect(await result.count()).toBe(0);
 	});
 
 	test('the Markdown window copies the page and closes with icon buttons', async ({

@@ -33,9 +33,12 @@ function copySelection(text, host) {
 	// An open dialog makes the rest of the page inert.
 	(host.closest('dialog') || document.body).append(area);
 	area.focus({ preventScroll: true });
+	if (document.activeElement !== area) {
+		area.remove();
+		return false;
+	}
 	area.select();
-	const copied =
-		document.activeElement === area && document.execCommand('copy');
+	const copied = document.execCommand('copy');
 	area.remove();
 	if (range) {
 		selection.removeAllRanges();
@@ -72,7 +75,7 @@ function showResult(button, status, copied, control) {
 	button.dataset.copy = copied ? 'copied' : 'failed';
 	status.textContent = copied
 		? control.dataset.copied
-		: control.dataset.copyFailed;
+		: control.dataset.copyFailed || 'Copy failed';
 	resultTimers.set(
 		button,
 		setTimeout(() => {
@@ -105,8 +108,14 @@ function showMarkdown(control, returnFocus, markdown, copyFailed) {
 	const close = dialog.querySelector('.docspress-md-close');
 	dialog.querySelector('strong').textContent =
 		control.dataset.markdownLabel || 'Markdown';
-	copy.append(control.querySelector('.docspress-copy-icon').cloneNode(true));
-	copy.setAttribute('aria-label', control.dataset.markdownCopy);
+	copy.append(
+		// A cached page of 3.0.0 has the copy icon alone.
+		control.querySelector('.docspress-copy-icon, svg').cloneNode(true)
+	);
+	copy.setAttribute(
+		'aria-label',
+		control.dataset.markdownCopy || 'Copy as Markdown'
+	);
 	close.setAttribute('aria-label', control.dataset.markdownClose || 'Close');
 	close.addEventListener('click', () => dialog.close());
 	status.textContent = control.dataset.markdownLoading || 'Loading Markdown…';
@@ -135,7 +144,11 @@ function showMarkdown(control, returnFocus, markdown, copyFailed) {
 					)
 				);
 				if (copyFailed) {
-					showResult(copy, result, false, control);
+					// Screen readers miss a status that arrives together with its window.
+					setTimeout(
+						() => showResult(copy, result, false, control),
+						150
+					);
 				}
 			}
 		},
@@ -168,7 +181,6 @@ async function onCopy(button) {
 	}
 	control.setAttribute('aria-busy', 'true');
 
-	const { markdownUrl } = control.dataset;
 	const dialogOpensAtCopy = readerDialogOpens;
 	const markdown = readMarkdown(control);
 	const copied = await copyText(markdown, control).then(
@@ -177,13 +189,13 @@ async function onCopy(button) {
 	);
 	control.removeAttribute('aria-busy');
 
-	// The router keeps the button when the reader opens another article.
-	if (!control.isConnected || control.dataset.markdownUrl !== markdownUrl) {
+	if (!control.isConnected) {
 		return;
 	}
 	showResult(
 		mainButton,
-		control.querySelector(':scope > [role="status"]'),
+		// A cached page of 3.0.0 has no status.
+		control.querySelector(':scope > [role="status"]') || {},
 		copied,
 		control
 	);

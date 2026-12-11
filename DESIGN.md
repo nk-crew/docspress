@@ -81,8 +81,9 @@ Muted text never goes below 72%, because some themes already use a translucent t
   on their own.
 - A scrollbar never changes the width of the content. The navigation, the search results and the
   Markdown text use `docspress-quiet-scrollbar`: the place of the bar is always reserved and taken
-  from the padding, and the thumb, in `--dp-line-strong` without a track, shows on hover and keyboard
-  focus. The Docs admin has the same bar in `quiet-scrollbar`. Touch screens keep their own.
+  from the padding, and the thumb is `--dp-line-strong` without a track. In the navigation it shows on
+  hover and keyboard focus, in a window always. The Docs admin has the same bar in `quiet-scrollbar`.
+  Touch screens keep their own.
 - The contents column hides at 1200px and below; the collapsible "On this page" box above the
   text replaces it. At 1023px and below, the navigation becomes a row with Menu, the documentation title and
   search, and opens as a menu from the left; Escape closes it and returns focus to Menu.

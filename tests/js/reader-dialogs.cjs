@@ -221,7 +221,7 @@ function markdownWorld(withClipboard = false) {
 		closest: () => null,
 		querySelector(selector) {
 			if (selector === ':scope > [role="status"]') return pageStatus;
-			return selector === '.docspress-copy-icon'
+			return selector === '.docspress-copy-icon, svg'
 				? { cloneNode: () => ({}) }
 				: opener;
 		},
@@ -345,7 +345,11 @@ function markdownWorld(withClipboard = false) {
 		document,
 		{},
 		{
-			set(fn) {
+			set(fn, delay) {
+				if (delay < 1000) {
+					fn();
+					return undefined;
+				}
 				timers.set(++nextTimer, fn);
 				return nextTimer;
 			},

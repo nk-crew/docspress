@@ -693,7 +693,8 @@ class DocsPress_Help_Center_View {
 		$interactive = self::uses_reader_directives() ? ' data-wp-interactive="docspress/copy"' : '';
 		$click       = $interactive ? ' data-wp-on--click="actions.copy"' : '';
 
-		return '<' . $tag . ' class="' . esc_attr( $view['className'] ) . '"' . $interactive . ' data-markdown-url="' . esc_url( DocsPress_Markdown::url( $post ) )
+		// The key keeps the router from carrying a copy result into the next article.
+		return '<' . $tag . ' class="' . esc_attr( $view['className'] ) . '" data-wp-key="docspress-copy-' . (int) $post->ID . '"' . $interactive . ' data-markdown-url="' . esc_url( DocsPress_Markdown::url( $post ) )
 			. '" data-markdown-label="' . esc_attr__( 'Page as Markdown', 'docspress' )
 			. '" data-markdown-loading="' . esc_attr__( 'Loading Markdown…', 'docspress' )
 			. '" data-markdown-error="' . esc_attr__( 'Could not load the Markdown version. Try again.', 'docspress' )

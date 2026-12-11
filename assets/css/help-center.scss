@@ -14,12 +14,12 @@ $docspress-reading-widths: (
 
 // The thumb shows up in a place that is always reserved, so the content keeps its width.
 // `--dp-bar` is that place where it is known, for the padding next to it.
-@mixin docspress-quiet-scrollbar($size: 12px, $inset: 3px) {
+@mixin docspress-quiet-scrollbar($size: 12px, $inset: 3px, $resting: transparent) {
 	// stylelint-disable-next-line length-zero-no-unit -- calc() needs the unit.
 	--dp-bar: 0px;
 
 	scrollbar-width: thin;
-	scrollbar-color: transparent transparent;
+	scrollbar-color: $resting transparent;
 	scrollbar-gutter: stable;
 
 	&:is(:hover, :focus-within) {
@@ -51,7 +51,7 @@ $docspress-reading-widths: (
 			}
 
 			&::-webkit-scrollbar-thumb {
-				background: transparent padding-box;
+				background: $resting padding-box;
 				border: $inset solid transparent;
 				border-radius: $size;
 			}
@@ -958,7 +958,7 @@ $docspress-reading-widths: (
 }
 
 .docspress-search-body {
-	@include docspress-quiet-scrollbar(8px, 2px);
+	@include docspress-quiet-scrollbar(8px, 2px, var(--dp-line-strong));
 
 	flex: 1 1 auto;
 	min-height: 0;
@@ -2300,7 +2300,7 @@ textarea.docspress-input {
 	}
 
 	pre {
-		@include docspress-quiet-scrollbar;
+		@include docspress-quiet-scrollbar($resting: var(--dp-line-strong));
 
 		min-height: 0;
 		padding: 16px calc(18px - var(--dp-bar)) 16px 18px;
