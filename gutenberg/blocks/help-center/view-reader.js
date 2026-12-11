@@ -5,8 +5,6 @@ import {
 // Browser modules resolve the full relative filename.
 import { dismissOnBackdrop } from '../copy-page/view-dialog.js';
 
-export const stripHash = (href) => href.replace(/#.*/, '');
-
 export function initializeReader({
 	vars,
 	emit,
@@ -32,6 +30,7 @@ export function initializeReader({
 		'.docspress-switcher a',
 	].join(',');
 
+	const stripHash = (href) => href.replace(/#.*/, '');
 	let menuOpener = null;
 	let inertNodes = [];
 	const menuScroll = new Map();
@@ -241,6 +240,7 @@ export function initializeReader({
 	let currentPath = window.location.pathname + window.location.search;
 	let pendingSidebar;
 	let nativeNavigation;
+	let leaving = false;
 
 	function loadAssets(html, base) {
 		const selector = 'link[rel="stylesheet"][href], style[id]';
@@ -435,11 +435,17 @@ export function initializeReader({
 	const isInteractive = (root) =>
 		!!root?.querySelector('[data-wp-interactive]');
 
+	function leave(href) {
+		leaving = true;
+		window.location = href;
+	}
+
 	function load(href) {
 		const root = document.querySelector(ROOT);
 		const native = navigate && root?.hasAttribute('data-wp-router-region');
-		if (!native && isInteractive(root)) {
-			window.location.href = href;
+		// A page load already on its way would replace an article shown in the meantime.
+		if (leaving || (!native && isInteractive(root))) {
+			leave(href);
 			return;
 		}
 		const key = native ? stripHash(href) : href;
@@ -483,7 +489,7 @@ export function initializeReader({
 							root.getAttribute('data-wp-router-region')
 						: isInteractive(next))
 				) {
-					window.location = href;
+					leave(href);
 					return;
 				}
 				const edit = page.querySelector('#wp-admin-bar-edit .ab-item');
@@ -538,8 +544,11 @@ export function initializeReader({
 		if (!root) {
 			return;
 		}
+		// Back can show this page again as it was left.
 		window.addEventListener('pagehide', () => {
 			navigation = null;
+			leaving = false;
+			document.querySelector(ROOT)?.removeAttribute('aria-busy');
 		});
 		const edit = document.querySelector('#wp-admin-bar-edit .ab-item');
 		const native = navigate && root.hasAttribute('data-wp-router-region');

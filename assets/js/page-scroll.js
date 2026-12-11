@@ -2,7 +2,7 @@ const { documentElement } = document;
 const positions = new Map();
 let frame;
 
-// Safari before 26.2 has no Navigation API. It restores the position right by itself.
+// In a browser without the Navigation API its own restored position stays.
 const entryKey = () => window.navigation?.currentEntry?.key;
 
 function remember() {
@@ -34,7 +34,10 @@ function scrollInstantly() {
  * @param {string} hash Hash of the opened address, if any.
  */
 export function scrollToStart(hash) {
-	window.scrollTo({ left: 0, top: 0, behavior: 'instant' });
+	// In some themes the body scrolls in place of the window.
+	for (const scroller of [window, document.body]) {
+		scroller.scrollTo({ left: 0, top: 0, behavior: 'instant' });
+	}
 	if (hash) {
 		scrollInstantly();
 		// Themes keep a heading clear of a sticky header with :target, which only a fragment navigation sets.
@@ -51,9 +54,11 @@ export function scrollToStart(hash) {
 export function restoreScroll() {
 	const position = positions.get(entryKey());
 	scrollInstantly();
+	const scroll = () =>
+		position && window.scrollTo({ ...position, behavior: 'instant' });
 	return () => {
-		if (position) {
-			window.scrollTo({ ...position, behavior: 'instant' });
-		}
+		scroll();
+		// Chrome moves to the hash of the address after popstate.
+		window.requestAnimationFrame(scroll);
 	};
 }

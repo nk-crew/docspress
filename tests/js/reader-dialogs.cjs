@@ -47,6 +47,7 @@ function runReader(document, vars, clock = {}, source = searchSource) {
 		withSyncEvent: (fn) => fn,
 		getElement: () => ({}),
 		navigate: null,
+		scrollToStart() {},
 		URL,
 		fetch: (url, { signal }) =>
 			new Promise((resolve) =>
@@ -443,6 +444,7 @@ test('native navigation commits the latest page, reopens cached pages and stops 
 		getAttribute: () => region,
 		querySelector: () => null,
 		setAttribute() {},
+		removeAttribute() {},
 	};
 	const document = {
 		readyState: 'loading',

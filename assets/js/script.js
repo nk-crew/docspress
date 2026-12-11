@@ -257,6 +257,18 @@ class DocsPress {
 
 		this.address = this.stripHash(window.location.href);
 
+		// Back can show this page again as it was left.
+		on(window, 'pagehide', () => {
+			this.leaving = false;
+			this.navigation = null;
+			this.$singleAjax.classList.remove('docspress-single-ajax-loading');
+			this.$singleAjax
+				.querySelector(
+					'.docspress-single-content > .docspress-preloader'
+				)
+				?.remove();
+		});
+
 		on(window, 'popstate', () => {
 			const { href } = window.location;
 			const address = this.stripHash(href);
@@ -606,6 +618,11 @@ class DocsPress {
 		this.loadDocPage(link.href);
 	}
 
+	leave(href) {
+		this.leaving = true;
+		window.location = href;
+	}
+
 	loadDocPage(href) {
 		href = href || false;
 
@@ -619,8 +636,9 @@ class DocsPress {
 
 		// WordPress starts interactive blocks while a page loads, never in replaced markup.
 		const interactive = '[data-wp-interactive]';
-		if (this.$singleAjax.querySelector(interactive)) {
-			window.location = href;
+		// A page load already on its way would replace an article shown in the meantime.
+		if (this.leaving || this.$singleAjax.querySelector(interactive)) {
+			this.leave(href);
 			return;
 		}
 
@@ -673,7 +691,7 @@ class DocsPress {
 				const newDocContent = $newDoc?.innerHTML;
 
 				if (!newDocContent || $newDoc.querySelector(interactive)) {
-					window.location = href;
+					this.leave(href);
 					return;
 				}
 
