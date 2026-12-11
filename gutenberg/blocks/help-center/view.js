@@ -6,7 +6,7 @@ import {
 } from '@wordpress/interactivity';
 
 // Browser modules resolve the full relative filename.
-import { initializeReader } from './view-reader.js';
+import { initializeReader, stripHash } from './view-reader.js';
 
 const namespace = 'docspress/reader';
 const vars = getConfig(namespace) || {};
@@ -16,7 +16,7 @@ let pendingNavigation;
 let activeCommit;
 
 function refresh(readerState, url) {
-	if (url && url !== readerState.currentURL) {
+	if (url && stripHash(url) !== stripHash(readerState.currentURL)) {
 		readerState.currentURL = url;
 		controller?.refresh();
 	}
@@ -129,15 +129,24 @@ controller = initializeReader({
 					}
 					clearTimeout(announceTimer);
 					announcement.textContent = '';
-					activeCommit = loaded.actions.navigate(href);
+					// The router looks the hash up as a selector, which fails on a heading such as "1. Install".
+					activeCommit = loaded.actions.navigate(stripHash(href));
 					try {
 						await activeCommit;
 					} finally {
 						activeCommit = undefined;
 					}
 					if (pendingNavigation === navigation) {
+						if (
+							stripHash(window.location.href) === stripHash(href)
+						) {
+							window.history.replaceState(
+								window.history.state,
+								'',
+								href
+							);
+						}
 						refresh(state, loaded.state.url);
-						controller?.scrollToReader();
 					}
 				} catch (error) {
 					if (pendingNavigation === navigation) {

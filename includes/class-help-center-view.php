@@ -137,7 +137,7 @@ class DocsPress_Help_Center_View {
 	 */
 	public static function uses_reader_router() {
 		return wp_is_block_theme() && docspress()->get_option( 'ajax', 'docspress_single', true )
-			&& ! docspress()->get_option( 'ajax_custom_js', 'docspress_single', '' );
+			&& ! docspress()->ajax_custom_js();
 	}
 
 	/**
@@ -174,6 +174,16 @@ class DocsPress_Help_Center_View {
 			'data-wp-watch'           => 'callbacks.syncNavigation',
 			'data-wp-bind--aria-busy' => 'state.navigating',
 		) : array();
+	}
+
+	/**
+	 * Keep the router from reusing one doc's content for the next, with its open accordions and playing videos.
+	 *
+	 * @param int $post_id Doc.
+	 * @return string
+	 */
+	public static function content_key( $post_id ) {
+		return 'docspress-content-' . (int) $post_id;
 	}
 
 	/**
@@ -896,7 +906,7 @@ class DocsPress_Help_Center_View {
 			. $lead
 			. '<div class="docspress-info">' . $updated . ( $attributes['showCopyPage'] ? self::copy_page( $post ) : '' ) . '</div>'
 			. ( $attributes['toc'] ? self::table_of_contents( $post, 'details' ) : '' )
-			. '<div class="docspress-content entry-content">' . $content . self::page_links( $post ) . self::children( $context ) . '</div>'
+			. '<div class="docspress-content entry-content" data-wp-key="' . self::content_key( $post->ID ) . '">' . $content . self::page_links( $post ) . self::children( $context ) . '</div>'
 			. ( $end ? '<div class="docspress-end">' . $end . '</div>' : '' )
 			. self::comments( $post )
 			. '</article>';
@@ -984,7 +994,7 @@ class DocsPress_Help_Center_View {
 			. ( $attributes['showBreadcrumbs'] ? self::breadcrumbs( $context ) : '' )
 			. '<h1 class="docspress-title">' . esc_html( get_the_title( $documentation ) ) . '</h1>'
 			. $lead
-			. ( '' !== trim( $content ) ? '<div class="docspress-content entry-content">' . $content . self::page_links( $documentation ) . '</div>' : '' )
+			. ( '' !== trim( $content ) ? '<div class="docspress-content entry-content" data-wp-key="' . self::content_key( $documentation->ID ) . '">' . $content . self::page_links( $documentation ) . '</div>' : '' )
 			. self::collections_index( $documentation )
 			. self::comments( $documentation )
 			. '</div>';
