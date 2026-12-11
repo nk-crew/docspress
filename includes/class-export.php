@@ -88,7 +88,8 @@ body {
         var side = menu.querySelector('.docspress-side');
         var current = side.querySelector('[aria-current="page"]');
         menu.classList.toggle('is-menu-open', open);
-        document.body.classList.toggle('docspress-menu-open', open);
+        document.documentElement.style.scrollbarGutter = open && window.innerWidth > document.documentElement.clientWidth ? 'stable' : '';
+        document.body.classList.toggle('docspress-page-locked', open);
         button.setAttribute('aria-expanded', String(open));
         disabled.splice(0).forEach(function (element) {
             element.inert = false;

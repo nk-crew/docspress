@@ -5,6 +5,7 @@
  */
 
 @use "sass:map";
+@use "page-lock";
 
 $docspress-reading-widths: (
 	default: 44rem,
@@ -1070,11 +1071,6 @@ $docspress-reading-widths: (
 		border: 1px solid var(--dp-line);
 		border-radius: 4px;
 	}
-}
-
-body.docspress-search-open,
-body:has(.docspress-md[open]) {
-	overflow: hidden;
 }
 
 @media (hover: none) {
@@ -2543,10 +2539,6 @@ $saved-contents-width: max(1081px, 54rem);
 	> .wp-block-docspress-search .docspress-search {
 		margin-bottom: 0;
 	}
-}
-
-body.docspress-menu-open {
-	overflow: hidden;
 }
 
 :is(.docspress-part, .docspress-help-center):where(.has-text-color, .has-text-color *) {
