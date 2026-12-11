@@ -212,13 +212,30 @@ export function initializeReader({
 			});
 	}
 
+	let docSearchOpener = null;
+
+	// DocSearch leaves the open menu and the focus to the page.
+	function onDocSearchToggle(open) {
+		if (!open) {
+			const opener = docSearchOpener;
+			// A press next to the window closes it, and then the browser moves the focus to the pressed place.
+			setTimeout(() => opener?.focus({ preventScroll: true }));
+			return;
+		}
+		closeMenu();
+		docSearchOpener = document.activeElement;
+		document
+			.querySelector('.DocSearch-Input')
+			?.focus({ preventScroll: true });
+	}
+
 	function initDocSearch() {
 		const containers = document.querySelectorAll('.docspress-docsearch');
 		if (!containers.length || !loadDocSearch) {
 			return;
 		}
 
-		lockPageForDocSearch();
+		lockPageForDocSearch(onDocSearchToggle);
 		loadDocSearch()
 			.then((docsearch) => {
 				containers.forEach((element) => {

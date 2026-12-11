@@ -150,6 +150,8 @@ $docspress-reading-widths: (
 }
 
 .DocSearch-Container.DocSearch-Container {
+	// Above the Help button of DocsPress Pro, like the dialogs of the browser.
+	z-index: 100001;
 	background: var(--dp-scrim);
 }
 

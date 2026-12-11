@@ -44,6 +44,41 @@ test.describe('Help center', () => {
 		test.beforeAll(({ requestUtils }) => useDocSearch(requestUtils, true));
 		test.afterAll(({ requestUtils }) => useDocSearch(requestUtils, false));
 
+		test('opens in place of the phone menu and gives the focus back', async ({
+			page,
+		}) => {
+			await page.route(/algolia/, (route) =>
+				route.fulfill({ json: { results: [] } })
+			);
+			await page.setViewportSize({ width: 390, height: 700 });
+			await page.goto(ARTICLE);
+			const menu = page.getByRole('button', {
+				name: 'Menu',
+				exact: true,
+			});
+			const search = page.locator('.DocSearch-Modal');
+
+			for (const close of [
+				() => page.keyboard.press('Escape'),
+				() => search.getByRole('button', { name: 'Cancel' }).click(),
+			]) {
+				await menu.click();
+				await page
+					.locator('.docspress-side')
+					.getByRole('button', { name: 'Search' })
+					.click();
+				await search.getByRole('searchbox').click();
+				await page.keyboard.type('widget');
+				await expect(search.getByRole('searchbox')).toHaveValue(
+					'widget'
+				);
+				await expect(menu).toHaveAttribute('aria-expanded', 'false');
+				await close();
+				await expect(search).toBeHidden();
+				await expect(menu).toBeFocused();
+			}
+		});
+
 		test('asks no server except Algolia for the search', async ({
 			page,
 			baseURL,
