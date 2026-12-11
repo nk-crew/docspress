@@ -1,3 +1,4 @@
+import { lockPageForDocSearch } from './page-lock';
 import { restoreScroll, scrollToStart } from './page-scroll';
 
 const { on, trigger } = window.ivent;
@@ -142,6 +143,9 @@ class DocsPress {
 		const docsearchElements = document.querySelectorAll(
 			'.docspress-docsearch'
 		);
+		if (docsearchElements.length) {
+			lockPageForDocSearch();
+		}
 		docsearchElements.forEach((element) => {
 			const appId = element.getAttribute('data-docsearch-app-id');
 			const apiKey = element.getAttribute('data-docsearch-api-key');

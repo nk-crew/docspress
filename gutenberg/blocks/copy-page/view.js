@@ -6,6 +6,7 @@ import {
 } from '@wordpress/interactivity';
 
 // Browser modules resolve the full relative filename.
+import { lockPage, unlockPage } from '../../../assets/js/page-lock.js';
 import { dismissOnBackdrop } from './view-dialog.js';
 
 function readMarkdown(control, signal) {
@@ -123,9 +124,11 @@ function showMarkdown(control, returnFocus, markdown, copyFailed) {
 	dialog.addEventListener('close', () => {
 		request.abort();
 		dialog.remove();
+		unlockPage('markdown');
 		returnFocus.focus({ preventScroll: true });
 	});
 	document.body.appendChild(dialog);
+	lockPage('markdown');
 	dialog.showModal();
 	readerDialogOpens += 1;
 

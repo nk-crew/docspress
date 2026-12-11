@@ -1,4 +1,9 @@
 import {
+	lockPage,
+	lockPageForDocSearch,
+	unlockPage,
+} from '../../../assets/js/page-lock.js';
+import {
 	restoreScroll,
 	scrollToStart,
 } from '../../../assets/js/page-scroll.js';
@@ -90,7 +95,7 @@ export function initializeReader({
 
 	function closeMenu(restoreFocus = true) {
 		const root = document.querySelector(MENU_OPEN);
-		document.body.classList.remove('docspress-menu-open');
+		unlockPage('menu');
 		setOutsideInert(root, null);
 		if (!root) {
 			menuOpener = null;
@@ -106,9 +111,15 @@ export function initializeReader({
 			?.querySelector('.docspress-menubtn')
 			?.setAttribute('aria-expanded', 'false');
 		if (restoreFocus && menuOpener && menuOpener.isConnected) {
-			menuOpener.focus();
+			menuOpener.focus({ preventScroll: true });
 		}
 		menuOpener = null;
+	}
+
+	function closeMarkdown() {
+		document.querySelector('.docspress-md[open]')?.close();
+		// The window reports its closing only after the page has moved to the next article.
+		unlockPage('markdown');
 	}
 
 	function openMenu(opener, focusSearch) {
@@ -119,7 +130,7 @@ export function initializeReader({
 		}
 		menuOpener = opener;
 		root.classList.add('is-menu-open');
-		document.body.classList.add('docspress-menu-open');
+		lockPage('menu');
 		opener
 			.closest('.docspress-bar')
 			.querySelector('.docspress-menubtn')
@@ -207,6 +218,7 @@ export function initializeReader({
 			return;
 		}
 
+		lockPageForDocSearch();
 		loadDocSearch()
 			.then((docsearch) => {
 				containers.forEach((element) => {
@@ -350,7 +362,8 @@ export function initializeReader({
 		const sideScroll = side?.getClientRects().length
 			? side.scrollTop
 			: undefined;
-		document.querySelector('.docspress-md[open]')?.close();
+		closeSearch(false);
+		closeMarkdown();
 		closeMenu(false);
 		const holder = document.createElement('div');
 		holder.innerHTML = entry.root;
@@ -405,7 +418,7 @@ export function initializeReader({
 		pendingSidebar = side?.getClientRects().length
 			? { id: side.dataset.docspressSidebar, scrollTop: side.scrollTop }
 			: undefined;
-		document.querySelector('.docspress-md[open]')?.close();
+		closeMarkdown();
 		closeMenu(false);
 		navigate(href, entry.html, deadline, () => {
 			if (navigation !== token) {
@@ -721,7 +734,7 @@ export function initializeReader({
 		search.progress.hidden = true;
 		search.el.close();
 		state.searchOpen = false;
-		document.body.classList.remove('docspress-search-open');
+		unlockPage('search');
 		if (restoreFocus && search.opener && search.opener.isConnected) {
 			search.opener.focus({ preventScroll: true });
 		}
@@ -907,10 +920,10 @@ export function initializeReader({
 			parseInt(source?.getAttribute('data-docspress-search'), 10) || 0;
 		clearSearchResults();
 		search.input.value = source?.getAttribute('data-query') || '';
+		lockPage('search');
 		search.el.showModal();
 		state.searchOpen = true;
 		document.dispatchEvent(new Event('docspress_search_opened'));
-		document.body.classList.add('docspress-search-open');
 		search.input.focus();
 		search.input.select();
 		runSearch();
@@ -953,6 +966,13 @@ export function initializeReader({
 			}
 		}
 	}
+
+	// Back and Forward can bring another page in under an open window.
+	window.addEventListener('popstate', () => {
+		closeSearch();
+		closeMarkdown();
+		closeMenu();
+	});
 
 	if (searchVars.mode === 'dialog') {
 		document.documentElement.classList.add('docspress-js');
@@ -1002,9 +1022,6 @@ export function initializeReader({
 				openSearch();
 			}
 		});
-
-		// Back and Forward can bring another page in under the open dialog.
-		window.addEventListener('popstate', () => closeSearch());
 
 		document.addEventListener('input', (e) => {
 			if (search.input && e.target === search.input && isSearchOpen()) {

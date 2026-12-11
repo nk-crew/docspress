@@ -1,0 +1,10 @@
+// Set by assets/js/page-lock.js where the page scrollbar takes no space.
+.docspress-page-locked {
+	overflow: hidden !important;
+}
+
+.DocSearch-Container.DocSearch-Container {
+	// On narrow screens DocSearch lies at the top of the page and scrolls the page there.
+	position: fixed;
+	width: 100%;
+}
