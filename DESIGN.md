@@ -53,7 +53,7 @@ Every color derives from the theme's text color, so light, dark and tinted theme
 | `--dp-line-strong` | text color at 22% | control borders, hover borders |
 | `--dp-surface` | text color at 4% | quiet fills: code blocks, callouts, the home band, the pager tray |
 | `--dp-surface-strong` | text color at 7% | inline code, pressed and hovered controls |
-| `--dp-base` | theme `base` preset, else `canvas` | only for things that float: menus, the dialog, the phone menu, the next-page card |
+| `--dp-base` | theme `base` preset, else `canvas` | only for things that float: menus, windows, the phone menu, the next-page card |
 | `--dp-accent` | theme `primary` preset, else `--dp-strong` | current navigation and contents markers, collection icons |
 
 Never use the accent for text: themes ship accents (yellow, lime) that fail contrast as text.
@@ -79,6 +79,11 @@ Muted text never goes below 72%, because some themes already use a translucent t
   A line above and below the columns separates them from the theme's header and footer.
 - Both side columns are sticky, start at the top of the screen (below the admin bar) and scroll
   on their own.
+- A scrollbar never changes the width of the content. The navigation, the search results and the
+  Markdown text use `docspress-quiet-scrollbar`: the place of the bar is always reserved and taken
+  from the padding, and the thumb is `--dp-line-strong` without a track. In the navigation it shows on
+  hover and keyboard focus, in a window always. The Docs admin has the same bar in `quiet-scrollbar`.
+  Touch screens keep their own.
 - The contents column hides at 1200px and below; the collapsible "On this page" box above the
   text replaces it. At 1023px and below, the navigation becomes a row with Menu, the documentation title and
   search, and opens as a menu from the left; Escape closes it and returns focus to Menu.
@@ -98,15 +103,28 @@ Muted text never goes below 72%, because some themes already use a translucent t
 - Contents: "On this page" with a lines icon; the same rail; H3 entries indented 28px; the
   section in view is marked like the current article.
 - Cards: 1px `--dp-line` border, radius 14px (`--dp-radius-l`), padding 20 by 22px, no fill.
-  Linked cards gain `--dp-line-strong` and `--dp-shadow` on hover. Documentation cards show the
+  Linked cards gain `--dp-line-strong` and `--dp-shadow`, two light layers, on hover. Documentation cards show the
   title, the summary and the article count. Their arrow moves 2px on hover. Collection cards use a 16px radius.
   Their title link covers the card, and the article links below the divider remain separate.
   An optional 24px collection icon uses the accent on a 48px tile with a 12px radius and a 12%
   accent tint above the title. On phones, the icon is 22px and its 44px tile sits beside the title.
-- Dialogs: search and Markdown share the same top inset, hairline border and two-layer shadow.
-  The Markdown title is 14px/600.
-  Escape and the backdrop dismiss them and return focus. Markdown shows a skeleton while it
-  loads. Search starts with the input and shows keyboard hints with results.
+- Floating surfaces: the search, Markdown and DocSearch windows, the Copy page and documentation
+  menus and the phone menu share one rule. An outline first, light shadows second (`--dp-float`):
+  a 1px outline from the text color, then 4px at 4% and 16px at 7% black. The outline is a part of the
+  shadow, never a border: a translucent border mixes with the surface and looks dirty. On dark
+  surfaces the outline gets stronger, because the shadow disappears there. Never use one wide dark
+  shadow. The help widget of DocsPress Pro has the same look, so change both together.
+- Windows have a 20px radius (`--dp-radius-xl`), a 56px header and 18px from the edge to the text.
+  Menus have a 14px radius, 6px padding and rows with an 8px radius. Windows and the phone menu dim the
+  page with `--dp-scrim`. They appear in 200ms from 4px above, menus from the corner of their button,
+  and disappear at once. With reduced motion nothing moves.
+- Escape and the backdrop dismiss a window and return focus. The actions of a window are 36px icon
+  buttons with accessible names, Close last. Markdown has Copy and Close, its title is 14px/600, and it
+  shows a skeleton while it loads. Search starts with the input and shows keyboard hints with results.
+- Copying: the copy icon becomes a check, or a warning sign when the copy failed, in the same place
+  for 1.6 seconds, with a 200ms fade and scale. The label and the size of the button stay. A status for
+  screen readers says Copied or Copy failed, and the Markdown window shows it beside the icon. When
+  the browser refuses to copy, Copy page opens the Markdown window with the text.
 - Controls: radius 10px (`--dp-radius`), 1px `--dp-line-strong` border, no fill; 32px tall, 36px
   for the feedback votes, 38px for the sidebar search, 52px for the home search.
 - A search block outside the help center, such as in a theme header, has no fill and no margin of
