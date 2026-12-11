@@ -51,6 +51,7 @@ class DocsPress_Help_Center_View {
 		'check'      => '<path d="M20 6 9 17l-5-5"/>',
 		'menu'       => '<path d="M4 7h16M4 12h16M4 17h16"/>',
 		'close'      => '<path d="M18 6 6 18M6 6l12 12"/>',
+		'alert'      => '<circle cx="12" cy="12" r="9"/><path d="M12 7.5v5M12 16h.01"/>',
 		'copy'       => '<rect x="9" y="9" width="12" height="12" rx="2"/><path d="M5 15H4a1 1 0 0 1-1-1V4a1 1 0 0 1 1-1h10a1 1 0 0 1 1 1v1"/>',
 		'down'       => '<path d="m6 9 6 6 6-6"/>',
 		'file'       => '<path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><path d="M14 2v6h6"/>',
@@ -697,13 +698,16 @@ class DocsPress_Help_Center_View {
 			. '" data-markdown-loading="' . esc_attr__( 'Loading Markdown…', 'docspress' )
 			. '" data-markdown-error="' . esc_attr__( 'Could not load the Markdown version. Try again.', 'docspress' )
 			. '" data-markdown-close="' . esc_attr__( 'Close', 'docspress' )
-			. '" data-copied="' . esc_attr__( 'Copied', 'docspress' ) . '">'
-			. '<button type="button" class="' . esc_attr( $view['buttonClassName'] ) . '" data-docspress-copy="markdown"' . $click . '>' . self::icon( 'copy', 14 ) . '<span>' . esc_html__( 'Copy page', 'docspress' ) . '</span></button>'
+			. '" data-markdown-copy="' . esc_attr__( 'Copy as Markdown', 'docspress' )
+			. '" data-copied="' . esc_attr__( 'Copied', 'docspress' )
+			. '" data-copy-failed="' . esc_attr__( 'Copy failed', 'docspress' ) . '">'
+			. '<button type="button" class="' . esc_attr( $view['buttonClassName'] ) . '" data-docspress-copy="markdown"' . $click . '><span class="docspress-copy-icon">' . self::icon( 'copy', 14 ) . self::icon( 'check', 14 ) . self::icon( 'alert', 14 ) . '</span><span>' . esc_html__( 'Copy page', 'docspress' ) . '</span></button>'
 			. '<' . $menu_tag . ' class="' . esc_attr( $view['menuClassName'] ) . '"><summary class="' . esc_attr( $view['buttonClassName'] ) . '" aria-label="' . esc_attr__( 'More ways to use this page', 'docspress' ) . '">' . self::icon( 'down', 14 ) . '</summary>'
 			. '<div class="docspress-pop">'
 			. '<button type="button" data-docspress-copy="markdown"' . $click . '>' . self::icon( 'copy' ) . esc_html__( 'Copy as Markdown', 'docspress' ) . '</button>'
 			. '<button type="button" data-docspress-copy="view"' . $click . '>' . self::icon( 'file' ) . esc_html__( 'View as Markdown', 'docspress' ) . '</button>'
 			. '</div></' . $menu_tag . '>'
+			. '<span class="screen-reader-text" role="status"></span>'
 			. '</' . $tag . '>';
 	}
 

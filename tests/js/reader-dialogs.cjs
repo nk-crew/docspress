@@ -46,6 +46,7 @@ function runReader(document, vars, clock = {}, source = searchSource) {
 		store: (_, definition) => definition,
 		withSyncEvent: (fn) => fn,
 		getElement: () => ({}),
+		getConfig: () => ({ search: { close: '' } }),
 		navigate: null,
 		scrollToStart() {},
 		URL,
@@ -200,17 +201,29 @@ function searchWorld() {
 function markdownWorld(withClipboard = false) {
 	const dialogs = [];
 	const listeners = new Map();
+	const timers = new Map();
+	let nextTimer = 0;
 	const opener = {
+		dataset: {},
 		focus() {
 			focused = true;
 		},
 	};
+	const pageStatus = { textContent: '' };
 	const attributes = new Map();
 	const control = {
-		dataset: { markdownUrl: '/article.md' },
+		dataset: {
+			markdownUrl: '/article.md',
+			copied: 'Copied',
+			copyFailed: 'Copy failed',
+		},
 		isConnected: true,
-		querySelector() {
-			return opener;
+		closest: () => null,
+		querySelector(selector) {
+			if (selector === ':scope > [role="status"]') return pageStatus;
+			return selector === '.docspress-copy-icon'
+				? { cloneNode: () => ({}) }
+				: opener;
 		},
 		getAttribute(name) {
 			return attributes.get(name);
@@ -240,13 +253,25 @@ function markdownWorld(withClipboard = false) {
 	};
 	let focused = false;
 	let expected = '';
-	let rejectCopy;
+	let expectedPageResult;
+	let expectedDialogResult;
+	let pendingCopy;
 	let copySuperseded = false;
 
 	class Dialog extends EventTarget {
 		constructor() {
 			super();
-			this.button = new EventTarget();
+			this.copy = Object.assign(new EventTarget(), {
+				dataset: {},
+				disabled: true,
+				append() {},
+				setAttribute() {},
+				closest: () => this,
+			});
+			this.result = { textContent: '' };
+			this.closeButton = Object.assign(new EventTarget(), {
+				setAttribute() {},
+			});
 			this.skeleton = {
 				remove() {
 					this.removed = true;
@@ -258,13 +283,16 @@ function markdownWorld(withClipboard = false) {
 		querySelector(selector) {
 			return {
 				'.docspress-md-skeleton': this.skeleton,
-				'[role="status"]': this.status,
+				'.docspress-md-status': this.status,
+				'.docspress-md-result': this.result,
+				'.docspress-md-copy': this.copy,
+				'.docspress-md-close': this.closeButton,
 				pre: this.pre,
 				strong: {},
-				button: this.button,
 			}[selector];
 		}
 		setAttribute() {}
+		append() {}
 		showModal() {
 			this.open = true;
 			focused = false;
@@ -293,24 +321,66 @@ function markdownWorld(withClipboard = false) {
 		querySelectorAll() {
 			return [];
 		},
-		createElement() {
-			return new Dialog();
+		createElement(tag) {
+			return tag === 'dialog'
+				? new Dialog()
+				: {
+						style: {},
+						setAttribute() {},
+						focus() {},
+						select() {},
+						remove() {},
+					};
 		},
+		getSelection: () => ({ rangeCount: 0 }),
 		body: {
+			append() {},
 			appendChild(dialog) {
 				dialog.isConnected = true;
 				dialogs.push(dialog);
 			},
 		},
 	};
-	const { reader, requests } = runReader(document, {}, {}, markdownSource);
+	const { reader, requests } = runReader(
+		document,
+		{},
+		{
+			set(fn) {
+				timers.set(++nextTimer, fn);
+				return nextTimer;
+			},
+			clear(id) {
+				timers.delete(id);
+			},
+		},
+		markdownSource
+	);
 	Object.assign(reader, { control, opener, button });
 	reader.navigator.clipboard = {
 		writeText: () =>
 			new Promise((resolve, reject) => {
-				rejectCopy = reject;
+				pendingCopy = { ...pendingCopy, resolve, reject };
 			}),
 	};
+
+	async function settleCopy(copied) {
+		if (!pendingCopy) return;
+		const { resolve, reject, dialog } = pendingCopy;
+		pendingCopy = undefined;
+		const result = copied ? 'copied' : 'failed';
+		if (!dialog) {
+			expectedPageResult = result;
+			if (!copied && !copySuperseded) {
+				expected = 'ready';
+				expectedDialogResult = result;
+			}
+		} else if (dialog.open) {
+			expectedDialogResult = result;
+		}
+		if (copied) resolve();
+		else reject(new Error('Clipboard permission denied'));
+		await flush();
+	}
 
 	async function respond(ok) {
 		const request = requests.shift();
@@ -329,8 +399,9 @@ function markdownWorld(withClipboard = false) {
 			...(withClipboard
 				? {
 						'copy page': async () => {
-							if (expected || rejectCopy) return;
+							if (expected || pendingCopy) return;
 							copySuperseded = false;
+							pendingCopy = {};
 							vm.runInContext('onCopy(button)', reader);
 							requests.pop().resolve({
 								ok: true,
@@ -347,14 +418,22 @@ function markdownWorld(withClipboard = false) {
 								new Event('docspress_search_opened')
 							);
 						},
-						'clipboard rejects': async () => {
-							if (!rejectCopy) return;
-							if (!copySuperseded) expected = 'ready';
-							rejectCopy(
-								new Error('Clipboard permission denied')
-							);
-							rejectCopy = undefined;
+						'copy in Markdown': async () => {
+							if (expected !== 'ready' || pendingCopy) return;
+							const dialog = dialogs.at(-1);
+							pendingCopy = { dialog };
+							dialog.copy.dispatchEvent(new Event('click'));
 							await flush();
+						},
+						'clipboard accepts': () => settleCopy(true),
+						'clipboard rejects': () => settleCopy(false),
+						'results expire': () => {
+							expectedPageResult = undefined;
+							expectedDialogResult = undefined;
+							for (const [id, fn] of [...timers]) {
+								timers.delete(id);
+								fn();
+							}
 						},
 					}
 				: {}),
@@ -362,6 +441,7 @@ function markdownWorld(withClipboard = false) {
 				if (expected) return;
 				copySuperseded = true;
 				expected = 'loading';
+				expectedDialogResult = undefined;
 				vm.runInContext('showMarkdown(control, opener)', reader);
 			},
 			'dismiss Markdown': () => {
@@ -381,6 +461,13 @@ function markdownWorld(withClipboard = false) {
 				true,
 				'Copy preserves an enclosing Details block.'
 			);
+			const messages = { copied: 'Copied', failed: 'Copy failed' };
+			assert.equal(opener.dataset.copy, expectedPageResult, label);
+			assert.equal(
+				pageStatus.textContent,
+				messages[expectedPageResult] || '',
+				label
+			);
 			assert.equal(open.length, expected ? 1 : 0, label);
 			if (!expected) {
 				if (dialogs.length) assert.equal(focused, true, label);
@@ -393,6 +480,13 @@ function markdownWorld(withClipboard = false) {
 				label
 			);
 			assert.equal(dialog.pre.hidden, expected !== 'ready', label);
+			assert.equal(dialog.copy.disabled, expected !== 'ready', label);
+			assert.equal(dialog.copy.dataset.copy, expectedDialogResult, label);
+			assert.equal(
+				dialog.result.textContent,
+				messages[expectedDialogResult] || '',
+				label
+			);
 			if (expected === 'ready')
 				assert.equal(dialog.pre.textContent, '# Article', label);
 			if (expected === 'error')
@@ -431,7 +525,7 @@ test('Markdown loads immediately, and old responses cannot update a reopened dia
 	t.diagnostic(`${await explore(markdownWorld, 5)} state visits to depth 5`);
 });
 
-test('clipboard failure opens Markdown only if the reader has not opened another dialog', async (t) => {
+test('each copy shows and announces its own result, and a failure opens Markdown unless another dialog did', async (t) => {
 	t.diagnostic(
 		`${await explore(() => markdownWorld(true), 4)} state visits to depth 4`
 	);

@@ -1,4 +1,9 @@
-import { getElement, store, withSyncEvent } from '@wordpress/interactivity';
+import {
+	getConfig,
+	getElement,
+	store,
+	withSyncEvent,
+} from '@wordpress/interactivity';
 
 // Browser modules resolve the full relative filename.
 import { dismissOnBackdrop } from './view-dialog.js';
@@ -15,30 +20,96 @@ function readMarkdown(control, signal) {
 	});
 }
 
+// For sites without HTTPS and browsers that refuse the Clipboard API.
+function copySelection(text, host) {
+	const area = document.createElement('textarea');
+	area.value = text;
+	area.readOnly = true;
+	area.setAttribute('aria-hidden', 'true');
+	area.style.cssText = 'position:fixed;top:0;left:0;opacity:0';
+	const focused = document.activeElement;
+	const selection = document.getSelection();
+	const range = selection.rangeCount ? selection.getRangeAt(0) : null;
+	// An open dialog makes the rest of the page inert.
+	(host.closest('dialog') || document.body).append(area);
+	area.focus({ preventScroll: true });
+	area.select();
+	const copied =
+		document.activeElement === area && document.execCommand('copy');
+	area.remove();
+	if (range) {
+		selection.removeAllRanges();
+		selection.addRange(range);
+	}
+	focused?.focus({ preventScroll: true });
+	return copied;
+}
+
+async function copyText(text, host) {
+	try {
+		if (window.ClipboardItem && navigator.clipboard.write) {
+			// Safari allows a write after the click only for a promise.
+			const content = text.then(
+				(value) => new Blob([value], { type: 'text/plain' })
+			);
+			await navigator.clipboard.write([
+				new window.ClipboardItem({ 'text/plain': content }),
+			]);
+		} else {
+			await navigator.clipboard.writeText(await text);
+		}
+	} catch (error) {
+		if (!copySelection(await text, host)) {
+			throw error;
+		}
+	}
+}
+
+const resultTimers = new WeakMap();
+
+function showResult(button, status, copied, control) {
+	clearTimeout(resultTimers.get(button));
+	button.dataset.copy = copied ? 'copied' : 'failed';
+	status.textContent = copied
+		? control.dataset.copied
+		: control.dataset.copyFailed;
+	resultTimers.set(
+		button,
+		setTimeout(() => {
+			delete button.dataset.copy;
+			status.textContent = '';
+		}, 1600)
+	);
+}
+
 let readerDialogOpens = 0;
 
-function showMarkdown(control, returnFocus, markdown) {
+function showMarkdown(control, returnFocus, markdown, copyFailed) {
 	const dialog = document.createElement('dialog');
 	dialog.className = 'docspress-dialog docspress-md';
 	dialog.setAttribute(
 		'aria-label',
 		control.dataset.markdownLabel || 'Markdown'
 	);
-	dialog.innerHTML = `<header><strong class="docspress-meta"></strong><button type="button" class="docspress-textbtn"></button></header>
+	dialog.innerHTML = `<header><strong class="docspress-meta"></strong><span class="docspress-md-result" role="status"></span><button type="button" class="docspress-iconbtn docspress-md-copy" disabled></button><button type="button" class="docspress-iconbtn docspress-md-close">${
+		getConfig('docspress/reader').search.close
+	}</button></header>
     <div class="docspress-md-skeleton" aria-busy="true" aria-hidden="true"><span></span><span></span><span></span><span></span></div>
     <p class="docspress-md-status screen-reader-text" role="status"></p><pre hidden tabindex="0"></pre>`;
 	const request = new AbortController();
 	const skeleton = dialog.querySelector('.docspress-md-skeleton');
-	const status = dialog.querySelector('[role="status"]');
+	const status = dialog.querySelector('.docspress-md-status');
 	const content = dialog.querySelector('pre');
+	const result = dialog.querySelector('.docspress-md-result');
+	const copy = dialog.querySelector('.docspress-md-copy');
+	const close = dialog.querySelector('.docspress-md-close');
 	dialog.querySelector('strong').textContent =
 		control.dataset.markdownLabel || 'Markdown';
-	dialog.querySelector('button').textContent =
-		control.dataset.markdownClose || 'Close';
+	copy.append(control.querySelector('.docspress-copy-icon').cloneNode(true));
+	copy.setAttribute('aria-label', control.dataset.markdownCopy);
+	close.setAttribute('aria-label', control.dataset.markdownClose || 'Close');
+	close.addEventListener('click', () => dialog.close());
 	status.textContent = control.dataset.markdownLoading || 'Loading Markdown…';
-	dialog
-		.querySelector('button')
-		.addEventListener('click', () => dialog.close());
 	dismissOnBackdrop(dialog, () => dialog.close());
 	dialog.addEventListener('close', () => {
 		request.abort();
@@ -56,6 +127,16 @@ function showMarkdown(control, returnFocus, markdown) {
 				status.textContent = '';
 				content.hidden = false;
 				content.textContent = text;
+				copy.disabled = false;
+				copy.addEventListener('click', () =>
+					copyText(Promise.resolve(text), copy).then(
+						() => showResult(copy, result, true, control),
+						() => showResult(copy, result, false, control)
+					)
+				);
+				if (copyFailed) {
+					showResult(copy, result, false, control);
+				}
 			}
 		},
 		() => {
@@ -70,21 +151,6 @@ function showMarkdown(control, returnFocus, markdown) {
 	);
 }
 
-function flashLabel(button, label) {
-	const span = button.querySelector('span');
-	if (!span) {
-		return;
-	}
-	if (!span.dataset.label) {
-		span.dataset.label = span.textContent;
-	}
-	span.textContent = label;
-	clearTimeout(button.labelTimer);
-	button.labelTimer = setTimeout(() => {
-		span.textContent = span.dataset.label;
-	}, 2000);
-}
-
 async function onCopy(button) {
 	const control = button.closest('.docspress-copy');
 	const mainButton = control.querySelector(':scope > .docspress-textbtn');
@@ -92,7 +158,7 @@ async function onCopy(button) {
 	const returnFocus = menu?.querySelector('summary') || mainButton;
 	menu?.removeAttribute('open');
 
-	if (button.dataset.docspressCopy === 'view' || !navigator.clipboard) {
+	if (button.dataset.docspressCopy === 'view') {
 		showMarkdown(control, returnFocus);
 		return;
 	}
@@ -102,30 +168,31 @@ async function onCopy(button) {
 	}
 	control.setAttribute('aria-busy', 'true');
 
+	const { markdownUrl } = control.dataset;
 	const dialogOpensAtCopy = readerDialogOpens;
 	const markdown = readMarkdown(control);
-	try {
-		if (window.ClipboardItem && navigator.clipboard.write) {
-			const content = markdown.then(
-				(text) => new Blob([text], { type: 'text/plain' })
-			);
-			await navigator.clipboard.write([
-				new window.ClipboardItem({ 'text/plain': content }),
-			]);
-		} else {
-			await navigator.clipboard.writeText(await markdown);
-		}
-		flashLabel(mainButton, control.dataset.copied || 'Copied');
-	} catch {
-		if (
-			dialogOpensAtCopy === readerDialogOpens &&
-			control.isConnected &&
-			!document.querySelector('.docspress-dialog[open]')
-		) {
-			showMarkdown(control, returnFocus, markdown);
-		}
-	} finally {
-		control.removeAttribute('aria-busy');
+	const copied = await copyText(markdown, control).then(
+		() => true,
+		() => false
+	);
+	control.removeAttribute('aria-busy');
+
+	// The router keeps the button when the reader opens another article.
+	if (!control.isConnected || control.dataset.markdownUrl !== markdownUrl) {
+		return;
+	}
+	showResult(
+		mainButton,
+		control.querySelector(':scope > [role="status"]'),
+		copied,
+		control
+	);
+	if (
+		!copied &&
+		dialogOpensAtCopy === readerDialogOpens &&
+		!document.querySelector('.docspress-dialog[open]')
+	) {
+		showMarkdown(control, returnFocus, markdown, true);
 	}
 }
 

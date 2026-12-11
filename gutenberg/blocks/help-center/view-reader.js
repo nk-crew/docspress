@@ -658,7 +658,7 @@ export function initializeReader({
 		const root = make('dialog', 'docspress-dialog docspress-search-dialog');
 		root.innerHTML = `<div class="docspress-search-input">${
 			searchVars.icon || ''
-		}<input type="search" role="combobox" aria-expanded="false" aria-autocomplete="list" aria-controls="docspress-search-list" autocomplete="off" spellcheck="false" maxlength="200" autofocus><span class="docspress-search-progress" role="status" hidden><span class="screen-reader-text"></span></span><button type="button" class="docspress-search-close" data-docspress-search-close>${
+		}<input type="search" role="combobox" aria-expanded="false" aria-autocomplete="list" aria-controls="docspress-search-list" autocomplete="off" spellcheck="false" maxlength="200" autofocus><span class="docspress-search-progress" role="status" hidden><span class="screen-reader-text"></span></span><button type="button" class="docspress-iconbtn" data-docspress-search-close>${
 			searchVars.close || ''
 		}</button></div>
         <div class="docspress-search-body" hidden><div id="docspress-search-list" role="listbox"></div><div class="docspress-search-status" role="status"></div></div>
@@ -673,7 +673,7 @@ export function initializeReader({
 		search.input = root.querySelector('input');
 		search.input.setAttribute('aria-label', searchVars.label);
 		search.input.placeholder = searchVars.label;
-		root.querySelector('.docspress-search-close').setAttribute(
+		root.querySelector('.docspress-iconbtn').setAttribute(
 			'aria-label',
 			searchVars.dismiss
 		);

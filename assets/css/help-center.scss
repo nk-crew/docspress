@@ -12,9 +12,67 @@ $docspress-reading-widths: (
 	wide: 800px
 );
 
+// The thumb shows up in a place that is always reserved, so the content keeps its width.
+// `--dp-bar` is that place where it is known, for the padding next to it.
+@mixin docspress-quiet-scrollbar($size: 12px, $inset: 3px) {
+	// stylelint-disable-next-line length-zero-no-unit -- calc() needs the unit.
+	--dp-bar: 0px;
+
+	scrollbar-width: thin;
+	scrollbar-color: transparent transparent;
+	scrollbar-gutter: stable;
+
+	&:is(:hover, :focus-within) {
+		scrollbar-color: var(--dp-line-strong) transparent;
+	}
+
+	@media (hover: none), (forced-colors: active) {
+		scrollbar-color: auto;
+	}
+
+	@media (hover: hover) {
+		@supports selector(::-webkit-scrollbar) {
+			--dp-bar: #{$size};
+
+			&,
+			&:is(:hover, :focus-within) {
+				scrollbar-width: auto;
+				scrollbar-color: auto;
+			}
+
+			&::-webkit-scrollbar {
+				width: $size;
+				height: $size;
+			}
+
+			&::-webkit-scrollbar-track {
+				margin-block: 6px;
+				background: transparent;
+			}
+
+			&::-webkit-scrollbar-thumb {
+				background: transparent padding-box;
+				border: $inset solid transparent;
+				border-radius: $size;
+			}
+
+			&:is(:hover, :focus-within)::-webkit-scrollbar-thumb {
+				background-color: var(--dp-line-strong);
+			}
+
+			@media (forced-colors: active) {
+				&::-webkit-scrollbar-thumb {
+					background-color: CanvasText;
+				}
+			}
+		}
+	}
+}
+
 .docspress-help-center,
 .docspress-part,
-.docspress-dialog {
+.docspress-dialog,
+.DocSearch-Container {
 	--dp-strong: var(--wp--preset--color--contrast, currentcolor);
 	--dp-body: color-mix(in srgb, currentcolor 88%, transparent);
 	--dp-muted: color-mix(in srgb, currentcolor 72%, transparent);
@@ -34,14 +92,64 @@ $docspress-reading-widths: (
 	--dp-s60: 64px;
 	--dp-radius: 10px;
 	--dp-radius-l: 14px;
-	--dp-shadow: 0 1px 2px rgba(0, 0, 0, 4%), 0 8px 24px -12px rgba(0, 0, 0, 16%);
-	--dp-dialog-shadow: 0 4px 8px rgba(0, 0, 0, 4%), 0 16px 32px rgba(0, 0, 0, 7%);
+	--dp-radius-xl: 20px;
+	--dp-outline: var(--dp-line);
+	--dp-shadow: 0 1px 2px rgba(0, 0, 0, 4%), 0 4px 8px rgba(0, 0, 0, 4%);
+	--dp-float: 0 0 0 1px var(--dp-outline), 0 4px 8px rgba(0, 0, 0, 4%), 0 16px 32px rgba(0, 0, 0, 7%);
+	--dp-scrim: rgba(0, 0, 0, 20%);
+	--dp-ease: cubic-bezier(0.23, 1, 0.32, 1);
 	// stylelint-disable-next-line length-zero-no-unit -- calc() needs the unit.
 	--dp-top: var(--wp-admin--admin-bar--height, 0px);
 	--dp-text: #{map.get($docspress-reading-widths, default)};
 	--dp-side: 19rem;
 	--dp-toc: 19rem;
 	--dp-gutter: clamp(20px, 4.5vw, 64px);
+
+	// Light text means a dark surface, where the outline has to carry what the shadow cannot.
+	@supports (color: color(from currentcolor srgb r g b / r)) {
+		--dp-outline: color(from var(--dp-strong) srgb r g b / calc(0.09 + 0.08 * r));
+	}
+}
+
+// Everything that floats over the page. The outline is a part of the shadow: it lies on the page
+// around the surface, where a translucent border would mix with the surface itself.
+.docspress-dialog,
+:is(.docspress-help-center, .docspress-part) .docspress-pop,
+:is(.docspress-help-center, .docspress-sidebar).is-menu-open .docspress-side {
+	background: var(--dp-base);
+	border: 0;
+	box-shadow: var(--dp-float);
+
+	@media (forced-colors: active) {
+		border: 1px solid;
+	}
+}
+
+.docspress-dialog[open],
+:is(.docspress-help-center, .docspress-part) .docspress-pop {
+	@media (prefers-reduced-motion: no-preference) {
+		transition: opacity 150ms ease-out, transform 200ms var(--dp-ease);
+
+		@starting-style {
+			opacity: 0;
+			transform: translateY(-4px) scale(0.985);
+		}
+	}
+}
+
+@media (min-width: 769px) {
+	.DocSearch-Container .DocSearch-Modal {
+		border-radius: var(--dp-radius-xl);
+		box-shadow: var(--dp-float);
+
+		.DocSearch-Footer {
+			border-radius: 0 0 var(--dp-radius-xl) var(--dp-radius-xl);
+		}
+	}
+}
+
+.DocSearch-Container.DocSearch-Container {
+	background: var(--dp-scrim);
 }
 
 .docspress-help-center *,
@@ -149,7 +257,8 @@ $docspress-reading-widths: (
 		margin-top: 20px;
 	}
 
-	> .docspress-content {
+	> .docspress-content,
+	> .wp-block-docspress-child-articles {
 		margin-top: 32px;
 	}
 
@@ -167,7 +276,7 @@ $docspress-reading-widths: (
 }
 
 .docspress-col-side .docspress-side {
-	padding: 24px 24px 48px 28px;
+	padding: 24px calc(24px - var(--dp-bar)) 48px 28px;
 	margin: 0;
 }
 
@@ -374,19 +483,16 @@ $docspress-reading-widths: (
 }
 
 .docspress-side {
+	@include docspress-quiet-scrollbar;
+
 	position: sticky;
 	top: var(--dp-top);
 	max-height: calc(100vh - var(--dp-top));
 	max-height: calc(100dvh - var(--dp-top));
 	padding: 4px 4px var(--dp-s50);
-	margin: 0 -4px;
+	margin: 0 calc(-4px - var(--dp-bar)) 0 -4px;
 	overflow-y: auto;
 	overscroll-behavior: contain;
-	scrollbar-width: none;
-
-	&:hover {
-		scrollbar-width: thin;
-	}
 }
 
 [data-sidebar="off"] .docspress-side {
@@ -542,10 +648,8 @@ $docspress-reading-widths: (
 	width: 18rem;
 	max-width: calc(100vw - 32px);
 	padding: 6px;
-	background: var(--dp-base);
-	border: 1px solid var(--dp-line);
 	border-radius: var(--dp-radius-l);
-	box-shadow: var(--dp-shadow);
+	transform-origin: 0 0;
 
 	a,
 	button {
@@ -565,7 +669,12 @@ $docspress-reading-widths: (
 		&:hover,
 		&:focus-visible {
 			background: var(--dp-surface-strong);
-			outline: none;
+		}
+
+		// Forced colors drop the fill and show the outline.
+		&:focus-visible {
+			outline: 2px solid transparent;
+			outline-offset: -2px;
 		}
 	}
 
@@ -608,7 +717,7 @@ $docspress-reading-widths: (
 	position: static;
 	width: auto;
 	margin-top: 6px;
-	box-shadow: none;
+	box-shadow: 0 0 0 1px var(--dp-outline);
 }
 
 :is(.docspress-help-center, .docspress-part) .docspress-search {
@@ -750,36 +859,34 @@ $docspress-reading-widths: (
 
 .docspress-dialog {
 	position: fixed;
-	inset: calc(var(--dp-top) + 12vh) auto auto 50%;
+	inset: calc(var(--dp-top) + 12vh) 0 auto;
 	width: min(640px, calc(100% - 32px));
 	max-width: none;
 	max-height: 72vh;
 	max-height: 72dvh;
 	padding: 0;
-	margin: 0;
+	margin: 0 auto;
 	overflow: hidden;
 	color: var(--dp-strong);
-	background: var(--dp-base);
-	border: 1px solid color-mix(in srgb, currentcolor 8%, transparent);
-	border-radius: var(--dp-radius-l);
-	box-shadow: var(--dp-dialog-shadow);
-	transform: translateX(-50%);
+	border-radius: var(--dp-radius-xl);
+	transform-origin: 50% 0;
 
 	&[open] {
 		display: flex;
 		flex-direction: column;
 	}
 
+	// Browsers before 2024 give a backdrop no custom properties.
 	&::backdrop {
-		background: rgba(0, 0, 0, 18%);
+		background: var(--dp-scrim, rgba(0, 0, 0, 20%));
 	}
 
-	.docspress-textbtn:focus:not(:focus-visible) {
+	.docspress-iconbtn:focus:not(:focus-visible) {
 		outline: none;
 	}
 
 	:where(:focus-visible),
-	.docspress-textbtn:focus-visible {
+	.docspress-iconbtn:focus-visible {
 		outline: 2px solid var(--dp-strong);
 		outline-offset: -2px;
 	}
@@ -801,16 +908,17 @@ $docspress-reading-widths: (
 	}
 }
 
-.docspress-search-input {
+.docspress-search-dialog .docspress-search-input {
 	display: flex;
 	flex: none;
 	gap: 10px;
 	align-items: center;
 	height: 56px;
-	padding: 0 8px 0 16px;
+	padding: 0 10px 0 18px;
 	color: var(--dp-muted);
 
-	input {
+	// Twenty Twenty-One frames every search field.
+	input[type="search"] {
 		flex: 1;
 		min-width: 0;
 		height: 100%;
@@ -849,29 +957,12 @@ $docspress-reading-widths: (
 	}
 }
 
-.docspress-search-close {
-	display: inline-grid;
-	flex: none;
-	place-items: center;
-	width: 36px;
-	height: 36px;
-	min-height: 0;
-	padding: 0;
-	color: var(--dp-strong);
-	background: none;
-	border: 0;
-	border-radius: var(--dp-radius);
-	box-shadow: none;
-
-	&:hover {
-		background: var(--dp-surface);
-	}
-}
-
 .docspress-search-body {
+	@include docspress-quiet-scrollbar(8px, 2px);
+
 	flex: 1 1 auto;
 	min-height: 0;
-	padding: 8px;
+	padding: 8px calc(8px - var(--dp-bar)) 8px 8px;
 	overflow-y: auto;
 	overscroll-behavior: contain;
 	border-top: 1px solid var(--dp-line);
@@ -920,6 +1011,12 @@ $docspress-reading-widths: (
 	&:hover,
 	&[aria-selected="true"] {
 		background: var(--dp-surface);
+	}
+
+	// Forced colors drop the fill and show the outline.
+	&[aria-selected="true"] {
+		outline: 2px solid transparent;
+		outline-offset: -2px;
 	}
 }
 
@@ -1025,20 +1122,22 @@ body:has(.docspress-md[open]) {
 	background: var(--dp-line);
 }
 
-:is(.docspress-help-center, .docspress-part) .docspress-iconbtn {
+:is(.docspress-help-center, .docspress-part, .docspress-dialog) .docspress-iconbtn {
 	display: inline-grid;
+	flex: none;
 	place-items: center;
 	width: 36px;
 	height: 36px;
 	min-height: 0;
 	padding: 0;
 	color: var(--dp-strong);
+	cursor: pointer;
 	background: none;
 	border: 0;
 	border-radius: var(--dp-radius);
 	box-shadow: none;
 
-	&:hover {
+	&:hover:not(:disabled) {
 		background: var(--dp-surface-strong);
 	}
 }
@@ -1129,8 +1228,7 @@ body:has(.docspress-md[open]) {
 	}
 }
 
-:is(.docspress-help-center, .docspress-part) .docspress-textbtn,
-.docspress-md > header > button.docspress-textbtn[type="button"] {
+:is(.docspress-help-center, .docspress-part) .docspress-textbtn {
 	display: inline-flex;
 	gap: 8px;
 	align-items: center;
@@ -1171,6 +1269,7 @@ body:has(.docspress-md[open]) {
 	}
 
 	.docspress-copy-menu > summary {
+		display: flex;
 		padding: 0 8px;
 		margin-left: -1px;
 		border-radius: 0 var(--dp-radius) var(--dp-radius) 0;
@@ -1180,6 +1279,7 @@ body:has(.docspress-md[open]) {
 		right: 0;
 		left: auto;
 		width: 15rem;
+		transform-origin: 100% 0;
 
 		button[type="button"] {
 			display: flex;
@@ -1198,6 +1298,45 @@ body:has(.docspress-md[open]) {
 	}
 }
 
+// The copy, check and warning icons share one cell, so a result never moves or resizes the button.
+.docspress-copy-icon {
+	display: inline-grid;
+	flex: none;
+	width: 14px;
+	height: 14px;
+
+	> svg {
+		grid-area: 1 / 1;
+		width: 100%;
+		height: 100%;
+		opacity: 0;
+		transform: scale(0.25);
+	}
+}
+
+:not([data-copy]) > .docspress-copy-icon > :nth-child(1),
+[data-copy="copied"] > .docspress-copy-icon > :nth-child(2),
+[data-copy="failed"] > .docspress-copy-icon > :nth-child(3) {
+	opacity: 1;
+	transform: none;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+	.docspress-copy-icon > svg {
+		transition: opacity 200ms var(--dp-ease), transform 200ms var(--dp-ease);
+	}
+
+	.docspress-copy,
+	.docspress-md-copy {
+		transition: transform 150ms var(--dp-ease);
+	}
+
+	.docspress-copy:has(> .docspress-textbtn:active),
+	.docspress-md-copy:active:not(:disabled) {
+		transform: scale(0.97);
+	}
+}
+
 .is-dark-theme :is(.docspress-copy .docspress-pop, .docspress-dialog, .docspress-pager) {
 	color-scheme: dark;
 }
@@ -1208,10 +1347,10 @@ body:has(.docspress-md[open]) {
 	background: none;
 }
 
-.wp-theme-twentytwentyone :is(.docspress-help-center, .docspress-part, .docspress-dialog) :is(.docspress-menubtn, .docspress-iconbtn, .docspress-textbtn, .docspress-search-close, .docspress-btn.is-ghost):not(:hover, :active, [aria-pressed="true"]) {
+.wp-theme-twentytwentyone :is(.docspress-help-center, .docspress-part, .docspress-dialog) :is(.docspress-menubtn, .docspress-iconbtn, .docspress-textbtn, .docspress-btn.is-ghost):not(:hover, :active, [aria-pressed="true"]) {
 	background: none;
 
-	&:is(.docspress-menubtn, .docspress-iconbtn, .docspress-search-close) {
+	&:is(.docspress-menubtn, .docspress-iconbtn) {
 		color: var(--dp-strong);
 	}
 
@@ -2138,21 +2277,33 @@ textarea.docspress-input {
 	header {
 		display: flex;
 		flex: none;
-		gap: 12px;
+		gap: 4px;
 		align-items: center;
-		justify-content: space-between;
-		padding: 8px 8px 8px 16px;
+		height: 56px;
+		padding: 0 10px 0 18px;
 		border-bottom: 1px solid var(--dp-line);
 
-		.docspress-textbtn {
-			font-family: inherit;
-			cursor: pointer;
+		strong {
+			flex: 1;
+			min-width: 0;
 		}
 	}
 
+	.docspress-copy-icon {
+		width: 18px;
+		height: 18px;
+	}
+
+	:disabled {
+		cursor: default;
+		opacity: 0.4;
+	}
+
 	pre {
+		@include docspress-quiet-scrollbar;
+
 		min-height: 0;
-		padding: 16px;
+		padding: 16px calc(18px - var(--dp-bar)) 16px 18px;
 		margin: 0;
 		overflow: auto;
 		font-family: var(--wp--preset--font-family--monospace, ui-monospace, monospace);
@@ -2163,12 +2314,14 @@ textarea.docspress-input {
 	}
 }
 
-.is-dark-theme .docspress-md {
-	color-scheme: dark;
+.docspress-md-result {
+	margin-inline-end: 8px;
+	font-size: var(--dp-fs-xs);
+	color: var(--dp-muted);
 }
 
 .docspress-md-status {
-	padding: 16px;
+	padding: 16px 18px;
 	margin: 0;
 	font-size: var(--dp-fs-s);
 	color: var(--dp-muted);
@@ -2181,7 +2334,7 @@ textarea.docspress-input {
 .docspress-md-skeleton {
 	display: grid;
 	gap: 12px;
-	padding: 20px 16px;
+	padding: 20px 18px;
 
 	span {
 		width: 100%;
@@ -2230,7 +2383,7 @@ textarea.docspress-input {
 	}
 
 	> .docspress-side {
-		width: var(--dp-side);
+		width: calc(var(--dp-side) + var(--dp-bar));
 	}
 }
 
@@ -2338,12 +2491,10 @@ $saved-contents-width: max(1081px, 54rem);
 		display: block;
 		width: min(320px, 88vw);
 		max-height: none;
-		padding: 0 24px 48px;
+		padding: 0 calc(24px - var(--dp-bar)) 48px 24px;
 		margin: 0;
 		color: inherit;
-		background: var(--dp-base);
-		border-right: 1px solid var(--dp-line);
-		box-shadow: 0 0 0 100vmax rgba(0, 0, 0, 24%);
+		box-shadow: var(--dp-float), 0 0 0 100vmax var(--dp-scrim);
 	}
 
 	.docspress-side-head {
@@ -2352,7 +2503,7 @@ $saved-contents-width: max(1081px, 54rem);
 		z-index: 1;
 		min-height: 56px;
 		padding: 0 8px 0 24px;
-		margin: 0 -24px 16px;
+		margin: 0 calc(var(--dp-bar) - 24px) 16px -24px;
 		background: var(--dp-base);
 		border-bottom: 1px solid var(--dp-line);
 
