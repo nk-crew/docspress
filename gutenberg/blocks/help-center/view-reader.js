@@ -1,3 +1,7 @@
+import {
+	restoreScroll,
+	scrollToStart,
+} from '../../../assets/js/page-scroll.js';
 // Browser modules resolve the full relative filename.
 import { dismissOnBackdrop } from '../copy-page/view-dialog.js';
 
@@ -27,13 +31,6 @@ export function initializeReader({
 	].join(',');
 
 	const stripHash = (href) => href.replace(/#.*/, '');
-	const decodeHash = (hash) => {
-		try {
-			return decodeURIComponent(hash.slice(1));
-		} catch {
-			return hash.slice(1);
-		}
-	};
 	let menuOpener = null;
 	let inertNodes = [];
 	const menuScroll = new Map();
@@ -243,6 +240,7 @@ export function initializeReader({
 	let currentPath = window.location.pathname + window.location.search;
 	let pendingSidebar;
 	let nativeNavigation;
+	let leaving = false;
 
 	function loadAssets(html, base) {
 		const selector = 'link[rel="stylesheet"][href], style[id]';
@@ -322,7 +320,7 @@ export function initializeReader({
 		return Promise.all(pending);
 	}
 
-	async function render(href, entry, push) {
+	async function render(href, entry, restore) {
 		const token = Symbol(href);
 		navigation = token;
 		state.navigating = true;
@@ -365,19 +363,16 @@ export function initializeReader({
 				.querySelector('#wp-admin-bar-edit .ab-item')
 				?.setAttribute('href', entry.editHref);
 		}
-		if (push) {
+		if (!restore) {
 			window.history.pushState(null, entry.title, href);
 		}
 		currentPath = window.location.pathname + window.location.search;
-
-		const target =
-			window.location.hash &&
-			document.getElementById(decodeHash(window.location.hash));
-		if (target) {
-			target.scrollIntoView();
-		} else if (next.getBoundingClientRect().top < 0) {
-			next.scrollIntoView();
+		if (restore) {
+			restore();
+		} else {
+			scrollToStart(window.location.hash);
 		}
+
 		const title = next.querySelector('.docspress-title, h1');
 		if (title) {
 			title.setAttribute('tabindex', '-1');
@@ -419,21 +414,40 @@ export function initializeReader({
 			nativeNavigation = token;
 			return true;
 		})
-			.catch(() => {
-				if (navigation === token) {
-					window.location = href;
-				}
-			})
 			.finally(() => {
 				if (nativeNavigation === token) {
 					nativeNavigation = undefined;
 				}
+			})
+			.then(() => {
+				if (navigation === token) {
+					scrollToStart(window.location.hash);
+				}
+			})
+			.catch(() => {
+				if (navigation === token) {
+					window.location = href;
+				}
 			});
+	}
+
+	// WordPress starts interactive blocks while a page loads, or through its router, never in markup replaced by hand.
+	const isInteractive = (root) =>
+		!!root?.querySelector('[data-wp-interactive]');
+
+	function leave(href) {
+		leaving = true;
+		window.location = href;
 	}
 
 	function load(href) {
 		const root = document.querySelector(ROOT);
 		const native = navigate && root?.hasAttribute('data-wp-router-region');
+		// A page load already on its way would replace an article shown in the meantime.
+		if (leaving || (!native && isInteractive(root))) {
+			leave(href);
+			return;
+		}
 		const key = native ? stripHash(href) : href;
 		const token = Symbol(href);
 		const deadline = Date.now() + navigationTimeout;
@@ -443,7 +457,7 @@ export function initializeReader({
 			if (native) {
 				renderNative(href, cached, token, deadline);
 			} else {
-				render(href, cached, true);
+				render(href, cached);
 			}
 			return;
 		}
@@ -470,11 +484,12 @@ export function initializeReader({
 					page && page.querySelector(`${ROOT}[data-docspress-ajax]`);
 				if (
 					!next ||
-					(native &&
-						next.getAttribute('data-wp-router-region') !==
-							root.getAttribute('data-wp-router-region'))
+					(native
+						? next.getAttribute('data-wp-router-region') !==
+							root.getAttribute('data-wp-router-region')
+						: isInteractive(next))
 				) {
-					window.location = href;
+					leave(href);
 					return;
 				}
 				const edit = page.querySelector('#wp-admin-bar-edit .ab-item');
@@ -492,7 +507,7 @@ export function initializeReader({
 				if (native) {
 					renderNative(href, entry, token, deadline);
 				} else {
-					render(href, entry, true);
+					render(href, entry);
 				}
 			})
 			.catch(() => {
@@ -529,8 +544,11 @@ export function initializeReader({
 		if (!root) {
 			return;
 		}
+		// Back can show this page again as it was left.
 		window.addEventListener('pagehide', () => {
 			navigation = null;
+			leaving = false;
+			document.querySelector(ROOT)?.removeAttribute('aria-busy');
 		});
 		const edit = document.querySelector('#wp-admin-bar-edit .ab-item');
 		const native = navigate && root.hasAttribute('data-wp-router-region');
@@ -547,6 +565,13 @@ export function initializeReader({
 		);
 		if (navigate && root.hasAttribute('data-wp-router-region')) {
 			window.addEventListener('popstate', () => {
+				if (
+					window.location.pathname + window.location.search !==
+					currentPath
+				) {
+					// The router puts the article in before the next frame.
+					window.requestAnimationFrame(restoreScroll());
+				}
 				navigation = null;
 				if (nativeNavigation) {
 					window.location.reload();
@@ -564,11 +589,12 @@ export function initializeReader({
 			) {
 				return;
 			}
+			const restore = restoreScroll();
 			const entry =
 				cache.get(window.location.href) ||
 				cache.get(stripHash(window.location.href));
 			if (entry) {
-				render(window.location.href, entry, false);
+				render(window.location.href, entry, restore);
 			} else {
 				window.location.reload();
 			}
@@ -1146,15 +1172,6 @@ export function initializeReader({
 					opener,
 					opener.classList.contains('docspress-bar-search')
 				);
-			}
-		},
-		scrollToReader() {
-			const root = document.querySelector(ROOT);
-			if (
-				!window.location.hash &&
-				root?.getBoundingClientRect().top < 0
-			) {
-				root.scrollIntoView();
 			}
 		},
 		refresh() {

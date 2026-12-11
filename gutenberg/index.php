@@ -261,7 +261,11 @@ class DocsPress_Gutenberg {
 		$post  = get_post( $post_id );
 		$inner = DocsPress_Help_Center::get_content( $post ) . DocsPress_Help_Center_View::page_links( $post );
 
-		return $parts[1] . $inner . $parts[4];
+		$tags = new WP_HTML_Tag_Processor( $parts[1] );
+		$tags->next_tag();
+		$tags->set_attribute( 'data-wp-key', DocsPress_Help_Center_View::content_key( $post_id ) );
+
+		return $tags->get_updated_html() . $inner . $parts[4];
 	}
 
 	/**

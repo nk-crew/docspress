@@ -15,8 +15,10 @@ let controller;
 let pendingNavigation;
 let activeCommit;
 
+const stripHash = (href) => href.replace(/#.*/, '');
+
 function refresh(readerState, url) {
-	if (url && url !== readerState.currentURL) {
+	if (url && stripHash(url) !== stripHash(readerState.currentURL)) {
 		readerState.currentURL = url;
 		controller?.refresh();
 	}
@@ -132,12 +134,16 @@ controller = initializeReader({
 					activeCommit = loaded.actions.navigate(href);
 					try {
 						await activeCommit;
+					} catch (error) {
+						// The router looks the hash up as a selector, which fails on "#1-install" once the article is in place.
+						if (window.location.href !== href) {
+							throw error;
+						}
 					} finally {
 						activeCommit = undefined;
 					}
 					if (pendingNavigation === navigation) {
 						refresh(state, loaded.state.url);
-						controller?.scrollToReader();
 					}
 				} catch (error) {
 					if (pendingNavigation === navigation) {

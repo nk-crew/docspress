@@ -345,10 +345,24 @@ class DocsPress {
 	}
 
 	/**
+	 * The code an administrator wrote to run after AJAX navigation.
+	 *
+	 * DocsPress 2.x saved a comment as the default of this setting, and that comment is not code.
+	 *
+	 * @return string
+	 */
+	public function ajax_custom_js() {
+		$script  = (string) docspress()->get_option( 'ajax_custom_js', 'docspress_single', '' );
+		$default = "/* * New page content loaded via ajax you can get in variable 'new_page' * Example: console.log(new_page); */";
+
+		return preg_replace( '/\s+/', ' ', trim( $script ) ) === $default ? '' : $script;
+	}
+
+	/**
 	 * Load the optional legacy JavaScript after the reader's AJAX navigation.
 	 */
 	public function enqueue_ajax_custom_js() {
-		$script = docspress()->get_option( 'ajax_custom_js', 'docspress_single', '' );
+		$script = $this->ajax_custom_js();
 		if ( $script && docspress()->get_option( 'ajax', 'docspress_single', true ) ) {
 			wp_enqueue_script(
 				'docspress-ajax-custom',
@@ -364,7 +378,7 @@ class DocsPress {
 	 * Serve the same public, administrator-authored code previously included in docs pages.
 	 */
 	public function output_ajax_custom_script() {
-		$script = docspress()->get_option( 'ajax_custom_js', 'docspress_single', '' );
+		$script = $this->ajax_custom_js();
 		if ( ! $script || ! docspress()->get_option( 'ajax', 'docspress_single', true ) ) {
 			status_header( 404 );
 			exit;

@@ -1,5 +1,10 @@
 import { expect, test } from '@wordpress/e2e-test-utils-playwright';
 import { ARTICLE, useDocSearch } from '../utils/docs';
+import {
+	createInteractiveDocs,
+	deleteDocs,
+	expectLightbox,
+} from '../utils/interactive-docs';
 
 // Readers have no WordPress account.
 test.use({ storageState: { cookies: [], origins: [] } });
@@ -41,6 +46,27 @@ test.describe('DocsPress 2.x templates', () => {
 		await page.goBack();
 		await expect(page).toHaveURL(/install-the-widget/);
 		await expect(title(page, 'Install the widget')).toBeVisible();
+	});
+
+	test.describe('with interactive blocks', () => {
+		let docs = [];
+
+		test.beforeAll(async ({ requestUtils }) => {
+			docs = await createInteractiveDocs(requestUtils);
+		});
+		test.afterAll(({ requestUtils }) => deleteDocs(requestUtils, docs));
+
+		test('load the page for an article that has them', async ({ page }) => {
+			await page.goto('/docs/blocks/only-text/');
+			await openArticle(page, 'First blocks');
+			await expect(title(page, 'First blocks')).toBeVisible();
+			await expectLightbox(page);
+			await openArticle(page, 'Only text');
+			await expect(title(page, 'Only text')).toBeVisible();
+			await page.goBack();
+			await expect(title(page, 'First blocks')).toBeVisible();
+			await expectLightbox(page);
+		});
 	});
 
 	test('keep the page when a hash follows a changed query', async ({

@@ -1,3 +1,5 @@
+import { restoreScroll, scrollToStart } from './page-scroll';
+
 const { on, trigger } = window.ivent;
 
 class DocsPress {
@@ -255,6 +257,18 @@ class DocsPress {
 
 		this.address = this.stripHash(window.location.href);
 
+		// Back can show this page again as it was left.
+		on(window, 'pagehide', () => {
+			this.leaving = false;
+			this.navigation = null;
+			this.$singleAjax.classList.remove('docspress-single-ajax-loading');
+			this.$singleAjax
+				.querySelector(
+					'.docspress-single-content > .docspress-preloader'
+				)
+				?.remove();
+		});
+
 		on(window, 'popstate', () => {
 			const { href } = window.location;
 			const address = this.stripHash(href);
@@ -272,7 +286,7 @@ class DocsPress {
 			this.address = address;
 
 			if (cached) {
-				this.renderDoc(href);
+				this.renderDoc(href, restoreScroll());
 			} else {
 				window.location.reload();
 			}
@@ -510,7 +524,7 @@ class DocsPress {
 		return { loading: Promise.all(pending), updates };
 	}
 
-	async renderDoc(href, updateHistory = false) {
+	async renderDoc(href, restore) {
 		const cached = this.getCache(href);
 		if (!cached) {
 			return;
@@ -549,25 +563,17 @@ class DocsPress {
 				?.setAttribute('href', cached.editHref);
 		}
 
-		// scroll to top of doc.
-		const $content = document.querySelector('.docspress-single');
-
-		if ($content) {
-			const { top } = $content.getBoundingClientRect();
-
-			if (top < 0) {
-				$content.scrollIntoView();
-			}
-		}
-
 		// init new anchors.
 		this.initAnchors();
 
 		trigger(document, 'docspress_ajax_loaded', { data: cached });
 
-		if (updateHistory) {
+		if (restore) {
+			restore();
+		} else {
 			window.history.pushState(null, cached.title, href);
 			this.address = this.stripHash(href);
+			scrollToStart(window.location.hash);
 		}
 		this.$singleAjax.classList.remove('docspress-single-ajax-loading');
 	}
@@ -612,6 +618,11 @@ class DocsPress {
 		this.loadDocPage(link.href);
 	}
 
+	leave(href) {
+		this.leaving = true;
+		window.location = href;
+	}
+
 	loadDocPage(href) {
 		href = href || false;
 
@@ -623,12 +634,20 @@ class DocsPress {
 			return;
 		}
 
+		// WordPress starts interactive blocks while a page loads, never in replaced markup.
+		const interactive = '[data-wp-interactive]';
+		// A page load already on its way would replace an article shown in the meantime.
+		if (this.leaving || this.$singleAjax.querySelector(interactive)) {
+			this.leave(href);
+			return;
+		}
+
 		if (this.xhr) {
 			this.xhr.abort();
 		}
 
 		if (this.getCache(href)) {
-			this.renderDoc(href, true);
+			this.renderDoc(href);
 			return;
 		}
 
@@ -668,12 +687,11 @@ class DocsPress {
 				const editHref = $HTML
 					.querySelector('#wp-admin-bar-edit .ab-item')
 					?.getAttribute('href');
-				const newDocContent = $HTML.querySelector(
-					'.docspress-single-ajax'
-				)?.innerHTML;
+				const $newDoc = $HTML.querySelector('.docspress-single-ajax');
+				const newDocContent = $newDoc?.innerHTML;
 
-				if (!newDocContent) {
-					window.location = href;
+				if (!newDocContent || $newDoc.querySelector(interactive)) {
+					this.leave(href);
 					return;
 				}
 
@@ -687,7 +705,7 @@ class DocsPress {
 					responseUrl: xhr.responseURL,
 				});
 
-				this.renderDoc(href, true);
+				this.renderDoc(href);
 
 				$HTML.remove();
 				$HTML = null;
