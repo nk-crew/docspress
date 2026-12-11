@@ -150,9 +150,6 @@ $docspress-reading-widths: (
 }
 
 .DocSearch-Container.DocSearch-Container {
-	// On narrow screens DocSearch lies at the top of the page and scrolls the page there.
-	position: fixed;
-	width: 100%;
 	background: var(--dp-scrim);
 }
 
