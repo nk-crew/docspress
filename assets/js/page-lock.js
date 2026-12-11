@@ -71,7 +71,8 @@ function createPageLock() {
 
 	// Content wider than a phone makes `innerWidth` larger too, and touch screens lay scrollbars over the page.
 	const takesSpace = () =>
-		window.innerWidth > root.clientWidth &&
+		(window.innerWidth > root.clientWidth ||
+			window.innerHeight > root.clientHeight) &&
 		!window.matchMedia('(hover: none)').matches;
 
 	/**
