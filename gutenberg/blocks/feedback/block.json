@@ -13,7 +13,7 @@
 	"editorScript": "docspress-help-center-editor",
 	"style": "docspress-help-center",
 	"viewScriptModule": "file:../../../build/gutenberg/blocks/feedback/view.js",
-	"version": "3.0.0",
+	"version": "3.0.1",
 	"supports": {
 		"interactivity": true,
 		"color": {

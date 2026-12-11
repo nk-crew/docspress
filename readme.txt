@@ -5,7 +5,7 @@
 * Requires at least: 6.9
 * Tested up to: 7.2
 * Requires PHP: 8.3
-* Stable tag: 3.0.0
+* Stable tag: 3.0.1
 * License: GPLv2 or later
 * License URI: <http://www.gnu.org/licenses/gpl-2.0.html>
 
@@ -153,6 +153,15 @@ If you need to run JavaScript after AJAX navigation, use **Docs > Settings > Art
 ## Changelog
 
 **[See the full, up-to-date changelog](https://github.com/nk-crew/docspress/blob/master/CHANGELOG.md)**
+
+= 3.0.1 - Dec 11, 2026 =
+
+* changed opening an article with an image lightbox, accordion, tabs, or another interactive block to a normal page load on sites with a classic theme, 2.x PHP templates, or AJAX custom JavaScript
+* fixed image lightboxes, accordions, tabs, and other interactive blocks not working after a reader switched to another article on sites updated from 2.x and on classic themes
+* fixed an accordion opened in one article staying open in the next one
+* fixed the next article opening scrolled below the top of the page
+* fixed the page sliding to its position after a reader switched articles on themes with smooth scrolling
+* fixed the Back and Forward buttons losing the place where the reader left a long article
 
 = 3.0.0 - Dec 11, 2026 =
 
@@ -370,6 +379,10 @@ Read [what to check before updating from 2.x](https://docspress.org/docs/upgrade
 The full history is in the [CHANGELOG.md](https://github.com/nk-crew/docspress/blob/master/CHANGELOG.md) file.
 
 ## Upgrade Notice
+
+= 3.0.1 =
+
+Updating from 2.x requires WordPress 6.9+ and PHP 8.3+. Back up and test the update on staging, including any legacy PHP template overrides. If you use a page cache or a CDN, clear it after the update, or cached docs load without their styles.
 
 = 3.0.0 =
 

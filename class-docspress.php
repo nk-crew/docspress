@@ -450,7 +450,7 @@ class DocsPress {
 
 		global $wp_version;
 
-		$check_string = 'Plugin: 3.0.0 WP: ' . $wp_version . ' Caps: 2';
+		$check_string = 'Plugin: 3.0.1 WP: ' . $wp_version . ' Caps: 2';
 
 		if ( get_option( 'docspress_v3_updated_caps' ) === $check_string ) {
 			return;
