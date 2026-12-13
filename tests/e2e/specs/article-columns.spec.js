@@ -190,7 +190,13 @@ test('the main column sets the title, prose and wide block widths together', asy
 		});
 		await saveArticleTemplate(
 			requestUtils,
-			template.replace('"44rem"', '"560px"').replace('"100%"', '"820px"')
+			template
+				.replace('"44rem"', '"560px","justifyContent":"left"')
+				.replace('"100%"', '"820px"')
+				.replace(
+					'"style":{"spacing":{"blockGap":"0"}}',
+					'"style":{"spacing":{"blockGap":"0"},"@tablet":{"layout":{"contentSize":"420px"}}}'
+				)
 		);
 		await page.goto(ARTICLE);
 		await expect(page.locator('.wp-block-post-title')).toHaveCSS(
@@ -204,6 +210,16 @@ test('the main column sets the title, prose and wide block widths together', asy
 		await expect(page.locator('.docspress-content > .alignwide')).toHaveCSS(
 			'width',
 			'820px'
+		);
+		const title = page.locator('.wp-block-post-title');
+		const paragraph = page.locator('.docspress-content > p').first();
+		expect((await paragraph.boundingBox()).x).toBe(
+			(await title.boundingBox()).x
+		);
+		await page.setViewportSize({ width: 720, height: 900 });
+		// WordPress versions before 7.1 use the desktop layout at every width.
+		expect((await paragraph.boundingBox()).width).toBe(
+			(await title.boundingBox()).width
 		);
 	} finally {
 		await requestUtils.rest({
@@ -232,4 +248,13 @@ test('collection cards respect the saved minimum width and zero gap', async ({
 	expect(
 		(await cards.locator('section').first().boundingBox()).width
 	).toBeGreaterThanOrEqual(400);
+	await saveArticleTemplate(
+		requestUtils,
+		'<!-- wp:docspress/collections-index {"minimumCardWidth":"0px","cardGap":"30%"} /-->'
+	);
+	await page.goto(ARTICLE);
+	await expect(cards).toHaveCSS('gap', '16px');
+	expect(
+		(await cards.locator('section').first().boundingBox()).width
+	).toBeGreaterThanOrEqual(272);
 });

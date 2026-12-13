@@ -218,7 +218,14 @@ class DocsPress_Gutenberg {
 
 		$layout = $parent_block->attributes['layout'] ?? array();
 		if ( 'constrained' === ( $layout['type'] ?? '' ) && 'constrained' === ( $block['attrs']['layout']['type'] ?? '' ) ) {
-			$block['attrs']['layout'] += array_intersect_key( $layout, array_flip( array( 'contentSize', 'wideSize' ) ) );
+			$keys                      = array_flip( array( 'contentSize', 'wideSize', 'justifyContent' ) );
+			$block['attrs']['layout'] += array_intersect_key( $layout, $keys );
+			foreach ( array( '@tablet', '@mobile' ) as $viewport ) {
+				$override = $parent_block->attributes['style'][ $viewport ]['layout'] ?? null;
+				if ( is_array( $override ) ) {
+					$block['attrs']['style'][ $viewport ]['layout'] = ( $block['attrs']['style'][ $viewport ]['layout'] ?? array() ) + array_intersect_key( $override, $keys );
+				}
+			}
 		}
 		return $block;
 	}
@@ -245,9 +252,14 @@ class DocsPress_Gutenberg {
 			'minimumCardWidth' => '--dp-card-width',
 			'cardGap'          => '--dp-card-gap',
 		) as $key => $property ) {
-			if ( isset( $grid[ $key ] ) && preg_match( '/^(?:\d*\.)?\d+(?:px|rem|em|%)$/D', $grid[ $key ] ) ) {
-				$wrapper['style'] = ( $wrapper['style'] ?? '' ) . $property . ':' . $grid[ $key ] . ';';
+			$value = $grid[ $key ] ?? '';
+			if ( ! preg_match( '/^(?:\d*\.)?\d+(?:px|rem|em|%)$/D', $value ) ) {
+				continue;
 			}
+			if ( 'cardGap' === $key ? str_ends_with( $value, '%' ) : (float) $value <= 0 ) {
+				continue;
+			}
+			$wrapper['style'] = ( $wrapper['style'] ?? '' ) . $property . ':' . $value . ';';
 		}
 
 		return sprintf(

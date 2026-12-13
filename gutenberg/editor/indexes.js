@@ -142,7 +142,7 @@ function CollectionCards({ documentation, docs, loading }) {
 	);
 }
 
-const cardUnits = ['px', 'rem', 'em', '%'].map((value) => ({
+const cardUnits = ['px', 'rem', 'em'].map((value) => ({
 	value,
 	label: value,
 }));
@@ -161,12 +161,15 @@ function CardGrid({ attributes, setAttributes, children }) {
 					<UnitControl
 						__next40pxDefaultSize
 						label={__('Minimum card width', 'docspress')}
-						units={cardUnits}
+						units={[...cardUnits, { value: '%', label: '%' }]}
 						min={0}
 						value={minimumCardWidth}
 						onChange={(value) =>
 							setAttributes({
-								minimumCardWidth: value || undefined,
+								minimumCardWidth:
+									Number.parseFloat(value) > 0
+										? value
+										: undefined,
 							})
 						}
 					/>
@@ -408,7 +411,7 @@ export function SearchEdit({
 			(requireDocumentation && !docId && view !== 'home')
 	);
 	const field =
-		requireDocumentation && !scoped ? (
+		requireDocumentation && (view === 'home' || !scoped) ? (
 			<p className="docspress-empty">
 				{__('Shows on documentation pages.', 'docspress')}
 			</p>

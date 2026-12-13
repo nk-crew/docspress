@@ -1,5 +1,9 @@
-import { InnerBlocks } from '@wordpress/block-editor';
+import {
+	store as blockEditorStore,
+	InnerBlocks,
+} from '@wordpress/block-editor';
 import { registerBlockType, updateCategory } from '@wordpress/blocks';
+import { useSelect } from '@wordpress/data';
 import { cloneElement } from '@wordpress/element';
 import { addFilter } from '@wordpress/hooks';
 
@@ -77,16 +81,74 @@ import helpCenter from './block.json';
 const { pagenow } = window;
 const iconForeground = '#0B7A75';
 
+function inheritedLayout(parent, layout) {
+	const inherited = {};
+	for (const key of ['contentSize', 'wideSize', 'justifyContent']) {
+		if (key in parent) {
+			inherited[key] = parent[key];
+		}
+	}
+	return { ...inherited, ...layout };
+}
+
+function ArticleContent({ BlockListBlock, ...props }) {
+	const { clientId, attributes } = props;
+	const parent = useSelect(
+		(select) => {
+			const store = select(blockEditorStore);
+			return store.getBlockAttributes(
+				store.getBlockRootClientId(clientId)
+			);
+		},
+		[clientId]
+	);
+	if (parent?.layout?.type !== 'constrained') {
+		return <BlockListBlock {...props} />;
+	}
+
+	const style = { ...attributes.style };
+	for (const viewport of ['@tablet', '@mobile']) {
+		const layout = parent.style?.[viewport]?.layout;
+		if (layout) {
+			style[viewport] = {
+				...style[viewport],
+				layout: inheritedLayout(layout, style[viewport]?.layout),
+			};
+		}
+	}
+	return (
+		<BlockListBlock
+			{...props}
+			attributes={{
+				...attributes,
+				layout: inheritedLayout(parent.layout, attributes.layout),
+				style,
+			}}
+		/>
+	);
+}
+
 if (pagenow === 'site-editor') {
 	// The editor omits alignfull and renders columns without the saved_column_spacing filter.
 	addFilter(
 		'editor.BlockListBlock',
 		'docspress/column-layout',
 		(BlockListBlock) => (props) => {
-			const { align, className, layout, style } = props.attributes;
-			let wrapperProps = props.wrapperProps;
+			const { align, className, style } = props.attributes;
 			const gap = style?.spacing?.blockGap;
 			const classes = className?.split(/\s+/);
+			if (
+				props.name === 'core/post-content' &&
+				classes?.includes('docspress-inherit-widths') &&
+				props.attributes.layout?.type === 'constrained'
+			) {
+				return (
+					<ArticleContent
+						BlockListBlock={BlockListBlock}
+						{...props}
+					/>
+				);
+			}
 			const extra = [];
 			if (
 				props.name === 'core/columns' &&
@@ -100,28 +162,14 @@ if (pagenow === 'site-editor') {
 				}
 			} else if (
 				props.name === 'core/column' &&
-				classes?.includes('docspress-col-main')
+				classes?.includes('docspress-col-main') &&
+				gap == null
 			) {
-				if (gap == null) {
-					extra.push('docspress-default-spacing');
-				}
-				if (layout?.type === 'constrained') {
-					wrapperProps = {
-						...wrapperProps,
-						style: {
-							...wrapperProps?.style,
-							'--dp-content-size':
-								layout.contentSize || layout.wideSize,
-							'--dp-wide-size':
-								layout.wideSize || layout.contentSize,
-						},
-					};
-				}
+				extra.push('docspress-default-spacing');
 			}
-			return extra.length || wrapperProps !== props.wrapperProps ? (
+			return extra.length ? (
 				<BlockListBlock
 					{...props}
-					wrapperProps={wrapperProps}
 					className={[props.className, ...extra]
 						.filter(Boolean)
 						.join(' ')}
