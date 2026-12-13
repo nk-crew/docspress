@@ -83,7 +83,8 @@ if (pagenow === 'site-editor') {
 		'editor.BlockListBlock',
 		'docspress/column-layout',
 		(BlockListBlock) => (props) => {
-			const { align, className, style } = props.attributes;
+			const { align, className, layout, style } = props.attributes;
+			let wrapperProps = props.wrapperProps;
 			const gap = style?.spacing?.blockGap;
 			const classes = className?.split(/\s+/);
 			const extra = [];
@@ -99,14 +100,28 @@ if (pagenow === 'site-editor') {
 				}
 			} else if (
 				props.name === 'core/column' &&
-				classes?.includes('docspress-col-main') &&
-				gap == null
+				classes?.includes('docspress-col-main')
 			) {
-				extra.push('docspress-default-spacing');
+				if (gap == null) {
+					extra.push('docspress-default-spacing');
+				}
+				if (layout?.type === 'constrained') {
+					wrapperProps = {
+						...wrapperProps,
+						style: {
+							...wrapperProps?.style,
+							'--dp-content-size':
+								layout.contentSize || layout.wideSize,
+							'--dp-wide-size':
+								layout.wideSize || layout.contentSize,
+						},
+					};
+				}
 			}
-			return extra.length ? (
+			return extra.length || wrapperProps !== props.wrapperProps ? (
 				<BlockListBlock
 					{...props}
+					wrapperProps={wrapperProps}
 					className={[props.className, ...extra]
 						.filter(Boolean)
 						.join(' ')}

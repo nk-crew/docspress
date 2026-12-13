@@ -413,8 +413,19 @@ $docspress-reading-widths: (
 	margin: 0;
 }
 
+// Core offsets full blocks by the theme's root padding, but this column has its own gutters.
+.docspress-col-main > :is(.docspress-inherit-widths, .wp-block-docspress-collections-index, .wp-block-docspress-search-results).alignfull {
+	--wp--style--root--padding-left: 0;
+	--wp--style--root--padding-right: 0;
+}
+
+.editor-styles-wrapper .docspress-col-main > .docspress-inherit-widths {
+	--wp--style--global--content-size: var(--dp-content-size);
+	--wp--style--global--wide-size: var(--dp-wide-size);
+}
+
 // Classic themes cap `.entry-content` children (the post content block carries it) through long :not() chains.
-.docspress-classic .docspress-help-center .docspress-content > :not(.alignleft, .alignright) {
+.docspress-classic .docspress-help-center .docspress-content:not(.docspress-inherit-widths) > :not(.alignleft, .alignright) {
 	max-width: 100% !important;
 }
 
@@ -1951,8 +1962,8 @@ textarea.docspress-input {
 .docspress-cols,
 .docspress-docs {
 	display: grid;
-	grid-template-columns: repeat(auto-fill, minmax(min(100%, 17rem), 1fr));
-	gap: 16px;
+	grid-template-columns: repeat(auto-fill, minmax(min(100%, var(--dp-card-width, 17rem)), 1fr));
+	gap: var(--dp-card-gap, 16px);
 	padding: 0;
 	margin: 40px 0 0;
 	list-style: none;
@@ -2110,7 +2121,7 @@ textarea.docspress-input {
 }
 
 .docspress-docs {
-	grid-template-columns: repeat(auto-fit, minmax(min(100%, 20rem), 1fr));
+	grid-template-columns: repeat(auto-fit, minmax(min(100%, var(--dp-card-width, 20rem)), 1fr));
 
 	li {
 		display: flex;

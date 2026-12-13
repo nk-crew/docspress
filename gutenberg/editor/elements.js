@@ -12,18 +12,18 @@ export function ViewElement({ view, ...props }) {
 	return <Tag className={className} {...props} />;
 }
 
-export function Part({ children, controls }) {
+export function Part({ children, controls, style }) {
 	const { tag: Tag, className } = partView;
 
 	return (
-		<Tag {...useBlockProps({ className })}>
+		<Tag {...useBlockProps({ className, style })}>
 			{controls}
 			{children}
 		</Tag>
 	);
 }
 
-export function Setting({ label, help, checked, onChange }) {
+export function Setting({ label, help, checked, onChange, children }) {
 	return (
 		<InspectorControls>
 			<PanelBody title={__('Settings', 'docspress')}>
@@ -34,6 +34,7 @@ export function Setting({ label, help, checked, onChange }) {
 					checked={checked}
 					onChange={onChange}
 				/>
+				{children}
 			</PanelBody>
 		</InspectorControls>
 	);

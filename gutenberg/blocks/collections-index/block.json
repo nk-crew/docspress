@@ -4,10 +4,13 @@
 	"name": "docspress/collections-index",
 	"category": "docspress",
 	"title": "Collections index",
-	"description": "The documentation’s collections and their articles in two columns.",
+	"description": "The documentation’s collections and their articles in a grid.",
 	"keywords": ["docspress", "docs"],
 	"textdomain": "docspress",
-	"attributes": {},
+	"attributes": {
+		"minimumCardWidth": { "type": "string" },
+		"cardGap": { "type": "string" }
+	},
 	"usesContext": ["postId", "postType", "query"],
 	"render": "file:./render.php",
 	"editorScript": "docspress-help-center-editor",
@@ -56,6 +59,7 @@
 		"dimensions": {
 			"minHeight": true
 		},
+		"align": ["wide", "full"],
 		"html": false,
 		"reusable": false
 	}
