@@ -34,8 +34,8 @@ Use the DocsPress letter mark without a background for the shared DocsPress cate
   to the right edge, one centered column of text between them, quiet one-pixel lines, and
   restraint everywhere else. Study its layout, spacing and type scale, never its brand.
 - The help center must fit any theme. The font family, the link color and the accent come from
-  the active theme. Layout, spacing, the type scale, radii and the components below are the help
-  center's own, with fixed values, so a theme's presets cannot break the rhythm.
+  the active theme. Layout, spacing, radii and the default type scale belong to the help center. Saved Global Styles
+  and block typography take precedence over the default sizes.
 - Cards are the pattern for lists of documentation sets and collections. Lists of articles stay plain
   rows of links.
 - At most two navigation levels: a collection heading and its articles.
@@ -61,10 +61,14 @@ Muted text never goes below 72%, because some themes already use a translucent t
 
 ## Type
 
+At the default 16px article size, use the following scale. Saved text sizes scale the title
+and lead. Post Content sets the base for article headings, code, tables, quotes and captions.
+A size set on a heading takes precedence. Navigation and contents follow their own blocks.
+
 - Article title: 30 to 36px, weight 600, line height 1.15, letter spacing -0.025em.
 - Lead (the written summary): 18px, line height 1.6, muted.
 - Article text: 16px, line height 1.75. Paragraph gap 20px.
-- H2 24px, 40px above; H3 20px, 32px above; 12px between a heading and what follows. Headings
+- H2 1.5em, 40px above; H3 1.25em, 32px above; 12px between a heading and what follows. Headings
   600 with -0.02em letter spacing.
 - Navigation, contents, breadcrumbs, buttons and meta: 14px; small meta 13px.
 - Inline code 0.875em on `--dp-surface-strong`, radius 6px. Code blocks 14px, line height 1.7,
