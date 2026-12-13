@@ -76,10 +76,14 @@ A size set on a heading takes precedence. Navigation and contents follow their o
 
 ## Layout
 
-- Docs templates are full width. Columns: navigation `--dp-side` (19rem) on the left edge with a
+- Docs templates default to full width. Columns: navigation `--dp-side` (19rem) on the left edge with a
   line on its right, the text column centered with a maximum of `--dp-text` (44rem) and
   `--dp-gutter` (20 to 64px) on each side, contents on the right edge. Granular article
   templates reserve equal space on both sides of the text, including without a table of contents.
+  Removing a column frees its space. Removing the right column leaves the collapsible
+  contents block available. The editor and reader use the same flexible columns. Explicit
+  column widths, constrained or wide alignment, gaps and block margins take precedence.
+  Templates saved before spacing moved into the blocks keep their previous defaults.
   A line above and below the columns separates them from the theme's header and footer.
 - Both side columns are sticky, start at the top of the screen (below the admin bar) and scroll
   on their own.
@@ -88,9 +92,10 @@ A size set on a heading takes precedence. Navigation and contents follow their o
   from the padding, and the thumb is `--dp-line-strong` without a track. In the navigation it shows on
   hover and keyboard focus, in a window always. The Docs admin has the same bar in `quiet-scrollbar`.
   Touch screens keep their own.
-- The contents column hides at 1200px and below; the collapsible "On this page" box above the
-  text replaces it. At 1023px and below, the navigation becomes a row with Menu, the documentation title and
-  search, and opens as a menu from the left; Escape closes it and returns focus to Menu.
+- Breakpoints follow the Columns block. Below 1201px or 62rem the collapsible "On this page" box above the
+  text replaces the right-hand contents when both exist. Below 1024px or 62rem, navigation becomes a row with Menu, the documentation title and
+  search, and opens as a menu from the left. Escape closes it and returns focus to Menu.
+  This row always takes the full width. Other columns follow Stack on mobile.
 - The docs home is a full-width band (`--dp-surface`, lines above and below) with the centered
   title and a large search, then the cards at the theme's wide width.
 - In classic themes the same block templates render between the theme's header and footer. The

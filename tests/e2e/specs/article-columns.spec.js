@@ -1,0 +1,169 @@
+import { readFileSync } from 'node:fs';
+import { expect, test } from '@wordpress/e2e-test-utils-playwright';
+import { ARTICLE, ARTICLE_WITHOUT_HEADINGS } from '../utils/docs';
+import { saveArticleTemplate } from '../utils/templates';
+
+const template = readFileSync(
+	'templates/block-templates/single-docs.html',
+	'utf8'
+);
+
+test.use({ storageState: { cookies: [], origins: [] } });
+test.afterEach(({ requestUtils }) =>
+	requestUtils.deleteAllTemplates('wp_template')
+);
+
+function sizedColumns(widths) {
+	let content = template.replace(
+		'"blockGap":{"left":"0"',
+		'"blockGap":{"left":"24px"'
+	);
+	for (const [column, width] of Object.entries(widths)) {
+		content = content
+			.replace(
+				`wp:column {"className":"docspress-col-${column}"`,
+				`wp:column {"width":"${width}","className":"docspress-col-${column}"`
+			)
+			.replace(
+				`wp-block-column docspress-col-${column}">`,
+				`wp-block-column docspress-col-${column}" style="flex-basis:${width}">`
+			);
+	}
+	return content;
+}
+
+test('saved column widths and gap override the article defaults', async ({
+	page,
+	requestUtils,
+}) => {
+	await page.setViewportSize({ width: 1440, height: 900 });
+	const content = sizedColumns({ side: '240px', toc: '192px' });
+	await saveArticleTemplate(requestUtils, content);
+	await page.goto(ARTICLE);
+	await expect(page.locator('.docspress-col-side')).toHaveCSS(
+		'width',
+		'240px'
+	);
+	await expect(page.locator('.docspress-col-toc')).toHaveCSS(
+		'width',
+		'192px'
+	);
+	await expect(page.locator('.docspress-layout')).toHaveCSS(
+		'column-gap',
+		'24px'
+	);
+});
+
+test('percentage widths share one row with a column gap', async ({
+	page,
+	requestUtils,
+}) => {
+	await page.setViewportSize({ width: 1440, height: 900 });
+	await saveArticleTemplate(
+		requestUtils,
+		sizedColumns({ side: '25%', main: '50%', toc: '25%' })
+	);
+	await page.goto(ARTICLE);
+	const side = await page.locator('.docspress-col-side').boundingBox();
+	const toc = await page.locator('.docspress-col-toc').boundingBox();
+	expect(toc.y).toBe(side.y);
+	expect(toc.x + toc.width).toBe(1440);
+});
+
+function constrainedColumns(width) {
+	return template
+		.replace(
+			'"layout":{"type":"default"}',
+			`"layout":{"type":"constrained","contentSize":"${width}"}`
+		)
+		.replace('wp:columns {"align":"full",', 'wp:columns {')
+		.replace('wp-block-columns alignfull', 'wp-block-columns');
+}
+
+test('the only contents block remains visible beside the article', async ({
+	page,
+	requestUtils,
+}) => {
+	await page.setViewportSize({ width: 1440, height: 900 });
+	await saveArticleTemplate(
+		requestUtils,
+		constrainedColumns('1150px').replace(
+			/<!-- wp:docspress\/table-of-contents {"collapsible".*?-->/,
+			''
+		)
+	);
+	await page.goto(ARTICLE);
+	await expect(page.locator('.docspress-toc')).toBeVisible();
+});
+
+test('a narrow Columns block uses the phone menu on a wide screen', async ({
+	page,
+	requestUtils,
+}) => {
+	await page.setViewportSize({ width: 1440, height: 900 });
+	await saveArticleTemplate(requestUtils, constrainedColumns('800px'));
+	await page.goto(ARTICLE);
+	await expect(page.locator('.docspress-layout')).toHaveCSS('width', '800px');
+	await expect(page.locator('.docspress-bar')).toBeVisible();
+	await expect(page.locator('.docspress-otp')).toBeVisible();
+	await expect(page.locator('.docspress-toc')).toBeHidden();
+});
+
+test('only removing a column frees its space', async ({
+	page,
+	requestUtils,
+}) => {
+	await page.setViewportSize({ width: 1440, height: 900 });
+	await page.goto(ARTICLE_WITHOUT_HEADINGS);
+	const main = page.locator('.docspress-col-main');
+	const box = await main.boundingBox();
+	expect(Math.round(box.x * 2 + box.width)).toBe(1440);
+	for (const rail of ['side', 'toc']) {
+		const start = template.indexOf(
+			`<!-- wp:column {"className":"docspress-col-${rail}"`
+		);
+		const end = '<!-- /wp:column -->';
+		await saveArticleTemplate(
+			requestUtils,
+			template.slice(0, start) +
+				template.slice(template.indexOf(end, start) + end.length)
+		);
+		await page.goto(ARTICLE);
+		const article = await main.boundingBox();
+		expect(rail === 'side' ? article.x : article.x + article.width).toBe(
+			rail === 'side' ? 0 : 1440
+		);
+	}
+});
+
+test('Stack on mobile can be disabled without squeezing the menu', async ({
+	page,
+	requestUtils,
+}) => {
+	await page.setViewportSize({ width: 390, height: 844 });
+	const unstacked = template
+		.replace('wp:columns {', 'wp:columns {"isStackedOnMobile":false,')
+		.replace(
+			'wp-block-columns alignfull',
+			'wp-block-columns is-not-stacked-on-mobile alignfull'
+		);
+	await saveArticleTemplate(requestUtils, unstacked);
+	await page.goto(ARTICLE);
+	await expect(page.locator('.docspress-bar')).toHaveCSS('width', '390px');
+	await expect(page.locator('.docspress-col-main')).toHaveCSS(
+		'width',
+		'390px'
+	);
+	await saveArticleTemplate(
+		requestUtils,
+		unstacked.replace(
+			/<!-- wp:docspress\/sidebar -->[\s\S]*?<!-- \/wp:docspress\/sidebar -->/,
+			'<!-- wp:paragraph --><p>Links</p><!-- /wp:paragraph -->'
+		)
+	);
+	await page.goto(ARTICLE);
+	const side = await page.locator('.docspress-col-side').boundingBox();
+	const main = await page.locator('.docspress-col-main').boundingBox();
+	expect(main.x).toBe(side.width);
+	expect(main.y).toBe(side.y);
+});

@@ -26,6 +26,8 @@ class DocsPress_Gutenberg {
 		add_filter( 'rest_prepare_docs', array( $this, 'prepare_doc_structure' ), 10, 3 );
 		add_action( 'enqueue_block_assets', array( $this, 'article_font_sizes' ) );
 		add_action( 'enqueue_block_editor_assets', array( $this, 'enqueue_block_editor_assets' ) );
+		add_filter( 'render_block_core/columns', array( $this, 'saved_column_spacing' ), 10, 2 );
+		add_filter( 'render_block_core/column', array( $this, 'saved_column_spacing' ), 10, 2 );
 		add_filter( 'render_block_core/group', array( $this, 'mark_help_center_root' ), 10, 2 );
 		add_filter( 'render_block_core/post-excerpt', array( $this, 'docs_excerpt_only_written' ), 10, 3 );
 		add_filter( 'render_block_core/comments', array( $this, 'docs_comments' ), 10, 3 );
@@ -192,6 +194,11 @@ class DocsPress_Gutenberg {
 			}
 		}
 
+		// Core falls back to a 2em gap when the theme omits block spacing support.
+		if ( ! isset( wp_get_global_settings()['spacing']['blockGap'] ) ) {
+			$css .= '.docspress-help-center .wp-block-columns.docspress-layout{gap:0}';
+		}
+
 		wp_add_inline_style( 'docspress-help-center', $css );
 	}
 
@@ -217,6 +224,32 @@ class DocsPress_Gutenberg {
 			get_block_wrapper_attributes( array( 'class' => $view['className'] ) ),
 			$html
 		);
+	}
+
+	/**
+	 * Templates saved before spacing moved into the blocks still need the old defaults.
+	 *
+	 * @param string $content Rendered block.
+	 * @param array  $block   Parsed block.
+	 * @return string
+	 */
+	public function saved_column_spacing( $content, $block ) {
+		$gap     = $block['attrs']['style']['spacing']['blockGap'] ?? null;
+		$classes = preg_split( '/\s+/', (string) ( $block['attrs']['className'] ?? '' ) );
+
+		if ( null === $gap && in_array( 'docspress-col-main', $classes, true ) ) {
+			$class = 'docspress-default-spacing';
+		} elseif ( array( 'left' => '0' ) === $gap && in_array( 'docspress-layout', $classes, true ) ) {
+			$class = 'docspress-default-row-gap';
+		} else {
+			return $content;
+		}
+
+		$tags = new WP_HTML_Tag_Processor( $content );
+		if ( $tags->next_tag() ) {
+			$tags->add_class( $class );
+		}
+		return $tags->get_updated_html();
 	}
 
 	/**

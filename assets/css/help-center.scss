@@ -172,8 +172,12 @@ $docspress-reading-widths: (
 	outline-offset: 2px;
 }
 
+.docspress-help-center:has(> .docspress-layout),
 .docspress-help-center[data-view] {
 	container: docspress / inline-size;
+}
+
+.docspress-help-center[data-view] {
 	position: relative;
 
 	@each $preset, $width in $docspress-reading-widths {
@@ -193,7 +197,7 @@ $docspress-reading-widths: (
 }
 
 .docspress-help-center .wp-block-column {
-	&:not(:has(*)) {
+	&:not(.docspress-col-toc):not(:has(*)) {
 		display: none;
 	}
 
@@ -204,54 +208,52 @@ $docspress-reading-widths: (
 	}
 }
 
-// The docs templates: navigation on the left edge, contents on the right edge, the text centered between.
 .docspress-help-center .wp-block-columns.docspress-layout {
-	gap: 0;
-	width: 100%;
-	max-width: none;
-	margin: 0;
+	container: docspress / inline-size;
+	margin-block: 0;
 	border-top: 1px solid var(--dp-line);
 	border-bottom: 1px solid var(--dp-line);
 
+	&.docspress-default-row-gap {
+		row-gap: 0;
+	}
+
+	&.alignfull,
+	.docspress-classic & {
+		width: 100%;
+		max-width: none;
+		margin-inline: 0;
+	}
+
 	> .docspress-col-side {
 		flex: 0 0 var(--dp-side);
-		min-width: 0;
 		border-right: 1px solid var(--dp-line);
 	}
 
-	> .docspress-col-toc {
-		flex: 0 0 var(--dp-toc);
-		min-width: 0;
-	}
-
 	> .docspress-col-main {
-		flex: 1 1 0;
 		min-width: 0;
 		padding: 48px var(--dp-gutter) 96px;
 	}
-}
 
-@container docspress (width >= max(1024px, 62rem)) {
-	.docspress-help-center[data-view="article"] .wp-block-columns.docspress-layout {
-		--dp-rail: clamp(12rem, 21vw, var(--dp-side));
-
-		display: grid;
-		grid-template-columns: var(--dp-rail) minmax(0, 1fr) var(--dp-rail);
-
-		> .docspress-col-main {
-			grid-row: 1;
-			grid-column: 2;
-		}
-
-		> .docspress-col-toc {
-			grid-row: 1;
-			grid-column: 3;
-		}
+	&:has(> .docspress-col-toc) > :is(.docspress-col-side, .docspress-col-toc) {
+		flex: 0 1 clamp(12rem, 21vw, var(--dp-side));
+		flex-basis: clamp(12rem, 21cqi, var(--dp-side));
 	}
 }
 
-// Classic themes space and pad every column child (Twenty Twenty-One), so the rhythm is set at this weight.
-.docspress-help-center .wp-block-columns.docspress-layout > .wp-block-column {
+.docspress-classic .wp-block-columns.docspress-layout {
+	gap: 0;
+
+	> .wp-block-column > * {
+		margin-block: 0;
+	}
+
+	> .wp-block-column :is(p, h1, h2, h3, h4, h5, h6):not(.has-background) {
+		padding-inline: 0;
+	}
+}
+
+.docspress-help-center .docspress-layout > .docspress-default-spacing {
 	> * {
 		margin-block: 0;
 	}
@@ -272,14 +274,10 @@ $docspress-reading-widths: (
 	> .docspress-end {
 		margin-top: 56px;
 	}
+}
 
-	> .docspress-comments {
-		margin-top: var(--dp-s60);
-	}
-
-	:is(p, h1, h2, h3, h4, h5, h6):not(.has-background) {
-		padding-inline: 0;
-	}
+.docspress-help-center .docspress-layout > .wp-block-column > .docspress-comments {
+	margin-top: var(--dp-s60);
 }
 
 .docspress-col-side .docspress-side {
@@ -308,30 +306,15 @@ $docspress-reading-widths: (
 }
 
 @media (max-width: 1080px) {
-	.docspress-help-center .wp-block-column:has(> .wp-block-docspress-table-of-contents .docspress-toc):not(:has(> :not(.wp-block-docspress-table-of-contents))) {
+	.docspress-help-center .wp-block-column:not(.docspress-col-toc):has(> .wp-block-docspress-table-of-contents .docspress-toc):not(:has(> :not(.wp-block-docspress-table-of-contents))) {
 		display: none;
 	}
 }
 
-@mixin docspress-hide-contents-rail {
-	> .wp-block-docspress-table-of-contents {
-		display: none;
-	}
-
-	&:not(:has(> :not(.wp-block-docspress-table-of-contents))) {
-		display: none;
-	}
-}
-
-@media (max-width: 1200px) {
-	.docspress-help-center .wp-block-columns.docspress-layout > .docspress-col-toc {
-		@include docspress-hide-contents-rail;
-	}
-}
-
+// Keep the column itself to balance the navigation, even without headings.
 @container docspress (width < max(1201px, 62rem)) {
-	.docspress-help-center:has(.docspress-otp) .wp-block-columns.docspress-layout > .docspress-col-toc {
-		@include docspress-hide-contents-rail;
+	.docspress-help-center .docspress-layout:has(.docspress-otp) > .docspress-col-toc > .wp-block-docspress-table-of-contents {
+		display: none;
 	}
 }
 
@@ -351,12 +334,30 @@ $docspress-reading-widths: (
 	}
 }
 
+@mixin docspress-wrap-columns {
+	&:not(.is-not-stacked-on-mobile),
+	&:has(> .docspress-col-side .docspress-bar) {
+		flex-wrap: wrap !important;
+	}
+}
+
+// A constrained Columns block can be narrower than the Group that contains it.
+// Its children request a full row only when the block itself is compact.
+.docspress-help-center .wp-block-columns.docspress-layout:not(.alignfull) {
+	@include docspress-wrap-columns;
+}
+
 @mixin docspress-compact-columns {
 	.docspress-help-center .wp-block-columns.docspress-layout {
-		flex-wrap: wrap !important;
+		@include docspress-wrap-columns;
 
-		> .wp-block-column {
+		&:not(.is-not-stacked-on-mobile) > .wp-block-column,
+		> .docspress-col-side:has(.docspress-bar) {
 			flex-basis: 100% !important;
+		}
+
+		> .docspress-col-toc:not(:has(> :not(.wp-block-docspress-table-of-contents))) {
+			display: none;
 		}
 
 		> .docspress-col-side {
@@ -383,13 +384,20 @@ $docspress-reading-widths: (
 	}
 }
 
-// The editor canvas does not get the reader's data-view container.
-@media (max-width: 1023px) {
+@container docspress (width < max(1024px, 62rem)) {
 	@include docspress-compact-columns;
 }
 
-@container docspress (width < max(1024px, 62rem)) {
-	@include docspress-compact-columns;
+@supports not (container-type: inline-size) {
+	@media (max-width: 1200px) {
+		.docspress-layout > .docspress-col-toc {
+			display: none;
+		}
+	}
+
+	@media (max-width: 1023px) {
+		@include docspress-compact-columns;
+	}
 }
 
 .docspress-classic {

@@ -1,6 +1,7 @@
 import { InnerBlocks } from '@wordpress/block-editor';
 import { registerBlockType, updateCategory } from '@wordpress/blocks';
 import { cloneElement } from '@wordpress/element';
+import { addFilter } from '@wordpress/hooks';
 
 import {
 	archive as archiveIcon,
@@ -75,6 +76,47 @@ import helpCenter from './block.json';
 
 const { pagenow } = window;
 const iconForeground = '#0B7A75';
+
+if (pagenow === 'site-editor') {
+	// The editor omits alignfull and renders columns without the saved_column_spacing filter.
+	addFilter(
+		'editor.BlockListBlock',
+		'docspress/column-layout',
+		(BlockListBlock) => (props) => {
+			const { align, className, style } = props.attributes;
+			const gap = style?.spacing?.blockGap;
+			const classes = className?.split(/\s+/);
+			const extra = [];
+			if (
+				props.name === 'core/columns' &&
+				classes?.includes('docspress-layout')
+			) {
+				if (align === 'full') {
+					extra.push('alignfull');
+				}
+				if (gap?.left === '0' && gap.top == null) {
+					extra.push('docspress-default-row-gap');
+				}
+			} else if (
+				props.name === 'core/column' &&
+				classes?.includes('docspress-col-main') &&
+				gap == null
+			) {
+				extra.push('docspress-default-spacing');
+			}
+			return extra.length ? (
+				<BlockListBlock
+					{...props}
+					className={[props.className, ...extra]
+						.filter(Boolean)
+						.join(' ')}
+				/>
+			) : (
+				<BlockListBlock {...props} />
+			);
+		}
+	);
+}
 
 function registerDocsBlock(
 	{ name, title: blockTitle, apiVersion, textdomain },
