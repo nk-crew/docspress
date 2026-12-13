@@ -1,3 +1,9 @@
+import { InspectorControls } from '@wordpress/block-editor';
+import {
+	PanelBody,
+	ToggleControl,
+	__experimentalUnitControl as UnitControl,
+} from '@wordpress/components';
 import { useEntityRecord, useEntityRecords } from '@wordpress/core-data';
 import { Fragment } from '@wordpress/element';
 import { __, _n, sprintf } from '@wordpress/i18n';
@@ -136,7 +142,60 @@ function CollectionCards({ documentation, docs, loading }) {
 	);
 }
 
-export function CollectionsIndexEdit({ context, documentation, bare = false }) {
+const cardUnits = ['px', 'rem', 'em'].map((value) => ({
+	value,
+	label: value,
+}));
+
+function CardGrid({ attributes, setAttributes, children }) {
+	const { minimumCardWidth, cardGap } = attributes;
+	return (
+		<Part
+			style={{
+				'--dp-card-width': minimumCardWidth,
+				'--dp-card-gap': cardGap,
+			}}
+		>
+			<InspectorControls>
+				<PanelBody title={__('Card grid', 'docspress')}>
+					<UnitControl
+						__next40pxDefaultSize
+						label={__('Minimum card width', 'docspress')}
+						units={[...cardUnits, { value: '%', label: '%' }]}
+						min={0}
+						value={minimumCardWidth}
+						onChange={(value) =>
+							setAttributes({
+								minimumCardWidth:
+									Number.parseFloat(value) > 0
+										? value
+										: undefined,
+							})
+						}
+					/>
+					<UnitControl
+						__next40pxDefaultSize
+						label={__('Block spacing', 'docspress')}
+						units={cardUnits}
+						min={0}
+						value={cardGap}
+						onChange={(value) =>
+							setAttributes({ cardGap: value || undefined })
+						}
+					/>
+				</PanelBody>
+			</InspectorControls>
+			{children}
+		</Part>
+	);
+}
+
+export function CollectionsIndexEdit({
+	context,
+	documentation,
+	bare = false,
+	...props
+}) {
 	const preview = usePreviewDoc(context);
 	const cards = (
 		<CollectionCards
@@ -145,7 +204,7 @@ export function CollectionsIndexEdit({ context, documentation, bare = false }) {
 			loading={preview.loading}
 		/>
 	);
-	return bare ? cards : <Part>{cards}</Part>;
+	return bare ? cards : <CardGrid {...props}>{cards}</CardGrid>;
 }
 
 function DocumentationCard({ doc, loading }) {
@@ -261,13 +320,13 @@ function DocumentationIndex() {
 	return <DocumentationDirectory roots={roots} categories={categories} />;
 }
 
-export function DocumentationIndexEdit({ bare = false }) {
+export function DocumentationIndexEdit({ bare = false, ...props }) {
 	return bare ? (
 		<DocumentationIndex />
 	) : (
-		<Part>
+		<CardGrid {...props}>
 			<DocumentationIndex />
-		</Part>
+		</CardGrid>
 	);
 }
 
@@ -352,7 +411,7 @@ export function SearchEdit({
 			(requireDocumentation && !docId && view !== 'home')
 	);
 	const field =
-		requireDocumentation && !scoped ? (
+		requireDocumentation && (view === 'home' || !scoped) ? (
 			<p className="docspress-empty">
 				{__('Shows on documentation pages.', 'docspress')}
 			</p>
@@ -373,7 +432,19 @@ export function SearchEdit({
 					label={__('Compact search', 'docspress')}
 					checked={compact}
 					onChange={(value) => setAttributes({ compact: value })}
-				/>
+				>
+					<ToggleControl
+						__nextHasNoMarginBottom
+						label={__(
+							'Show only within a documentation set',
+							'docspress'
+						)}
+						checked={requireDocumentation}
+						onChange={(value) =>
+							setAttributes({ requireDocumentation: value })
+						}
+					/>
+				</Setting>
 			}
 		>
 			{editorSettings.searchMode === false ? (

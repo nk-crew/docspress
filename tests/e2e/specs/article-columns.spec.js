@@ -167,3 +167,94 @@ test('Stack on mobile can be disabled without squeezing the menu', async ({
 	expect(main.x).toBe(side.width);
 	expect(main.y).toBe(side.y);
 });
+
+test('the main column sets the title, prose and wide block widths together', async ({
+	page,
+	requestUtils,
+}) => {
+	await page.setViewportSize({ width: 1800, height: 900 });
+	const [article] = await requestUtils.rest({
+		path: '/wp/v2/docs',
+		params: { slug: 'install-the-widget', context: 'edit' },
+	});
+	const path = `/wp/v2/docs/${article.id}`;
+	try {
+		await requestUtils.rest({
+			method: 'POST',
+			path,
+			data: {
+				content:
+					article.content.raw +
+					'<!-- wp:group {"align":"wide"} --><div class="wp-block-group alignwide"><!-- wp:paragraph --><p>Wide</p><!-- /wp:paragraph --></div><!-- /wp:group -->',
+			},
+		});
+		await saveArticleTemplate(
+			requestUtils,
+			template
+				.replace('"44rem"', '"560px","justifyContent":"left"')
+				.replace('"100%"', '"820px"')
+				.replace(
+					'"style":{"spacing":{"blockGap":"0"}}',
+					'"style":{"spacing":{"blockGap":"0"},"@tablet":{"layout":{"contentSize":"420px"}}}'
+				)
+		);
+		await page.goto(ARTICLE);
+		await expect(page.locator('.wp-block-post-title')).toHaveCSS(
+			'width',
+			'560px'
+		);
+		await expect(page.locator('.docspress-content > p').first()).toHaveCSS(
+			'width',
+			'560px'
+		);
+		await expect(page.locator('.docspress-content > .alignwide')).toHaveCSS(
+			'width',
+			'820px'
+		);
+		const title = page.locator('.wp-block-post-title');
+		const paragraph = page.locator('.docspress-content > p').first();
+		expect((await paragraph.boundingBox()).x).toBe(
+			(await title.boundingBox()).x
+		);
+		await page.setViewportSize({ width: 720, height: 900 });
+		// WordPress versions before 7.1 use the desktop layout at every width.
+		expect((await paragraph.boundingBox()).width).toBe(
+			(await title.boundingBox()).width
+		);
+	} finally {
+		await requestUtils.rest({
+			method: 'POST',
+			path,
+			data: { content: article.content.raw },
+		});
+	}
+});
+
+test('collection cards respect the saved minimum width and zero gap', async ({
+	page,
+	requestUtils,
+}) => {
+	await page.setViewportSize({ width: 1440, height: 900 });
+	await saveArticleTemplate(
+		requestUtils,
+		'<!-- wp:docspress/collections-index {"align":"wide","minimumCardWidth":"400px","cardGap":"0px"} /-->'
+	);
+	await page.goto(ARTICLE);
+	const cards = page.locator('.docspress-cols');
+	await expect(cards).toHaveCSS('gap', '0px');
+	await expect(
+		page.locator('.wp-block-docspress-collections-index')
+	).toHaveClass(/alignwide/);
+	expect(
+		(await cards.locator('section').first().boundingBox()).width
+	).toBeGreaterThanOrEqual(400);
+	await saveArticleTemplate(
+		requestUtils,
+		'<!-- wp:docspress/collections-index {"minimumCardWidth":"0px","cardGap":"30%"} /-->'
+	);
+	await page.goto(ARTICLE);
+	await expect(cards).toHaveCSS('gap', '16px');
+	expect(
+		(await cards.locator('section').first().boundingBox()).width
+	).toBeGreaterThanOrEqual(272);
+});

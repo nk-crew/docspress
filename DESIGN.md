@@ -83,6 +83,9 @@ A size set on a heading takes precedence. Navigation and contents follow their o
   Removing a column frees its space. Removing the right column leaves the collapsible
   contents block available. The editor and reader use the same flexible columns. Explicit
   column widths, constrained or wide alignment, gaps and block margins take precedence.
+  In the bundled article and documentation templates the main Column sets both widths.
+  Post Content spans the column and inherits its normal (44rem) and wide (100%) sizes.
+  Saved templates without this layout retain their original content width.
   Templates saved before spacing moved into the blocks keep their previous defaults.
   A line above and below the columns separates them from the theme's header and footer.
 - Both side columns are sticky, start at the top of the screen (below the admin bar) and scroll
@@ -112,6 +115,9 @@ A size set on a heading takes precedence. Navigation and contents follow their o
 - Contents: "On this page" with a lines icon; the same rail; H3 entries indented 28px; the
   section in view is marked like the current article.
 - Cards: 1px `--dp-line` border, radius 14px (`--dp-radius-l`), padding 20 by 22px, no fill.
+  Index blocks use a 16px gap and a minimum width of 17rem for collections or 20rem for
+  documentation sets. The block settings override both values. A card fits its column even
+  when the available space is narrower than its minimum.
   Linked cards gain `--dp-line-strong` and `--dp-shadow`, two light layers, on hover. Documentation cards show the
   title, the summary and the article count. Their arrow moves 2px on hover. Collection cards use a 16px radius.
   Their title link covers the card, and the article links below the divider remain separate.

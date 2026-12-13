@@ -65,3 +65,40 @@ test.describe('Editors', () => {
 		expect(deprecations).toEqual([]);
 	});
 });
+
+test('the Site Editor previews card spacing and search visibility independently', async ({
+	admin,
+	editor,
+	page,
+}) => {
+	await admin.visitSiteEditor({
+		postId: 'docspress/docspress//single-docs',
+		postType: 'wp_template',
+		canvas: 'edit',
+	});
+	await expect(
+		editor.canvas.locator('[data-type="docspress/sidebar"]')
+	).toBeVisible();
+	await editor.insertBlock({ name: 'docspress/collections-index' });
+	await editor.openDocumentSettingsSidebar();
+	const grid = editor.canvas.locator(
+		'[data-type="docspress/collections-index"]'
+	);
+	await grid.click();
+	const gap = page.getByLabel('Block spacing', { exact: true }).first();
+	const width = page.getByLabel('Minimum card width', { exact: true });
+	await width.fill('380');
+	await width.press('Enter');
+	await expect(grid).toHaveCSS('--dp-card-width', '380px');
+	await gap.fill('24');
+	await gap.press('Enter');
+	await expect(grid.locator('.docspress-cols')).toHaveCSS('gap', '24px');
+	await editor.canvas
+		.locator('[data-type="docspress/search"]')
+		.first()
+		.click();
+	const visibility = page.getByLabel('Show only within a documentation set');
+	await visibility.click();
+	await expect(visibility).toBeChecked();
+	await expect(page.getByLabel('Compact search')).toBeChecked();
+});

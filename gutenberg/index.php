@@ -31,6 +31,7 @@ class DocsPress_Gutenberg {
 		add_filter( 'render_block_core/group', array( $this, 'mark_help_center_root' ), 10, 2 );
 		add_filter( 'render_block_core/post-excerpt', array( $this, 'docs_excerpt_only_written' ), 10, 3 );
 		add_filter( 'render_block_core/comments', array( $this, 'docs_comments' ), 10, 3 );
+		add_filter( 'render_block_data', array( $this, 'article_widths' ), 10, 3 );
 		add_filter( 'render_block_core/post-content', array( $this, 'docs_post_content' ), 10, 3 );
 	}
 
@@ -203,12 +204,40 @@ class DocsPress_Gutenberg {
 	}
 
 	/**
+	 * Core scopes custom widths to direct children of the constrained column.
+	 *
+	 * @param array         $block        Parsed block.
+	 * @param array         $source       Original block.
+	 * @param WP_Block|null $parent_block Parent block.
+	 * @return array
+	 */
+	public function article_widths( $block, $source, $parent_block ) {
+		if ( 'core/post-content' !== $block['blockName'] || ! in_array( 'docspress-inherit-widths', preg_split( '/\s+/', (string) ( $block['attrs']['className'] ?? '' ) ), true ) ) {
+			return $block;
+		}
+
+		$layout = $parent_block->attributes['layout'] ?? array();
+		if ( 'constrained' === ( $layout['type'] ?? '' ) && 'constrained' === ( $block['attrs']['layout']['type'] ?? '' ) ) {
+			$keys                      = array_flip( array( 'contentSize', 'wideSize', 'justifyContent' ) );
+			$block['attrs']['layout'] += array_intersect_key( $layout, $keys );
+			foreach ( array( '@tablet', '@mobile' ) as $viewport ) {
+				$override = $parent_block->attributes['style'][ $viewport ]['layout'] ?? null;
+				if ( is_array( $override ) ) {
+					$block['attrs']['style'][ $viewport ]['layout'] = ( $block['attrs']['style'][ $viewport ]['layout'] ?? array() ) + array_intersect_key( $override, $keys );
+				}
+			}
+		}
+		return $block;
+	}
+
+	/**
 	 * Wrap a part's markup in its block wrapper and load the help center assets.
 	 *
 	 * @param string $html Markup.
+	 * @param array  $grid Card grid settings.
 	 * @return string
 	 */
-	public static function part( $html ) {
+	public static function part( $html, $grid = array() ) {
 		if ( '' === $html ) {
 			return '';
 		}
@@ -218,10 +247,25 @@ class DocsPress_Gutenberg {
 		static $view;
 		$view ??= wp_json_file_decode( __DIR__ . '/blocks/help-center/part-view.json', array( 'associative' => true ) );
 
+		$wrapper = array( 'class' => $view['className'] );
+		foreach ( array(
+			'minimumCardWidth' => '--dp-card-width',
+			'cardGap'          => '--dp-card-gap',
+		) as $key => $property ) {
+			$value = $grid[ $key ] ?? '';
+			if ( ! preg_match( '/^(?:\d*\.)?\d+(?:px|rem|em|%)$/D', $value ) ) {
+				continue;
+			}
+			if ( 'cardGap' === $key ? str_ends_with( $value, '%' ) : (float) $value <= 0 ) {
+				continue;
+			}
+			$wrapper['style'] = ( $wrapper['style'] ?? '' ) . $property . ':' . $value . ';';
+		}
+
 		return sprintf(
 			'<%1$s %2$s>%3$s</%1$s>',
 			tag_escape( $view['tag'] ),
-			get_block_wrapper_attributes( array( 'class' => $view['className'] ) ),
+			get_block_wrapper_attributes( $wrapper ),
 			$html
 		);
 	}
@@ -337,6 +381,10 @@ class DocsPress_Gutenberg {
 
 		$tags = new WP_HTML_Tag_Processor( $parts[1] );
 		$tags->next_tag();
+		// Classic themes cap .entry-content children even when core supplies a custom layout.
+		if ( ! wp_is_block_theme() && $tags->has_class( 'docspress-inherit-widths' ) ) {
+			$tags->remove_class( 'entry-content' );
+		}
 		$tags->set_attribute( 'data-wp-key', DocsPress_Help_Center_View::content_key( $post_id ) );
 
 		return $tags->get_updated_html() . $inner . $parts[4];

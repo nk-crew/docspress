@@ -7,7 +7,10 @@
 	"description": "Lists your docs by category. If there is only one set of docs, lists its collections and articles.",
 	"keywords": ["docspress", "docs"],
 	"textdomain": "docspress",
-	"attributes": {},
+	"attributes": {
+		"minimumCardWidth": { "type": "string" },
+		"cardGap": { "type": "string" }
+	},
 	"render": "file:./render.php",
 	"editorScript": "docspress-help-center-editor",
 	"style": "docspress-help-center",
