@@ -1,0 +1,102 @@
+import { readFileSync } from 'node:fs';
+import { expect, test } from '@wordpress/e2e-test-utils-playwright';
+import { ARTICLE, ARTICLE_WITHOUT_HEADINGS } from '../utils/docs';
+import { saveArticleTemplate } from '../utils/templates';
+
+const template = readFileSync(
+	'templates/block-templates/single-docs.html',
+	'utf8'
+);
+
+test.use({ storageState: { cookies: [], origins: [] } });
+test.afterEach(({ requestUtils }) =>
+	requestUtils.deleteAllTemplates('wp_template')
+);
+
+test('saved column widths and gap override the article defaults', async ({
+	page,
+	requestUtils,
+}) => {
+	await page.setViewportSize({ width: 1440, height: 900 });
+	let content = template.replace(
+		'"blockGap":{"left":"0"',
+		'"blockGap":{"left":"24px"'
+	);
+	for (const [column, width] of [
+		['side', '240px'],
+		['toc', '192px'],
+	]) {
+		content = content
+			.replace(
+				`wp:column {"className":"docspress-col-${column}"`,
+				`wp:column {"width":"${width}","className":"docspress-col-${column}"`
+			)
+			.replace(
+				`wp-block-column docspress-col-${column}">`,
+				`wp-block-column docspress-col-${column}" style="flex-basis:${width}">`
+			);
+	}
+	await saveArticleTemplate(requestUtils, content);
+	await page.goto(ARTICLE);
+	await expect(page.locator('.docspress-col-side')).toHaveCSS(
+		'width',
+		'240px'
+	);
+	await expect(page.locator('.docspress-col-toc')).toHaveCSS(
+		'width',
+		'192px'
+	);
+	await expect(page.locator('.docspress-layout')).toHaveCSS(
+		'column-gap',
+		'24px'
+	);
+});
+
+test('a narrow Columns block uses the phone menu on a wide screen', async ({
+	page,
+	requestUtils,
+}) => {
+	await page.setViewportSize({ width: 1440, height: 900 });
+	await saveArticleTemplate(
+		requestUtils,
+		template
+			.replace(
+				'"layout":{"type":"default"}',
+				'"layout":{"type":"constrained","contentSize":"800px"}'
+			)
+			.replace('wp:columns {"align":"full",', 'wp:columns {')
+			.replace('wp-block-columns alignfull', 'wp-block-columns')
+	);
+	await page.goto(ARTICLE);
+	await expect(page.locator('.docspress-layout')).toHaveCSS('width', '800px');
+	await expect(page.locator('.docspress-bar')).toBeVisible();
+	await expect(page.locator('.docspress-otp')).toBeVisible();
+	await expect(page.locator('.docspress-toc')).toBeHidden();
+});
+
+test('only removing a column frees its space', async ({
+	page,
+	requestUtils,
+}) => {
+	await page.setViewportSize({ width: 1440, height: 900 });
+	await page.goto(ARTICLE_WITHOUT_HEADINGS);
+	const main = page.locator('.docspress-col-main');
+	const box = await main.boundingBox();
+	expect(Math.round(box.x * 2 + box.width)).toBe(1440);
+	for (const rail of ['side', 'toc']) {
+		const start = template.indexOf(
+			`<!-- wp:column {"className":"docspress-col-${rail}"`
+		);
+		const end = '<!-- /wp:column -->';
+		await saveArticleTemplate(
+			requestUtils,
+			template.slice(0, start) +
+				template.slice(template.indexOf(end, start) + end.length)
+		);
+		await page.goto(ARTICLE);
+		const article = await main.boundingBox();
+		expect(rail === 'side' ? article.x : article.x + article.width).toBe(
+			rail === 'side' ? 0 : 1440
+		);
+	}
+});
