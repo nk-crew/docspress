@@ -100,3 +100,35 @@ test('only removing a column frees its space', async ({
 		);
 	}
 });
+
+test('Stack on mobile can be disabled without squeezing the menu', async ({
+	page,
+	requestUtils,
+}) => {
+	await page.setViewportSize({ width: 390, height: 844 });
+	const unstacked = template
+		.replace('wp:columns {', 'wp:columns {"isStackedOnMobile":false,')
+		.replace(
+			'wp-block-columns alignfull',
+			'wp-block-columns is-not-stacked-on-mobile alignfull'
+		);
+	await saveArticleTemplate(requestUtils, unstacked);
+	await page.goto(ARTICLE);
+	await expect(page.locator('.docspress-bar')).toHaveCSS('width', '390px');
+	await expect(page.locator('.docspress-col-main')).toHaveCSS(
+		'width',
+		'390px'
+	);
+	await saveArticleTemplate(
+		requestUtils,
+		unstacked.replace(
+			/<!-- wp:docspress\/sidebar -->[\s\S]*?<!-- \/wp:docspress\/sidebar -->/,
+			'<!-- wp:paragraph --><p>Links</p><!-- /wp:paragraph -->'
+		)
+	);
+	await page.goto(ARTICLE);
+	const side = await page.locator('.docspress-col-side').boundingBox();
+	const main = await page.locator('.docspress-col-main').boundingBox();
+	expect(main.x).toBe(side.width);
+	expect(main.y).toBe(side.y);
+});
