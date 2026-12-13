@@ -534,6 +534,14 @@ $docspress-reading-widths: (
 	display: none;
 }
 
+:where(.wp-block-docspress-article-navigation, .wp-block-docspress-table-of-contents) {
+	font-size: var(--dp-fs-s);
+
+	:is(.docspress-nav, .docspress-toc, .docspress-otp) {
+		--dp-fs-s: 1em;
+	}
+}
+
 .docspress-nav {
 	display: grid;
 	gap: 28px;
@@ -543,7 +551,7 @@ $docspress-reading-widths: (
 		margin: 0 0 8px;
 		font-size: var(--dp-fs-s);
 		font-weight: 600;
-		line-height: 20px;
+		line-height: calc(20 / 14);
 		color: var(--dp-strong);
 		text-transform: none;
 		letter-spacing: normal;
@@ -567,7 +575,7 @@ $docspress-reading-widths: (
 		padding: 6px 0 6px 16px;
 		margin-left: -1px;
 		font-size: var(--dp-fs-s);
-		line-height: 20px;
+		line-height: calc(20 / 14);
 		color: var(--dp-muted);
 		text-decoration: none;
 		overflow-wrap: anywhere;
@@ -1156,7 +1164,7 @@ $docspress-reading-widths: (
 	padding: 0;
 	margin: 0 0 12px;
 	font-size: var(--dp-fs-s);
-	line-height: 20px;
+	line-height: calc(20 / 14);
 	color: var(--dp-muted);
 	list-style: none;
 
@@ -1193,9 +1201,12 @@ $docspress-reading-widths: (
 	outline: none;
 }
 
+.docspress-help-center:where(:not([data-docspress-font-sizes~="h1"])) :is(.docspress-title, .wp-block-post-title) {
+	font-size: clamp(1.875rem, 1.5rem + 1vw, 2.25rem);
+}
+
 .docspress-help-center :is(.docspress-title, .wp-block-post-title) {
 	margin: 0;
-	font-size: clamp(1.875rem, 1.5rem + 1vw, 2.25rem);
 	font-weight: 600;
 	line-height: 1.15;
 	color: var(--dp-strong);
@@ -1391,9 +1402,29 @@ $docspress-reading-widths: (
 	}
 }
 
-// Article text: the theme's fonts and link color, the help center's sizes, rhythm and blocks.
+.docspress-help-center:where([data-docspress-font-sizes~="text"]) {
+	--dp-article-size: 1em;
+
+	.docspress-lead {
+		font-size: 1.125em;
+	}
+
+	&:where(:not([data-docspress-font-sizes~="h1"])) :is(.docspress-title, .wp-block-post-title) {
+		font-size: clamp(1.875em, 1.5em + 1vw, 2.25em);
+	}
+}
+
+@each $level, $size in (h2: 1.5em, h3: 1.25em, h4: 1.0625em, h5: 1.0625em, h6: 1.0625em) {
+	.docspress-help-center:where(:not([data-docspress-font-sizes~="#{$level}"])) .docspress-content > #{$level} {
+		font-size: $size;
+	}
+}
+
+.docspress-help-center:where(:not([data-docspress-font-sizes~="content"])) .docspress-content {
+	font-size: var(--dp-article-size, 1rem);
+}
+
 .docspress-help-center .docspress-content {
-	font-size: 1rem;
 	line-height: 1.75;
 	color: var(--dp-body);
 
@@ -1414,19 +1445,16 @@ $docspress-reading-widths: (
 
 	> h2 {
 		margin-top: 2.5rem;
-		font-size: 1.5rem;
 		line-height: 1.35;
 	}
 
 	> h3 {
 		margin-top: 2rem;
-		font-size: 1.25rem;
 		line-height: 1.4;
 	}
 
 	> :is(h4, h5, h6) {
 		margin-top: 1.75rem;
-		font-size: 1.0625rem;
 		line-height: 1.5;
 	}
 
@@ -1478,7 +1506,7 @@ $docspress-reading-widths: (
 		padding: 14px 18px;
 		overflow-x: auto;
 		font-family: var(--wp--preset--font-family--monospace, ui-monospace, sfmono-regular, menlo, monospace);
-		font-size: var(--dp-fs-s);
+		font-size: 0.875em;
 		line-height: 1.7;
 		color: var(--dp-strong);
 		white-space: pre;
@@ -1500,7 +1528,7 @@ $docspress-reading-widths: (
 
 		table {
 			width: 100%;
-			font-size: var(--dp-fs-s);
+			font-size: 0.875em;
 			line-height: 1.5;
 			border-collapse: collapse;
 		}
@@ -1529,7 +1557,7 @@ $docspress-reading-widths: (
 
 		figcaption {
 			margin-top: 8px;
-			font-size: var(--dp-fs-xs);
+			font-size: 0.8125em;
 			color: var(--dp-muted);
 		}
 	}
@@ -1537,7 +1565,7 @@ $docspress-reading-widths: (
 	:not(.wp-block-pullquote) > blockquote {
 		padding: 16px 20px;
 		margin-inline: 0;
-		font-size: 1rem;
+		font-size: 1em;
 		font-style: normal;
 		line-height: 1.75;
 		color: var(--dp-body);
@@ -1554,7 +1582,7 @@ $docspress-reading-widths: (
 		}
 
 		cite {
-			font-size: var(--dp-fs-s);
+			font-size: 0.875em;
 			font-style: normal;
 			color: var(--dp-muted);
 		}
@@ -1593,7 +1621,7 @@ $docspress-reading-widths: (
 	}
 
 	figcaption {
-		font-size: var(--dp-fs-xs);
+		font-size: 0.8125em;
 		color: var(--dp-muted);
 	}
 }
@@ -1865,7 +1893,7 @@ textarea.docspress-input {
 		margin: 0 0 12px;
 		font-size: var(--dp-fs-s);
 		font-weight: 500;
-		line-height: 20px;
+		line-height: calc(20 / 14);
 		color: var(--dp-strong);
 		text-transform: none;
 		letter-spacing: normal;
@@ -1890,7 +1918,7 @@ textarea.docspress-input {
 		padding: 5px 0 5px 16px;
 		margin-left: -1px;
 		font-size: var(--dp-fs-s);
-		line-height: 22px;
+		line-height: calc(22 / 14);
 		color: var(--dp-muted);
 		text-decoration: none;
 		overflow-wrap: anywhere;
@@ -2554,9 +2582,13 @@ $saved-contents-width: max(1081px, 54rem);
 	--dp-muted: currentcolor;
 }
 
+.docspress-part.has-text-color :is(.docspress-nav, .docspress-toc, .docspress-otp) {
+	--dp-muted: color-mix(in srgb, currentcolor 72%, transparent);
+}
+
 @each $property in font-size, font-weight, font-style, line-height, letter-spacing, text-transform {
-	:is(.docspress-part, .docspress-help-center)[style*="#{$property}:"] :is(h1, h2, h3, p, a, button, label, input, summary, .docspress-meta),
-	.docspress-part[class*="-#{$property}"] :is(h1, h2, h3, p, a, button, label, input, summary, .docspress-meta) {
+	:is(.docspress-part, .docspress-help-center)[style*="#{$property}:"] :is(h1, h2, h3, p, a, button, label, input, summary, .docspress-meta, .docspress-breadcrumbs ol, .docspress-pager b),
+	.docspress-part[class*="-#{$property}"] :is(h1, h2, h3, p, a, button, label, input, summary, .docspress-meta, .docspress-breadcrumbs ol, .docspress-pager b) {
 		#{$property}: inherit;
 	}
 }

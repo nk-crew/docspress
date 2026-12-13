@@ -47,3 +47,34 @@ test('article and navigation follow the template typography', async ({
 		await requestUtils.deleteAllTemplates('wp_template');
 	}
 });
+
+test('saved Global Styles override the article defaults', async ({
+	page,
+	requestUtils,
+}) => {
+	await page.setViewportSize({ width: 1800, height: 900 });
+	const id = await requestUtils.getCurrentThemeGlobalStylesPostId();
+	try {
+		await requestUtils.rest({
+			method: 'POST',
+			path: `/wp/v2/global-styles/${id}`,
+			data: {
+				styles: {
+					typography: { fontSize: '20px' },
+					elements: { h2: { typography: { fontSize: '32px' } } },
+				},
+			},
+		});
+		await page.goto(ARTICLE);
+		await expect(page.locator('.docspress-content p').first()).toHaveCSS(
+			'font-size',
+			'20px'
+		);
+		await expect(page.locator('.docspress-content h2').first()).toHaveCSS(
+			'font-size',
+			'32px'
+		);
+	} finally {
+		await requestUtils.resetThemeGlobalStyles();
+	}
+});

@@ -204,6 +204,27 @@ class DocsPress_Gutenberg {
 		$tags = new WP_HTML_Tag_Processor( $content );
 
 		if ( $tags->next_tag() ) {
+			// Theme defaults and saved Global Styles use the same CSS selectors.
+			$styles = WP_Theme_JSON_Resolver::get_user_data()->get_raw_data()['styles'] ?? array();
+			$sizes  = array();
+			if ( isset( $styles['typography']['fontSize'] ) ) {
+				$sizes[] = 'text';
+			}
+			if ( isset( $styles['blocks']['core/post-content']['typography']['fontSize'] ) ) {
+				$sizes[] = 'content';
+			}
+			foreach ( array( 'h1', 'h2', 'h3', 'h4', 'h5', 'h6' ) as $level ) {
+				$block = 'h1' === $level ? 'core/post-title' : 'core/heading';
+				if ( isset( $styles['elements'][ $level ]['typography']['fontSize'] )
+					|| isset( $styles['elements']['heading']['typography']['fontSize'] )
+					|| isset( $styles['blocks'][ $block ]['typography']['fontSize'] ) ) {
+					$sizes[] = $level;
+				}
+			}
+			if ( $sizes ) {
+				$tags->set_attribute( 'data-docspress-font-sizes', implode( ' ', $sizes ) );
+			}
+
 			$tags->set_attribute( 'data-view', $context['view'] );
 			foreach ( DocsPress_Help_Center_View::router_attributes() as $name => $value ) {
 				$tags->set_attribute( $name, $value );
