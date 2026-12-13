@@ -194,6 +194,11 @@ class DocsPress_Gutenberg {
 			}
 		}
 
+		// Core falls back to a 2em gap when the theme omits block spacing support.
+		if ( ! isset( wp_get_global_settings()['spacing']['blockGap'] ) ) {
+			$css .= '.docspress-help-center .wp-block-columns.docspress-layout{gap:0}';
+		}
+
 		wp_add_inline_style( 'docspress-help-center', $css );
 	}
 

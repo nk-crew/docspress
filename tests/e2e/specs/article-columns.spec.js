@@ -13,19 +13,12 @@ test.afterEach(({ requestUtils }) =>
 	requestUtils.deleteAllTemplates('wp_template')
 );
 
-test('saved column widths and gap override the article defaults', async ({
-	page,
-	requestUtils,
-}) => {
-	await page.setViewportSize({ width: 1440, height: 900 });
+function sizedColumns(widths) {
 	let content = template.replace(
 		'"blockGap":{"left":"0"',
 		'"blockGap":{"left":"24px"'
 	);
-	for (const [column, width] of [
-		['side', '240px'],
-		['toc', '192px'],
-	]) {
+	for (const [column, width] of Object.entries(widths)) {
 		content = content
 			.replace(
 				`wp:column {"className":"docspress-col-${column}"`,
@@ -36,6 +29,15 @@ test('saved column widths and gap override the article defaults', async ({
 				`wp-block-column docspress-col-${column}" style="flex-basis:${width}">`
 			);
 	}
+	return content;
+}
+
+test('saved column widths and gap override the article defaults', async ({
+	page,
+	requestUtils,
+}) => {
+	await page.setViewportSize({ width: 1440, height: 900 });
+	const content = sizedColumns({ side: '240px', toc: '192px' });
 	await saveArticleTemplate(requestUtils, content);
 	await page.goto(ARTICLE);
 	await expect(page.locator('.docspress-col-side')).toHaveCSS(
@@ -52,21 +54,54 @@ test('saved column widths and gap override the article defaults', async ({
 	);
 });
 
-test('a narrow Columns block uses the phone menu on a wide screen', async ({
+test('percentage widths share one row with a column gap', async ({
 	page,
 	requestUtils,
 }) => {
 	await page.setViewportSize({ width: 1440, height: 900 });
 	await saveArticleTemplate(
 		requestUtils,
-		template
-			.replace(
-				'"layout":{"type":"default"}',
-				'"layout":{"type":"constrained","contentSize":"800px"}'
-			)
-			.replace('wp:columns {"align":"full",', 'wp:columns {')
-			.replace('wp-block-columns alignfull', 'wp-block-columns')
+		sizedColumns({ side: '25%', main: '50%', toc: '25%' })
 	);
+	await page.goto(ARTICLE);
+	const side = await page.locator('.docspress-col-side').boundingBox();
+	const toc = await page.locator('.docspress-col-toc').boundingBox();
+	expect(toc.y).toBe(side.y);
+	expect(toc.x + toc.width).toBe(1440);
+});
+
+function constrainedColumns(width) {
+	return template
+		.replace(
+			'"layout":{"type":"default"}',
+			`"layout":{"type":"constrained","contentSize":"${width}"}`
+		)
+		.replace('wp:columns {"align":"full",', 'wp:columns {')
+		.replace('wp-block-columns alignfull', 'wp-block-columns');
+}
+
+test('the only contents block remains visible beside the article', async ({
+	page,
+	requestUtils,
+}) => {
+	await page.setViewportSize({ width: 1440, height: 900 });
+	await saveArticleTemplate(
+		requestUtils,
+		constrainedColumns('1150px').replace(
+			/<!-- wp:docspress\/table-of-contents {"collapsible".*?-->/,
+			''
+		)
+	);
+	await page.goto(ARTICLE);
+	await expect(page.locator('.docspress-toc')).toBeVisible();
+});
+
+test('a narrow Columns block uses the phone menu on a wide screen', async ({
+	page,
+	requestUtils,
+}) => {
+	await page.setViewportSize({ width: 1440, height: 900 });
+	await saveArticleTemplate(requestUtils, constrainedColumns('800px'));
 	await page.goto(ARTICLE);
 	await expect(page.locator('.docspress-layout')).toHaveCSS('width', '800px');
 	await expect(page.locator('.docspress-bar')).toBeVisible();

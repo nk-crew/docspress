@@ -92,8 +92,8 @@ A size set on a heading takes precedence. Navigation and contents follow their o
   from the padding, and the thumb is `--dp-line-strong` without a track. In the navigation it shows on
   hover and keyboard focus, in a window always. The Docs admin has the same bar in `quiet-scrollbar`.
   Touch screens keep their own.
-- Breakpoints follow the Columns block. Below 1201px or 62rem the contents links hide; the collapsible "On this page" box above the
-  text replaces it. Below 1024px or 62rem, navigation becomes a row with Menu, the documentation title and
+- Breakpoints follow the Columns block. Below 1201px or 62rem the collapsible "On this page" box above the
+  text replaces the right-hand contents when both exist. Below 1024px or 62rem, navigation becomes a row with Menu, the documentation title and
   search, and opens as a menu from the left. Escape closes it and returns focus to Menu.
   This row always takes the full width. Other columns follow Stack on mobile.
 - The docs home is a full-width band (`--dp-surface`, lines above and below) with the centered

@@ -172,8 +172,12 @@ $docspress-reading-widths: (
 	outline-offset: 2px;
 }
 
+.docspress-help-center:has(> .docspress-layout),
 .docspress-help-center[data-view] {
 	container: docspress / inline-size;
+}
+
+.docspress-help-center[data-view] {
 	position: relative;
 
 	@each $preset, $width in $docspress-reading-widths {
@@ -221,12 +225,6 @@ $docspress-reading-widths: (
 		margin-inline: 0;
 	}
 
-	// Core forces nowrap above 781px even when the Columns block itself is narrow.
-	&:not(.is-not-stacked-on-mobile),
-	&:has(> .docspress-col-side .docspress-bar) {
-		flex-wrap: wrap !important;
-	}
-
 	> .docspress-col-side {
 		flex: 0 0 var(--dp-side);
 		border-right: 1px solid var(--dp-line);
@@ -238,7 +236,8 @@ $docspress-reading-widths: (
 	}
 
 	&:has(> .docspress-col-toc) > :is(.docspress-col-side, .docspress-col-toc) {
-		flex: 0 0 clamp(12rem, 21cqi, var(--dp-side));
+		flex: 0 1 clamp(12rem, 21vw, var(--dp-side));
+		flex-basis: clamp(12rem, 21cqi, var(--dp-side));
 	}
 }
 
@@ -314,7 +313,7 @@ $docspress-reading-widths: (
 
 // Keep the column itself to balance the navigation, even without headings.
 @container docspress (width < max(1201px, 62rem)) {
-	.docspress-help-center .docspress-layout > .docspress-col-toc > .wp-block-docspress-table-of-contents {
+	.docspress-help-center .docspress-layout:has(.docspress-otp) > .docspress-col-toc > .wp-block-docspress-table-of-contents {
 		display: none;
 	}
 }
@@ -335,8 +334,23 @@ $docspress-reading-widths: (
 	}
 }
 
-@container docspress (width < max(1024px, 62rem)) {
+@mixin docspress-wrap-columns {
+	&:not(.is-not-stacked-on-mobile),
+	&:has(> .docspress-col-side .docspress-bar) {
+		flex-wrap: wrap !important;
+	}
+}
+
+// A constrained Columns block can be narrower than the Group that contains it.
+// Its children request a full row only when the block itself is compact.
+.docspress-help-center .wp-block-columns.docspress-layout:not(.alignfull) {
+	@include docspress-wrap-columns;
+}
+
+@mixin docspress-compact-columns {
 	.docspress-help-center .wp-block-columns.docspress-layout {
+		@include docspress-wrap-columns;
+
 		&:not(.is-not-stacked-on-mobile) > .wp-block-column,
 		> .docspress-col-side:has(.docspress-bar) {
 			flex-basis: 100% !important;
@@ -367,6 +381,22 @@ $docspress-reading-widths: (
 
 	.docspress-help-center:not(.is-menu-open) .wp-block-columns.docspress-layout .docspress-sidebar:not(.is-menu-open) .docspress-side {
 		display: none;
+	}
+}
+
+@container docspress (width < max(1024px, 62rem)) {
+	@include docspress-compact-columns;
+}
+
+@supports not (container-type: inline-size) {
+	@media (max-width: 1200px) {
+		.docspress-layout > .docspress-col-toc {
+			display: none;
+		}
+	}
+
+	@media (max-width: 1023px) {
+		@include docspress-compact-columns;
 	}
 }
 
