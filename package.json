@@ -29,14 +29,20 @@
 		"env:stop": "nk-wp-env stop",
 		"env:destroy": "nk-wp-env destroy",
 		"env:ports": "nk-env-ports",
-		"play": "wp-playground-cli server --auto-mount --login",
+		"preplay": "nk-check run -- npm run build",
+		"play": "nk-check play",
+		"check:phpcs": "nk-check phpcs --host --",
+		"precheck:phpunit": "nk-check run -- npm run build",
+		"check:phpunit": "nk-check test -- bash tests/phpunit/run.sh",
+		"precheck:playwright": "nk-check run -- npm run build",
+		"check:playwright": "nk-check playwright --",
 		"pretest": "npm run build:prod",
 		"test": "node --test tests/js/*.cjs",
 		"pretest:unit:php": "npm run build",
 		"test:unit:php": "bash tests/phpunit/run.sh",
 		"pretest:e2e": "npm run build",
 		"test:e2e": "playwright test --config tests/e2e/playwright.config.js",
-		"ci:local": "npm run lint && npm test && npm run test:unit:php && npm run test:e2e",
+		"ci:local": "nk-check run -- sh -ec 'npm run lint:readme && npm run lint:css && npm run lint:js && npm test' && nk-check test -- sh -ec 'npm run check:phpcs && bash tests/phpunit/run.sh && nk-check playwright'",
 		"make-pot": "composer wp -- i18n make-pot ./dist-zip/docspress ./dist-zip/docspress/languages/docspress.pot --skip-audit --exclude=vendor --headers='{\"Last-Translator\":\"nK\",\"Report-Msgid-Bugs-To\":\"https://github.com/nk-crew/docspress/issues\"}'",
 		"update:packages": "npm i -g npm-check-updates && npm-check-updates -u && npm install",
 		"prepare": "husky",
@@ -44,7 +50,7 @@
 	},
 	"devDependencies": {
 		"@biomejs/biome": "2.5.7",
-		"@nk-crew/plugin-toolkit": "^0.6.1",
+		"@nk-crew/plugin-toolkit": "^0.7.1",
 		"@playwright/test": "^1.65.2",
 		"@stylistic/stylelint-plugin": "^3.1.3",
 		"@wordpress/dependency-extraction-webpack-plugin": "7.3.0",
@@ -52,7 +58,7 @@
 		"@wordpress/env": "^12.3.0",
 		"@wordpress/scripts": "^37.2.0",
 		"@wordpress/stylelint-config": "^23.42.0",
-		"@wp-playground/cli": "^3.1.68",
+		"@wp-playground/cli": "3.1.54",
 		"copy-webpack-plugin": "^14.0.0",
 		"del": "^6.1.1",
 		"gettext-parser": "^10.0.1",
@@ -83,6 +89,12 @@
 		},
 		"@wp-playground/cli": {
 			"express": "4.22.3"
+		},
+		"@php-wasm/node@3.1.54": {
+			"fs-ext-extra-prebuilt": "2.2.17"
+		},
+		"@wp-playground/storage@3.1.54": {
+			"isomorphic-git": "1.44.19"
 		}
 	},
 	"nkPluginToolkit": {

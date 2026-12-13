@@ -38,7 +38,7 @@ it the checkout runs as a plugin. `npm ci` writes the Markdown library into `inc
 
 Use **`package.json`** as the source of truth: `npm run build`, `npm run dev`, `npm run lint`, `npm run format:js`, `npm run format:css`, `npm run format:php`. Do not assume script names without checking the file.
 
-`npm run ci:local` is the gate before a pull request: linters, JavaScript tests, PHPUnit, Playwright.
+`npm run ci:local` is the gate before a pull request. It runs the linters, JavaScript and release ZIP checks, both PHPUnit suites, and Playwright.
 
 ## Git blame
 
@@ -47,27 +47,31 @@ Use **`package.json`** as the source of truth: `npm run build`, `npm run dev`, `
 
 ## Tests and local WordPress
 
-wp-env and Playground both load the checkout, so it has to be built. `npm run test:unit:php` and `npm run test:e2e` build
-it first, and `npm test` builds the package. GitHub also runs PHPUnit and Playwright on the plugin from the zip. Never
-delete DocsPress in the admin of these sites: WordPress would delete the files of the checkout.
+Use Node 22 and start with `npm ci`. Never delete DocsPress in the admin of a local test site. WordPress would
+delete the files of the checkout.
 
-- `npm run test:unit:php` runs `tests/phpunit` in wp-env (Docker): once on a single site, then
-  `tests/phpunit/multisite` on a network with permanent trash. `npm run test:unit:php -- --filter SearchTest` runs one
-  class. It stops WordPress again unless `npm run env:start` started it before.
-- `npm run test:e2e` runs `tests/e2e` in Playwright against the wp-env tests site. Its global setup deletes every doc
-  on that site and creates the fixtures from `tests/e2e/utils/docs.js`.
-- Run the two in sequence. PHPUnit reinstalls the database that Playwright uses.
+- `npm run check:phpunit -- --filter SearchTest` builds the checkout and runs the matching cases in a disposable
+  Docker site with MariaDB. It tries both PHPUnit configurations. The multisite configuration uses permanent trash.
+- `npm run check:playwright -- --project=chromium editor.spec.js` builds the checkout and runs the matching cases
+  in its own disposable site. The global setup seeds docs from `tests/e2e/utils/docs.js`.
+- `npm run check:phpcs` uses compatible host PHP and the locked Composer dependencies when available, with Docker
+  as a fallback.
+- The full local check runs PHPUnit and Playwright in sequence on one disposable site. Toolkit cleans up its own
+  sites on exit. On a shared Mac, these checks wait for one of two machine-wide slots and the Oner memory gate.
+- GitHub uses `npm run test:unit:php` and `npm run test:e2e` for its WordPress version matrix and its ZIP checks.
+  These commands use the manual wp-env test site. Run them in sequence because PHPUnit reinstalls the database.
 - A test must pass alone and in any order. `DocsPress_TestCase` gives each one a clean database, pretty permalinks
   and the fixtures (`doc()`, `item()`, `user()`, `rest()`). Give sibling docs a `menu_order` when the test reads their
   order, because the fallback is the creation time.
-- For another WordPress version, stop the environment and set the core for every command after that:
-  `WP_ENV_CORE=https://wordpress.org/wordpress-6.9.zip npm run test:unit:php`. The plugin supports 6.9, so a change
+- Use `WP_ENV_CORE=https://wordpress.org/wordpress-6.9.zip npm run check:phpunit` to select the core for that check.
+  Stop the manual environment before switching its WordPress version. The plugin supports 6.9, so a change
   that uses a newer WordPress function has to pass there too. GitHub runs 6.9, 7.1 and the latest release.
 - Linked worktrees get their own ports. Read them from `npm run env:ports`, and stop the environment with
   `npm run env:stop` when you are done.
 
-For a quick look without Docker, `npm run build && npm run play` opens the plugin in WordPress Playground, logged
-in as an administrator. `npm run play -- --wp=6.9 --port=9500` picks the WordPress version and the port.
+For visual checks without Docker, `npm run play` builds and activates DocsPress in WordPress Playground, logged
+in as an administrator. `npm run play -- --port 9500 -- --wp 6.9` picks the port and WordPress version. Press Ctrl-C
+to stop the server. Playground uses SQLite. Run the Docker checks for MariaDB behavior.
 
 ## WordPress.org changelog
 
