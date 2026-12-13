@@ -65,16 +65,20 @@ test('saved Global Styles override the article defaults', async ({
 				},
 			},
 		});
-		await page.goto(ARTICLE);
-		await expect(page.locator('.docspress-content p').first()).toHaveCSS(
-			'font-size',
-			'20px'
-		);
-		await expect(page.locator('.docspress-content h2').first()).toHaveCSS(
-			'font-size',
-			'32px'
-		);
+		for (const template of [null, '<!-- wp:docspress/help-center /-->']) {
+			if (template) {
+				await saveArticleTemplate(requestUtils, template);
+			}
+			await page.goto(ARTICLE);
+			await expect(
+				page.locator('.docspress-content p').first()
+			).toHaveCSS('font-size', '20px');
+			await expect(
+				page.locator('.docspress-content h2').first()
+			).toHaveCSS('font-size', '32px');
+		}
 	} finally {
 		await requestUtils.resetThemeGlobalStyles();
+		await requestUtils.deleteAllTemplates('wp_template');
 	}
 });

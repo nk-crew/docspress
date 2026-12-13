@@ -1201,10 +1201,6 @@ $docspress-reading-widths: (
 	outline: none;
 }
 
-.docspress-help-center:where(:not([data-docspress-font-sizes~="h1"])) :is(.docspress-title, .wp-block-post-title) {
-	font-size: clamp(1.875rem, 1.5rem + 1vw, 2.25rem);
-}
-
 .docspress-help-center :is(.docspress-title, .wp-block-post-title) {
 	margin: 0;
 	font-weight: 600;
@@ -1222,7 +1218,6 @@ $docspress-reading-widths: (
 
 .docspress-help-center .docspress-lead {
 	margin: 12px 0 0;
-	font-size: var(--dp-fs-m);
 	line-height: 1.6;
 	color: var(--dp-muted);
 	text-wrap: pretty;
@@ -1400,28 +1395,6 @@ $docspress-reading-widths: (
 	.anchorjs-link:focus {
 		opacity: 1;
 	}
-}
-
-.docspress-help-center:where([data-docspress-font-sizes~="text"]) {
-	--dp-article-size: 1em;
-
-	.docspress-lead {
-		font-size: 1.125em;
-	}
-
-	&:where(:not([data-docspress-font-sizes~="h1"])) :is(.docspress-title, .wp-block-post-title) {
-		font-size: clamp(1.875em, 1.5em + 1vw, 2.25em);
-	}
-}
-
-@each $level, $size in (h2: 1.5em, h3: 1.25em, h4: 1.0625em, h5: 1.0625em, h6: 1.0625em) {
-	.docspress-help-center:where(:not([data-docspress-font-sizes~="#{$level}"])) .docspress-content > #{$level} {
-		font-size: $size;
-	}
-}
-
-.docspress-help-center:where(:not([data-docspress-font-sizes~="content"])) .docspress-content {
-	font-size: var(--dp-article-size, 1rem);
 }
 
 .docspress-help-center .docspress-content {
@@ -2583,7 +2556,9 @@ $saved-contents-width: max(1081px, 54rem);
 }
 
 .docspress-part.has-text-color :is(.docspress-nav, .docspress-toc, .docspress-otp) {
-	--dp-muted: color-mix(in srgb, currentcolor 72%, transparent);
+	@supports (color: rgb(from currentcolor r g b / alpha)) {
+		--dp-muted: rgb(from currentcolor r g b / min(alpha, 0.72));
+	}
 }
 
 @each $property in font-size, font-weight, font-style, line-height, letter-spacing, text-transform {

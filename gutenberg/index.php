@@ -24,6 +24,7 @@ class DocsPress_Gutenberg {
 		add_filter( 'block_categories_all', array( $this, 'block_categories_all' ), 11 );
 		add_action( 'init', array( $this, 'gutenberg_register_blocks' ) );
 		add_filter( 'rest_prepare_docs', array( $this, 'prepare_doc_structure' ), 10, 3 );
+		add_action( 'enqueue_block_assets', array( $this, 'article_font_sizes' ) );
 		add_action( 'enqueue_block_editor_assets', array( $this, 'enqueue_block_editor_assets' ) );
 		add_filter( 'render_block_core/group', array( $this, 'mark_help_center_root' ), 10, 2 );
 		add_filter( 'render_block_core/post-excerpt', array( $this, 'docs_excerpt_only_written' ), 10, 3 );
@@ -155,6 +156,46 @@ class DocsPress_Gutenberg {
 	}
 
 	/**
+	 * Theme defaults and saved Global Styles use the same selectors. Supply only
+	 * missing sizes on the stylesheet shared by the reader and the editor canvas.
+	 */
+	public function article_font_sizes() {
+		$styles   = WP_Theme_JSON_Resolver::get_user_data()->get_raw_data()['styles'] ?? array();
+		$blocks   = $styles['blocks'] ?? array();
+		$elements = $styles['elements'] ?? array();
+		$unit     = isset( $styles['typography']['fontSize'] ) ? 'em' : 'rem';
+		$css      = '';
+
+		if ( ! isset( $blocks['core/post-content']['typography']['fontSize'] ) ) {
+			$css .= ".docspress-help-center .docspress-content{font-size:1$unit}";
+		}
+		if ( ! isset( $blocks['core/post-excerpt']['typography']['fontSize'] ) ) {
+			$css .= ".docspress-help-center .docspress-lead{font-size:1.125$unit}";
+		}
+		if ( ! isset( $elements['heading']['typography']['fontSize'] ) ) {
+			if ( ! isset( $elements['h1']['typography']['fontSize'] ) ) {
+				$title = isset( $blocks['core/post-title']['typography']['fontSize'] ) ? '.docspress-title' : ':is(.docspress-title,.wp-block-post-title)';
+				$css  .= ".docspress-help-center $title{font-size:clamp(1.875$unit,1.5$unit + 1vw,2.25$unit)}";
+			}
+
+			$exclude = isset( $blocks['core/heading']['typography']['fontSize'] ) ? ':where(:not(.wp-block-heading))' : '';
+			foreach ( array(
+				'h2' => 1.5,
+				'h3' => 1.25,
+				'h4' => 1.0625,
+				'h5' => 1.0625,
+				'h6' => 1.0625,
+			) as $level => $size ) {
+				if ( ! isset( $elements[ $level ]['typography']['fontSize'] ) ) {
+					$css .= ".docspress-help-center .docspress-content > $level$exclude{font-size:{$size}em}";
+				}
+			}
+		}
+
+		wp_add_inline_style( 'docspress-help-center', $css );
+	}
+
+	/**
 	 * Wrap a part's markup in its block wrapper and load the help center assets.
 	 *
 	 * @param string $html Markup.
@@ -204,27 +245,6 @@ class DocsPress_Gutenberg {
 		$tags = new WP_HTML_Tag_Processor( $content );
 
 		if ( $tags->next_tag() ) {
-			// Theme defaults and saved Global Styles use the same CSS selectors.
-			$styles = WP_Theme_JSON_Resolver::get_user_data()->get_raw_data()['styles'] ?? array();
-			$sizes  = array();
-			if ( isset( $styles['typography']['fontSize'] ) ) {
-				$sizes[] = 'text';
-			}
-			if ( isset( $styles['blocks']['core/post-content']['typography']['fontSize'] ) ) {
-				$sizes[] = 'content';
-			}
-			foreach ( array( 'h1', 'h2', 'h3', 'h4', 'h5', 'h6' ) as $level ) {
-				$block = 'h1' === $level ? 'core/post-title' : 'core/heading';
-				if ( isset( $styles['elements'][ $level ]['typography']['fontSize'] )
-					|| isset( $styles['elements']['heading']['typography']['fontSize'] )
-					|| isset( $styles['blocks'][ $block ]['typography']['fontSize'] ) ) {
-					$sizes[] = $level;
-				}
-			}
-			if ( $sizes ) {
-				$tags->set_attribute( 'data-docspress-font-sizes', implode( ' ', $sizes ) );
-			}
-
 			$tags->set_attribute( 'data-view', $context['view'] );
 			foreach ( DocsPress_Help_Center_View::router_attributes() as $name => $value ) {
 				$tags->set_attribute( $name, $value );
