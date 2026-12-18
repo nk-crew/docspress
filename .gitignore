@@ -25,3 +25,6 @@ phpcs.xml
 .wp-env.override.json
 .claude/settings.local.json
 .claude/worktrees/
+
+# Amp writes generated portal files here.
+/.amp/portals/
