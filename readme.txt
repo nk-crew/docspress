@@ -158,6 +158,10 @@ If you need to run JavaScript after AJAX navigation, use **Docs > Settings > Art
 
 * changed docs search to rank articles by how well they match: an article no longer needs every word of the question, and matches in headings and titles come first
 * added a Show all results link under the results in the search window
+* **Pro:**
+* changed the Help widget to rank articles and requests with the same formula as the docs search window
+* added search terms suggested by AI to the docs search window, so Ctrl K finds an article by the same words as the Help widget
+* changed DocsPress Pro to show the Update DocsPress notice when the free plugin installed on its own is older than 3.0.2
 
 = 3.0.1 - Dec 11, 2026 =
 
@@ -167,6 +171,12 @@ If you need to run JavaScript after AJAX navigation, use **Docs > Settings > Art
 * fixed the next article opening scrolled below the top of the page
 * fixed the page sliding to its position after a reader switched articles on themes with smooth scrolling
 * fixed the Back and Forward buttons losing the place where the reader left a long article
+* **Pro:**
+* changed the feedback board and Help widget to keep working without an active license: visitors can still post requests, vote, follow, comment, and get AI answers
+* changed Docs > Requests to let you approve, edit, trash, and answer requests without an active license; only Progress and Merge are read-only
+* changed Pause AI answers and turning off suggested search terms to work without an active license, so you can always stop the use of your AI provider
+* changed DocsPress Pro blocks to leave the block inserter without an active license; the blocks already on your pages keep working, and their settings are read-only
+* added a notice with a link to activate or renew the license on top of the Docs screens from the first day without an active license
 
 = 3.0.0 - Dec 11, 2026 =
 
@@ -204,6 +214,20 @@ Read [what to check before updating from 2.x](https://docspress.org/docs/upgrade
 * deprecated the settings for top articles, parent documentation links, and always expanded child links; the new help center does not use them, except that the parent links setting still controls where the basic search looks
 * changed the `docspress_breadcrumbs_array` filter: in the new help center, breadcrumbs start at the documentation, without Home and Docs
 * deprecated `DocsPress_Suggestion::get_ip_address()`, which now returns an empty string, and `DocsPress_Ajax::suggestion_allowed()`; both will be removed in the next major version
+* **Pro:**
+* added DocsPress Pro, the first release. It includes DocsPress 3.0.0, so the free plugin does not have to be active, and requires WordPress 7.0 and PHP 8.3 or later
+* added a feedback board where customers post ideas, feature requests, and bugs, then vote and comment on them
+* added filters, sorting, and search to the feedback board
+* added a public roadmap with Planned, In Progress, and Completed columns
+* added Docs > Requests, where you approve new requests, change their status, reply to comments, and merge duplicates together with their votes
+* added emails to people who follow a request when its status changes, with a link to unsubscribe
+* added templates for the board, the roadmap, and request pages to the Site Editor
+* added a Help widget, a chat that answers visitors from your published docs and feedback board and links to the sources
+* added Help widget settings for the pages it appears on, who can ask, daily answer limits, and a support link or email
+* added a Help widget block, where you choose the docs and requests it answers from
+* added a choice of AI model for answers from the providers connected in WordPress; without a provider, the widget searches your docs
+* added search terms suggested by AI, so the Help widget finds an article when a visitor uses different words
+* added license activation and automatic updates in Docs > Settings > License
 
 = 2.6.0 - Oct 24, 2026 =
 
