@@ -5,7 +5,7 @@
 * Requires at least: 6.9
 * Tested up to: 7.2
 * Requires PHP: 8.3
-* Stable tag: 3.0.1
+* Stable tag: 3.0.2
 * License: GPLv2 or later
 * License URI: <http://www.gnu.org/licenses/gpl-2.0.html>
 
@@ -153,6 +153,11 @@ If you need to run JavaScript after AJAX navigation, use **Docs > Settings > Art
 ## Changelog
 
 **[See the full, up-to-date changelog](https://github.com/nk-crew/docspress/blob/master/CHANGELOG.md)**
+
+= 3.0.2 - Dec 19, 2026 =
+
+* changed docs search to rank articles by how well they match: an article no longer needs every word of the question, and matches in headings and titles come first
+* added a Show all results link under the results in the search window
 
 = 3.0.1 - Dec 11, 2026 =
 
