@@ -1,10 +1,12 @@
 import { readFileSync } from 'node:fs';
+import path from 'node:path';
 import { expect, test } from '@wordpress/e2e-test-utils-playwright';
 import { ARTICLE, ARTICLE_WITHOUT_HEADINGS } from '../utils/docs';
 import { saveArticleTemplate } from '../utils/templates';
 
+// DocsPress Pro runs these specs from its own root, so the path cannot depend on the working directory.
 const template = readFileSync(
-	'templates/block-templates/single-docs.html',
+	path.join(__dirname, '../../../templates/block-templates/single-docs.html'),
 	'utf8'
 );
 
