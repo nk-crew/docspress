@@ -854,19 +854,25 @@ export function initializeReader({
 			String(search.options.length > 0)
 		);
 
-		if (!data) {
-			// Without the search route the results page still answers.
+		const allResults = () => {
 			const page = new URL(searchVars.page);
 			page.searchParams.set('s', query);
 			page.searchParams.set('post_type', 'docs');
-			search.fallback = page.href;
 			const link = make('a', '', format(searchVars.fallback, query));
-			link.href = search.fallback;
+			link.href = page.href;
+			search.status.appendChild(make('p')).appendChild(link);
+			return page.href;
+		};
+
+		if (!data) {
+			// Without the search route the results page still answers.
 			search.status.appendChild(
 				make('p', 'docspress-search-error', vars.error_message)
 			);
-			search.status.appendChild(make('p')).appendChild(link);
-		} else if (!search.options.length) {
+			search.fallback = allResults();
+		} else if (search.options.length) {
+			allResults();
+		} else {
 			search.status.appendChild(
 				make(
 					'p',

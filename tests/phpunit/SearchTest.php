@@ -89,7 +89,7 @@ class SearchTest extends DocsPress_TestCase {
 
 	public function test_a_shared_article_shows_in_the_readers_documentation_when_that_documentation_places_it() {
 		$find = function ( $documentation ) {
-			$data = self::search( array( 's' => 'zebra shared', 'format' => 'json', 'documentation' => $documentation ) );
+			$data = self::search( array( 's' => 'shared', 'format' => 'json', 'documentation' => $documentation ) );
 			$this->assertSame( 1, count( $data['groups'] ), 'one group' );
 			return array( $data['groups'][0]['documentation']['title'], $data['groups'][0]['items'][0]['url'], $data['groups'][0]['items'][0]['collection'] );
 		};
@@ -204,6 +204,42 @@ class SearchTest extends DocsPress_TestCase {
 		remove_role( 'docs_writer' );
 		wp_delete_post( $inside, true );
 		wp_delete_post( $closed, true );
+	}
+
+	public function test_results_rank_by_relevance_and_need_only_some_of_the_words_in_every_search_answer() {
+		$move = self::doc( 'S Reorder, move and remove docs', self::$sr['setup'], 40 );
+		wp_update_post( array( 'ID' => $move, 'post_date' => '2020-01-01 00:00:00', 'post_content' => '<!-- wp:heading --><h2 class="wp-block-heading">Delete an article</h2><!-- /wp:heading --><p>Move it to the trash.</p>' ) );
+		$markdown = self::doc( 'S Markdown versions of your articles', self::$sr['setup'], 41 );
+		wp_update_post( array( 'ID' => $markdown, 'post_date' => '2026-01-01 00:00:00', 'post_content' => '<p>A Markdown copy goes away when you delete the doc.</p>' ) );
+
+		$this->assertSame( array( $move, $markdown ), array_slice( self::search_ids( self::search( array( 's' => 'delete an article', 'format' => 'json' ) ) ), 0, 2 ), 'a heading with every word beats a newer title with one of them' );
+		$this->assertSame( $move, self::search_ids( self::search( array( 's' => 'how do I delete my article quickly', 'format' => 'json' ) ) )[0] ?? null, 'words the article lacks do not hide it' );
+
+		$html = self::search( array( 's' => 'delete an article', 'child_of' => self::$sr['alpha'] ) );
+		$at = strpos( $html, get_permalink( $move ) );
+		$this->assertTrue( false !== $at && $at < strpos( $html, get_permalink( $markdown ) ), 'the HTML answer uses the same order' );
+
+		$this->assertSame( array( 'install', 'pro', 'version' ), DocsPress_Search::words( 'How do I install the Pro version?' ), 'common words are left out' );
+		$this->assertSame( array( 'how', 'to' ), DocsPress_Search::words( 'How to' ), 'unless nothing else is left' );
+		$this->assertTrue( DocsPress_Search::matches( 'comment', 'show comments here' ), 'English forms match' );
+		$this->assertTrue( ! DocsPress_Search::matches( 'pro', 'product page' ), 'a word does not match inside another' );
+		$this->assertTrue( ! DocsPress_Search::matches( 'notes', 'not here' ), 'an ending is not cut down to another word' );
+		$this->assertTrue( DocsPress_Search::matches( 'using', 'uses it' ) && DocsPress_Search::matches( 'note', 'noting it' ), 'forms that drop a final e match' );
+		$this->assertTrue( DocsPress_Search::score( array( 'delete' => 1.0, 'article' => 1.0 ), array( array( 6, 'delete an article' ) ), 'delete an article' ) > 12, 'the whole question with its common words earns the phrase bonus' );
+		$this->assertTrue( DocsPress_Search::matches( '文档', 'docspress 中文文档搜索' ), 'text without spaces matches anywhere' );
+
+		$german = static function () {
+			return 'de_DE';
+		};
+		add_filter( 'locale', $german );
+		$size  = self::doc( 'S Größe ändern', self::$sr['setup'], 42 );
+		$found = self::search_ids( self::search( array( 's' => 'Größe', 'format' => 'json' ) ) );
+		remove_filter( 'locale', $german );
+		$this->assertTrue( in_array( $size, $found, true ), 'a German site finds words with umlauts' );
+
+		wp_delete_post( $move, true );
+		wp_delete_post( $markdown, true );
+		wp_delete_post( $size, true );
 	}
 
 	public function test_matches_in_other_docs_cannot_crowd_the_readers_documentation_out_of_the_results() {
