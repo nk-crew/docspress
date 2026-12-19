@@ -109,25 +109,19 @@ class DocsPress_Template_Loader {
 	 * @return array Search query arguments.
 	 */
 	private static function get_search_args( $search, $root_id ) {
-		$args = array_merge(
+		$root_id = $root_id ? (int) $root_id : DocsPress_Single_Documentation::public_id();
+		$ranked  = array_keys( DocsPress_Search::rank( $search, $root_id ? DocsPress_Search::documentation_ids( $root_id ) : null ) );
+
+		return array_merge(
 			array(
-				'post_type' => 'docs',
-				's'         => wp_slash( $search ),
-				'orderby'   => array(
-					'menu_order' => 'ASC',
-					'date'       => 'DESC',
-				),
+				'post_type'              => 'docs',
+				's'                      => wp_slash( $search ),
+				DocsPress_Search::RANKED => true,
+				'post__in'               => $ranked ? $ranked : array( 0 ),
+				'orderby'                => 'post__in',
 			),
 			DocsPress_Search::password_args()
 		);
-
-		$root_id = $root_id ? (int) $root_id : DocsPress_Single_Documentation::public_id();
-		if ( $root_id ) {
-			$ids              = DocsPress_Search::documentation_ids( $root_id );
-			$args['post__in'] = $ids ? $ids : array( 0 );
-		}
-
-		return $args;
 	}
 
 	/**
