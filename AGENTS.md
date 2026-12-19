@@ -80,6 +80,15 @@ Keep full release notes in `CHANGELOG.md`, and add the same entry to the Changel
 4,950-word target and preserves the archive link. The newest release can use the full 5,000-word
 WordPress.org limit, including the link. `npm run lint:readme` checks the section.
 
+Each entry also holds the DocsPress Pro changes of that version, after a `* **Pro:**` line. The
+update details of DocsPress Pro in WordPress show this changelog from WordPress.org, so a Pro
+change missing here stays hidden from buyers. DocsPress Pro's own `CHANGELOG.md` repeats the
+Pro lines for its GitHub release.
+
+To change only `readme.txt` or the pictures in `.wordpress-org/` between releases, merge them to
+`master` and run `gh workflow run wporg-readme.yml`. It refuses a readme whose stable tag differs
+from WordPress.org.
+
 ## Release
 
 `npm run bump:patch`, `bump:minor` or `bump:major` writes the new version into every file that names it.

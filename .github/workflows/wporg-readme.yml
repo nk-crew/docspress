@@ -1,0 +1,48 @@
+name: Update WordPress.org readme and pictures
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}
+  cancel-in-progress: false
+
+jobs:
+  changelog:
+    uses: ./.github/workflows/changelog.yml
+
+  update:
+    name: Update readme and pictures
+    needs: changelog
+    if: ${{ github.ref == 'refs/heads/master' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Install SVN
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y subversion
+
+      # The action copies the readme into the stable tag, so it has to describe the published version.
+      - name: Check the stable tag against WordPress.org
+        run: |
+          pattern='s/^([*+-][[:space:]]+)?Stable tag:[[:space:]]+([^[:space:]]+)[[:space:]]*$/\2/p'
+          local_tag=$(sed -nE "$pattern" readme.txt)
+          published_tag=$(svn cat https://plugins.svn.wordpress.org/docspress/trunk/readme.txt | sed -nE "$pattern")
+          if [[ -z "$local_tag" || "$local_tag" != "$published_tag" ]]; then
+            echo "::error::readme.txt has Stable tag $local_tag, WordPress.org serves $published_tag."
+            exit 1
+          fi
+
+      - name: Update readme and pictures
+        uses: nk-crew/action-wordpress-plugin-asset-update@95aed36ec045a7d4dd5fcc645825c7398387c6d1 # develop
+        env:
+          SVN_PASSWORD: ${{ secrets.SVN_PASSWORD }}
+          SVN_USERNAME: ${{ secrets.SVN_USERNAME }}
+          SLUG: docspress
+          IGNORE_OTHER_FILES: true
