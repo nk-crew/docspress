@@ -2,6 +2,11 @@
 
 All notable changes to this project will be documented in this file.
 
+= 3.0.2 - Dec 19, 2026 =
+
+* changed docs search to rank articles by how well they match: an article no longer needs every word of the question, and matches in headings and titles come first
+* added a Show all results link under the results in the search window
+
 = 3.0.1 - Dec 11, 2026 =
 
 * changed opening an article with an image lightbox, accordion, tabs, or another interactive block to a normal page load on sites with a classic theme, 2.x PHP templates, or AJAX custom JavaScript
