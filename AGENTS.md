@@ -49,6 +49,8 @@ Use **`package.json`** as the source of truth: `npm run build`, `npm run dev`, `
 
 Use Node 24. In a prepared Amp orb, go straight to the focused check. Run `npm ci` on a fresh checkout or after dependency changes. The focused checks and `play` run `build:if-needed` with webpack's filesystem cache.
 
+The orb installs Chromium Headless Shell for both plugins. For headed Playwright runs, install the full browser with `npx playwright install chromium` in the plugin checkout.
+
 Never delete DocsPress in the admin of a local test site. WordPress would
 delete the files of the checkout.
 

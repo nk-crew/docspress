@@ -69,7 +69,7 @@ jobs:
       - uses: actions/checkout@v7
       - uses: ./.github/setup
       # The runner image has Chrome, so the libraries Chromium needs are there already.
-      - run: npx playwright install chromium
+      - run: npx playwright install --only-shell chromium
       - run: npm run env:start
       - uses: ./.github/check-wordpress
         with:
@@ -98,7 +98,7 @@ jobs:
         run: |
           unzip -q dist-zip/docspress.zip -d "$RUNNER_TEMP/package"
           echo "{ \"mappings\": { \"wp-content/plugins/docspress\": \"$RUNNER_TEMP/package/docspress\" } }" > .wp-env.override.json
-      - run: npx playwright install chromium
+      - run: npx playwright install --only-shell chromium
       - run: npm run env:start
       - name: Check that WordPress has the plugin from the zip
         run: npx wp-env run tests-cli bash -c '[[ -f wp-content/plugins/docspress/docspress.php && ! -e wp-content/plugins/docspress/package.json ]]'

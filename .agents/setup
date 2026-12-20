@@ -98,6 +98,15 @@ else
 	record_install "$repo"
 fi
 
+step "Chromium Headless Shell"
+# Use Free's locked CLI while Pro installs. npm ci removes its own node_modules.
+(
+	node_modules/.bin/playwright install-deps --dry-run chromium || node_modules/.bin/playwright install-deps chromium
+	node_modules/.bin/playwright install --only-shell chromium
+) &
+browser=$!
+trap 'wait "$browser" || true' EXIT
+
 if [ -f "$pro/package.json" ]; then
 	step "DocsPress Pro dependencies"
 	# Amp checks out the core-plugin submodule. The postinstall script installs core-plugin
@@ -118,10 +127,11 @@ if [ -f "$pro/package.json" ]; then
 	fi
 fi
 
-step "Playwright browsers"
-npx playwright install --with-deps chromium
+trap - EXIT
+wait "$browser"
 if [ -f "$pro/package.json" ]; then
-	(cd "$pro" && npx playwright install chromium)
+	# Playwright shares browser revisions across checkouts and fetches any missing one.
+	"$pro/node_modules/.bin/playwright" install --only-shell chromium
 fi
 
 step "Done"
