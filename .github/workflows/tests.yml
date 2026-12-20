@@ -52,7 +52,8 @@ jobs:
       - uses: ./.github/check-wordpress
         with:
           version: ${{ matrix.wordpress }}
-      - run: npm run test:unit:php
+      # env:start already built the clean checkout.
+      - run: npm run --ignore-scripts test:unit:php
 
   e2e:
     name: End-to-end tests (WordPress ${{ matrix.wordpress }})
@@ -73,7 +74,8 @@ jobs:
       - uses: ./.github/check-wordpress
         with:
           version: ${{ matrix.wordpress }}
-      - run: npm run test:e2e
+      # env:start already built the clean checkout.
+      - run: npm run --ignore-scripts test:e2e
       - uses: actions/upload-artifact@v7
         if: failure()
         with:
