@@ -47,7 +47,9 @@ Use **`package.json`** as the source of truth: `npm run build`, `npm run dev`, `
 
 ## Tests and local WordPress
 
-Use Node 24 and start with `npm ci`. Never delete DocsPress in the admin of a local test site. WordPress would
+Use Node 24. In a prepared Amp orb, go straight to the focused check. Run `npm ci` on a fresh checkout or after dependency changes. The focused checks and `play` run `build:if-needed` with webpack's filesystem cache.
+
+Never delete DocsPress in the admin of a local test site. WordPress would
 delete the files of the checkout.
 
 - `npm run check:phpunit -- --filter SearchTest` builds the checkout and runs the matching cases in a disposable
