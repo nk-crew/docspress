@@ -71,8 +71,21 @@ for profile in "$HOME/.bash_profile" "$HOME/.profile"; do
 done
 export PATH="$node_dir/bin:$PATH"
 
-# npm ci always deletes node_modules; skip it while the installed tree is newer than the lockfile.
-fresh() { [ "$1/node_modules/.package-lock.json" -nt "$1/package-lock.json" ]; }
+# A checkout can refresh timestamps without changing dependencies. Record the inputs
+# and npm's installed tree only after postinstall succeeds.
+stamp=node_modules/.amp-install
+fingerprint() {
+	node --version
+	sha256sum package.json package-lock.json node_modules/.package-lock.json
+}
+fresh() (
+	cd "$1" || exit 1
+	[ -f "$stamp" ] && fingerprint | cmp -s - "$stamp"
+)
+record_install() (
+	cd "$1"
+	fingerprint > "$stamp"
+)
 
 step "DocsPress dependencies"
 # The postinstall script runs `composer install`, which also writes includes/ai/vendor/.
@@ -81,6 +94,7 @@ if fresh "$repo"; then
 	composer install --no-interaction --no-progress
 else
 	npm ci --no-audit --no-fund
+	record_install "$repo"
 fi
 
 if [ -f "$pro/package.json" ]; then
@@ -93,10 +107,13 @@ if [ -f "$pro/package.json" ]; then
 			composer --working-dir="$pro/core-plugin" install --no-interaction --no-progress
 		else
 			(cd "$pro" && npm run install:core)
+			record_install "$pro/core-plugin"
 		fi
 		composer --working-dir="$pro" install --no-interaction --no-progress
 	else
 		(cd "$pro" && npm ci --no-audit --no-fund)
+		record_install "$pro"
+		record_install "$pro/core-plugin"
 	fi
 fi
 
