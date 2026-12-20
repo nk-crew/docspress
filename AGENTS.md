@@ -54,10 +54,9 @@ The orb installs Chromium Headless Shell for both plugins. For headed Playwright
 Never delete DocsPress in the admin of a local test site. WordPress would
 delete the files of the checkout.
 
-- `npm run check:phpunit -- --filter SearchTest` builds the checkout and runs the matching cases in a disposable
-  Docker site with MariaDB. It tries both PHPUnit configurations. The multisite configuration uses permanent trash.
-- `npm run check:playwright -- --project=chromium editor.spec.js` builds the checkout and runs the matching cases
-  in its own disposable site. The global setup seeds docs from `tests/e2e/utils/docs.js`.
+- Use `npm run check:phpunit -- --filter SearchTest` for single-site tests. In Linux Amp orbs, focused PHPUnit and Playwright checks restore a clean WordPress site between runs. Prefix either command with `NK_CHECK_FRESH=1` to rebuild it once.
+- For multisite, network activation or permanent deletion, run `npm run check:phpunit:all` (optionally with `-- --filter SingleDocumentationLifecycleTest`). It runs both configurations, as do `ci:local` and GitHub CI.
+- Use `npm run check:playwright -- --project=chromium editor.spec.js` for browser tests. The global setup seeds docs from `tests/e2e/utils/docs.js`.
 - `npm run check:phpcs` uses compatible host PHP and the locked Composer dependencies when available, with Docker
   as a fallback.
 - The full local check runs PHPUnit and Playwright in sequence on one disposable site. Toolkit cleans up its own
