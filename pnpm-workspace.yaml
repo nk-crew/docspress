@@ -11,7 +11,7 @@ allowBuilds:
 
 # Patched versions of what the local WordPress tools pin to vulnerable ones.
 overrides:
-  "@wordpress/env>rimraf": 6.1.5
+  "@wordpress/env>rimraf": 6.1.6
   "@wp-playground/cli>express": 4.22.3
 
 # Our own packages, which a plugin takes on the day they are published.

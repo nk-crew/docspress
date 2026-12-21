@@ -9,7 +9,7 @@
 	"require-dev": {
 		"wp-coding-standards/wpcs": "^3.3",
 		"phpcompatibility/phpcompatibility-wp": "^2.1",
-		"wp-cli/i18n-command": "^2.7",
+		"wp-cli/i18n-command": "^3.1",
 		"dealerdirect/phpcodesniffer-composer-installer": "^1.2",
 		"php-stubs/wordpress-stubs": "^6.9",
 		"phpunit/phpunit": "^9.6",

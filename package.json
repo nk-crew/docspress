@@ -5,6 +5,9 @@
 	"description": "Online Documentation",
 	"license": "GPL-2.0",
 	"author": "nK <https://nkdev.info>",
+	"engines": {
+		"node": ">=26"
+	},
 	"scripts": {
 		"dev": "wp-scripts start",
 		"build": "wp-scripts build",
@@ -53,12 +56,12 @@
 	},
 	"devDependencies": {
 		"@biomejs/biome": "2.6.11",
-		"@nk-crew/plugin-toolkit": "^0.7.5",
+		"@nk-crew/plugin-toolkit": "^0.8.0",
 		"@playwright/test": "^1.66.1",
 		"@stylistic/stylelint-plugin": "^6.1.0",
 		"@wordpress/dependency-extraction-webpack-plugin": "8.0.1",
 		"@wordpress/e2e-test-utils-playwright": "^3.5.1",
-		"@wordpress/env": "~12.3.0",
+		"@wordpress/env": "^12.4.1",
 		"@wordpress/scripts": "^38.0.1",
 		"@wordpress/stylelint-config": "^28.0.1",
 		"@wp-playground/cli": "3.1.71",
@@ -80,7 +83,7 @@
 		"@docsearch/css": "3.9.0",
 		"@docsearch/js": "3.9.0",
 		"@wordpress/dataviews": "22.3.1",
-		"@wordpress/icons": "11.0.1",
+		"@wordpress/icons": "21.2.1",
 		"anchor-js": "^5.0.0",
 		"ivent": "^0.2.0"
 	},

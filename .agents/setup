@@ -75,36 +75,6 @@ export PATH="$node_dir/bin:$PATH"
 # pnpm takes the version from packageManager in package.json.
 command -v pnpm >/dev/null || npm install -g --no-audit --no-fund pnpm
 
-# DocsPress Pro still installs with npm. The project snapshot stores every file setup rewrites,
-# and `npm ci` rewrites the whole tree, so reuse the tree an earlier setup installed:
-# `npm install` writes only the packages that changed. Arguments after the directory go to npm.
-npm_deps() (
-	cd "$1"
-	shift
-	# Earlier setups wrote this marker too, after a successful `npm ci`.
-	local marker=node_modules/.amp-install inputs lock
-	inputs="$(node -v; sha256sum package-lock.json
-		find . -name package.json -not -path '*/node_modules/*' -print0 | sort -z | xargs -0 sha256sum
-		[ ! -f .npmrc ] || sha256sum .npmrc)"
-	if [ -f "$marker" ] && [ "$(<"$marker")" = "$inputs" ]; then
-		echo "npm: up to date in $PWD"
-		return
-	fi
-	if [ -f "$marker" ]; then
-		lock="$(mktemp)"
-		cp package-lock.json "$lock"
-		npm install --no-audit --no-fund "$@" && cmp -s package-lock.json "$lock" || {
-			cp "$lock" package-lock.json
-			npm ci --no-audit --no-fund "$@" || { rm -f "$lock"; return 1; }
-		}
-		rm -f "$lock"
-	else
-		# Explicit, so a caller's `|| status=1` cannot turn off set -e and mark a failed install.
-		npm ci --no-audit --no-fund "$@" || return 1
-	fi
-	printf '%s\n' "$inputs" >"$marker"
-)
-
 step "DocsPress dependencies"
 # The postinstall script runs `composer install`, which also writes includes/ai/vendor/.
 # pnpm skips it when the packages are up to date, so a composer.lock change needs its own run.
@@ -122,20 +92,13 @@ trap 'wait "$browser" || true' EXIT
 
 if [ -f "$pro/package.json" ]; then
 	step "DocsPress Pro dependencies"
-	# Pro's postinstall installs core-plugin (`npm run install:core`), so setup skips the
-	# install scripts and runs their steps itself. Amp checks out the core-plugin submodule.
-	# On Linux no dependency in these trees builds anything in an install script.
-	npm_deps "$pro" --ignore-scripts
-	# A Pro commit from before DocsPress moved to pnpm pins a core-plugin with a package-lock.json.
-	if [ -f "$pro/core-plugin/pnpm-lock.yaml" ]; then
-		pnpm --dir "$pro/core-plugin" install --frozen-lockfile --ignore-scripts
-	else
-		npm_deps "$pro/core-plugin" --ignore-scripts
-	fi
-	rm -rf "$pro"/core-plugin/node_modules/{@playwright,playwright,playwright-core}
-	composer --working-dir="$pro/core-plugin" install --no-interaction --no-progress
-	composer --working-dir="$pro" install --no-interaction --no-progress
-	(cd "$pro" && npm run prepare)
+	(
+		cd "$pro"
+		"$repo/node_modules/.bin/nk-worktree-setup" --no-env
+		# A warm install can skip postinstall after the gitlink or composer.lock changes.
+		node --run install:core
+		composer install --no-interaction --no-progress
+	)
 fi
 
 trap - EXIT

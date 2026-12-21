@@ -1,17 +1,7 @@
 {
 	"extends": ["@nk-crew/plugin-toolkit/biome"],
 	"files": {
-		"includes": [
-			"!assets/collection-icons",
-			"!**/pnpm-lock.yaml",
-			"!**/*.scss",
-			"!**/*.md"
-		]
-	},
-	"yaml": {
-		"formatter": {
-			"indentWidth": 2
-		}
+		"includes": ["!assets/collection-icons"]
 	},
 	"linter": {
 		"rules": {
