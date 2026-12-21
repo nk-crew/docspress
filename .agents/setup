@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Prepares an Amp orb for wp-env and `npm run ci:local` in this plugin and, when the project
+# Prepares an Amp orb for wp-env and `pnpm run ci:local` in this plugin and, when the project
 # clones them alongside, in DocsPress Pro (with its core-plugin submodule) and the child theme.
 set -euo pipefail
 
@@ -72,9 +72,12 @@ for profile in "$HOME/.bash_profile" "$HOME/.profile"; do
 done
 export PATH="$node_dir/bin:$PATH"
 
-# The project snapshot stores every file setup rewrites, and `npm ci` rewrites the whole tree.
-# Reuse the tree an earlier setup installed: `npm install` writes only the packages that changed.
-# Arguments after the directory go to npm.
+# pnpm takes the version from packageManager in package.json.
+command -v pnpm >/dev/null || npm install -g --no-audit --no-fund pnpm
+
+# DocsPress Pro still installs with npm. The project snapshot stores every file setup rewrites,
+# and `npm ci` rewrites the whole tree, so reuse the tree an earlier setup installed:
+# `npm install` writes only the packages that changed. Arguments after the directory go to npm.
 npm_deps() (
 	cd "$1"
 	shift
@@ -104,8 +107,8 @@ npm_deps() (
 
 step "DocsPress dependencies"
 # The postinstall script runs `composer install`, which also writes includes/ai/vendor/.
-# It runs again for a composer.lock change that leaves npm up to date.
-npm_deps "$repo"
+# pnpm skips it when the packages are up to date, so a composer.lock change needs its own run.
+pnpm install --frozen-lockfile
 composer install --no-interaction --no-progress
 
 step "Chromium Headless Shell"
@@ -119,11 +122,16 @@ trap 'wait "$browser" || true' EXIT
 
 if [ -f "$pro/package.json" ]; then
 	step "DocsPress Pro dependencies"
-	# Pro's postinstall runs `npm ci` in core-plugin (`npm run install:core`), so setup skips
-	# the install scripts and runs their steps itself. Amp checks out the core-plugin submodule.
+	# Pro's postinstall installs core-plugin (`npm run install:core`), so setup skips the
+	# install scripts and runs their steps itself. Amp checks out the core-plugin submodule.
 	# On Linux no dependency in these trees builds anything in an install script.
 	npm_deps "$pro" --ignore-scripts
-	npm_deps "$pro/core-plugin" --ignore-scripts
+	# A Pro commit from before DocsPress moved to pnpm pins a core-plugin with a package-lock.json.
+	if [ -f "$pro/core-plugin/pnpm-lock.yaml" ]; then
+		pnpm --dir "$pro/core-plugin" install --frozen-lockfile --ignore-scripts
+	else
+		npm_deps "$pro/core-plugin" --ignore-scripts
+	fi
 	rm -rf "$pro"/core-plugin/node_modules/{@playwright,playwright,playwright-core}
 	composer --working-dir="$pro/core-plugin" install --no-interaction --no-progress
 	composer --working-dir="$pro" install --no-interaction --no-progress

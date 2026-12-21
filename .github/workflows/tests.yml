@@ -23,7 +23,7 @@ jobs:
     steps:
       - uses: actions/checkout@v7
       - uses: ./.github/setup
-      - run: npm run lint
+      - run: pnpm run lint
 
   js:
     name: JavaScript tests
@@ -32,7 +32,7 @@ jobs:
     steps:
       - uses: actions/checkout@v7
       - uses: ./.github/setup
-      - run: npm test
+      - run: pnpm test
 
   phpunit:
     name: PHPUnit (WordPress ${{ matrix.wordpress }})
@@ -42,18 +42,18 @@ jobs:
       fail-fast: false
       matrix:
         # The minimum version, the first one with collection icons, and the one .wp-env.json resolves to.
-        wordpress: ['6.9', '7.1', latest]
+        wordpress: ["6.9", "7.1", latest]
     env:
       WP_ENV_CORE: ${{ matrix.wordpress != 'latest' && format('https://wordpress.org/wordpress-{0}.zip', matrix.wordpress) || '' }}
     steps:
       - uses: actions/checkout@v7
       - uses: ./.github/setup
-      - run: npm run env:start
+      - run: pnpm run env:start
       - uses: ./.github/check-wordpress
         with:
           version: ${{ matrix.wordpress }}
       # env:start already built the clean checkout.
-      - run: npm run --ignore-scripts test:unit:php
+      - run: pnpm --config.enable-pre-post-scripts=false run test:unit:php
 
   e2e:
     name: End-to-end tests (WordPress ${{ matrix.wordpress }})
@@ -62,20 +62,20 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        wordpress: ['6.9', latest]
+        wordpress: ["6.9", latest]
     env:
       WP_ENV_CORE: ${{ matrix.wordpress != 'latest' && format('https://wordpress.org/wordpress-{0}.zip', matrix.wordpress) || '' }}
     steps:
       - uses: actions/checkout@v7
       - uses: ./.github/setup
       # The runner image has Chrome, so the libraries Chromium needs are there already.
-      - run: npx playwright install --only-shell chromium
-      - run: npm run env:start
+      - run: pnpm exec playwright install --only-shell chromium
+      - run: pnpm run env:start
       - uses: ./.github/check-wordpress
         with:
           version: ${{ matrix.wordpress }}
       # env:start already built the clean checkout.
-      - run: npm run --ignore-scripts test:e2e
+      - run: pnpm --config.enable-pre-post-scripts=false run test:e2e
       - uses: actions/upload-artifact@v7
         if: failure()
         with:
@@ -89,7 +89,7 @@ jobs:
     steps:
       - uses: actions/checkout@v7
       - uses: ./.github/setup
-      - run: npm run build:prod
+      - run: pnpm run build:prod
       - uses: actions/upload-artifact@v7
         with:
           path: dist-zip/docspress.zip
@@ -98,13 +98,13 @@ jobs:
         run: |
           unzip -q dist-zip/docspress.zip -d "$RUNNER_TEMP/package"
           echo "{ \"mappings\": { \"wp-content/plugins/docspress\": \"$RUNNER_TEMP/package/docspress\" } }" > .wp-env.override.json
-      - run: npx playwright install --only-shell chromium
-      - run: npm run env:start
+      - run: pnpm exec playwright install --only-shell chromium
+      - run: pnpm run env:start
       - name: Check that WordPress has the plugin from the zip
-        run: npx wp-env run tests-cli bash -c '[[ -f wp-content/plugins/docspress/docspress.php && ! -e wp-content/plugins/docspress/package.json ]]'
+        run: pnpm exec wp-env run tests-cli bash -c '[[ -f wp-content/plugins/docspress/docspress.php && ! -e wp-content/plugins/docspress/package.json ]]'
       # Without their pre scripts, which build the checkout.
-      - run: npm run --ignore-scripts test:unit:php
-      - run: npm run --ignore-scripts test:e2e
+      - run: pnpm --config.enable-pre-post-scripts=false run test:unit:php
+      - run: pnpm --config.enable-pre-post-scripts=false run test:e2e
       - uses: actions/upload-artifact@v7
         if: failure()
         with:

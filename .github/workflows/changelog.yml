@@ -4,11 +4,11 @@ on:
   workflow_call:
   pull_request:
     paths:
-      - 'readme.txt'
-      - 'CHANGELOG.md'
-      - 'tests/readme/**'
-      - 'package.json'
-      - '.github/workflows/changelog.yml'
+      - "readme.txt"
+      - "CHANGELOG.md"
+      - "tests/readme/**"
+      - "package.json"
+      - ".github/workflows/changelog.yml"
 
 permissions:
   contents: read
@@ -23,5 +23,6 @@ jobs:
       - uses: actions/setup-node@v7
         with:
           node-version-file: .nvmrc
-      - run: npm run lint:readme
+      # Node runs the script without the packages, which this job does not install.
+      - run: node --run lint:readme
       - run: node --test tests/readme/changelog.test.mjs

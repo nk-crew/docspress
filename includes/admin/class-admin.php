@@ -139,7 +139,7 @@ class DocsPress_Admin {
 		}
 
 		// The editor stylesheet carries the DataViews styles of the running WordPress version. These replace them.
-		wp_enqueue_style( 'docspress-dataviews', docspress()->plugin_url . 'assets/vendor/dataviews/build-style/style.css', array( 'wp-components', 'wp-editor' ), '22.2.0' );
+		wp_enqueue_style( 'docspress-dataviews', docspress()->plugin_url . 'assets/vendor/dataviews/build-style/style.css', array( 'wp-components', 'wp-editor' ), '22.3.1' );
 		wp_style_add_data( 'docspress-dataviews', 'rtl', 'replace' );
 
 		$asset = docspress()->build_asset( 'assets/admin/css/manager' );

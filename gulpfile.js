@@ -1,18 +1,16 @@
 const { execFileSync } = require('node:child_process');
+const { rm } = require('node:fs/promises');
+const { parseArgs } = require('node:util');
 
-const del = require('del');
 const gulp = require('gulp');
 const changeFileContent = require('gulp-change-file-content');
-const zip = require('gulp-zip');
+const { default: zip } = require('gulp-zip');
 const semver = require('semver');
-const yargs = require('yargs');
 
 const pkg = require('./package.json');
 
 const bumpFiles = {
 	'package.json': /^(\t"version": ").+(",)$/m,
-	// The package itself, not its dependencies.
-	'package-lock.json': /("name": "docspress",\s+"version": ").+(",)$/gm,
 	'readme.txt': /^(\* Stable tag: ).+()$/m,
 	'docspress.php': /^( \* Version: +).+()$/m,
 	'class-docspress.php': /('Plugin: ).+( WP: ')/,
@@ -41,7 +39,11 @@ const zipFiles = [
 ];
 
 function getNewVersion() {
-	const { type } = yargs(process.argv.slice(2)).argv;
+	const { type } = parseArgs({
+		args: process.argv.slice(2),
+		options: { type: { type: 'string' } },
+		strict: false,
+	}).values;
 	return semver.inc(pkg.version, type || 'patch', 'alpha', '1');
 }
 
@@ -71,7 +73,7 @@ gulp.task(
 	)
 );
 
-gulp.task('zip-clean', () => del(zipDist));
+gulp.task('zip-clean', () => rm(zipDist, { recursive: true, force: true }));
 
 gulp.task('zip-copy-files', () =>
 	gulp
@@ -79,9 +81,10 @@ gulp.task('zip-copy-files', () =>
 		.pipe(gulp.dest(`${zipDist}/${zipPluginName}`))
 );
 
-// The template refers to the files that ship.
+// The template refers to the files that ship. Node runs the script itself, because DocsPress Pro
+// packs this plugin from its own checkout, whatever package manager installed it.
 gulp.task('zip-make-pot', (done) => {
-	execFileSync('npm', ['run', 'make-pot'], { stdio: 'inherit' });
+	execFileSync(process.execPath, ['--run', 'make-pot'], { stdio: 'inherit' });
 	done();
 });
 

@@ -7,7 +7,7 @@ const { after, test } = require('node:test');
 const { po } = require('gettext-parser');
 
 const root = join(__dirname, '../..');
-// What ships to WordPress.org. "npm run build:prod" assembles it.
+// What ships to WordPress.org. "pnpm run build:prod" assembles it.
 const plugin = join(root, 'dist-zip/docspress');
 const temporary = mkdtempSync(join(tmpdir(), 'docspress-strings-'));
 after(() => rmSync(temporary, { recursive: true }));
@@ -106,12 +106,8 @@ test('the package holds the plugin without its sources and development files', (
 });
 
 test('every version is the one in package.json', () => {
-	const { name, version } = require('../../package.json');
-	const lock = require('../../package-lock.json');
-	const versions = {
-		'package-lock.json': lock.version,
-		[`package-lock.json, ${name}`]: lock.packages[''].version,
-	};
+	const { version } = require('../../package.json');
+	const versions = {};
 	for (const file of files) {
 		const pattern = {
 			'docspress.php': /^ \* Version: +(.+)$/m,
@@ -128,8 +124,6 @@ test('every version is the one in package.json', () => {
 		versions,
 		Object.fromEntries(
 			[
-				'package-lock.json',
-				`package-lock.json, ${name}`,
 				'class-docspress.php',
 				'docspress.php',
 				'gutenberg/blocks/copy-page/block.json',

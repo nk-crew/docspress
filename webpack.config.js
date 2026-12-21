@@ -29,6 +29,7 @@ const without = (plugins, ...names) =>
 	plugins.filter((plugin) => !names.includes(plugin.constructor.name));
 
 // PHP registers these files from node_modules as they are.
+const vendorDirectory = path.resolve(__dirname, 'assets/vendor');
 const vendorFiles = new CopyPlugin({
 	patterns: [
 		{
@@ -46,7 +47,7 @@ const vendorFiles = new CopyPlugin({
 		},
 	].map(({ to = '', ...pattern }) => ({
 		...pattern,
-		to: path.resolve(__dirname, 'assets/vendor', to),
+		to: path.resolve(vendorDirectory, to),
 		info: { minimized: true },
 	})),
 });
@@ -92,6 +93,7 @@ module.exports = [
 		},
 		output: {
 			...scripts.output,
+			allowOutside: [vendorDirectory],
 			clean: {
 				// The second compilation writes these.
 				keep: (file) =>
@@ -154,7 +156,7 @@ module.exports = [
 			new DependencyExtractionWebpackPlugin({
 				requestToExternalModule: (request) =>
 					request === 'docspress/docsearch-provider'
-						? `import ${request}`
+						? request
 						: undefined,
 			}),
 		],
