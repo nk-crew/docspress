@@ -18,7 +18,7 @@ concurrency:
 jobs:
   lint:
     name: Lint
-    runs-on: ubuntu-latest
+    runs-on: blacksmith-2vcpu-ubuntu-2604
     timeout-minutes: 15
     steps:
       - uses: actions/checkout@v7
@@ -27,7 +27,7 @@ jobs:
 
   js:
     name: JavaScript tests
-    runs-on: ubuntu-latest
+    runs-on: blacksmith-2vcpu-ubuntu-2604
     timeout-minutes: 15
     steps:
       - uses: actions/checkout@v7
@@ -36,7 +36,7 @@ jobs:
 
   phpunit:
     name: PHPUnit (WordPress ${{ matrix.wordpress }})
-    runs-on: ubuntu-latest
+    runs-on: blacksmith-2vcpu-ubuntu-2604
     timeout-minutes: 30
     strategy:
       fail-fast: false
@@ -57,7 +57,7 @@ jobs:
 
   e2e:
     name: End-to-end tests (WordPress ${{ matrix.wordpress }})
-    runs-on: ubuntu-latest
+    runs-on: blacksmith-2vcpu-ubuntu-2604
     timeout-minutes: 30
     strategy:
       fail-fast: false
@@ -84,7 +84,7 @@ jobs:
 
   package:
     name: Packaged plugin (WordPress latest)
-    runs-on: ubuntu-latest
+    runs-on: blacksmith-2vcpu-ubuntu-2604
     timeout-minutes: 30
     steps:
       - uses: actions/checkout@v7

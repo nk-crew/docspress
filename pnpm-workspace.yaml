@@ -17,3 +17,4 @@ overrides:
 # Our own packages, which a plugin takes on the day they are published.
 minimumReleaseAgeExclude:
   - "@nk-crew/*"
+  - "@reuse-sh/*"
