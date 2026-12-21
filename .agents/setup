@@ -72,34 +72,44 @@ for profile in "$HOME/.bash_profile" "$HOME/.profile"; do
 done
 export PATH="$node_dir/bin:$PATH"
 
-# A checkout can refresh timestamps without changing dependencies. Record the inputs
-# and npm's installed tree only after postinstall succeeds.
-stamp=node_modules/.amp-install
-fingerprint() {
-	node --version
-	sha256sum package.json package-lock.json node_modules/.package-lock.json
-}
-fresh() (
-	cd "$1" || exit 1
-	[ -f "$stamp" ] && fingerprint | cmp -s - "$stamp"
-)
-record_install() (
+# The project snapshot stores every file setup rewrites, and `npm ci` rewrites the whole tree.
+# Reuse the tree an earlier setup installed: `npm install` writes only the packages that changed.
+# Arguments after the directory go to npm.
+npm_deps() (
 	cd "$1"
-	fingerprint > "$stamp"
+	shift
+	# Earlier setups wrote this marker too, after a successful `npm ci`.
+	local marker=node_modules/.amp-install inputs lock
+	inputs="$(node -v; sha256sum package-lock.json
+		find . -name package.json -not -path '*/node_modules/*' -print0 | sort -z | xargs -0 sha256sum
+		[ ! -f .npmrc ] || sha256sum .npmrc)"
+	if [ -f "$marker" ] && [ "$(<"$marker")" = "$inputs" ]; then
+		echo "npm: up to date in $PWD"
+		return
+	fi
+	if [ -f "$marker" ]; then
+		lock="$(mktemp)"
+		cp package-lock.json "$lock"
+		npm install --no-audit --no-fund "$@" && cmp -s package-lock.json "$lock" || {
+			cp "$lock" package-lock.json
+			npm ci --no-audit --no-fund "$@" || { rm -f "$lock"; return 1; }
+		}
+		rm -f "$lock"
+	else
+		# Explicit, so a caller's `|| status=1` cannot turn off set -e and mark a failed install.
+		npm ci --no-audit --no-fund "$@" || return 1
+	fi
+	printf '%s\n' "$inputs" >"$marker"
 )
 
 step "DocsPress dependencies"
 # The postinstall script runs `composer install`, which also writes includes/ai/vendor/.
-if fresh "$repo"; then
-	echo "npm: up to date"
-	composer install --no-interaction --no-progress
-else
-	npm ci --no-audit --no-fund
-	record_install "$repo"
-fi
+# It runs again for a composer.lock change that leaves npm up to date.
+npm_deps "$repo"
+composer install --no-interaction --no-progress
 
 step "Chromium Headless Shell"
-# Use Free's locked CLI while Pro installs. npm ci removes its own node_modules.
+# Use Free's locked CLI while Pro installs.
 (
 	node_modules/.bin/playwright install-deps --dry-run chromium || node_modules/.bin/playwright install-deps chromium
 	node_modules/.bin/playwright install --only-shell chromium
@@ -109,28 +119,22 @@ trap 'wait "$browser" || true' EXIT
 
 if [ -f "$pro/package.json" ]; then
 	step "DocsPress Pro dependencies"
-	# Amp checks out the core-plugin submodule. The postinstall script installs core-plugin
-	# with `npm run install:core` and then runs `composer install`.
-	if fresh "$pro"; then
-		echo "npm: up to date"
-		if fresh "$pro/core-plugin"; then
-			composer --working-dir="$pro/core-plugin" install --no-interaction --no-progress
-		else
-			(cd "$pro" && npm run install:core)
-			record_install "$pro/core-plugin"
-		fi
-		composer --working-dir="$pro" install --no-interaction --no-progress
-	else
-		(cd "$pro" && npm ci --no-audit --no-fund)
-		record_install "$pro"
-		record_install "$pro/core-plugin"
-	fi
+	# Pro's postinstall runs `npm ci` in core-plugin (`npm run install:core`), so setup skips
+	# the install scripts and runs their steps itself. Amp checks out the core-plugin submodule.
+	# On Linux no dependency in these trees builds anything in an install script.
+	npm_deps "$pro" --ignore-scripts
+	npm_deps "$pro/core-plugin" --ignore-scripts
+	rm -rf "$pro"/core-plugin/node_modules/{@playwright,playwright,playwright-core}
+	composer --working-dir="$pro/core-plugin" install --no-interaction --no-progress
+	composer --working-dir="$pro" install --no-interaction --no-progress
+	(cd "$pro" && npm run prepare)
 fi
 
 trap - EXIT
 wait "$browser"
-if [ -f "$pro/package.json" ]; then
-	# Playwright shares browser revisions across checkouts and fetches any missing one.
+# Each Playwright version pins its browser revisions, so Pro needs its own install only when it
+# locks another version.
+if [ -f "$pro/package.json" ] && ! cmp -s {"$repo","$pro"}/node_modules/playwright-core/package.json; then
 	"$pro/node_modules/.bin/playwright" install --only-shell chromium
 fi
 
