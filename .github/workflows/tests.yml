@@ -18,7 +18,7 @@ concurrency:
 jobs:
   lint:
     name: Lint
-    runs-on: ubuntu-latest
+    runs-on: blacksmith-2vcpu-ubuntu-2604
     timeout-minutes: 15
     steps:
       - uses: actions/checkout@v7
@@ -27,7 +27,7 @@ jobs:
 
   js:
     name: JavaScript tests
-    runs-on: ubuntu-latest
+    runs-on: blacksmith-2vcpu-ubuntu-2604
     timeout-minutes: 15
     steps:
       - uses: actions/checkout@v7
@@ -35,12 +35,13 @@ jobs:
       - run: pnpm test
 
   phpunit:
-    name: PHPUnit (WordPress ${{ matrix.wordpress }})
-    runs-on: ubuntu-latest
+    name: PHPUnit (WordPress ${{ matrix.wordpress }}, ${{ matrix.cpu }} vCPU)
+    runs-on: blacksmith-${{ matrix.cpu }}vcpu-ubuntu-2604
     timeout-minutes: 30
     strategy:
       fail-fast: false
       matrix:
+        cpu: [2, 4]
         # The minimum version, the first one with collection icons, and the one .wp-env.json resolves to.
         wordpress: ["6.9", "7.1", latest]
     env:
@@ -56,12 +57,13 @@ jobs:
       - run: pnpm --config.enable-pre-post-scripts=false run test:unit:php
 
   e2e:
-    name: End-to-end tests (WordPress ${{ matrix.wordpress }})
-    runs-on: ubuntu-latest
+    name: End-to-end tests (WordPress ${{ matrix.wordpress }}, ${{ matrix.cpu }} vCPU)
+    runs-on: blacksmith-${{ matrix.cpu }}vcpu-ubuntu-2604
     timeout-minutes: 30
     strategy:
       fail-fast: false
       matrix:
+        cpu: [2, 4]
         wordpress: ["6.9", latest]
     env:
       WP_ENV_CORE: ${{ matrix.wordpress != 'latest' && format('https://wordpress.org/wordpress-{0}.zip', matrix.wordpress) || '' }}
@@ -79,20 +81,25 @@ jobs:
       - uses: actions/upload-artifact@v7
         if: failure()
         with:
-          name: e2e-wordpress-${{ matrix.wordpress }}
+          name: e2e-wordpress-${{ matrix.wordpress }}-${{ matrix.cpu }}vcpu
           path: artifacts/test-results
 
   package:
-    name: Packaged plugin (WordPress latest)
-    runs-on: ubuntu-latest
+    name: Packaged plugin (WordPress latest, ${{ matrix.cpu }} vCPU)
+    runs-on: blacksmith-${{ matrix.cpu }}vcpu-ubuntu-2604
     timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        cpu: [2, 4]
     steps:
       - uses: actions/checkout@v7
       - uses: ./.github/setup
       - run: pnpm run build:prod
+      - run: cp dist-zip/docspress.zip dist-zip/docspress-${{ matrix.cpu }}vcpu.zip
       - uses: actions/upload-artifact@v7
         with:
-          path: dist-zip/docspress.zip
+          path: dist-zip/docspress-${{ matrix.cpu }}vcpu.zip
           archive: false
       - name: Use the plugin from the zip in place of the checkout
         run: |
@@ -108,5 +115,5 @@ jobs:
       - uses: actions/upload-artifact@v7
         if: failure()
         with:
-          name: e2e-package
+          name: e2e-package-${{ matrix.cpu }}vcpu
           path: artifacts/test-results
