@@ -9,7 +9,7 @@
 | Prerequisite              | How to check  | How to install                                  |
 | ------------------------- | ------------- | ----------------------------------------------- |
 | PHP >= 8.3                | `php -v`      | [php.net](https://php.net/manual/en/install.php) |
-| Node.js 22                | `node -v`     | [nodejs.org](https://nodejs.org/)                |
+| Node.js 26                | `node -v`     | [nodejs.org](https://nodejs.org/)                |
 | pnpm 12                   | `pnpm -v`     | [pnpm.io](https://pnpm.io/installation)          |
 | Composer 2                | `composer -V` | [getcomposer.org](https://getcomposer.org)       |
 | Docker, for the tests     | `docker -v`   | [docker.com](https://www.docker.com/)            |

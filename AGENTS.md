@@ -66,7 +66,7 @@ A first check in a new orb, or one after `NK_CHECK_FRESH=1`, also downloads Word
 
 ## Tests and local WordPress
 
-Use Node 24. In a prepared Amp orb, go straight to the focused check. Run `pnpm install` on a fresh checkout or after a change to `package.json`, and `composer install` after a change to `composer.lock`: pnpm skips the `postinstall` script, which runs Composer, when its own packages are up to date. Keep `@wordpress/env` on 12.3 until `@nk-crew/plugin-toolkit` accepts a newer one: it reuses the warm WordPress site of a focused check only with wp-env 12.2 and 12.3, and otherwise starts a new one, about 40 s more per check. The focused checks and `play` run `build:if-needed` with webpack's filesystem cache.
+Use Node 26. In a prepared Amp orb, go straight to the focused check. Run `pnpm install` on a fresh checkout or after a change to `package.json`, and `composer install` after a change to `composer.lock`: pnpm skips the `postinstall` script, which runs Composer, when its own packages are up to date. The focused checks and `play` run `build:if-needed` with webpack's filesystem cache. The toolkit reuses the warm WordPress site with wp-env 12.2–12.4.
 
 The orb installs Chromium Headless Shell for both plugins. For headed Playwright runs, install the full browser with `pnpm exec playwright install chromium` in the plugin checkout.
 
@@ -88,8 +88,9 @@ delete the files of the checkout.
 - Use `WP_ENV_CORE=https://wordpress.org/wordpress-6.9.zip pnpm run check:phpunit` to select the core for that check.
   Stop the manual environment before switching its WordPress version. The plugin supports 6.9, so a change
   that uses a newer WordPress function has to pass there too. GitHub runs 6.9, 7.1 and the latest release.
-- Linked worktrees get their own ports. Read them from `pnpm run env:ports`, and stop the environment with
-  `pnpm run env:stop` when you are done.
+- Run `pnpm --package=@nk-crew/plugin-toolkit dlx nk-worktree-setup` in a fresh worktree. It picks pnpm from the
+  lockfile and starts WordPress on the worktree's own ports. Add `--no-env` to just install the dependencies.
+  Read the ports with `pnpm run env:ports` and stop WordPress with `pnpm run env:stop` when you are done.
 
 For visual checks without Docker, `pnpm run play` builds and activates DocsPress in WordPress Playground, logged
 in as an administrator. `pnpm run play --port 9500 -- --wp 6.9` picks the port and WordPress version. Press Ctrl-C
