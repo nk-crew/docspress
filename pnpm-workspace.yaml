@@ -1,0 +1,19 @@
+# The webpack config of @wordpress/scripts loads its loaders by name, which needs a flat node_modules.
+nodeLinker: hoisted
+
+# None of these needs its install script: @parcel/watcher and fs-ext-extra-prebuilt ship
+# prebuilt binaries, and core-js only prints a notice.
+allowBuilds:
+  "@parcel/watcher": false
+  core-js: false
+  core-js-pure: false
+  fs-ext-extra-prebuilt: false
+
+# Patched versions of what the local WordPress tools pin to vulnerable ones.
+overrides:
+  "@wordpress/env>rimraf": 6.1.5
+  "@wp-playground/cli>express": 4.22.3
+
+# Our own packages, which a plugin takes on the day they are published.
+minimumReleaseAgeExclude:
+  - "@nk-crew/*"

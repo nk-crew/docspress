@@ -8,8 +8,8 @@ phpunit() {
 }
 
 if [[ -z "${NK_CHECK_WP_CONFIG:-}" && "$(wp-env status --json)" != *'"status":"running"'* ]]; then
-  trap 'npm run env:stop' EXIT
-  npm run env:start
+  trap 'pnpm run env:stop' EXIT
+  pnpm run env:start
 fi
 
 phpunit -c phpunit.xml.dist "$@"

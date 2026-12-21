@@ -1,19 +1,22 @@
 name: Set up PHP, Node.js and the dependencies
-description: Installs PHP, Node.js from .nvmrc, and the npm and Composer packages from the lock files.
+description: Installs PHP, pnpm, Node.js from .nvmrc, and the pnpm and Composer packages from the lock files.
 
 runs:
   using: composite
   steps:
     - uses: shivammathur/setup-php@eb7c497e18156a6bbabfef1d3a82760b9eda3962 # 2.40.0
       with:
-        php-version: '8.3'
+        php-version: "8.3"
         coverage: none
+
+    # Installs the version that packageManager in package.json names.
+    - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
 
     - uses: actions/setup-node@v7
       with:
         node-version-file: .nvmrc
-        cache: npm
+        cache: pnpm
 
     # The postinstall script runs "composer install".
-    - run: npm ci
+    - run: pnpm install --frozen-lockfile
       shell: bash

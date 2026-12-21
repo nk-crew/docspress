@@ -10,22 +10,23 @@
 | ------------------------- | ------------- | ----------------------------------------------- |
 | PHP >= 8.3                | `php -v`      | [php.net](https://php.net/manual/en/install.php) |
 | Node.js 22                | `node -v`     | [nodejs.org](https://nodejs.org/)                |
+| pnpm 12                   | `pnpm -v`     | [pnpm.io](https://pnpm.io/installation)          |
 | Composer 2                | `composer -V` | [getcomposer.org](https://getcomposer.org)       |
 | Docker, for the tests     | `docker -v`   | [docker.com](https://www.docker.com/)            |
 
 ### Installation
 
-- Run `npm ci` in the command line. It also installs the Composer packages. Or if you need to update some dependencies, run `npm update`
+- Run `pnpm install` in the command line. It also installs the Composer packages. `pnpm run update:packages` raises every dependency to its latest version
 
 ### Building
 
 The repository root is the plugin. It works in WordPress once the scripts and styles are built.
 
-- `npm run dev` to build the scripts and styles and rebuild them on every change
-- `npm run build` to compile the scripts and styles into `build/`
-- `npm run build:prod` to run build, then write the plugin with its translation template to `dist-zip/docspress` and `dist-zip/docspress.zip`
-- `npm run bump:patch`, `npm run bump:minor` or `npm run bump:major` to raise the version in every file that names it
-- `npm run play` to open the plugin in [WordPress Playground](https://wordpress.github.io/wordpress-playground/), without Docker
+- `pnpm run dev` to build the scripts and styles and rebuild them on every change
+- `pnpm run build` to compile the scripts and styles into `build/`
+- `pnpm run build:prod` to run build, then write the plugin with its translation template to `dist-zip/docspress` and `dist-zip/docspress.zip`
+- `pnpm run bump:patch`, `pnpm run bump:minor` or `pnpm run bump:major` to raise the version in every file that names it
+- `pnpm run play` to open the plugin in [WordPress Playground](https://wordpress.github.io/wordpress-playground/), without Docker
 
 To regenerate the bundled collection icons, install the pinned asset tools into an ignored directory and run the converter.
 
@@ -36,25 +37,25 @@ node scripts/build-collection-icons.cjs .oner/icon-tools
 
 ### Testing
 
-- `npm test` to run the JavaScript tests and check the package, its strings and its versions
-- `npm run test:unit:php` to run PHPUnit in [wp-env](https://developer.wordpress.org/block-editor/reference-guides/packages/packages-env/)
-- `npm run test:e2e` to run the Playwright tests. Run `npx playwright install chromium` once before the first run
-- `npm run ci:local` to run the linters and all tests
+- `pnpm test` to run the JavaScript tests and check the package, its strings and its versions
+- `pnpm run test:unit:php` to run PHPUnit in [wp-env](https://developer.wordpress.org/block-editor/reference-guides/packages/packages-env/)
+- `pnpm run test:e2e` to run the Playwright tests. Run `pnpm exec playwright install chromium` once before the first run
+- `pnpm run ci:local` to run the linters and all tests
 
-These commands build the plugin first. PHPUnit starts WordPress and stops it again, unless it is already running. `npm run env:start` and `npm run env:stop` control it yourself, and `npm run env:ports` prints its addresses.
+These commands build the plugin first. PHPUnit starts WordPress and stops it again, unless it is already running. `pnpm run env:start` and `pnpm run env:stop` control it yourself, and `pnpm run env:ports` prints its addresses.
 
 ### Linting
 
 A `pre-commit` hook for Git lints the staged files with `phpcs`, [Biome](https://biomejs.dev/) and `stylelint`. Biome also formats the staged files and sorts their imports.
 
-NPM commands to work with linting:
+Commands to work with linting:
 
-- `npm run lint` to show `all` lint errors (described below)
-- `npm run lint:php` to show `phpcs` errors
-- `npm run lint:js` to show Biome errors in JavaScript and JSON
-- `npm run lint:css` to show `stylelint` errors
-- `npm run lint:readme` to check the length of the WordPress.org changelog
-- `npm run format:php`, `npm run format:js` and `npm run format:css` to format the files and fix what the linter can fix
+- `pnpm run lint` to show `all` lint errors (described below)
+- `pnpm run lint:php` to show `phpcs` errors
+- `pnpm run lint:js` to show Biome errors in JavaScript and JSON
+- `pnpm run lint:css` to show `stylelint` errors
+- `pnpm run lint:readme` to check the length of the WordPress.org changelog
+- `pnpm run format:php`, `pnpm run format:js` and `pnpm run format:css` to format the files and fix what the linter can fix
 
 All linters compatible with the modern IDE and code editors.
 

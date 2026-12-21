@@ -519,8 +519,8 @@ body.toplevel_page_docspress:has(.docspress-manager:not(:empty)) {
 
 @container (min-width: 640px) {
 	.docspress-manager-settings__row > .components-base-control:has(
-	.components-text-control__input,
-	.components-select-control__input) {
+		.components-text-control__input,
+		.components-select-control__input) {
 		display: grid;
 		grid-template-columns: minmax(0, 1fr) min(42%, 280px);
 		gap: 4px 24px;

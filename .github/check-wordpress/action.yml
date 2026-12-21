@@ -10,7 +10,7 @@ runs:
   using: composite
   steps:
     - run: |
-        actual="$(npx wp-env run tests-cli wp core version 2>/dev/null | tr -d '[:space:]')"
+        actual="$(pnpm exec wp-env run tests-cli wp core version 2>/dev/null | tr -d '[:space:]')"
         echo "WordPress $actual"
         [[ -n "$actual" ]] && [[ "$EXPECTED" == latest || "$actual" == "$EXPECTED" ]]
       shell: bash
