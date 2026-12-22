@@ -180,16 +180,24 @@ test.describe('Page under a window', () => {
 		}) => {
 			await page.setViewportSize({ width: 700, height: 600 });
 			await openArticle(page);
-			await page.evaluate(() => window.scrollTo(0, 400));
+			await page.evaluate(() => {
+				document.body.style.setProperty('margin-inline-end', '6px');
+				window.scrollTo(0, 400);
+			});
 			await page
 				.locator('.DocSearch-Button')
 				.waitFor({ state: 'attached' });
 			const before = await places(page);
 			await page.keyboard.press('ControlOrMeta+k');
 			await expect(page.locator('.DocSearch-Input')).toBeInViewport();
-			await expect(
-				page.getByRole('button', { name: 'Cancel' })
-			).toBeInViewport({ ratio: 1 });
+			const close = page.getByRole('button', {
+				name: 'Close',
+				exact: true,
+			});
+			await expect(close).toBeInViewport({ ratio: 1 });
+			expect(await places(page)).toEqual(before);
+			await close.click();
+			await expect(page.locator('.DocSearch-Modal')).toBeHidden();
 			expect(await places(page)).toEqual(before);
 		});
 	});

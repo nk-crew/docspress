@@ -289,9 +289,9 @@ class DocsPress {
 	 * Register front-end scripts and styles.
 	 */
 	public function register_assets() {
-		wp_register_style( 'docsearch', docspress()->plugin_url . 'assets/vendor/docsearch/css/dist/style.css', array(), '3.9.0' );
-		wp_register_script( 'docsearch', docspress()->plugin_url . 'assets/vendor/docsearch/js/dist/umd/index.js', array(), '3.9.0', true );
-		wp_register_script_module( 'docspress/docsearch-provider', docspress()->plugin_url . 'assets/vendor/docsearch/js/dist/esm/index.js', array(), '3.9.0' );
+		wp_register_style( 'docsearch', docspress()->plugin_url . 'assets/vendor/docsearch/css/dist/style.css', array(), '4.7.1' );
+		wp_register_script( 'docsearch', docspress()->plugin_url . 'assets/vendor/docsearch/js/dist/umd/index.js', array(), '4.7.1', true );
+		wp_register_script_module( 'docspress/docsearch-provider', docspress()->plugin_url . 'assets/vendor/docsearch/js/dist/esm/index.js', array(), '4.7.1' );
 		wp_register_script( 'anchor-js', docspress()->plugin_url . 'assets/vendor/anchor-js/anchor.min.js', array(), '5.0.0', true );
 		wp_register_script( 'ivent', docspress()->plugin_url . 'assets/vendor/ivent/dist/ivent.min.js', array(), '0.2.0', true );
 

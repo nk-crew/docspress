@@ -60,7 +60,10 @@ test.describe('Help center', () => {
 
 			for (const close of [
 				() => page.keyboard.press('Escape'),
-				() => search.getByRole('button', { name: 'Cancel' }).click(),
+				() =>
+					search
+						.getByRole('button', { name: 'Close', exact: true })
+						.click(),
 			]) {
 				await menu.click();
 				await page

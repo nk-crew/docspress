@@ -143,22 +143,32 @@ class DocsPress {
 		const docsearchElements = document.querySelectorAll(
 			'.docspress-docsearch'
 		);
-		if (docsearchElements.length) {
-			lockPageForDocSearch();
+		if (!docsearchElements.length) {
+			return;
 		}
+		lockPageForDocSearch();
+		const instances = [];
 		docsearchElements.forEach((element) => {
 			const appId = element.getAttribute('data-docsearch-app-id');
 			const apiKey = element.getAttribute('data-docsearch-api-key');
 			const indexName = element.getAttribute('data-docsearch-index-name');
 
 			if (appId && apiKey && indexName) {
-				window.docsearch({
-					appId,
-					apiKey,
-					indexName,
-					container: element,
-					debug: false,
-				});
+				instances.push(
+					window.docsearch({
+						appId,
+						apiKey,
+						indexName,
+						container: element,
+					})
+				);
+			}
+		});
+		window.addEventListener('popstate', () => {
+			for (const instance of instances) {
+				if (instance.isOpen) {
+					instance.close();
+				}
 			}
 		});
 	}

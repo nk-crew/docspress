@@ -160,8 +160,7 @@ let docSearchWatched = false;
 let docSearchOpen = false;
 
 /**
- * DocSearch reports no opening and closing, and its own lock moves the page: it hides the overflow of the body and
- * puts a margin there in place of the scrollbar.
+ * Use the DocsPress lock as soon as DocSearch inserts its modal, before the browser paints.
  *
  * @param {Function} [onToggle] Gets whether DocSearch has opened.
  */
@@ -171,25 +170,35 @@ export function lockPageForDocSearch(onToggle) {
 	}
 	docSearchWatched = true;
 	const { body } = document;
-	new window.MutationObserver(() => {
+	const previous = document.createElement('div').style;
+	new window.MutationObserver((changes) => {
 		const open = !!body.querySelector(':scope > .DocSearch-Container');
 		if (open === docSearchOpen) {
 			return;
 		}
 		docSearchOpen = open;
-		body.style.removeProperty('margin-right');
-		if (!open) {
-			body.style.removeProperty('overflow');
+
+		// DocSearch sets an inline margin at mount and unmount, even without its scrollbar rules.
+		const styleChange = changes.find(({ type }) => type === 'attributes');
+		if (styleChange) {
+			const margin = 'margin-inline-end';
+			previous.cssText = styleChange.oldValue ?? '';
+			body.style.setProperty(
+				margin,
+				previous.getPropertyValue(margin),
+				previous.getPropertyPriority(margin)
+			);
+		}
+
+		if (open) {
+			lockPage('docsearch');
+		} else {
 			unlockPage('docsearch');
-			onToggle?.(false);
-			return;
 		}
-		// DocSearch hides it a moment later.
-		const { overflow } = window.getComputedStyle(body);
-		lockPage('docsearch');
-		if (!body.classList.contains('docspress-page-locked')) {
-			body.style.setProperty('overflow', overflow, 'important');
-		}
-		onToggle?.(true);
-	}).observe(body, { childList: true });
+		onToggle?.(open);
+	}).observe(body, {
+		childList: true,
+		attributeFilter: ['style'],
+		attributeOldValue: true,
+	});
 }

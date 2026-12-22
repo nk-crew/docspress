@@ -212,6 +212,7 @@ export function initializeReader({
 			});
 	}
 
+	const docSearchInstances = new Map();
 	let docSearchOpener = null;
 	let docSearchAddress = '';
 
@@ -239,10 +240,21 @@ export function initializeReader({
 	}
 
 	function closeDocSearch() {
-		document.querySelector('.DocSearch-Cancel')?.click();
+		for (const instance of docSearchInstances.values()) {
+			if (instance.isOpen) {
+				instance.close();
+			}
+		}
 	}
 
 	function initDocSearch() {
+		for (const [element, instance] of docSearchInstances) {
+			if (!element.isConnected) {
+				instance.destroy();
+				docSearchInstances.delete(element);
+			}
+		}
+
 		const containers = document.querySelectorAll('.docspress-docsearch');
 		if (!containers.length || !loadDocSearch) {
 			return;
@@ -264,13 +276,15 @@ export function initializeReader({
 						element.isConnected &&
 						!element.childElementCount
 					) {
-						docsearch({
-							appId,
-							apiKey,
-							indexName,
-							container: element,
-							debug: false,
-						});
+						docSearchInstances.set(
+							element,
+							docsearch({
+								appId,
+								apiKey,
+								indexName,
+								container: element,
+							})
+						);
 					}
 				});
 			})

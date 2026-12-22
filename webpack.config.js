@@ -28,7 +28,7 @@ const moduleNames = [
 const without = (plugins, ...names) =>
 	plugins.filter((plugin) => !names.includes(plugin.constructor.name));
 
-// PHP registers these files from node_modules as they are.
+// PHP registers these files from node_modules.
 const vendorDirectory = path.resolve(__dirname, 'assets/vendor');
 const vendorFiles = new CopyPlugin({
 	patterns: [
@@ -42,8 +42,19 @@ const vendorFiles = new CopyPlugin({
 		},
 		{
 			context: 'node_modules/@docsearch',
-			from: '{css/dist/style.css,js/dist/{esm,umd}/index.js}',
+			from: 'js/dist/{esm,umd}/index.js',
 			to: 'docsearch',
+		},
+		{
+			context: 'node_modules/@docsearch',
+			from: 'css/dist/style.css',
+			to: 'docsearch/css/dist/style.css',
+			// DocsPress locks its own page so theme overflow and classic scrollbars stay in place.
+			transform: (content) =>
+				content
+					.toString()
+					.replace(/\.DocSearch--active\{[^}]*\}/, '')
+					.replace(/body:has\(\.DocSearch-Container\)\{[^}]*\}/, ''),
 		},
 	].map(({ to = '', ...pattern }) => ({
 		...pattern,
