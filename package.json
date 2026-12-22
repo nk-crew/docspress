@@ -80,8 +80,8 @@
 		"webpack-remove-empty-scripts": "^1.1.1"
 	},
 	"dependencies": {
-		"@docsearch/css": "3.9.0",
-		"@docsearch/js": "3.9.0",
+		"@docsearch/css": "4.7.1",
+		"@docsearch/js": "4.7.1",
 		"@wordpress/dataviews": "22.3.1",
 		"@wordpress/icons": "21.2.1",
 		"anchor-js": "^5.0.0",

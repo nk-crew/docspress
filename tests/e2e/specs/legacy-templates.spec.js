@@ -103,6 +103,8 @@ test.describe('DocsPress 2.x templates', () => {
 			const openSearch = async () => {
 				await page.getByRole('button', { name: 'Search' }).click();
 				await closeSearch();
+				// DocSearch 4 leaves / alone while a button has focus.
+				await page.locator('h1').click();
 				// DocSearch listens again a moment after its dialog is gone.
 				await expect(async () => {
 					await page.keyboard.press('/');
@@ -116,8 +118,11 @@ test.describe('DocsPress 2.x templates', () => {
 			await openArticle(page, 'Configure the widget');
 			await expect(title(page, 'Configure the widget')).toBeVisible();
 			await openSearch();
+			await page.getByRole('button', { name: 'Search' }).click();
+			await expect(dialog).toHaveCount(1);
 			await page.goBack();
 			await expect(title(page, 'Install the widget')).toBeVisible();
+			await expect(dialog).toHaveCount(0);
 			await openSearch();
 		});
 	});

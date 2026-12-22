@@ -1,0 +1,37 @@
+.DocSearch-Container.DocSearch-Container {
+	width: 100%;
+}
+
+// Twenty Twenty-One applies its site-wide input and button styles inside the search window.
+.wp-theme-twentytwentyone .DocSearch-Form {
+	input.DocSearch-Input[type="search"] {
+		padding: 0;
+		padding-inline-start: 8px;
+		margin: 0;
+		color: var(--docsearch-text-color);
+		background: transparent;
+		border: 0;
+		outline: none;
+
+		&:focus-visible {
+			outline: 2px solid var(--docsearch-focus-color);
+			outline-offset: -2px;
+		}
+	}
+
+	.DocSearch-Actions > button:is(.DocSearch-Clear, .DocSearch-Close) {
+		color: var(--docsearch-icon-color);
+		background: transparent;
+		border: 0;
+
+		&:hover {
+			color: var(--docsearch-highlight-color);
+			background: var(--docsearch-soft-primary-color);
+		}
+
+		&:focus-visible {
+			outline: 2px solid var(--docsearch-focus-color);
+			outline-offset: 1px;
+		}
+	}
+}
