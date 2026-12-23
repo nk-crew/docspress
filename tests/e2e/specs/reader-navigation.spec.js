@@ -4,6 +4,7 @@ import {
 	deleteDocs,
 	expectAccordion,
 	expectLightbox,
+	startBlocksAfterLoad,
 } from '../utils/interactive-docs';
 
 // Readers have no WordPress account.
@@ -137,6 +138,7 @@ test.describe('Reader navigation', () => {
 		}) => {
 			const loads = countLoads(page);
 
+			await startBlocksAfterLoad(page);
 			await page.goto('/docs/blocks/only-text/');
 			await open(page, 'Short text');
 			expect(loads).toHaveLength(1);

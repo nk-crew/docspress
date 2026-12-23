@@ -47,6 +47,20 @@ export async function deleteDocs(requestUtils, ids) {
 	}
 }
 
+/**
+ * WordPress 6.9 starts the blocks of a loading page without waiting for their scripts,
+ * and a lightbox whose script comes later ignores every click.
+ */
+export function startBlocksAfterLoad(page) {
+	return page.addInitScript(() => {
+		const pause = window.scheduler.yield.bind(window.scheduler);
+		const loaded = new Promise((resolve) => {
+			window.addEventListener('load', resolve);
+		});
+		window.scheduler.yield = () => loaded.then(pause);
+	});
+}
+
 // The router shows an article before its blocks react, and a click until then is lost.
 async function clickUntil(target, reacted) {
 	await expect(async () => {
