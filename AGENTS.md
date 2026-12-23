@@ -21,7 +21,7 @@ it the checkout runs as a plugin. `pnpm install` writes the Markdown library int
 `pnpm run build:prod` also copies the plugin into `dist-zip/docspress`, adds the translation template and packs
 `dist-zip/docspress.zip`. The directory is what ships. `pnpm run build:zip` makes the same package with webpack's filesystem cache, which
 `build:prod` leaves out. A new file that changes what a loader writes, as `.browserslistrc` does, goes into
-`buildDependencies` in `webpack.config.js` and into the cache key in `.github/setup/action.yml` and `cache.yml`.
+`cache.version` in `webpack.config.js` and into the cache key in `.github/setup/action.yml` and `cache.yml`.
 
 - A new file in the repository root, or a new directory, ships only when `zipFiles` in `gulpfile.js` lists it.
 - A new script, style or script module needs an entry in `webpack.config.js`. PHP takes its dependencies and version from
