@@ -4,6 +4,7 @@ import {
 	createInteractiveDocs,
 	deleteDocs,
 	expectLightbox,
+	startBlocksAfterLoad,
 } from '../utils/interactive-docs';
 
 // Readers have no WordPress account.
@@ -57,6 +58,7 @@ test.describe('DocsPress 2.x templates', () => {
 		test.afterAll(({ requestUtils }) => deleteDocs(requestUtils, docs));
 
 		test('load the page for an article that has them', async ({ page }) => {
+			await startBlocksAfterLoad(page);
 			await page.goto('/docs/blocks/only-text/');
 			await openArticle(page, 'First blocks');
 			await expect(title(page, 'First blocks')).toBeVisible();
