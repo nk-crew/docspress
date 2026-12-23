@@ -2,6 +2,7 @@ import { expect, test } from '@wordpress/e2e-test-utils-playwright';
 import {
 	createInteractiveDocs,
 	deleteDocs,
+	expectAccordion,
 	expectLightbox,
 } from '../utils/interactive-docs';
 
@@ -113,8 +114,7 @@ test.describe('Reader navigation', () => {
 		await page.goto('/docs/blocks/only-text/');
 		await open(page, 'First blocks');
 		await expectLightbox(page);
-		await question.click();
-		await expect(question).toHaveAttribute('aria-expanded', 'true');
+		await expectAccordion(question);
 
 		await open(page, 'Second blocks');
 		await expect(question).toHaveAttribute('aria-expanded', 'false');
