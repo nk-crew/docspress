@@ -17,6 +17,10 @@ runs:
         node-version-file: .nvmrc
         package-manager-cache: false
 
+    # The PHP of the runner image loads Xdebug, which makes phpcs take twice as long.
+    - run: echo "XDEBUG_MODE=off" >> "$GITHUB_ENV"
+      shell: bash
+
     # pnpm is one file. Its packages have no cache, because restoring one takes as long as the download.
     # pnpm would run "composer install" after its own work, so this skips the scripts and runs both at once.
     - run: |
