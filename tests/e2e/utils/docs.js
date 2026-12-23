@@ -7,29 +7,6 @@ export const ARTICLE = '/docs/acme-widget/getting-started/install-the-widget/';
 export const ARTICLE_WITHOUT_HEADINGS =
 	'/docs/acme-widget/getting-started/configure-the-widget/';
 
-export async function deleteAllDocs(requestUtils) {
-	let docs;
-
-	do {
-		docs = await requestUtils.rest({
-			path: '/wp/v2/docs',
-			params: {
-				per_page: 100,
-				status: 'publish,draft,private,trash',
-				_fields: 'id',
-			},
-		});
-
-		for (const { id } of docs) {
-			await requestUtils.rest({
-				method: 'DELETE',
-				path: `/wp/v2/docs/${id}`,
-				params: { force: true },
-			});
-		}
-	} while (docs.length);
-}
-
 export function createDoc(
 	requestUtils,
 	{ title, parent = 0, order = 0, content = '' }

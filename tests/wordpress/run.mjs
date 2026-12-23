@@ -7,7 +7,7 @@
  * adds nothing the tests use. This runs the same official images as they are, with the database in memory.
  *
  *   node tests/wordpress/run.mjs prepare                 downloads everything and starts the database
- *   node tests/wordpress/run.mjs phpunit [PHPUnit args]  runs both PHPUnit configurations
+ *   node tests/wordpress/run.mjs phpunit [PHPUnit args]  runs every PHPUnit suite
  *   node tests/wordpress/run.mjs e2e [Playwright args]   runs Playwright, each worker on its own site
  *
  * WP_VERSION picks the WordPress version, DOCSPRESS_ZIP a packaged plugin instead of the checkout, and
@@ -272,10 +272,14 @@ async function stop() {
 }
 
 async function phpunit(files, folder, args) {
-	const configurations = ['phpunit', 'phpunit-multisite'];
+	const suites = {
+		roles: 'phpunit.xml.dist',
+		docspress: 'phpunit.xml.dist',
+		'docspress-multisite': 'phpunit-multisite.xml.dist',
+	};
 	const results = await Promise.all(
-		configurations.map(async (configuration) => {
-			const options = await site(files, folder, configuration, 8889);
+		Object.entries(suites).map(async ([suite, configuration]) => {
+			const options = await site(files, folder, `phpunit-${suite}`, 8889);
 			const command = [
 				...['run', '--rm', '--user', user, ...options],
 				...[
@@ -283,9 +287,9 @@ async function phpunit(files, folder, args) {
 					'/var/www/html/wp-content/docspress-repository',
 				],
 				...[images.wordpress, 'vendor/bin/phpunit'],
-				...['-c', `${configuration}.xml.dist`, ...args],
+				...['-c', configuration, '--testsuite', suite, ...args],
 			];
-			// Both run at once, so each prints its output when it is done.
+			// All run at once, so each prints its output when it is done.
 			const { stdout, stderr, code } = await exec('docker', command, {
 				maxBuffer,
 			}).catch((error) => error);

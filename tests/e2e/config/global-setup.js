@@ -1,37 +1,29 @@
 import path from 'node:path';
 import { request } from '@playwright/test';
 import { RequestUtils } from '@wordpress/e2e-test-utils-playwright';
-import { createDocs, deleteAllDocs } from '../utils/docs';
+import { createDocs } from '../utils/docs';
 
-async function setUpSite(baseURL, storageStatePath) {
+async function setUpSite(port, storageStates) {
+	const baseURL = `http://localhost:${port}`;
 	const requestContext = await request.newContext({ baseURL });
 	const requestUtils = new RequestUtils(requestContext, {
 		baseURL,
-		storageStatePath,
+		storageStatePath: path.join(storageStates, `${port}.json`),
 	});
 
 	await requestUtils.setupRest();
-	await requestUtils.activatePlugin('docspress');
 	await requestUtils.activateTheme('twentytwentyfive');
-	await requestUtils.deleteAllTemplates('wp_template');
-	await deleteAllDocs(requestUtils);
 	await createDocs(requestUtils);
 
 	await requestContext.dispose();
 }
 
 export default async function globalSetup(config) {
-	const { storageState, baseURL } = config.projects[0].use;
-	const ports = process.env.DOCSPRESS_TEST_PORTS?.split(',');
+	const { storageState } = config.projects[0].use;
 
-	await (ports
-		? Promise.all(
-				ports.map((port) =>
-					setUpSite(
-						`http://localhost:${port}`,
-						path.join(path.dirname(storageState), `${port}.json`)
-					)
-				)
-			)
-		: setUpSite(baseURL, storageState));
+	await Promise.all(
+		process.env.DOCSPRESS_TEST_PORTS.split(',').map((port) =>
+			setUpSite(port, path.dirname(storageState))
+		)
+	);
 }
