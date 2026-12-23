@@ -81,6 +81,7 @@ jobs:
         with:
           name: e2e-wordpress-${{ matrix.wordpress }}
           path: artifacts/test-results
+          retention-days: 7
 
   package:
     name: Packaged plugin (WordPress latest)
@@ -94,6 +95,7 @@ jobs:
         with:
           path: dist-zip/docspress.zip
           archive: false
+          retention-days: 7
       - name: Use the plugin from the zip in place of the checkout
         run: |
           unzip -q dist-zip/docspress.zip -d "$RUNNER_TEMP/package"
@@ -110,3 +112,4 @@ jobs:
         with:
           name: e2e-package
           path: artifacts/test-results
+          retention-days: 7
