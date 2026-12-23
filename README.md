@@ -38,11 +38,13 @@ node scripts/build-collection-icons.cjs .oner/icon-tools
 ### Testing
 
 - `pnpm test` to run the JavaScript tests and check the package, its strings and its versions
-- `pnpm run test:unit:php` to run PHPUnit in [wp-env](https://developer.wordpress.org/block-editor/reference-guides/packages/packages-env/)
-- `pnpm run test:e2e` to run the Playwright tests. Run `pnpm exec playwright install chromium` once before the first run
+- `pnpm run check:phpunit` to run PHPUnit
+- `pnpm run check:playwright` to run the Playwright tests. Run `pnpm exec playwright install --only-shell chromium` once before the first run
 - `pnpm run ci:local` to run the linters and all tests
 
-These commands build the plugin first. PHPUnit starts WordPress and stops it again, unless it is already running. `pnpm run env:start` and `pnpm run env:stop` control it yourself, and `pnpm run env:ports` prints its addresses.
+These commands build the plugin first. PHPUnit and Playwright start their own WordPress in Docker and remove it at the end. `WP_VERSION=6.9` in front of a command picks the WordPress version.
+
+`pnpm run env:start` and `pnpm run env:stop` control a site to work on, in [wp-env](https://developer.wordpress.org/block-editor/reference-guides/packages/packages-env/), and `pnpm run env:ports` prints its addresses.
 
 ### Linting
 

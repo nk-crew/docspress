@@ -19,7 +19,7 @@ WordPress plugin for documentation sites (GPL-2.0). The repository root is the p
 it the checkout runs as a plugin. `pnpm install` writes the Markdown library into `includes/ai/vendor/`. Git ignores all three.
 
 `pnpm run build:prod` also copies the plugin into `dist-zip/docspress`, adds the translation template and packs
-`dist-zip/docspress.zip`. The directory is what ships.
+`dist-zip/docspress.zip`. The directory is what ships. `pnpm run build:zip` makes the same package with webpack's filesystem cache.
 
 - A new file in the repository root, or a new directory, ships only when `zipFiles` in `gulpfile.js` lists it.
 - A new script, style or script module needs an entry in `webpack.config.js`. PHP takes its dependencies and version from
@@ -42,22 +42,23 @@ Use **`package.json`** as the source of truth: `pnpm run build`, `pnpm run dev`,
 
 Pass arguments right after the script name, as in `pnpm run check:phpunit --filter SearchTest`: pnpm hands a `--` on to the command, so PHPUnit looks for a file named `--filter` and Playwright runs every spec.
 
-How long each command takes in a prepared orb, so a quiet one is not taken for a hung one. A WordPress check prints
-nothing while its site starts.
+How long each command takes in a prepared orb, so a quiet one is not taken for a hung one. PHPUnit prints nothing until
+a suite is done.
 
 | Command | Takes |
 | --- | --- |
 | `pnpm install` | 5 s, or a few minutes with an empty pnpm store |
 | `pnpm run build` | 11 s |
-| `pnpm run lint` | 3 s |
-| `pnpm test` | 15–25 s, with the release ZIP it builds first |
-| `pnpm run check:phpcs` | 3 s |
-| `pnpm run check:phpunit --filter SearchTest` | 10 s on the warm site, 1–2 min when it starts one |
-| `pnpm run check:playwright --project=chromium editor.spec.js` | 15 s on the warm site, 1–2 min when it starts one |
-| `pnpm run check:phpunit:all` | 2–3 min |
-| `pnpm run ci:local` | 3–6 min |
+| `pnpm run lint` | 1 s, or 3 s without the phpcs cache |
+| `pnpm test` | 8–20 s, with the release ZIP it builds first |
+| `pnpm run check:phpcs` | 1 s |
+| `pnpm run check:phpunit` | 15–25 s |
+| `pnpm run check:phpunit --filter SearchTest` | 10 s |
+| `pnpm run check:playwright` | 30–60 s |
+| `pnpm run check:playwright editor.spec.js` | 15–20 s |
+| `pnpm run ci:local` | 1–2 min |
 
-A first check in a new orb, or one after `NK_CHECK_FRESH=1`, also downloads WordPress and can take 5–15 min on a slow network.
+The first WordPress check in a new orb also downloads 400 MB of Docker images and WordPress, which can take minutes on a slow network.
 
 ## Git blame
 
@@ -66,30 +67,32 @@ A first check in a new orb, or one after `NK_CHECK_FRESH=1`, also downloads Word
 
 ## Tests and local WordPress
 
-Use Node 26. In a prepared Amp orb, go straight to the focused check. Run `pnpm install` on a fresh checkout or after a change to `package.json`, and `composer install` after a change to `composer.lock`: pnpm skips the `postinstall` script, which runs Composer, when its own packages are up to date. The focused checks and `play` run `build:if-needed` with webpack's filesystem cache. The toolkit reuses the warm WordPress site with wp-env 12.2–12.4.
+Use Node 26. In a prepared Amp orb, go straight to the focused check. Run `pnpm install` on a fresh checkout or after a change to `package.json`, and `composer install` after a change to `composer.lock`: pnpm skips the `postinstall` script, which runs Composer, when its own packages are up to date. The checks and `play` run `build:if-needed` with webpack's filesystem cache.
 
 The orb installs Chromium Headless Shell for both plugins. For headed Playwright runs, install the full browser with `pnpm exec playwright install chromium` in the plugin checkout.
 
 Never delete DocsPress in the admin of a local test site. WordPress would
 delete the files of the checkout.
 
-- Use `pnpm run check:phpunit --filter SearchTest` for single-site tests. In Linux Amp orbs, focused PHPUnit and Playwright checks restore a clean WordPress site between runs. Prefix either command with `NK_CHECK_FRESH=1` to rebuild it once.
-- For multisite, network activation or permanent deletion, run `pnpm run check:phpunit:all` (optionally with `--filter SingleDocumentationLifecycleTest`). It runs both configurations, as do `ci:local` and GitHub CI.
-- Use `pnpm run check:playwright --project=chromium editor.spec.js` for browser tests. The global setup seeds docs from `tests/e2e/utils/docs.js`.
+- `tests/wordpress/run.mjs` runs PHPUnit and Playwright in the official WordPress and MariaDB images, with the database in
+  memory. Every run gets new sites and removes them at the end. It does not use wp-env: building the wp-env images takes longer than the tests.
+- `pnpm run check:phpunit` runs three suites at the same time: `roles`, `docspress` and, on multisite, `docspress-multisite`.
+  `--filter` applies to all three, and a suite without a match says "No tests executed!".
+- `pnpm run check:playwright editor.spec.js` runs browser tests. Each worker has its own site, so tests of one file run
+  at the same time. A test must not need another one to run first. The global setup seeds docs from `tests/e2e/utils/docs.js`.
+- A test that holds a lock itself calls `self::skip_lock_waits()`. Otherwise it waits the whole timeout for nothing.
 - `pnpm run check:phpcs` uses compatible host PHP and the locked Composer dependencies when available, with Docker
   as a fallback.
-- The full local check runs PHPUnit and Playwright in sequence on one disposable site. Toolkit cleans up its own
-  sites on exit. On a shared Mac, these checks wait for one of two machine-wide slots and the Oner memory gate.
-- GitHub uses `pnpm run test:unit:php` and `pnpm run test:e2e` for its WordPress version matrix and its ZIP checks.
-  These commands use the manual wp-env test site. Run them in sequence because PHPUnit reinstalls the database.
+- On a shared Mac, these checks wait for one of two machine-wide slots and the Oner memory gate.
+- GitHub runs the same script with `DOCSPRESS_ZIP=dist-zip/docspress.zip`, so every WordPress test there runs the packaged
+  plugin. A pull request restores webpack's cache, which `cache.yml` fills after a merge. A release builds without it.
 - A test must pass alone and in any order. `DocsPress_TestCase` gives each one a clean database, pretty permalinks
   and the fixtures (`doc()`, `item()`, `user()`, `rest()`). Give sibling docs a `menu_order` when the test reads their
   order, because the fallback is the creation time.
-- Use `WP_ENV_CORE=https://wordpress.org/wordpress-6.9.zip pnpm run check:phpunit` to select the core for that check.
-  Stop the manual environment before switching its WordPress version. The plugin supports 6.9, so a change
+- `WP_VERSION=6.9 pnpm run check:phpunit` picks the WordPress version. The plugin supports 6.9, so a change
   that uses a newer WordPress function has to pass there too. GitHub runs 6.9, 7.1 and the latest release.
-- Run `pnpm --package=@nk-crew/plugin-toolkit dlx nk-worktree-setup` in a fresh worktree. It picks pnpm from the
-  lockfile and starts WordPress on the worktree's own ports. Add `--no-env` to just install the dependencies.
+- In a fresh worktree, `pnpm install` is all the checks need. `pnpm --package=@nk-crew/plugin-toolkit dlx nk-worktree-setup`
+  also starts a wp-env site to work on, on the worktree's own ports.
   Read the ports with `pnpm run env:ports` and stop WordPress with `pnpm run env:stop` when you are done.
 
 For visual checks without Docker, `pnpm run play` builds and activates DocsPress in WordPress Playground, logged
