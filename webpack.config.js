@@ -1,3 +1,5 @@
+const { createHash } = require('node:crypto');
+const { readFileSync } = require('node:fs');
 const path = require('node:path');
 
 const DependencyExtractionWebpackPlugin = require('@wordpress/dependency-extraction-webpack-plugin');
@@ -80,10 +82,15 @@ const minimizer = [
 
 const cache = {
 	type: 'filesystem',
-	// Babel and PostCSS read it, and webpack does not see that.
-	buildDependencies: {
-		browserslist: [path.resolve(__dirname, '.browserslistrc')],
-	},
+	// Everything outside the sources that changes the output. Not buildDependencies, because webpack stores the cache of
+	// a failed build without them and later takes it for a valid one.
+	version: ['.browserslistrc', 'pnpm-lock.yaml', 'webpack.config.js']
+		.reduce(
+			(hash, file) =>
+				hash.update(readFileSync(path.resolve(__dirname, file))),
+			createHash('sha256')
+		)
+		.digest('hex'),
 };
 
 // An import of a name that the other file does not export stops the build.
