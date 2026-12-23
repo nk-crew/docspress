@@ -47,10 +47,30 @@ export async function deleteDocs(requestUtils, ids) {
 	}
 }
 
+// The router shows an article before its blocks react, and a click until then is lost.
+async function clickUntil(target, reacted) {
+	await expect(async () => {
+		if (!(await reacted())) {
+			await target.click({ timeout: 1000 });
+		}
+		expect(await reacted()).toBe(true);
+	}).toPass({ timeout: 5000 });
+}
+
+export function expectAccordion(question) {
+	return clickUntil(
+		question,
+		async () => (await question.getAttribute('aria-expanded')) === 'true'
+	);
+}
+
 export async function expectLightbox(page) {
 	const overlay = page.locator('.wp-lightbox-overlay');
-	await page.locator('.wp-lightbox-container img').click();
-	await expect(overlay).toHaveClass(/\bactive\b/);
+	await clickUntil(page.locator('.wp-lightbox-container img'), () =>
+		overlay.evaluate((element) => element.classList.contains('active'))
+	);
 	await overlay.getByRole('button', { name: 'Close' }).click();
 	await expect(overlay).toBeHidden();
+	// WordPress forgets the image after the overlay is gone, also when another lightbox was opened by then.
+	await expect(overlay).not.toHaveClass(/\bshow-closing-animation\b/);
 }
