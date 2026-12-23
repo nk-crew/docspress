@@ -71,4 +71,6 @@ export async function expectLightbox(page) {
 	);
 	await overlay.getByRole('button', { name: 'Close' }).click();
 	await expect(overlay).toBeHidden();
+	// WordPress forgets the image after the overlay is gone, also when another lightbox was opened by then.
+	await expect(overlay).not.toHaveClass(/\bshow-closing-animation\b/);
 }
