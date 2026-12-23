@@ -15,6 +15,7 @@ abstract class DocsPress_TestCase extends WP_UnitTestCase {
 
 	public function set_up() {
 		parent::set_up();
+		self::set_lock_second( 1.0 );
 		$GLOBALS['wp_meta_keys'] = self::$meta_keys;
 
 		$this->set_permalink_structure( '/%postname%/' );
@@ -24,6 +25,17 @@ abstract class DocsPress_TestCase extends WP_UnitTestCase {
 
 		// Tests run the shutdown action themselves, and this callback would close the output buffer of PHPUnit.
 		remove_action( 'shutdown', 'wp_ob_end_flush_all', 1 );
+	}
+
+	/**
+	 * Refuse a busy lock at the first attempt. For a lock that the test itself holds, so waiting cannot free it.
+	 */
+	protected static function skip_lock_waits() {
+		self::set_lock_second( 0.0 );
+	}
+
+	private static function set_lock_second( $length ) {
+		( new ReflectionProperty( DocsPress_Lock::class, 'second' ) )->setValue( null, $length );
 	}
 
 	/**

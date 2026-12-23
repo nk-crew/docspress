@@ -10,7 +10,7 @@
 $docspress_tests_dir = getenv( 'WP_TESTS_DIR' );
 
 if ( ! $docspress_tests_dir || ! file_exists( $docspress_tests_dir . '/includes/functions.php' ) ) {
-	echo 'The WordPress test library is missing. Run the suite with "pnpm run test:unit:php".' . PHP_EOL;
+	echo 'The WordPress test library is missing. Run the suite with "pnpm run check:phpunit".' . PHP_EOL;
 	exit( 1 );
 }
 

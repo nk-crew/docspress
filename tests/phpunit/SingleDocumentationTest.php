@@ -690,6 +690,7 @@ class SingleDocumentationTest extends DocsPress_TestCase {
 	}
 
 	public function test_a_collection_created_while_the_docs_lock_is_held_is_promoted_on_retry() {
+		self::skip_lock_waits();
 		$root = self::doc( 'Contended Insert Manual' );
 		self::single_setting( $root );
 		$lock = DocsPress_Lock::DOCS_WRITE_OPTION;
@@ -830,6 +831,7 @@ class SingleDocumentationTest extends DocsPress_TestCase {
 	}
 
 	public function test_busy_collection_retries_back_off_succeed_when_the_lock_clears_and_stop_after_four_attempts() {
+		self::skip_lock_waits();
 		$root = self::doc( 'Busy Cron Manual' );
 		self::single_setting( $root );
 		$lock = DocsPress_Lock::DOCS_WRITE_OPTION;
@@ -860,6 +862,7 @@ class SingleDocumentationTest extends DocsPress_TestCase {
 	}
 
 	public function test_a_concurrent_editor_can_change_the_parent_at_the_moment_cron_writes() {
+		self::skip_lock_waits();
 		global $wpdb;
 
 		$root = self::doc( 'Concurrent Cron Manual' );
@@ -971,6 +974,7 @@ class SingleDocumentationTest extends DocsPress_TestCase {
 	}
 
 	public function test_a_collection_trashed_just_before_the_cron_write_keeps_its_desired_slug() {
+		self::skip_lock_waits();
 		global $wpdb;
 
 		$root = self::doc( 'Cron Trash Manual' );
@@ -1006,6 +1010,7 @@ class SingleDocumentationTest extends DocsPress_TestCase {
 	}
 
 	public function test_a_concurrent_save_cannot_queue_a_second_retry_for_the_same_collection() {
+		self::skip_lock_waits();
 		$root = self::doc( 'Retry Scheduling Manual' );
 		self::single_setting( $root );
 		$lock = DocsPress_Lock::DOCS_WRITE_OPTION;
@@ -1118,6 +1123,7 @@ class SingleDocumentationTest extends DocsPress_TestCase {
 	}
 
 	public function test_a_leftover_expired_scheduling_lock_does_not_drop_the_collection_retry() {
+		self::skip_lock_waits();
 		$root = self::doc( 'Expired Retry Lock Manual' );
 		self::single_setting( $root );
 		$lock = DocsPress_Lock::DOCS_WRITE_OPTION;

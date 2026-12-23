@@ -10,15 +10,12 @@ permissions:
   contents: read
 
 jobs:
-  changelog:
-    uses: ./.github/workflows/changelog.yml
-
   tests:
     uses: ./.github/workflows/tests.yml
 
   deploy:
     name: Deploy
-    needs: [changelog, tests]
+    needs: tests
     runs-on: ubuntu-latest
     timeout-minutes: 20
     env:

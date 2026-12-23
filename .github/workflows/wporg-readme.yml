@@ -11,17 +11,22 @@ concurrency:
   cancel-in-progress: false
 
 jobs:
-  changelog:
-    uses: ./.github/workflows/changelog.yml
-
   update:
     name: Update readme and pictures
-    needs: changelog
     if: ${{ github.ref == 'refs/heads/master' }}
     runs-on: ubuntu-latest
     timeout-minutes: 15
     steps:
       - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version-file: .nvmrc
+
+      # Node runs the script without the packages, which this job does not install.
+      - name: Check the changelog
+        run: |
+          node --run lint:readme
+          node --test tests/readme/changelog.test.mjs
 
       - name: Install SVN
         run: |

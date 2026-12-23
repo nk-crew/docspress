@@ -1,22 +1,37 @@
-name: Set up PHP, Node.js and the dependencies
-description: Installs PHP, pnpm, Node.js from .nvmrc, and the pnpm and Composer packages from the lock files.
+name: Set up Node.js, pnpm and the dependencies
+description: Puts Node.js from .nvmrc on the path and installs pnpm and the pnpm and Composer packages from the lock files.
 
 runs:
   using: composite
   steps:
-    - uses: shivammathur/setup-php@eb7c497e18156a6bbabfef1d3a82760b9eda3962 # 2.40.0
-      with:
-        php-version: "8.3"
-        coverage: none
+    # The runner image has the Node.js version, and actions/setup-node takes seconds to say so.
+    - id: node
+      run: |
+        node="$(ls -d "$RUNNER_TOOL_CACHE/node/$(cat .nvmrc)."*/x64/bin 2>/dev/null | sort -V | tail -1 || true)"
+        if [[ -n "$node" ]]; then echo "$node" >> "$GITHUB_PATH"; else echo "missing=true" >> "$GITHUB_OUTPUT"; fi
+      shell: bash
 
-    # Installs the version that packageManager in package.json names.
-    - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
-
-    - uses: actions/setup-node@v7
+    - if: steps.node.outputs.missing
+      uses: actions/setup-node@v7
       with:
         node-version-file: .nvmrc
-        cache: pnpm
+        package-manager-cache: false
 
-    # The postinstall script runs "composer install".
-    - run: pnpm install --frozen-lockfile
+    # pnpm is one file. Its packages have no cache, because restoring one takes as long as the download.
+    # pnpm would run "composer install" after its own work, so this skips the scripts and runs both at once.
+    - run: |
+        version="$(jq -r '.packageManager | ltrimstr("pnpm@")' package.json)"
+        mkdir "$RUNNER_TEMP/pnpm"
+        curl -fsSL --retry 3 "https://registry.npmjs.org/@pnpm/exe.linux-x64/-/exe.linux-x64-$version.tgz" | tar xz -C "$RUNNER_TEMP/pnpm" --strip-components=1
+        echo "$RUNNER_TEMP/pnpm" >> "$GITHUB_PATH"
+        composer install --no-interaction --no-progress &
+        "$RUNNER_TEMP/pnpm/pnpm" install --frozen-lockfile --ignore-scripts
+        wait $!
       shell: bash
+
+    # cache.yml fills it after a merge. A release builds everything anew.
+    - if: github.event_name == 'pull_request'
+      uses: actions/cache/restore@v6
+      with:
+        path: node_modules/.cache/webpack
+        key: webpack-${{ hashFiles('.browserslistrc', 'package.json', 'pnpm-lock.yaml', 'webpack.config.js') }}

@@ -148,6 +148,7 @@ class SingleDocumentationLifecycleTest extends DocsPress_TestCase {
 	}
 
 	public function test_aborted_network_deactivation_rolls_back_the_layout_of_sites_already_restored() {
+		self::skip_lock_waits();
 		$plugin = 'docspress/docspress.php';
 		$site = wpmu_create_blog( 'example.com', '/locked-fixture/', 'Locked Fixture', 1 );
 		$this->assertTrue( ! is_wp_error( $site ), 'the locked fixture site exists' );
@@ -517,6 +518,7 @@ class SingleDocumentationLifecycleTest extends DocsPress_TestCase {
 	}
 
 	public function test_blocked_network_deactivation_preserves_earlier_sites_even_when_rollback_writes_are_rejected() {
+		self::skip_lock_waits();
 		global $wpdb;
 
 		$plugin = 'docspress/docspress.php';

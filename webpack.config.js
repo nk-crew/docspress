@@ -78,12 +78,21 @@ const minimizer = [
 	}),
 ];
 
+const cache = {
+	type: 'filesystem',
+	// Babel and PostCSS read it, and webpack does not see that.
+	buildDependencies: {
+		browserslist: [path.resolve(__dirname, '.browserslistrc')],
+	},
+};
+
 // An import of a name that the other file does not export stops the build.
 const exportsPresence = 'error';
 
 module.exports = [
 	{
 		...scripts,
+		cache,
 		entry: {
 			...entries([
 				'assets/admin/js/manager',
@@ -149,6 +158,7 @@ module.exports = [
 	},
 	{
 		...modules,
+		cache,
 		entry: entries(moduleNames),
 		module: {
 			...modules.module,

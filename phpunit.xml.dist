@@ -9,9 +9,14 @@
 	failOnRisky="true"
 	failOnWarning="true"
 >
+	<!-- tests/wordpress/run.mjs runs the suites at the same time. RoleCapabilitiesTest takes as long as the other tests together. -->
 	<testsuites>
+		<testsuite name="roles">
+			<file>./tests/phpunit/RoleCapabilitiesTest.php</file>
+		</testsuite>
 		<testsuite name="docspress">
 			<directory suffix="Test.php">./tests/phpunit/</directory>
+			<exclude>./tests/phpunit/RoleCapabilitiesTest.php</exclude>
 			<exclude>./tests/phpunit/multisite/</exclude>
 		</testsuite>
 	</testsuites>

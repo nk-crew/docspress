@@ -12,101 +12,74 @@ concurrency:
   group: tests-${{ github.event_name == 'pull_request' && github.ref || github.run_id }}
   cancel-in-progress: true
 
+env:
+  # Every WordPress test runs the plugin from the zip.
+  DOCSPRESS_ZIP: dist-zip/docspress.zip
+
 jobs:
-  lint:
-    name: Lint
+  checks:
+    name: Lint and JavaScript tests
     runs-on: ubuntu-latest
     timeout-minutes: 15
     steps:
       - uses: actions/checkout@v7
       - uses: ./.github/setup
-      - run: pnpm run lint
-
-  js:
-    name: JavaScript tests
-    runs-on: ubuntu-latest
-    timeout-minutes: 15
-    steps:
-      - uses: actions/checkout@v7
-      - uses: ./.github/setup
-      - run: pnpm test
-
-  phpunit:
-    name: PHPUnit (WordPress ${{ matrix.wordpress }})
-    runs-on: ubuntu-latest
-    timeout-minutes: 30
-    strategy:
-      fail-fast: false
-      matrix:
-        # The minimum version, the first one with collection icons, and the one .wp-env.json resolves to.
-        wordpress: ["6.9", "7.1", latest]
-    env:
-      WP_ENV_CORE: ${{ matrix.wordpress != 'latest' && format('https://wordpress.org/wordpress-{0}.zip', matrix.wordpress) || '' }}
-    steps:
-      - uses: actions/checkout@v7
-      - uses: ./.github/setup
-      - run: pnpm run env:start
-      - uses: ./.github/check-wordpress
-        with:
-          version: ${{ matrix.wordpress }}
-      # env:start already built the clean checkout.
-      - run: pnpm --config.enable-pre-post-scripts=false run test:unit:php
-
-  e2e:
-    name: End-to-end tests (WordPress ${{ matrix.wordpress }})
-    runs-on: ubuntu-latest
-    timeout-minutes: 30
-    strategy:
-      fail-fast: false
-      matrix:
-        wordpress: ["6.9", latest]
-    env:
-      WP_ENV_CORE: ${{ matrix.wordpress != 'latest' && format('https://wordpress.org/wordpress-{0}.zip', matrix.wordpress) || '' }}
-    steps:
-      - uses: actions/checkout@v7
-      - uses: ./.github/setup
-      # The runner image has Chrome, so the libraries Chromium needs are there already.
-      - run: pnpm exec playwright install --only-shell chromium
-      - run: pnpm run env:start
-      - uses: ./.github/check-wordpress
-        with:
-          version: ${{ matrix.wordpress }}
-      # env:start already built the clean checkout.
-      - run: pnpm --config.enable-pre-post-scripts=false run test:e2e
-      - uses: actions/upload-artifact@v7
-        if: failure()
-        with:
-          name: e2e-wordpress-${{ matrix.wordpress }}
-          path: artifacts/test-results
-          retention-days: 7
-
-  package:
-    name: Packaged plugin (WordPress latest)
-    runs-on: ubuntu-latest
-    timeout-minutes: 30
-    steps:
-      - uses: actions/checkout@v7
-      - uses: ./.github/setup
-      - run: pnpm run build:prod
+      - parallel:
+          - run: pnpm run lint
+          - run: pnpm test
       - uses: actions/upload-artifact@v7
         with:
           path: dist-zip/docspress.zip
           archive: false
           retention-days: 7
-      - name: Use the plugin from the zip in place of the checkout
-        run: |
-          unzip -q dist-zip/docspress.zip -d "$RUNNER_TEMP/package"
-          echo "{ \"mappings\": { \"wp-content/plugins/docspress\": \"$RUNNER_TEMP/package/docspress\" } }" > .wp-env.override.json
-      - run: pnpm exec playwright install --only-shell chromium
-      - run: pnpm run env:start
-      - name: Check that WordPress has the plugin from the zip
-        run: pnpm exec wp-env run tests-cli bash -c '[[ -f wp-content/plugins/docspress/docspress.php && ! -e wp-content/plugins/docspress/package.json ]]'
-      # Without their pre scripts, which build the checkout.
-      - run: pnpm --config.enable-pre-post-scripts=false run test:unit:php
-      - run: pnpm --config.enable-pre-post-scripts=false run test:e2e
+
+  phpunit:
+    name: PHPUnit (WordPress ${{ matrix.wordpress }})
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        # The minimum version, the first one with collection icons, and the latest release.
+        wordpress: ["6.9", "7.1", latest]
+    env:
+      WP_VERSION: ${{ matrix.wordpress }}
+    steps:
+      - uses: actions/checkout@v7
+      - id: wordpress
+        run: .github/setup/wordpress.sh
+        background: true
+      - uses: ./.github/setup
+      - run: pnpm run build:zip
+      - wait: wordpress
+      - run: node tests/wordpress/run.mjs phpunit
+
+  e2e:
+    name: End-to-end tests (WordPress ${{ matrix.wordpress }}, ${{ matrix.shard }}/2)
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        wordpress: ["6.9", latest]
+        shard: [1, 2]
+    env:
+      WP_VERSION: ${{ matrix.wordpress }}
+    steps:
+      - uses: actions/checkout@v7
+      - id: wordpress
+        run: .github/setup/wordpress.sh
+        background: true
+      - uses: ./.github/setup
+      - parallel:
+          # The runner image has Chrome, so the libraries Chromium needs are there already.
+          - run: pnpm exec playwright install --only-shell chromium
+          - run: pnpm run build:zip
+      - wait: wordpress
+      - run: node tests/wordpress/run.mjs e2e --shard=${{ matrix.shard }}/2
       - uses: actions/upload-artifact@v7
         if: failure()
         with:
-          name: e2e-package
+          name: e2e-wordpress-${{ matrix.wordpress }}-${{ matrix.shard }}
           path: artifacts/test-results
           retention-days: 7

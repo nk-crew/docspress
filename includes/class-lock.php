@@ -25,6 +25,13 @@ class DocsPress_Lock {
 	private static array $held = array();
 
 	/**
+	 * How long a second of waiting takes. The tests do not wait for a lock that they hold themselves.
+	 *
+	 * @var float
+	 */
+	private static float $second = 1.0;
+
+	/**
 	 * Check for an operation that already owns a re-entrant lock in this request.
 	 *
 	 * @param string $name Option name of the lock.
@@ -54,7 +61,7 @@ class DocsPress_Lock {
 		}
 
 		$token    = bin2hex( random_bytes( 6 ) );
-		$deadline = microtime( true ) + $wait;
+		$deadline = microtime( true ) + $wait * self::$second;
 
 		do {
 			// phpcs:ignore WordPress.DB.DirectDatabaseQuery
