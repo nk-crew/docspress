@@ -287,7 +287,9 @@ async function phpunit(files, folder, args) {
 					'/var/www/html/wp-content/docspress-repository',
 				],
 				...[images.wordpress, 'vendor/bin/phpunit'],
-				...['-c', configuration, '--testsuite', suite, ...args],
+				...['-c', configuration, '--testsuite', suite],
+				// A filter leaves suites without a test. Otherwise that means a wrong suite name.
+				...(args.length ? args : ['--fail-on-empty-test-suite']),
 			];
 			// All run at once, so each prints its output when it is done.
 			const { stdout, stderr, code } = await exec('docker', command, {
