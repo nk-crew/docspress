@@ -26,6 +26,13 @@ const markdownSource = fs
 	.replace(/^import [^;]*;\n/gm, '');
 const flush = () => new Promise((resolve) => setImmediate(resolve));
 
+// Compiling takes most of the time of the thousands of worlds below, so each source is compiled once.
+const scripts = new Map();
+function runInContext(source, context) {
+	if (!scripts.has(source)) scripts.set(source, new vm.Script(source));
+	return scripts.get(source).runInContext(context);
+}
+
 function runReader(document, vars, clock = {}, source = searchSource) {
 	const requests = [];
 	const reader = vm.createContext({
@@ -60,7 +67,7 @@ function runReader(document, vars, clock = {}, source = searchSource) {
 		clearTimeout: clock.clear,
 		setTimeout: clock.set,
 	});
-	vm.runInContext(dialogSource + source, reader);
+	runInContext(dialogSource + source, reader);
 	return { reader, requests };
 }
 
@@ -138,7 +145,7 @@ function searchWorld() {
 		}
 	);
 	reader.fixture = fixture;
-	vm.runInContext('Object.assign(search, fixture)', reader);
+	runInContext('Object.assign(search, fixture)', reader);
 
 	function type(value) {
 		if (!expectedOpen) return;
@@ -187,7 +194,7 @@ function searchWorld() {
 				if (expectedOpen) return;
 				expectedOpen = true;
 				expectedStatus = '';
-				vm.runInContext('openSearch()', reader);
+				runInContext('openSearch()', reader);
 			},
 		},
 		check(label) {
@@ -409,7 +416,7 @@ function markdownWorld(withClipboard = false) {
 							if (expected || pendingCopy) return;
 							copySuperseded = false;
 							pendingCopy = {};
-							vm.runInContext('onCopy(button)', reader);
+							runInContext('onCopy(button)', reader);
 							requests.pop().resolve({
 								ok: true,
 								headers: new Headers({
@@ -449,7 +456,7 @@ function markdownWorld(withClipboard = false) {
 				copySuperseded = true;
 				expected = 'loading';
 				expectedDialogResult = undefined;
-				vm.runInContext('showMarkdown(control, opener)', reader);
+				runInContext('showMarkdown(control, opener)', reader);
 			},
 			'dismiss Markdown': () => {
 				if (!expected) return;
@@ -594,15 +601,15 @@ test('native navigation commits the latest page, reopens cached pages and stops 
 			});
 		});
 
-	vm.runInContext('initAjax()', reader);
-	vm.runInContext('load("/first")', reader);
+	runInContext('initAjax()', reader);
+	runInContext('load("/first")', reader);
 	fetched.shift().resolve({
 		ok: true,
 		url: '/first',
 		text: async () => 'First article',
 	});
 	await flush();
-	vm.runInContext('load("/second")', reader);
+	runInContext('load("/second")', reader);
 	prepared.shift()();
 	fetched.shift().resolve({
 		ok: true,
@@ -613,12 +620,12 @@ test('native navigation commits the latest page, reopens cached pages and stops 
 	prepared.shift()();
 	assert.deepEqual(shown, ['Second article']);
 
-	vm.runInContext('load("/first")', reader);
+	runInContext('load("/first")', reader);
 	assert.deepEqual(fetched, []);
 	prepared.shift()();
 	assert.deepEqual(shown, ['Second article', 'First article']);
 
-	vm.runInContext('load("/leaving")', reader);
+	runInContext('load("/leaving")', reader);
 	browserHandlers.get('pagehide')();
 	fetched.shift().resolve({
 		ok: true,

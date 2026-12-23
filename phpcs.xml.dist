@@ -32,6 +32,9 @@
 	<!-- Check up to 8 files simultaneously. -->
 	<arg name="parallel" value="8"/>
 
+	<!-- Skip the files that passed before and did not change since. -->
+	<arg name="cache" value="vendor/.phpcs-cache"/>
+
 
 	<!--
 	#############################################################################

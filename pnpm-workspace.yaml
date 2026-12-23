@@ -13,6 +13,12 @@ allowBuilds:
 overrides:
   "@wordpress/env>rimraf": 6.1.6
   "@wp-playground/cli>express": 4.22.3
+  # Playground brings 50 MB for each PHP version. The plugin needs 8.3.
+  "@php-wasm/node>@php-wasm/node-5-2": "-"
+  "@php-wasm/node>@php-wasm/node-7-4": "-"
+  "@php-wasm/node>@php-wasm/node-8-0": "-"
+  "@php-wasm/node>@php-wasm/node-8-1": "-"
+  "@php-wasm/node>@php-wasm/node-8-2": "-"
 
 # Our own packages, which a plugin takes on the day they are published.
 minimumReleaseAgeExclude:

@@ -1,9 +1,10 @@
 const assert = require('node:assert/strict');
-const { execFileSync } = require('node:child_process');
+const { execFile } = require('node:child_process');
 const { mkdtempSync, readdirSync, readFileSync, rmSync } = require('node:fs');
 const { tmpdir } = require('node:os');
 const { basename, join, relative } = require('node:path');
 const { after, test } = require('node:test');
+const { promisify } = require('node:util');
 const { po } = require('gettext-parser');
 
 const root = join(__dirname, '../..');
@@ -13,23 +14,22 @@ const temporary = mkdtempSync(join(tmpdir(), 'docspress-strings-'));
 after(() => rmSync(temporary, { recursive: true }));
 
 // WordPress.org runs the same command on the released plugin, with PHP's default memory limit.
-function strings(directory, exclude = 'vendor') {
-	const template = join(temporary, 'docspress.pot');
-	execFileSync(
-		'php',
-		[
-			'-d',
-			'memory_limit=128M',
-			join(root, 'vendor/wp-cli/wp-cli/php/boot-fs.php'),
-			'i18n',
-			'make-pot',
-			directory,
-			template,
-			'--skip-audit',
-			`--exclude=${exclude}`,
-		],
-		{ stdio: 'pipe' }
+async function strings(directory, exclude = 'vendor') {
+	const template = join(
+		mkdtempSync(join(temporary, 'pot-')),
+		'docspress.pot'
 	);
+	await promisify(execFile)('php', [
+		'-d',
+		'memory_limit=128M',
+		join(root, 'vendor/wp-cli/wp-cli/php/boot-fs.php'),
+		'i18n',
+		'make-pot',
+		directory,
+		template,
+		'--skip-audit',
+		`--exclude=${exclude}`,
+	]);
 
 	return Object.values(po.parse(readFileSync(template)).translations)
 		.flatMap(Object.values)
@@ -42,13 +42,16 @@ function strings(directory, exclude = 'vendor') {
 		.sort();
 }
 
-test('WordPress.org finds every string of the sources in the package', () => {
-	const expected = strings(root, 'vendor,build,dist,dist-zip');
+test('WordPress.org finds every string of the sources in the package', async () => {
+	const [expected, shipped] = await Promise.all([
+		strings(root, 'vendor,build,dist,dist-zip'),
+		strings(plugin),
+	]);
 	assert.ok(
 		expected.length > 500,
 		`${expected.length} strings in the sources`
 	);
-	const found = new Set(strings(plugin));
+	const found = new Set(shipped);
 	assert.deepEqual(
 		expected.filter((string) => !found.has(string)),
 		[]
