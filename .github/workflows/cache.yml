@@ -20,7 +20,7 @@ jobs:
         uses: actions/cache@v6
         with:
           path: node_modules/.cache/webpack
-          key: webpack-${{ hashFiles('package.json', 'pnpm-lock.yaml', 'webpack.config.js') }}
+          key: webpack-${{ hashFiles('.browserslistrc', 'package.json', 'pnpm-lock.yaml', 'webpack.config.js') }}
           lookup-only: true
       - if: ${{ ! steps.cache.outputs.cache-hit }}
         uses: ./.github/setup

@@ -11,9 +11,9 @@
 	"scripts": {
 		"dev": "wp-scripts start",
 		"build": "wp-scripts build",
-		"build:if-needed": "wp-scripts build --cache-type filesystem",
-		"build:prod": "pnpm run build && pnpm run zip",
-		"build:zip": "pnpm run build:if-needed && pnpm run zip",
+		"build:if-needed": "pnpm run build",
+		"build:prod": "wp-scripts build --no-cache && pnpm run zip",
+		"build:zip": "pnpm run build && pnpm run zip",
 		"bump:patch": "gulp bump --type patch",
 		"bump:minor": "gulp bump --type minor",
 		"bump:major": "gulp bump --type major",

@@ -19,7 +19,9 @@ WordPress plugin for documentation sites (GPL-2.0). The repository root is the p
 it the checkout runs as a plugin. `pnpm install` writes the Markdown library into `includes/ai/vendor/`. Git ignores all three.
 
 `pnpm run build:prod` also copies the plugin into `dist-zip/docspress`, adds the translation template and packs
-`dist-zip/docspress.zip`. The directory is what ships. `pnpm run build:zip` makes the same package with webpack's filesystem cache.
+`dist-zip/docspress.zip`. The directory is what ships. `pnpm run build:zip` makes the same package with webpack's filesystem cache, which
+`build:prod` leaves out. A new file that changes what a loader writes, as `.browserslistrc` does, goes into
+`buildDependencies` in `webpack.config.js` and into the cache key in `.github/setup/action.yml` and `cache.yml`.
 
 - A new file in the repository root, or a new directory, ships only when `zipFiles` in `gulpfile.js` lists it.
 - A new script, style or script module needs an entry in `webpack.config.js`. PHP takes its dependencies and version from
@@ -67,7 +69,7 @@ The first WordPress check in a new orb also downloads 400 MB of Docker images an
 
 ## Tests and local WordPress
 
-Use Node 26. In a prepared Amp orb, go straight to the focused check. Run `pnpm install` on a fresh checkout or after a change to `package.json`, and `composer install` after a change to `composer.lock`: pnpm skips the `postinstall` script, which runs Composer, when its own packages are up to date. The checks and `play` run `build:if-needed` with webpack's filesystem cache.
+Use Node 26. In a prepared Amp orb, go straight to the focused check. Run `pnpm install` on a fresh checkout or after a change to `package.json`, and `composer install` after a change to `composer.lock`: pnpm skips the `postinstall` script, which runs Composer, when its own packages are up to date. The checks and `play` build the plugin first, with webpack's filesystem cache.
 
 The orb installs Chromium Headless Shell for both plugins. For headed Playwright runs, install the full browser with `pnpm exec playwright install chromium` in the plugin checkout.
 

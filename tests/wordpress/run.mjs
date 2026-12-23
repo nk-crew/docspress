@@ -73,6 +73,11 @@ const shell = (script, ...args) =>
 	});
 
 async function wordpressVersion() {
+	if (process.env.WP_ENV_CORE && !process.env.WP_VERSION) {
+		throw new Error(
+			'WP_ENV_CORE is for wp-env. Pick the version with WP_VERSION=6.9.'
+		);
+	}
 	const version = process.env.WP_VERSION || 'latest';
 	if (version !== 'latest') {
 		return version;
@@ -335,6 +340,17 @@ async function startSite(files, folder, index) {
 	return port;
 }
 
+function playwright(args, ports = []) {
+	return run(
+		path.join(root, 'node_modules/.bin/playwright'),
+		['test', '--config', 'tests/e2e/playwright.config.js', ...args],
+		{
+			cwd: root,
+			env: { ...process.env, DOCSPRESS_TEST_PORTS: ports.join(',') },
+		}
+	);
+}
+
 async function e2e(files, folder, args) {
 	const count = Number(
 		// More browsers than this only wait for each other.
@@ -346,19 +362,14 @@ async function e2e(files, folder, args) {
 			startSite(files, folder, index)
 		)
 	);
-	return run(
-		path.join(root, 'node_modules/.bin/playwright'),
-		['test', '--config', 'tests/e2e/playwright.config.js', ...args],
-		{
-			cwd: root,
-			env: { ...process.env, DOCSPRESS_TEST_PORTS: ports.join(',') },
-		}
-	);
+	return playwright(args, ports);
 }
 
 const [command, ...args] = process.argv.slice(2);
 if (command === 'prepare') {
 	await prepare();
+} else if (command === 'e2e' && args.includes('--list')) {
+	process.exitCode = await playwright(args);
 } else if (command === 'phpunit' || command === 'e2e') {
 	// Ctrl-C stops the child processes, and that ends the run below with its cleanup.
 	for (const signal of ['SIGINT', 'SIGTERM']) {

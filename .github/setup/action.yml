@@ -7,7 +7,7 @@ runs:
     # The runner image has the Node.js version, and actions/setup-node takes seconds to say so.
     - id: node
       run: |
-        node="$(ls -d "$RUNNER_TOOL_CACHE/node/$(cat .nvmrc)."*/x64/bin 2>/dev/null | sort -V | tail -1)"
+        node="$(ls -d "$RUNNER_TOOL_CACHE/node/$(cat .nvmrc)."*/x64/bin 2>/dev/null | sort -V | tail -1 || true)"
         if [[ -n "$node" ]]; then echo "$node" >> "$GITHUB_PATH"; else echo "missing=true" >> "$GITHUB_OUTPUT"; fi
       shell: bash
 
@@ -34,4 +34,4 @@ runs:
       uses: actions/cache/restore@v6
       with:
         path: node_modules/.cache/webpack
-        key: webpack-${{ hashFiles('package.json', 'pnpm-lock.yaml', 'webpack.config.js') }}
+        key: webpack-${{ hashFiles('.browserslistrc', 'package.json', 'pnpm-lock.yaml', 'webpack.config.js') }}
