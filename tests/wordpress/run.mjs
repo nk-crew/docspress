@@ -17,7 +17,7 @@
 import { execFile, spawn } from 'node:child_process';
 import { createHash } from 'node:crypto';
 import { existsSync, readFileSync } from 'node:fs';
-import { cp, mkdir, mkdtemp, rename, rm, writeFile } from 'node:fs/promises';
+import { mkdir, mkdtemp, rename, rm, writeFile } from 'node:fs/promises';
 import { createServer } from 'node:net';
 import { availableParallelism, homedir, tmpdir } from 'node:os';
 import path from 'node:path';
@@ -209,10 +209,6 @@ async function site(files, folder, id, port) {
 	await exec('cp', ['-R', files.core, directory]);
 	const content = path.join(directory, 'wp-content');
 	await Promise.all([
-		cp(
-			path.join(root, 'tests/wordpress/htaccess'),
-			path.join(directory, '.htaccess')
-		),
 		writeFile(
 			path.join(directory, 'wp-config.php'),
 			"<?php\nrequire '/wordpress-phpunit/wp-tests-config.php';\nrequire_once ABSPATH . 'wp-settings.php';\n"
