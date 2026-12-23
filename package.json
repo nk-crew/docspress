@@ -43,7 +43,7 @@
 		"check:playwright": "nk-check run -- node tests/wordpress/run.mjs e2e",
 		"pretest": "pnpm run build:zip",
 		"test": "node --test tests/js/*.cjs tests/readme/*.test.mjs",
-		"ci:local": "nk-check run -- sh -ec 'pnpm run lint; pnpm test; node tests/wordpress/run.mjs phpunit; node tests/wordpress/run.mjs e2e'",
+		"ci:local": "nk-check run -- sh -ec 'pnpm run lint; pnpm test; export DOCSPRESS_ZIP=dist-zip/docspress.zip; node tests/wordpress/run.mjs phpunit; node tests/wordpress/run.mjs e2e'",
 		"make-pot": "composer wp -- i18n make-pot ./dist-zip/docspress ./dist-zip/docspress/languages/docspress.pot --skip-audit --exclude=vendor --headers='{\"Last-Translator\":\"nK\",\"Report-Msgid-Bugs-To\":\"https://github.com/nk-crew/docspress/issues\"}'",
 		"update:packages": "pnpm update --latest",
 		"prepare": "husky",

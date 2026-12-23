@@ -47,7 +47,7 @@ jobs:
     steps:
       - uses: actions/checkout@v7
       - id: wordpress
-        run: node tests/wordpress/run.mjs prepare
+        run: .github/setup/wordpress.sh
         background: true
       - uses: ./.github/setup
       - run: pnpm run build:zip
@@ -68,7 +68,7 @@ jobs:
     steps:
       - uses: actions/checkout@v7
       - id: wordpress
-        run: node tests/wordpress/run.mjs prepare
+        run: .github/setup/wordpress.sh
         background: true
       - uses: ./.github/setup
       - parallel:
