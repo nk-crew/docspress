@@ -40,7 +40,7 @@ it the checkout runs as a plugin. `pnpm install` writes the Markdown library int
 
 Use **`package.json`** as the source of truth: `pnpm run build`, `pnpm run dev`, `pnpm run lint`, `pnpm run format:js`, `pnpm run format:css`, `pnpm run format:php`. Do not assume script names without checking the file.
 
-`pnpm run ci:local` is the gate before a pull request. It runs the linters, JavaScript and release ZIP checks, both PHPUnit suites, and Playwright.
+`pnpm run ci:local` is the gate before a pull request. It runs the linters, JavaScript and release ZIP checks, then every PHPUnit suite and Playwright on the packaged plugin.
 
 Pass arguments right after the script name, as in `pnpm run check:phpunit --filter SearchTest`: pnpm hands a `--` on to the command, so PHPUnit looks for a file named `--filter` and Playwright runs every spec.
 
@@ -50,7 +50,7 @@ a suite is done.
 | Command | Takes |
 | --- | --- |
 | `pnpm install` | 5 s, or a few minutes with an empty pnpm store |
-| `pnpm run build` | 11 s |
+| `pnpm run build` | 2 s, or 10–20 s without webpack's cache |
 | `pnpm run lint` | 1 s, or 3 s without the phpcs cache |
 | `pnpm test` | 8–20 s, with the release ZIP it builds first |
 | `pnpm run check:phpcs` | 1 s |
