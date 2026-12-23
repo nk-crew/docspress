@@ -3,15 +3,12 @@ name: Tests
 on:
   workflow_call:
   pull_request:
-  push:
-    branches:
-      - master
 
 permissions:
   contents: read
 
 concurrency:
-  # Every commit on master keeps its own result.
+  # Every release keeps its own result.
   group: tests-${{ github.event_name == 'pull_request' && github.ref || github.run_id }}
   cancel-in-progress: true
 
