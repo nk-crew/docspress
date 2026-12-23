@@ -34,4 +34,4 @@ runs:
       uses: actions/cache/restore@v6
       with:
         path: node_modules/.cache/webpack
-        key: webpack-${{ hashFiles('pnpm-lock.yaml', 'webpack.config.js') }}
+        key: webpack-${{ hashFiles('package.json', 'pnpm-lock.yaml', 'webpack.config.js') }}
