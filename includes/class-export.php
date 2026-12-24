@@ -17,6 +17,13 @@ class DocsPress_Export {
 	public $img_extensions = array( 'gif', 'jpg', 'jpeg', 'png', 'tiff', 'tif', 'bmp', 'svg', 'webp', 'avif' );
 
 	/**
+	 * Statuses of the articles an archive holds.
+	 *
+	 * @var array
+	 */
+	private const STATUSES = array( 'publish', 'draft' );
+
+	/**
 	 * Extensions of the theme fonts and script modules that a page names in its style, script and link tags.
 	 *
 	 * @var array
@@ -274,17 +281,16 @@ JS;
 	 */
 	public function run( $doc_id ) {
 		$single = DocsPress_Single_Documentation::id() === (int) $doc_id;
-		$docs   = get_pages(
-			array(
-				'post_type'      => 'docs',
-				'child_of'       => $single ? 0 : $doc_id,
-				'hierarchical'   => ! $single,
-				'post_status'    => array( 'publish', 'draft' ),
-				'posts_per_page' => '-1', // phpcs:ignore
-				'sort_column'    => 'menu_order',
-				'order'          => 'ASC',
-			)
+		$query  = array(
+			'post_type'      => 'docs',
+			'child_of'       => $single ? 0 : $doc_id,
+			'hierarchical'   => ! $single,
+			'post_status'    => self::STATUSES,
+			'posts_per_page' => '-1', // phpcs:ignore
+			'sort_column'    => 'menu_order',
+			'order'          => 'ASC',
 		);
+		$docs   = get_pages( $query );
 		$placed = get_posts(
 			array(
 				'post_type'       => DocsPress_Collection_Items::POST_TYPE,
@@ -300,6 +306,11 @@ JS;
 			)
 		);
 		$docs   = $this->build_tree( array_merge( $docs, $placed ), $doc_id );
+
+		// What the archive would also hold if every status went into it.
+		$query['post_status'] = array( ...self::STATUSES, 'private', 'pending', 'future' );
+		$whole                = $this->build_tree( array_merge( get_pages( $query ), $placed ), $doc_id, '', $query['post_status'] );
+		$skipped              = count( array_diff( array_column( $whole, 'id' ), array_column( $docs, 'id' ) ) );
 
 		array_unshift(
 			$docs,
@@ -364,6 +375,9 @@ JS;
 				if ( ! $this->zip( $pages, $archive ) || ! $this->stream_archive( $archive ) ) {
 					$this->emit_sse_message( '', 'error' );
 					return;
+				}
+				if ( $skipped ) {
+					$this->emit_sse_message( $skipped, 'skipped' );
 				}
 				$slug = get_post_field( 'post_name', $doc_id );
 				$this->emit_sse_message( ( '' === $slug ? (string) $doc_id : $slug ) . '.zip', 'complete' );
@@ -849,8 +863,9 @@ JS;
 	 * @param array  $docs - all documents array, with the placements of shared articles.
 	 * @param int    $parent_id - parent doc id.
 	 * @param string $name_pre - name of parent doc.
+	 * @param array  $statuses - statuses of the shared articles to include.
 	 */
-	public function build_tree( $docs, $parent_id = 0, $name_pre = '' ) {
+	public function build_tree( $docs, $parent_id = 0, $name_pre = '', $statuses = self::STATUSES ) {
 		$result = array();
 
 		if ( ! $docs ) {
@@ -882,7 +897,7 @@ JS;
 			}
 		}
 
-		$walk   = static function ( $parent_id, $prefix, &$number ) use ( $children, &$listed, &$walk, &$result ) {
+		$walk   = static function ( $parent_id, $prefix, &$number ) use ( $children, $statuses, &$listed, &$walk, &$result ) {
 			foreach ( $children[ $parent_id ] ?? array() as $doc ) {
 				if ( DocsPress_Collection_Items::POST_TYPE === $doc->post_type ) {
 					$collection = get_post( $doc->post_parent );
@@ -892,7 +907,7 @@ JS;
 					}
 					$article = get_post( (int) get_post_meta( $doc->ID, DocsPress_Collection_Items::ARTICLE_META, true ) );
 					if ( $article && ! isset( $listed[ $article->ID ] ) && DocsPress_Collection_Items::is_shared( $article->ID ) &&
-						in_array( $article->post_status, array( 'publish', 'draft' ), true ) && self::can_read( $article ) ) {
+						in_array( $article->post_status, $statuses, true ) && self::can_read( $article ) ) {
 						$listed[ $article->ID ] = true;
 						$result[]               = array(
 							'id'         => $article->ID,
