@@ -33,6 +33,10 @@ class SingleDocumentationLifecycleTest extends DocsPress_TestCase {
 
 		try {
 			$main = get_current_blog_id();
+			switch_to_blog( $site );
+			docspress()->add_role_caps();
+			get_role( 'editor' )->remove_cap( 'edit_docs' );
+			restore_current_blog();
 			$this->assertSame( null, activate_plugin( $plugin, '', true ), 'WordPress network-activates Free' );
 			$this->assertSame( $main, get_current_blog_id(), 'activation returns to the original site' );
 
@@ -42,6 +46,8 @@ class SingleDocumentationLifecycleTest extends DocsPress_TestCase {
 				$this->assertSame( 'page', get_post_type( $page ), 'the subsite has a Docs page' );
 				$this->assertSame( 'docs', get_post_field( 'post_name', $page ), 'the subsite Docs page has the default slug' );
 				$this->assertSame( 'pending', get_option( 'docspress_setup' ), 'the subsite schedules a rewrite flush on its next request' );
+				docspress()->add_role_caps();
+				$this->assertTrue( get_role( 'editor' )->has_cap( 'edit_docs' ), 'the next request on the subsite gives every role its rights' );
 			} finally {
 				restore_current_blog();
 			}

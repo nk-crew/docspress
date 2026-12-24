@@ -148,6 +148,8 @@ class DocsPress {
 			foreach ( $sites as $site ) {
 				switch_to_blog( $site );
 				try {
+					// The next request on the site gives every role its rights.
+					delete_option( 'docspress_v3_updated_caps' );
 					$this->setup_site_on_activation();
 				} finally {
 					restore_current_blog();
