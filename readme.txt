@@ -419,6 +419,10 @@ The full history is in the [CHANGELOG.md](https://github.com/nk-crew/docspress/b
 
 ## Upgrade Notice
 
+= 3.0.3 =
+
+Updating from 2.x requires WordPress 6.9+ and PHP 8.3+. Back up and test the update on staging, including any legacy PHP template overrides. If you use a page cache or a CDN, clear it after the update, or cached docs load without their styles.
+
 = 3.0.1 =
 
 Updating from 2.x requires WordPress 6.9+ and PHP 8.3+. Back up and test the update on staging, including any legacy PHP template overrides. If you use a page cache or a CDN, clear it after the update, or cached docs load without their styles.
