@@ -36,7 +36,7 @@ if ( ! defined( 'ABSPATH' ) ) {
 						the_post();
 
 						// phpcs:ignore
-						$terms = get_the_terms( get_the_ID(), 'docs_category' );
+						$terms = wp_get_post_terms( get_the_ID(), 'docs_category' );
 						if (
 							$terms &&
 							! empty( $terms ) &&

@@ -723,7 +723,11 @@ class DocsPress {
 				let $newDoc = page.querySelector('.docspress-single-ajax');
 
 				// DOMParser reads <noscript> as markup, which can move its content out into the article.
-				if ($newDoc?.querySelector('noscript')) {
+				if (
+					page.querySelector(
+						'.docspress-single-ajax noscript, noscript .docspress-single-ajax'
+					)
+				) {
 					const $HTML = document.createElement('div');
 					$HTML.innerHTML = responseHtml;
 					$newDoc = $HTML.querySelector('.docspress-single-ajax');

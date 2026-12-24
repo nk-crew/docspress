@@ -49,7 +49,18 @@ test.describe('DocsPress 2.x templates', () => {
 		await expect(title(page, 'Install the widget')).toBeVisible();
 	});
 
-	test('take only the article from the page of the next one', async ({
+	const changeNextArticle = (page, change) =>
+		page.route('**/configure-the-widget/', async (route) => {
+			const response = await route.fetch();
+			await route.fulfill({
+				response,
+				body: change(await response.text()),
+			});
+		});
+	const addToArticle = (html, content) =>
+		html.replace('<div class="entry-content">', `$&${content}`);
+
+	test('load only the images of the article from the next page', async ({
 		page,
 	}) => {
 		const images = [];
@@ -58,23 +69,37 @@ test.describe('DocsPress 2.x templates', () => {
 				images.push(new URL(request.url()).pathname);
 			}
 		});
-		await page.route('**/configure-the-widget/', async (route) => {
-			const response = await route.fetch();
-			const body = (await response.text())
-				.replace(
-					/(<div class="entry-content">)/,
-					'$1<img src="/inside.png"><p>Before<noscript><div>Without scripts</div></noscript></p>'
-				)
-				.replace('</body>', '<img src="/outside.png"></body>');
-			await route.fulfill({ response, body });
-		});
+		await changeNextArticle(page, (html) =>
+			addToArticle(html, '<img src="/inside.png">').replace(
+				'</body>',
+				'<img src="/outside.png"></body>'
+			)
+		);
 
 		await page.goto(ARTICLE);
 		await openArticle(page, 'Configure the widget');
 		await expect(title(page, 'Configure the widget')).toBeVisible();
-		await expect(page.locator('p > noscript')).toHaveCount(1);
-		await expect(page.locator('noscript + div')).toHaveCount(0);
 		await expect.poll(() => images).toContain('/inside.png');
+		expect(images).not.toContain('/outside.png');
+	});
+
+	test('keep the text for readers without scripts hidden', async ({
+		page,
+	}) => {
+		await changeNextArticle(page, (html) =>
+			addToArticle(
+				html,
+				'<p>Before<noscript><div>Without scripts</div></noscript></p>'
+			).replace(
+				/<body[^>]*>/,
+				'$&<noscript><div class="docspress-single-ajax">Fallback</div></noscript>'
+			)
+		);
+
+		await page.goto(ARTICLE);
+		await openArticle(page, 'Configure the widget');
+		await expect(page.getByText('Before')).toBeVisible();
+		await expect(page.getByText('Without scripts')).toBeHidden();
 	});
 
 	test.describe('with interactive blocks', () => {
