@@ -2,6 +2,11 @@
 
 All notable changes to this project will be documented in this file.
 
+= 3.0.4 - Dec 24, 2026 =
+
+* fixed the Algolia DocSearch button being wider than the sidebar in the 2.x templates
+* fixed the text in the Algolia DocSearch window not being centered on themes that add padding to form fields
+
 = 3.0.3 - Dec 24, 2026 =
 
 * changed the 2.x templates to load articles, documentation pages, and the docs home faster on sites with many articles
