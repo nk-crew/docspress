@@ -255,6 +255,28 @@ class AiReadyTest extends DocsPress_TestCase {
 		}
 	}
 
+	public function test_ability_search_answers_a_question_with_the_closest_articles() {
+		$collection = self::doc( 'Question Collection', self::doc( 'Question Documentation' ) );
+		$published  = self::doc( 'Install the plugin', $collection );
+		$draft      = self::doc( 'Install the plugin from a file', $collection, 0, 'draft' );
+		$umlaut     = self::doc( 'Größe ändern', $collection );
+		$search     = static function ( $query, $user_id ) {
+			wp_set_current_user( $user_id );
+			try {
+				return wp_list_pluck( wp_get_ability( 'docspress/search-docs' )->execute( array( 'query' => $query ) )['articles'], 'id' );
+			} finally {
+				wp_set_current_user( 0 );
+			}
+		};
+
+		$this->assertEqualsCanonicalizing( array( $published, $draft ), $search( 'how do I install plugins', self::ADMIN_ID ), 'a question finds the article and the draft' );
+		$this->assertSame( array( $draft ), $search( 'install file', self::ADMIN_ID ), 'an article with every word needs no closest match' );
+		$this->assertSame( array( $umlaut ), $search( 'wie kann ich die Größe wählen', self::ADMIN_ID ), 'letters with accents' );
+		$this->assertSame( array(), $search( 'zebra', self::ADMIN_ID ), 'nothing close' );
+		self::doc( 'Legacy setup', $collection );
+		$this->assertSame( array(), $search( 'setup,-legacy', self::ADMIN_ID ), 'an excluded word stays out after a comma too' );
+	}
+
 	public function test_a_stale_draft_retry_cannot_replace_a_lease_another_request_just_took() {
 		wp_set_current_user( self::user( 'editor' ) );
 		$create = wp_get_ability( 'docspress/create-draft' );

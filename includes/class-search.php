@@ -200,6 +200,25 @@ class DocsPress_Search {
 	}
 
 	/**
+	 * Search words as typed, for the database: remove_accents() spells some letters out for the site's
+	 * locale, such as ö as oe in German, and no collation matches that against the stored text.
+	 *
+	 * @param string $search Search words.
+	 * @return string[]
+	 */
+	public static function typed_words( $search ) {
+		$words = self::words( $search );
+		$typed = array();
+		foreach ( preg_split( '/[^\p{L}\p{N}]+/u', mb_strtolower( (string) $search ), -1, PREG_SPLIT_NO_EMPTY ) as $token ) {
+			if ( in_array( self::normalize( $token ), $words, true ) ) {
+				$typed[ $token ] = $token;
+			}
+		}
+
+		return $typed ? array_values( $typed ) : $words;
+	}
+
+	/**
 	 * Text as search words see it: lowercased, accents and punctuation removed.
 	 *
 	 * @param string $text Text.
@@ -313,17 +332,7 @@ class DocsPress_Search {
 	 */
 	public static function rank( $search, $ids = null ) {
 		$words = self::words( $search );
-
-		// The database compares the words as typed: remove_accents() spells some letters out for the site's
-		// locale, such as ö as oe in German, and no collation matches that against the stored text.
-		$typed = array();
-		foreach ( preg_split( '/[^\p{L}\p{N}]+/u', mb_strtolower( (string) $search ), -1, PREG_SPLIT_NO_EMPTY ) as $token ) {
-			if ( in_array( self::normalize( $token ), $words, true ) ) {
-				$typed[ $token ] = $token;
-			}
-		}
-
-		$posts = $words ? array_filter( self::query( $typed ? array_values( $typed ) : $words, $ids ), array( __CLASS__, 'can_read' ) ) : array();
+		$posts = $words ? array_filter( self::query( self::typed_words( $search ), $ids ), array( __CLASS__, 'can_read' ) ) : array();
 
 		if ( ! $posts ) {
 			return array();
