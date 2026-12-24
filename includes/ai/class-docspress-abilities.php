@@ -201,7 +201,7 @@ class DocsPress_Abilities {
 		$words = DocsPress_Search::typed_words( $query );
 
 		// WordPress needs every word of a question in one article. A minus sign leaves a word out, so nothing else fits.
-		return $found['articles'] || ! $words || preg_match( '/(^|\s)-/', $query )
+		return $found['articles'] || ! $words || preg_match( '/(^|[\s",+])-/', $query )
 			? $found
 			: self::results( array( DocsPress_Search::ANY_WORDS => $words ), array( self::class, 'can_read' ) );
 	}

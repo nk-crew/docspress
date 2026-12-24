@@ -273,6 +273,8 @@ class AiReadyTest extends DocsPress_TestCase {
 		$this->assertSame( array( $draft ), $search( 'install file', self::ADMIN_ID ), 'an article with every word needs no closest match' );
 		$this->assertSame( array( $umlaut ), $search( 'wie kann ich die Größe wählen', self::ADMIN_ID ), 'letters with accents' );
 		$this->assertSame( array(), $search( 'zebra', self::ADMIN_ID ), 'nothing close' );
+		self::doc( 'Legacy setup', $collection );
+		$this->assertSame( array(), $search( 'setup,-legacy', self::ADMIN_ID ), 'an excluded word stays out after a comma too' );
 	}
 
 	public function test_a_stale_draft_retry_cannot_replace_a_lease_another_request_just_took() {
