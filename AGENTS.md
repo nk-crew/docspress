@@ -50,7 +50,7 @@ a suite is done.
 | Command | Takes |
 | --- | --- |
 | `pnpm install` | 5 s, or a few minutes with an empty pnpm store |
-| `pnpm run build` | 2 s, or 10–20 s without webpack's cache |
+| `pnpm run build` | 2 s, or 4–8 s without webpack's cache |
 | `pnpm run lint` | 1 s, or 3 s without the phpcs cache |
 | `pnpm test` | 8–20 s, with the release ZIP it builds first |
 | `pnpm run check:phpcs` | 1 s |
