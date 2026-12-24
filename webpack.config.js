@@ -2,6 +2,7 @@ const { createHash } = require('node:crypto');
 const { readFileSync } = require('node:fs');
 const path = require('node:path');
 
+const { parse } = require('acorn');
 const DependencyExtractionWebpackPlugin = require('@wordpress/dependency-extraction-webpack-plugin');
 const CopyPlugin = require('copy-webpack-plugin');
 const TerserPlugin = require('terser-webpack-plugin');
@@ -65,15 +66,46 @@ const vendorFiles = new CopyPlugin({
 	})),
 });
 
+// Apache's mod_substitute breaks a response with a line above 1 MB.
+const maxLineLength = 250_000;
+
+// SWC ignores its own max_line_len. A break after a comma or semicolon token is never inside a string.
+const breakLongLines = (code) => {
+	const lines = [];
+	let start = 0;
+	let end = 0;
+
+	parse(code, {
+		ecmaVersion: 'latest',
+		sourceType: 'module',
+		onToken: (token) => {
+			if (token.end - start > maxLineLength && end > start) {
+				lines.push(code.slice(start, end));
+				start = end;
+			}
+			if ([',', ';'].includes(token.type.label)) {
+				end = token.end;
+			}
+		},
+	});
+	return [...lines, code.slice(start)].join('\n');
+};
+
 const minimizer = [
 	new TerserPlugin({
+		minify: async (...args) => {
+			const result = await TerserPlugin.swcMinify(...args);
+			return result.code?.length > maxLineLength
+				? { ...result, code: breakLongLines(result.code) }
+				: result;
+		},
+		// SWC runs in threads of its own.
+		parallel: false,
 		terserOptions: {
+			// Keeps SWC from adding newer syntax. The default follows .browserslistrc and turns `catch (e) {}` into `catch {}`.
+			ecma: 5,
 			compress: { passes: 2 },
-			format: {
-				comments: /translators:/i,
-				// Apache's mod_substitute breaks a response with a line above 1 MB.
-				max_line_len: 250_000,
-			},
+			format: { comments: { regex: '[Tt]ranslators:' } },
 			// WordPress.org finds translatable strings by these names.
 			mangle: { reserved: ['__', '_n', '_nx', '_x'] },
 		},
