@@ -339,6 +339,7 @@ class RoleCapabilitiesTest extends DocsPress_TestCase {
 			public string $bytes = '';
 			public string $filename = '';
 			public array $directories = array();
+			public int $skipped = 0;
 			private $during;
 
 			public function __construct( $during ) {
@@ -354,6 +355,8 @@ class RoleCapabilitiesTest extends DocsPress_TestCase {
 					}
 				} elseif ( 'archive' === $action ) {
 					$this->bytes .= base64_decode( $message, true );
+				} elseif ( 'skipped' === $action ) {
+					$this->skipped = $message;
 				} elseif ( 'complete' === $action ) {
 					$this->filename = $message;
 				} elseif ( 'error' === $action ) {
@@ -379,12 +382,51 @@ class RoleCapabilitiesTest extends DocsPress_TestCase {
 						$pages[ $name ] = $archive->getFromIndex( $i );
 					}
 				}
-				return array( $pages, $export->filename, $export->directories, $files );
+				return array( $pages, $export->filename, $export->directories, $files, $export->skipped );
 			} finally {
 				$archive->close();
 			}
 		} finally {
 			unlink( $file );
+		}
+	}
+
+	public function test_html_export_counts_the_articles_it_leaves_out() {
+		wp_set_current_user( 1 );
+		$root   = self::doc( 'Counted manual' );
+		$col    = self::doc( 'Counted collection', $root );
+		$posts  = array( self::doc( 'In', $col, 1 ), self::doc( 'Draft', $col, 2, 'draft' ) );
+		$hidden = self::doc( 'Private collection', $root, 9, 'private' );
+		$posts[] = self::doc( 'Published inside', $hidden );
+		$posts[] = self::doc( 'Pending', $col, 3, 'pending' );
+		$posts[] = wp_insert_post( array( 'post_type' => 'docs', 'post_title' => 'Scheduled', 'post_parent' => $col, 'post_status' => 'future', 'post_date' => '2099-01-01 00:00:00' ) );
+		$shared  = self::doc( 'Shared private', 0, 0, 'private' );
+		update_post_meta( $shared, 'docspress_shared', '1' );
+		$posts[] = self::item( 'shared', $col, 5, array( 'docspress_article' => $shared ) );
+		$posts[] = $shared;
+		$posts[] = self::doc( 'Unplaced elsewhere', 0, 0, 'private' );
+		$loose   = self::doc( 'Private article without a collection', $root, 8, 'private' );
+		wp_update_post( array( 'ID' => $loose, 'post_content' => 'Text' ) );
+		$posts[] = $loose;
+		foreach ( array( 'Shared one', 'Shared two' ) as $title ) {
+			$inside = self::doc( $title );
+			update_post_meta( $inside, 'docspress_shared', '1' );
+			array_push( $posts, self::item( 'shared', $hidden, 5, array( 'docspress_article' => $inside ) ), $inside );
+		}
+		array_push( $posts, $hidden, $col, $root );
+
+		try {
+			list( $pages, , , , $skipped ) = self::capture_export( $root );
+			$this->assertCount( 4, $pages, 'the manual, its collection, the published article and the draft' );
+			$this->assertSame( 7, $skipped, 'three articles of the private collection, one outside collections, and the pending, scheduled and private shared ones' );
+
+			list( , , , , $skipped ) = self::capture_export( $posts[0] );
+			$this->assertSame( 0, $skipped, 'nothing to report' );
+		} finally {
+			foreach ( $posts as $post ) {
+				wp_delete_post( $post, true );
+			}
+			wp_set_current_user( 0 );
 		}
 	}
 

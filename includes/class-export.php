@@ -17,6 +17,13 @@ class DocsPress_Export {
 	public $img_extensions = array( 'gif', 'jpg', 'jpeg', 'png', 'tiff', 'tif', 'bmp', 'svg', 'webp', 'avif' );
 
 	/**
+	 * Statuses of the articles an archive holds.
+	 *
+	 * @var array
+	 */
+	private const STATUSES = array( 'publish', 'draft' );
+
+	/**
 	 * Extensions of the theme fonts and script modules that a page names in its style, script and link tags.
 	 *
 	 * @var array
@@ -268,18 +275,20 @@ JS;
 	}
 
 	/**
-	 * Export a documentation through the authenticated response.
+	 * Docs inside a doc, with the placements of shared articles.
 	 *
-	 * @param int $doc_id Documentation ID.
+	 * @param int      $doc_id   Doc ID.
+	 * @param string[] $statuses Statuses of the docs.
+	 * @return WP_Post[]
 	 */
-	public function run( $doc_id ) {
+	private function load_docs( $doc_id, $statuses ) {
 		$single = DocsPress_Single_Documentation::id() === (int) $doc_id;
 		$docs   = get_pages(
 			array(
 				'post_type'      => 'docs',
 				'child_of'       => $single ? 0 : $doc_id,
 				'hierarchical'   => ! $single,
-				'post_status'    => array( 'publish', 'draft' ),
+				'post_status'    => $statuses,
 				'posts_per_page' => '-1', // phpcs:ignore
 				'sort_column'    => 'menu_order',
 				'order'          => 'ASC',
@@ -299,7 +308,43 @@ JS;
 				'meta_value'      => 'shared', // phpcs:ignore WordPress.DB.SlowDBQuery.slow_db_query_meta_value
 			)
 		);
-		$docs   = $this->build_tree( array_merge( $docs, $placed ), $doc_id );
+
+		return array_merge( $docs, $placed );
+	}
+
+	/**
+	 * Number of articles the archive would also hold if every status went into it.
+	 *
+	 * @param int   $doc_id   Exported doc ID.
+	 * @param int[] $exported IDs of the docs in the archive.
+	 * @return int
+	 */
+	private function count_skipped( $doc_id, $exported ) {
+		$statuses = array( ...self::STATUSES, 'private', 'pending', 'future' );
+		$docs     = $this->load_docs( $doc_id, $statuses );
+		$whole    = $this->tree( $docs, $doc_id, '', $statuses );
+		$filled   = array_flip( array_column( $docs, 'post_parent' ) );
+		$skipped  = 0;
+		foreach ( array_diff( array_column( $whole, 'id' ), $exported ) as $id ) {
+			$post   = get_post( $id );
+			$parent = DocsPress_Single_Documentation::parent_id( $post );
+			// As in the navigation: a doc right inside a documentation is a collection, unless it holds only its own text.
+			$collection = $parent && DocsPress_Help_Center::is_documentation( get_post( $parent ) ) &&
+				( DocsPress_Single_Documentation::id() === $parent || isset( $filled[ $id ] ) || '' === trim( $post->post_content ) );
+			$skipped   += $collection ? 0 : 1;
+		}
+
+		return $skipped;
+	}
+
+	/**
+	 * Export a documentation through the authenticated response.
+	 *
+	 * @param int $doc_id Documentation ID.
+	 */
+	public function run( $doc_id ) {
+		$docs    = $this->build_tree( $this->load_docs( $doc_id, self::STATUSES ), $doc_id );
+		$skipped = $this->count_skipped( $doc_id, array_column( $docs, 'id' ) );
 
 		array_unshift(
 			$docs,
@@ -364,6 +409,9 @@ JS;
 				if ( ! $this->zip( $pages, $archive ) || ! $this->stream_archive( $archive ) ) {
 					$this->emit_sse_message( '', 'error' );
 					return;
+				}
+				if ( $skipped ) {
+					$this->emit_sse_message( $skipped, 'skipped' );
 				}
 				$slug = get_post_field( 'post_name', $doc_id );
 				$this->emit_sse_message( ( '' === $slug ? (string) $doc_id : $slug ) . '.zip', 'complete' );
@@ -851,6 +899,19 @@ JS;
 	 * @param string $name_pre - name of parent doc.
 	 */
 	public function build_tree( $docs, $parent_id = 0, $name_pre = '' ) {
+		return $this->tree( $docs, $parent_id, $name_pre, self::STATUSES );
+	}
+
+	/**
+	 * Tree of the docs, with shared articles in the given statuses.
+	 *
+	 * @param array    $docs      All docs, with the placements of shared articles.
+	 * @param int      $parent_id Parent doc ID.
+	 * @param string   $name_pre  Name of the parent doc.
+	 * @param string[] $statuses  Statuses of the shared articles to include.
+	 * @return array
+	 */
+	private function tree( $docs, $parent_id, $name_pre, $statuses ) {
 		$result = array();
 
 		if ( ! $docs ) {
@@ -882,7 +943,7 @@ JS;
 			}
 		}
 
-		$walk   = static function ( $parent_id, $prefix, &$number ) use ( $children, &$listed, &$walk, &$result ) {
+		$walk   = static function ( $parent_id, $prefix, &$number ) use ( $children, $statuses, &$listed, &$walk, &$result ) {
 			foreach ( $children[ $parent_id ] ?? array() as $doc ) {
 				if ( DocsPress_Collection_Items::POST_TYPE === $doc->post_type ) {
 					$collection = get_post( $doc->post_parent );
@@ -892,7 +953,7 @@ JS;
 					}
 					$article = get_post( (int) get_post_meta( $doc->ID, DocsPress_Collection_Items::ARTICLE_META, true ) );
 					if ( $article && ! isset( $listed[ $article->ID ] ) && DocsPress_Collection_Items::is_shared( $article->ID ) &&
-						in_array( $article->post_status, array( 'publish', 'draft' ), true ) && self::can_read( $article ) ) {
+						in_array( $article->post_status, $statuses, true ) && self::can_read( $article ) ) {
 						$listed[ $article->ID ] = true;
 						$result[]               = array(
 							'id'         => $article->ID,
