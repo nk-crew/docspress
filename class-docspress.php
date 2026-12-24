@@ -130,7 +130,7 @@ class DocsPress {
 
 		if ( ! $network_wide || ! is_multisite() ) {
 			// WordPress reads the user's capabilities before init, so granting them there is one page load too late.
-			$this->add_role_caps();
+			$this->add_role_caps( true );
 			$this->setup_site_on_activation();
 			return;
 		}
@@ -441,33 +441,22 @@ class DocsPress {
 	}
 
 	/**
-	 * Add capabilities to roles
+	 * Give the roles their rights to the docs.
+	 *
+	 * An administrator gets back every missing one, since the menu disappears without them. The other roles
+	 * get theirs at activation and when the list here changes, so a right the owner takes away stays away.
+	 *
+	 * @param bool $all_roles Whether the other roles get theirs even when the list is the same.
+	 * @return void
 	 */
-	public function add_role_caps() {
+	public function add_role_caps( $all_roles = false ) {
 		if ( ! is_blog_installed() ) {
 			return;
 		}
 
-		global $wp_version;
-
-		$check_string = 'Plugin: 3.0.4 WP: ' . $wp_version . ' Caps: 2';
-
-		if ( get_option( 'docspress_v3_updated_caps' ) === $check_string ) {
-			return;
-		}
-
-		$wp_roles = wp_roles();
-
-		if ( ! isset( $wp_roles ) || empty( $wp_roles ) || ! $wp_roles ) {
-			return;
-		}
-
-		$author = get_role( 'author' );
-		if ( $author ) {
-			add_role( 'docspress_manager', __( 'DocsPress Manager', 'docspress' ), $author->capabilities );
-		}
-
-		$docspress_cap = array(
+		// Raise the number with every change to the list. Up to 3.0.4 the stamp had versions before it.
+		$stamp = 'Caps: 2';
+		$caps  = array(
 			'read_doc',
 			'read_private_doc',
 			'read_private_docs',
@@ -483,14 +472,34 @@ class DocsPress {
 			'delete_published_docs',
 			'publish_docs',
 		);
+		$roles = array( 'administrator' );
 
-		foreach ( $docspress_cap as $cap ) {
-			$wp_roles->add_cap( 'docspress_manager', $cap );
-			$wp_roles->add_cap( 'administrator', $cap );
-			$wp_roles->add_cap( 'editor', $cap );
+		$all_roles = $all_roles || ! str_ends_with( (string) get_option( 'docspress_v3_updated_caps' ), $stamp );
+		if ( $all_roles ) {
+			$author = get_role( 'author' );
+			if ( $author ) {
+				add_role( 'docspress_manager', __( 'DocsPress Manager', 'docspress' ), $author->capabilities );
+			}
+			array_push( $roles, 'editor', 'docspress_manager' );
 		}
 
-		update_option( 'docspress_v3_updated_caps', $check_string );
+		$added = false;
+		foreach ( array_filter( array_map( 'get_role', $roles ) ) as $role ) {
+			// wp_roles()->remove_cap() leaves the role object as it was.
+			$has = wp_roles()->roles[ $role->name ]['capabilities'];
+			foreach ( array_diff( $caps, array_keys( $has ) ) as $cap ) {
+				$role->add_cap( $cap );
+				$added = true;
+			}
+		}
+
+		if ( $added ) {
+			// WordPress reads the user's rights before init.
+			wp_get_current_user()->get_role_caps();
+		}
+		if ( $all_roles ) {
+			update_option( 'docspress_v3_updated_caps', $stamp );
+		}
 	}
 
 	/**

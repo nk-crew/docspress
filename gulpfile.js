@@ -13,7 +13,6 @@ const bumpFiles = {
 	'package.json': /^(\t"version": ").+(",)$/m,
 	'readme.txt': /^(\* Stable tag: ).+()$/m,
 	'docspress.php': /^( \* Version: +).+()$/m,
-	'class-docspress.php': /('Plugin: ).+( WP: ')/,
 	'gutenberg/blocks/*/block.json': /^(\t"version": ").+(",)$/m,
 };
 

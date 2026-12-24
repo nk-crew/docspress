@@ -41,6 +41,34 @@ class RoleCapabilitiesTest extends DocsPress_TestCase {
 		$this->assertTrue( $next_request->get_role( 'administrator' )->has_cap( 'edit_others_docs' ) );
 	}
 
+	public function test_an_update_keeps_the_rights_the_owner_took_from_a_role() {
+		$has  = static fn ( $role ) => ( new WP_Roles() )->get_role( $role )->has_cap( 'edit_docs' );
+		$user = self::user( 'administrator' );
+		update_option( 'docspress_v3_updated_caps', 'Plugin: 3.0.3 WP: 7.1 Caps: 2' );
+		foreach ( array( 'administrator', 'editor', 'docspress_manager' ) as $role ) {
+			get_role( $role )->remove_cap( 'edit_docs' );
+		}
+		clean_user_cache( $user );
+		wp_set_current_user( $user );
+
+		try {
+			docspress()->add_role_caps();
+			$this->assertSame( array( true, false, false ), array_map( $has, array( 'administrator', 'editor', 'docspress_manager' ) ), 'an administrator always manages the docs' );
+			$this->assertTrue( current_user_can( 'edit_docs' ), 'the menu is there on the same page load' );
+
+			docspress()->activation_hook();
+			$this->assertSame( array( true, true, true ), array_map( $has, array( 'administrator', 'editor', 'docspress_manager' ) ), 'activation gives every role its rights' );
+
+			get_role( 'editor' )->remove_cap( 'edit_docs' );
+			update_option( 'docspress_v3_updated_caps', 'Plugin: 2.6.0 WP: 7.1' );
+			docspress()->add_role_caps();
+			$this->assertTrue( $has( 'editor' ), 'a new list of rights reaches every role' );
+		} finally {
+			docspress()->activation_hook();
+			wp_set_current_user( 0 );
+		}
+	}
+
 	/**
 	 * Docs, feedback, settings, classic categories, REST term creation, Site Editor.
 	 */
