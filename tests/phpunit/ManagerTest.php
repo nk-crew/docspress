@@ -257,6 +257,13 @@ class ManagerTest extends DocsPress_TestCase {
 
 		list( , $data ) = self::rest( 'POST', '/trash', array( 'ids' => array( $home ) ), self::ADMIN_ID );
 		$this->assertSame( array( 'Uses Documentation' ), $data['also_in'], 'the other documentation loses the article' );
+		self::rest( 'POST', '/restore', array( 'ids' => $data['ids'] ), self::ADMIN_ID );
+
+		$keep = static fn ( $trash, $post ) => $post->ID === $shared ? false : $trash;
+		add_filter( 'pre_trash_post', $keep, 10, 2 );
+		list( , $data ) = self::rest( 'POST', '/trash', array( 'ids' => array( $shared ) ), self::ADMIN_ID );
+		remove_filter( 'pre_trash_post', $keep, 10 );
+		$this->assertSame( array( array(), array() ), array( $data['ids'], $data['also_in'] ), 'an article that stays leaves no documentation' );
 	}
 
 	public function test_two_people_moving_different_articles_at_once_both_keep_their_change() {

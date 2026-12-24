@@ -1239,19 +1239,19 @@ class DocsPress_REST_Manager {
 			}
 		}
 
-		$also_in = array();
-		foreach ( $targets as $id ) {
-			foreach ( 'docs' === $this->rows[ $id ]->post_type ? $this->places_of( $id ) : array() as $place ) {
-				if ( ! in_array( $place['item'], $targets, true ) ) {
-					$also_in[ $place['documentation']['id'] ] = $place['documentation']['title'];
-				}
-			}
-		}
-
 		$trashed = array();
 		foreach ( $targets as $id ) {
 			if ( wp_trash_post( $id ) ) {
 				$trashed[] = $id;
+			}
+		}
+
+		$also_in = array();
+		foreach ( $trashed as $id ) {
+			foreach ( 'docs' === $this->rows[ $id ]->post_type ? $this->places_of( $id ) : array() as $place ) {
+				if ( ! in_array( $place['item'], $trashed, true ) ) {
+					$also_in[ $place['documentation']['id'] ] = $place['documentation']['title'];
+				}
 			}
 		}
 
