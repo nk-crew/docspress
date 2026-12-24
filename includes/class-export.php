@@ -275,22 +275,25 @@ JS;
 	}
 
 	/**
-	 * Export a documentation through the authenticated response.
+	 * Docs inside a doc, with the placements of shared articles.
 	 *
-	 * @param int $doc_id Documentation ID.
+	 * @param int      $doc_id   Doc ID.
+	 * @param string[] $statuses Statuses of the docs.
+	 * @return WP_Post[]
 	 */
-	public function run( $doc_id ) {
+	private function load_docs( $doc_id, $statuses ) {
 		$single = DocsPress_Single_Documentation::id() === (int) $doc_id;
-		$query  = array(
-			'post_type'      => 'docs',
-			'child_of'       => $single ? 0 : $doc_id,
-			'hierarchical'   => ! $single,
-			'post_status'    => self::STATUSES,
-			'posts_per_page' => '-1', // phpcs:ignore
-			'sort_column'    => 'menu_order',
-			'order'          => 'ASC',
+		$docs   = get_pages(
+			array(
+				'post_type'      => 'docs',
+				'child_of'       => $single ? 0 : $doc_id,
+				'hierarchical'   => ! $single,
+				'post_status'    => $statuses,
+				'posts_per_page' => '-1', // phpcs:ignore
+				'sort_column'    => 'menu_order',
+				'order'          => 'ASC',
+			)
 		);
-		$docs   = get_pages( $query );
 		$placed = get_posts(
 			array(
 				'post_type'       => DocsPress_Collection_Items::POST_TYPE,
@@ -305,12 +308,38 @@ JS;
 				'meta_value'      => 'shared', // phpcs:ignore WordPress.DB.SlowDBQuery.slow_db_query_meta_value
 			)
 		);
-		$docs   = $this->build_tree( array_merge( $docs, $placed ), $doc_id );
 
-		// What the archive would also hold if every status went into it.
-		$query['post_status'] = array( ...self::STATUSES, 'private', 'pending', 'future' );
-		$whole                = $this->build_tree( array_merge( get_pages( $query ), $placed ), $doc_id, '', $query['post_status'] );
-		$skipped              = count( array_diff( array_column( $whole, 'id' ), array_column( $docs, 'id' ) ) );
+		return array_merge( $docs, $placed );
+	}
+
+	/**
+	 * Number of articles the archive would also hold if every status went into it.
+	 *
+	 * @param int   $doc_id   Exported doc ID.
+	 * @param int[] $exported IDs of the docs in the archive.
+	 * @return int
+	 */
+	private function count_skipped( $doc_id, $exported ) {
+		$statuses = array( ...self::STATUSES, 'private', 'pending', 'future' );
+		$whole    = $this->tree( $this->load_docs( $doc_id, $statuses ), $doc_id, '', $statuses );
+		$skipped  = 0;
+		foreach ( array_diff( array_column( $whole, 'id' ), $exported ) as $id ) {
+			$parent = DocsPress_Single_Documentation::parent_id( get_post( $id ) );
+			// A doc right inside a documentation is a collection.
+			$skipped += $parent && DocsPress_Help_Center::is_documentation( get_post( $parent ) ) ? 0 : 1;
+		}
+
+		return $skipped;
+	}
+
+	/**
+	 * Export a documentation through the authenticated response.
+	 *
+	 * @param int $doc_id Documentation ID.
+	 */
+	public function run( $doc_id ) {
+		$docs    = $this->build_tree( $this->load_docs( $doc_id, self::STATUSES ), $doc_id );
+		$skipped = $this->count_skipped( $doc_id, array_column( $docs, 'id' ) );
 
 		array_unshift(
 			$docs,
@@ -863,9 +892,21 @@ JS;
 	 * @param array  $docs - all documents array, with the placements of shared articles.
 	 * @param int    $parent_id - parent doc id.
 	 * @param string $name_pre - name of parent doc.
-	 * @param array  $statuses - statuses of the shared articles to include.
 	 */
-	public function build_tree( $docs, $parent_id = 0, $name_pre = '', $statuses = self::STATUSES ) {
+	public function build_tree( $docs, $parent_id = 0, $name_pre = '' ) {
+		return $this->tree( $docs, $parent_id, $name_pre, self::STATUSES );
+	}
+
+	/**
+	 * Tree of the docs, with shared articles in the given statuses.
+	 *
+	 * @param array    $docs      All docs, with the placements of shared articles.
+	 * @param int      $parent_id Parent doc ID.
+	 * @param string   $name_pre  Name of the parent doc.
+	 * @param string[] $statuses  Statuses of the shared articles to include.
+	 * @return array
+	 */
+	private function tree( $docs, $parent_id, $name_pre, $statuses ) {
 		$result = array();
 
 		if ( ! $docs ) {

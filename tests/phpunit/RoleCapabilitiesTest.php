@@ -377,12 +377,17 @@ class RoleCapabilitiesTest extends DocsPress_TestCase {
 		$posts[] = self::item( 'shared', $col, 5, array( 'docspress_article' => $shared ) );
 		$posts[] = $shared;
 		$posts[] = self::doc( 'Unplaced elsewhere', 0, 0, 'private' );
+		foreach ( array( 'Shared one', 'Shared two' ) as $title ) {
+			$inside = self::doc( $title );
+			update_post_meta( $inside, 'docspress_shared', '1' );
+			array_push( $posts, self::item( 'shared', $hidden, 5, array( 'docspress_article' => $inside ) ), $inside );
+		}
 		array_push( $posts, $hidden, $col, $root );
 
 		try {
 			list( $pages, , , , $skipped ) = self::capture_export( $root );
 			$this->assertCount( 4, $pages, 'the manual, its collection, the published article and the draft' );
-			$this->assertSame( 5, $skipped, 'the private collection, its article, and the pending, scheduled and private shared ones' );
+			$this->assertSame( 6, $skipped, 'three articles of the private collection, and the pending, scheduled and private shared ones' );
 
 			list( , , , , $skipped ) = self::capture_export( $posts[0] );
 			$this->assertSame( 0, $skipped, 'nothing to report' );
