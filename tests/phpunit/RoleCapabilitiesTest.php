@@ -199,6 +199,7 @@ class RoleCapabilitiesTest extends DocsPress_TestCase {
 			$own_result = self::export_request( $user, $own );
 			$this->assertSame( $own_access, $own_result, 'export an own draft' );
 			$this->assertSame( $other_access, self::export_request( $user, $other ), 'export another author’s draft' );
+			$this->assertSame( $other_access, self::export_request( $user, $published ), 'export another author’s published article' );
 			wp_set_current_user( $user );
 			$includes_published = false;
 			if ( 'started' === $own_result ) {

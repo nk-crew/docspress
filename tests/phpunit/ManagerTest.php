@@ -204,6 +204,27 @@ class ManagerTest extends DocsPress_TestCase {
 		$this->assertSame( '', get_post_meta( $copy['id'], 'positive', true ), 'votes stay with the original' );
 	}
 
+	public function test_a_repeated_request_finds_the_original_and_not_its_duplicate() {
+		$documentation = self::doc( 'Repeat Documentation' );
+		$request       = array( 'kind' => 'collection', 'title' => 'Once', 'parent' => $documentation, 'request_id' => 'repeat-request-00001' );
+		list( , $made ) = self::rest( 'POST', '/docs', $request, self::ADMIN_ID );
+		list( , $copy ) = self::rest( 'POST', '/duplicate', array( 'id' => $made['id'] ), self::ADMIN_ID );
+		$this->assertSame( '', get_post_meta( $copy['id'], '_docspress_request_id', true ), 'the copy has no request of its own' );
+		wp_delete_post( $made['id'], true );
+		list( , $again ) = self::rest( 'POST', '/docs', $request, self::ADMIN_ID );
+		$this->assertTrue( $again['created'], 'the copy does not answer for the original' );
+	}
+
+	public function test_a_user_who_cannot_publish_creates_a_collection_for_review() {
+		add_role( 'docdrafter', 'Doc drafter', array_fill_keys( array( 'read', 'edit_docs', 'edit_others_docs', 'edit_published_docs' ), true ) );
+		try {
+			list( , $made ) = self::rest( 'POST', '/docs', array( 'kind' => 'collection', 'title' => 'New', 'parent' => self::doc( 'Review Documentation' ) ), self::user( 'docdrafter' ) );
+			$this->assertSame( 'pending', get_post_status( $made['id'] ) );
+		} finally {
+			remove_role( 'docdrafter' );
+		}
+	}
+
 	public function test_a_duplicate_that_fails_leaves_nothing_and_can_be_repeated() {
 		$documentation = self::doc( 'Half Documentation' );
 		$col           = self::doc( 'Half Col', $documentation );

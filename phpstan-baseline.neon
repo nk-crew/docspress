@@ -1,0 +1,497 @@
+parameters:
+	ignoreErrors:
+		-
+			message: '#^Found usage of constant DOING_AJAX\. Use wp_doing_ajax\(\) instead\.$#'
+			identifier: phpstanWP.wpConstant.fetch
+			count: 1
+			path: class-docspress.php
+
+		-
+			message: '#^PHPDoc tag @var has invalid value \(\$instance\)\: Unexpected token "\$instance", expected type at offset 48 on line 4$#'
+			identifier: phpDoc.parseError
+			count: 1
+			path: class-docspress.php
+
+		-
+			message: '#^PHPDoc tag @var has invalid value \(\$plugin_path\)\: Unexpected token "\$plugin_path", expected type at offset 50 on line 4$#'
+			identifier: phpDoc.parseError
+			count: 1
+			path: class-docspress.php
+
+		-
+			message: '#^PHPDoc tag @var has invalid value \(\$plugin_url\)\: Unexpected token "\$plugin_url", expected type at offset 49 on line 4$#'
+			identifier: phpDoc.parseError
+			count: 1
+			path: class-docspress.php
+
+		-
+			message: '#^PHPDoc tag @var has invalid value \(\$post_type\)\: Unexpected token "\$post_type", expected type at offset 50 on line 4$#'
+			identifier: phpDoc.parseError
+			count: 1
+			path: class-docspress.php
+
+		-
+			message: '#^PHPDoc tag @var has invalid value \(\$post_type\)\: Unexpected token "\$post_type", expected type at offset 95 on line 4$#'
+			identifier: phpDoc.parseError
+			count: 1
+			path: class-docspress.php
+
+		-
+			message: '#^PHPDoc tag @var has invalid value \(\$post_type\)\: Unexpected token "\$post_type", expected type at offset 96 on line 4$#'
+			identifier: phpDoc.parseError
+			count: 1
+			path: class-docspress.php
+
+		-
+			message: '#^PHPDoc tag @var has invalid value \(\$theme_dir_path\)\: Unexpected token "\$theme_dir_path", expected type at offset 45 on line 4$#'
+			identifier: phpDoc.parseError
+			count: 1
+			path: class-docspress.php
+
+		-
+			message: '#^PHPDoc tag @var has invalid value \(\$theme_dir_path\)\: Unexpected token "\$theme_dir_path", expected type at offset 52 on line 4$#'
+			identifier: phpDoc.parseError
+			count: 1
+			path: class-docspress.php
+
+		-
+			message: '#^Variable \$attributes might not be defined\.$#'
+			identifier: variable.undefined
+			count: 1
+			path: gutenberg/blocks/article-navigation/render.php
+
+		-
+			message: '#^Variable \$attributes might not be defined\.$#'
+			identifier: variable.undefined
+			count: 1
+			path: gutenberg/blocks/collections-index/render.php
+
+		-
+			message: '#^Variable \$attributes might not be defined\.$#'
+			identifier: variable.undefined
+			count: 1
+			path: gutenberg/blocks/documentation-index/render.php
+
+		-
+			message: '#^Variable \$attributes might not be defined\.$#'
+			identifier: variable.undefined
+			count: 1
+			path: gutenberg/blocks/help-center/render.php
+
+		-
+			message: '#^Variable \$attributes might not be defined\.$#'
+			identifier: variable.undefined
+			count: 2
+			path: gutenberg/blocks/search/render.php
+
+		-
+			message: '#^Variable \$content might not be defined\.$#'
+			identifier: variable.undefined
+			count: 2
+			path: gutenberg/blocks/sidebar/render.php
+
+		-
+			message: '#^Constant ADMIN_COOKIE_PATH not found\.$#'
+			identifier: constant.notFound
+			count: 2
+			path: includes/admin/class-admin.php
+
+		-
+			message: '#^Strict comparison using \!\=\= between null and null will always evaluate to false\.$#'
+			identifier: notIdentical.alwaysFalse
+			count: 1
+			path: includes/ai/class-docspress-abilities.php
+
+		-
+			message: '#^Parameter \#2 \$callback of function array_filter expects \(callable\(string\)\: bool\)\|null, ''strlen'' given\.$#'
+			identifier: argument.type
+			count: 1
+			path: includes/ai/class-docspress-external-references.php
+
+		-
+			message: '#^Class MarkdownAlternate\\PostTypeSupport not found\.$#'
+			identifier: class.notFound
+			count: 1
+			path: includes/ai/class-docspress-markdown.php
+
+		-
+			message: '#^Constant COOKIEPATH not found\.$#'
+			identifier: constant.notFound
+			count: 1
+			path: includes/class-ajax.php
+
+		-
+			message: '#^Parameter \#1 \$post_id of function get_post_meta expects int, string given\.$#'
+			identifier: argument.type
+			count: 2
+			path: includes/class-ajax.php
+
+		-
+			message: '#^Parameter \#1 \$post_id of function update_post_meta expects int, string given\.$#'
+			identifier: argument.type
+			count: 2
+			path: includes/class-ajax.php
+
+		-
+			message: '#^Default value of the parameter \#1 \$template_type \(string\) of method DocsPress_Block_Template_Controller\:\:get_templates_directory\(\) is incompatible with type array\.$#'
+			identifier: parameter.defaultValue
+			count: 1
+			path: includes/class-block-template-controller.php
+
+		-
+			message: '#^Default value of the parameter \#2 \$template_type \(string\) of method DocsPress_Block_Template_Controller\:\:block_template_is_available\(\) is incompatible with type array\.$#'
+			identifier: parameter.defaultValue
+			count: 1
+			path: includes/class-block-template-controller.php
+
+		-
+			message: '#^Default value of the parameter \#2 \$template_type \(string\) of method DocsPress_Block_Template_Controller\:\:get_block_templates\(\) is incompatible with type array\.$#'
+			identifier: parameter.defaultValue
+			count: 1
+			path: includes/class-block-template-controller.php
+
+		-
+			message: '#^Default value of the parameter \#2 \$template_type \(string\) of method DocsPress_Block_Template_Controller\:\:get_block_templates_from_db\(\) is incompatible with type array\.$#'
+			identifier: parameter.defaultValue
+			count: 1
+			path: includes/class-block-template-controller.php
+
+		-
+			message: '#^Function remove_filter invoked with 4 parameters, 2\-3 required\.$#'
+			identifier: arguments.count
+			count: 2
+			path: includes/class-block-template-controller.php
+
+		-
+			message: '#^Method DocsPress_Block_Template_Controller\:\:get_block_templates_from_db\(\) should return array\<int\|WP_Post\> but returns array\<WP_Block_Template\|WP_Error\>\.$#'
+			identifier: return.type
+			count: 1
+			path: includes/class-block-template-controller.php
+
+		-
+			message: '#^Parameter \#1 \$template_type of method DocsPress_Block_Template_Controller\:\:get_templates_directory\(\) expects array, string given\.$#'
+			identifier: argument.type
+			count: 1
+			path: includes/class-block-template-controller.php
+
+		-
+			message: '#^Parameter \#2 \$template_type of function get_block_template expects ''wp_template''\|''wp_template_part'', array given\.$#'
+			identifier: argument.type
+			count: 2
+			path: includes/class-block-template-controller.php
+
+		-
+			message: '#^Parameter \#3 \$template_type of method DocsPress_Block_Template_Controller\:\:get_block_templates_from_docspress\(\) expects string, array given\.$#'
+			identifier: argument.type
+			count: 2
+			path: includes/class-block-template-controller.php
+
+		-
+			message: '#^Property WP_Block_Template\:\:\$type \(string\) does not accept array\.$#'
+			identifier: assign.propertyType
+			count: 1
+			path: includes/class-block-template-utils.php
+
+		-
+			message: '#^Call to static method get_instance\(\) on an unknown class WP_Icon_Collections_Registry\.$#'
+			identifier: class.notFound
+			count: 1
+			path: includes/class-collection-icons.php
+
+		-
+			message: '#^Function wp_register_icon not found\.$#'
+			identifier: function.notFound
+			count: 1
+			path: includes/class-collection-icons.php
+
+		-
+			message: '#^Function wp_register_icon_collection not found\.$#'
+			identifier: function.notFound
+			count: 1
+			path: includes/class-collection-icons.php
+
+		-
+			message: '#^Action callback returns true but should not return anything\.$#'
+			identifier: return.void
+			count: 1
+			path: includes/class-collection-items.php
+
+		-
+			message: '#^Constant WPINC not found\.$#'
+			identifier: constant.notFound
+			count: 1
+			path: includes/class-export.php
+
+		-
+			message: '#^Function get_original_url not found\.$#'
+			identifier: function.notFound
+			count: 1
+			path: includes/class-export.php
+
+		-
+			message: '#^Method DocsPress_Export\:\:get_path\(\) should return string but returns false\.$#'
+			identifier: return.type
+			count: 2
+			path: includes/class-export.php
+
+		-
+			message: '#^Parameter \#1 \$enable of function ignore_user_abort expects bool\|null, int given\.$#'
+			identifier: argument.type
+			count: 1
+			path: includes/class-export.php
+
+		-
+			message: '#^Parameter \#1 \$message of method DocsPress_Export\:\:emit_sse_message\(\) expects string, int\<min, \-1\>\|int\<1, max\> given\.$#'
+			identifier: argument.type
+			count: 1
+			path: includes/class-export.php
+
+		-
+			message: '#^Parameter \#1 \$path of function pathinfo expects string, true given\.$#'
+			identifier: argument.type
+			count: 1
+			path: includes/class-export.php
+
+		-
+			message: '#^Parameter \#1 \$query of method WP_HTML_Tag_Processor\:\:next_tag\(\) expects array\{tag_name\?\: string\|null, match_offset\?\: int\|null, class_name\?\: string\|null, tag_closers\?\: string\|null\}\|null, ''BODY'' given\.$#'
+			identifier: argument.type
+			count: 1
+			path: includes/class-export.php
+
+		-
+			message: '#^Parameter \#2 \$base_url of method DocsPress_Export\:\:get_path\(\) expects bool, string given\.$#'
+			identifier: argument.type
+			count: 3
+			path: includes/class-export.php
+
+		-
+			message: '#^Regex pattern is invalid\: No ending delimiter ''\^'' found in pattern\: \^/\.\\//$#'
+			identifier: regexp.pattern
+			count: 1
+			path: includes/class-export.php
+
+		-
+			message: '#^Variable \$emoji_enqueue_callback might not be defined\.$#'
+			identifier: variable.undefined
+			count: 1
+			path: includes/class-export.php
+
+		-
+			message: '#^Variable \$previous_emoji_enqueue might not be defined\.$#'
+			identifier: variable.undefined
+			count: 1
+			path: includes/class-export.php
+
+		-
+			message: '#^Parameter \#1 \$text of function esc_attr expects string, int given\.$#'
+			identifier: argument.type
+			count: 4
+			path: includes/class-help-center-view.php
+
+		-
+			message: '#^PHPDoc tag @return has invalid value \(array\( previous item\|null, next item\|null \)\)\: Unexpected token "\(", expected TOKEN_HORIZONTAL_WS at offset 122 on line 5$#'
+			identifier: phpDoc.parseError
+			count: 1
+			path: includes/class-help-center.php
+
+		-
+			message: '#^Parameter \#2 \$callback of function array_filter expects \(callable\(string\)\: bool\)\|null, ''strlen'' given\.$#'
+			identifier: argument.type
+			count: 1
+			path: includes/class-search.php
+
+		-
+			message: '#^Action callback returns bool but should not return anything\.$#'
+			identifier: return.void
+			count: 1
+			path: includes/class-single-documentation.php
+
+		-
+			message: '#^Action callback returns false but should not return anything\.$#'
+			identifier: return.void
+			count: 3
+			path: includes/class-single-documentation.php
+
+		-
+			message: '#^Action callback returns true but should not return anything\.$#'
+			identifier: return.void
+			count: 1
+			path: includes/class-single-documentation.php
+
+		-
+			message: '#^Call to function is_array\(\) with array\<mixed, mixed\> will always evaluate to true\.$#'
+			identifier: function.alreadyNarrowedType
+			count: 1
+			path: includes/class-single-documentation.php
+
+		-
+			message: '#^Cannot unset offset \*NEVER\* on array\{\}\.$#'
+			identifier: unset.offset
+			count: 1
+			path: includes/class-single-documentation.php
+
+		-
+			message: '#^Empty array passed to foreach\.$#'
+			identifier: foreach.emptyArray
+			count: 2
+			path: includes/class-single-documentation.php
+
+		-
+			message: '#^If condition is always false\.$#'
+			identifier: if.alwaysFalse
+			count: 1
+			path: includes/class-single-documentation.php
+
+		-
+			message: '#^Negated boolean expression is always false\.$#'
+			identifier: booleanNot.alwaysFalse
+			count: 3
+			path: includes/class-single-documentation.php
+
+		-
+			message: '#^Offset \*NEVER\* on array\{\} in isset\(\) does not exist\.$#'
+			identifier: isset.offset
+			count: 1
+			path: includes/class-single-documentation.php
+
+		-
+			message: '#^Parameter \#2 \$callback of function remove_action expects array\|\(callable\(\)\: mixed\)\|string, null given\.$#'
+			identifier: argument.type
+			count: 5
+			path: includes/class-single-documentation.php
+
+		-
+			message: '#^Right side of && is always true\.$#'
+			identifier: booleanAnd.rightAlwaysTrue
+			count: 1
+			path: includes/class-single-documentation.php
+
+		-
+			message: '#^Ternary operator condition is always true\.$#'
+			identifier: ternary.alwaysTrue
+			count: 1
+			path: includes/class-single-documentation.php
+
+		-
+			message: '#^PHPDoc tag @var does not specify variable name\.$#'
+			identifier: varTag.noVariable
+			count: 1
+			path: includes/class-template-loader.php
+
+		-
+			message: '#^Variable \$term in empty\(\) always exists and is not falsy\.$#'
+			identifier: empty.variable
+			count: 1
+			path: includes/class-template-loader.php
+
+		-
+			message: '#^Action callback returns array\|string but should not return anything\.$#'
+			identifier: return.void
+			count: 2
+			path: includes/class-themes-support.php
+
+		-
+			message: '#^Parameter \#1 \$args of function get_pages expects array\{child_of\?\: int, sort_order\?\: string, sort_column\?\: string, hierarchical\?\: bool, exclude\?\: array\<int\>, include\?\: array\<int\>, meta_key\?\: string, meta_value\?\: string, \.\.\.\}, array\{hierarchical\: 0, post_type\: string\} given\.$#'
+			identifier: argument.type
+			count: 1
+			path: includes/class-walker-docs.php
+
+		-
+			message: '#^Variable \$term in empty\(\) always exists and is not falsy\.$#'
+			identifier: empty.variable
+			count: 1
+			path: includes/class-walker-docs.php
+
+		-
+			message: '#^Action callback returns bool but should not return anything\.$#'
+			identifier: return.void
+			count: 1
+			path: includes/rest/class-rest-manager.php
+
+		-
+			message: '#^Parameter \#1 \$text of function esc_html expects string, int given\.$#'
+			identifier: argument.type
+			count: 1
+			path: templates/archive/loop-title.php
+
+		-
+			message: '#^Parameter \#2 \$fallback of function sanitize_html_class expects string, int\|false given\.$#'
+			identifier: argument.type
+			count: 1
+			path: templates/archive/page.php
+
+		-
+			message: '#^Variable \$terms in empty\(\) always exists and is not falsy\.$#'
+			identifier: empty.variable
+			count: 1
+			path: templates/archive/page.php
+
+		-
+			message: '''
+				#^PHPDoc tag @var has invalid value \(\$data \- fields data\.
+
+				This template can be overridden by copying it to yourtheme/docspress/feedback\-mail\.php\.\)\: Unexpected token "\$data", expected type at offset 42 on line 4$#
+			'''
+			identifier: phpDoc.parseError
+			count: 1
+			path: templates/feedback-mail.php
+
+		-
+			message: '#^Variable \$data might not be defined\.$#'
+			identifier: variable.undefined
+			count: 7
+			path: templates/feedback-mail.php
+
+		-
+			message: '#^Parameter \#2 \$callback of function array_filter expects \(callable\(string\)\: bool\)\|null, ''strlen'' given\.$#'
+			identifier: argument.type
+			count: 1
+			path: templates/search/list.php
+
+		-
+			message: '#^Variable \$query might not be defined\.$#'
+			identifier: variable.undefined
+			count: 4
+			path: templates/search/list.php
+
+		-
+			message: '#^While loop condition is always true\.$#'
+			identifier: while.alwaysTrue
+			count: 1
+			path: templates/search/list.php
+
+		-
+			message: '#^Parameter \#1 \$args of function wp_list_pages expects array\{child_of\?\: int, authors\?\: string, date_format\?\: string, depth\?\: int, echo\?\: bool, exclude\?\: array\<int\>\|string, include\?\: array, link_after\?\: string, \.\.\.\}, non\-falsy\-string given\.$#'
+			identifier: argument.type
+			count: 1
+			path: templates/single/content-articles.php
+
+		-
+			message: '#^Result of function wp_list_pages \(void\) is used\.$#'
+			identifier: function.void
+			count: 1
+			path: templates/single/content-articles.php
+
+		-
+			message: '#^Parameter \#1 \$text of function esc_attr expects string, int given\.$#'
+			identifier: argument.type
+			count: 1
+			path: templates/single/content-breadcrumbs.php
+
+		-
+			message: '#^Parameter \#1 \$text of function esc_attr expects string, int\|false given\.$#'
+			identifier: argument.type
+			count: 1
+			path: templates/single/feedback-suggestion.php
+
+		-
+			message: '#^Parameter \#1 \$author_id of function get_author_posts_url expects int, string given\.$#'
+			identifier: argument.type
+			count: 1
+			path: templates/single/footer.php
+
+		-
+			message: '#^Parameter \#1 \$text of function esc_attr expects string, int given\.$#'
+			identifier: argument.type
+			count: 1
+			path: templates/single/sidebar.php

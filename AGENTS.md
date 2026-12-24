@@ -9,7 +9,7 @@ WordPress plugin for documentation sites (GPL-2.0). The repository root is the p
 
 ## Stack
 
-- PHP (Composer), linted with the full `WordPress` phpcs ruleset
+- PHP (Composer), linted with the full `WordPress` phpcs ruleset and PHPStan level 5
 - JavaScript and JSON linted and formatted with Biome, SCSS with stylelint, both configured by `@nk-crew/plugin-toolkit`
 - JavaScript and SCSS in `assets/`, `feedback/`, `gutenberg/` and `manager/`, compiled into `build/` by `@wordpress/scripts` with `webpack.config.js`
 
@@ -51,7 +51,7 @@ a suite is done.
 | --- | --- |
 | `pnpm install` | 5 s, or a few minutes with an empty pnpm store |
 | `pnpm run build` | 2 s, or 4–8 s without webpack's cache |
-| `pnpm run lint` | 1 s, or 3 s without the phpcs cache |
+| `pnpm run lint` | 1 s, or 6 s without the caches of phpcs and PHPStan |
 | `pnpm test` | 8–20 s, with the release ZIP it builds first |
 | `pnpm run check:phpcs` | 1 s |
 | `pnpm run check:phpunit` | 15–25 s |
@@ -83,6 +83,9 @@ delete the files of the checkout.
 - `pnpm run check:playwright editor.spec.js` runs browser tests. Each worker has its own site, so tests of one file run
   at the same time. A test must not need another one to run first. The global setup seeds docs from `tests/e2e/utils/docs.js`.
 - A test that holds a lock itself calls `self::skip_lock_waits()`. Otherwise it waits the whole timeout for nothing.
+- `pnpm run lint:phpstan` finds calls and types that do not match. `phpstan-baseline.neon` holds the errors that were there
+  when it was introduced: fix a new one instead of adding it, and delete an entry with the code it was about.
+- `ProApiTest` lists what DocsPress Pro calls here. When it fails, change Pro first.
 - `pnpm run check:phpcs` uses compatible host PHP and the locked Composer dependencies when available, with Docker
   as a fallback.
 - On a shared Mac, these checks wait for one of two machine-wide slots and the Oner memory gate.
