@@ -5,7 +5,7 @@ const path = require('node:path');
 const { parse } = require('acorn');
 const DependencyExtractionWebpackPlugin = require('@wordpress/dependency-extraction-webpack-plugin');
 const CopyPlugin = require('copy-webpack-plugin');
-const TerserPlugin = require('terser-webpack-plugin');
+const { createMinimizer } = require('@nk-crew/plugin-toolkit/minimizer');
 const RemoveEmptyScriptsPlugin = require('webpack-remove-empty-scripts');
 
 // Makes the default config export a second compilation, for script modules.
@@ -91,26 +91,11 @@ const breakLongLines = (code) => {
 	return [...lines, code.slice(start)].join('\n');
 };
 
-const minimizer = [
-	new TerserPlugin({
-		minify: async (...args) => {
-			const result = await TerserPlugin.swcMinify(...args);
-			return result.code?.length > maxLineLength
-				? { ...result, code: breakLongLines(result.code) }
-				: result;
-		},
-		// SWC runs in threads of its own.
-		parallel: false,
-		terserOptions: {
-			// Keeps SWC from adding newer syntax. The default follows .browserslistrc and turns `catch (e) {}` into `catch {}`.
-			ecma: 5,
-			compress: { passes: 2 },
-			format: { comments: { regex: '[Tt]ranslators:' } },
-			// WordPress.org finds translatable strings by these names.
-			mangle: { reserved: ['__', '_n', '_nx', '_x'] },
-		},
-	}),
-];
+const minimizer = createMinimizer({
+	extractComments: true,
+	transform: (code) =>
+		code.length > maxLineLength ? breakLongLines(code) : code,
+});
 
 const cache = {
 	type: 'filesystem',
