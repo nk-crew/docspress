@@ -377,6 +377,9 @@ class RoleCapabilitiesTest extends DocsPress_TestCase {
 		$posts[] = self::item( 'shared', $col, 5, array( 'docspress_article' => $shared ) );
 		$posts[] = $shared;
 		$posts[] = self::doc( 'Unplaced elsewhere', 0, 0, 'private' );
+		$loose   = self::doc( 'Private article without a collection', $root, 8, 'private' );
+		wp_update_post( array( 'ID' => $loose, 'post_content' => 'Text' ) );
+		$posts[] = $loose;
 		foreach ( array( 'Shared one', 'Shared two' ) as $title ) {
 			$inside = self::doc( $title );
 			update_post_meta( $inside, 'docspress_shared', '1' );
@@ -387,7 +390,7 @@ class RoleCapabilitiesTest extends DocsPress_TestCase {
 		try {
 			list( $pages, , , , $skipped ) = self::capture_export( $root );
 			$this->assertCount( 4, $pages, 'the manual, its collection, the published article and the draft' );
-			$this->assertSame( 6, $skipped, 'three articles of the private collection, and the pending, scheduled and private shared ones' );
+			$this->assertSame( 7, $skipped, 'three articles of the private collection, one outside collections, and the pending, scheduled and private shared ones' );
 
 			list( , , , , $skipped ) = self::capture_export( $posts[0] );
 			$this->assertSame( 0, $skipped, 'nothing to report' );

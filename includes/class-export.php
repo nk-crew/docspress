@@ -321,12 +321,17 @@ JS;
 	 */
 	private function count_skipped( $doc_id, $exported ) {
 		$statuses = array( ...self::STATUSES, 'private', 'pending', 'future' );
-		$whole    = $this->tree( $this->load_docs( $doc_id, $statuses ), $doc_id, '', $statuses );
+		$docs     = $this->load_docs( $doc_id, $statuses );
+		$whole    = $this->tree( $docs, $doc_id, '', $statuses );
+		$filled   = array_flip( array_column( $docs, 'post_parent' ) );
 		$skipped  = 0;
 		foreach ( array_diff( array_column( $whole, 'id' ), $exported ) as $id ) {
-			$parent = DocsPress_Single_Documentation::parent_id( get_post( $id ) );
-			// A doc right inside a documentation is a collection.
-			$skipped += $parent && DocsPress_Help_Center::is_documentation( get_post( $parent ) ) ? 0 : 1;
+			$post   = get_post( $id );
+			$parent = DocsPress_Single_Documentation::parent_id( $post );
+			// As in the navigation: a doc right inside a documentation is a collection, unless it holds only its own text.
+			$collection = $parent && DocsPress_Help_Center::is_documentation( get_post( $parent ) ) &&
+				( DocsPress_Single_Documentation::id() === $parent || isset( $filled[ $id ] ) || '' === trim( $post->post_content ) );
+			$skipped   += $collection ? 0 : 1;
 		}
 
 		return $skipped;
