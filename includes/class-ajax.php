@@ -115,7 +115,10 @@ class DocsPress_Ajax {
 				update_post_meta( $post_id, $previous[ $post_id ], $count - 1 );
 			}
 
+			// The latest vote goes last. A browser drops a cookie over 4096 bytes, and 150 votes fit with IDs of up to 13 digits.
+			unset( $previous[ $post_id ] );
 			$previous[ $post_id ] = $type;
+			$previous             = array_slice( $previous, -150, null, true );
 			$cookie_val           = implode( ',', array_map( static fn ( $id, $vote ) => "$id|$vote", array_keys( $previous ), $previous ) );
 
 			setcookie( 'docspress_response', $cookie_val, time() + WEEK_IN_SECONDS, COOKIEPATH, COOKIE_DOMAIN );
