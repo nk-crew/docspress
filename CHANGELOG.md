@@ -2,6 +2,16 @@
 
 All notable changes to this project will be documented in this file.
 
+= 3.0.3 - Dec 24, 2026 =
+
+* changed the 2.x templates to load articles, documentation pages, and the docs home faster on sites with many articles
+* changed search inside a documentation to use fewer database queries
+* changed opening an article without a page load to skip images outside the article on classic themes and in the 2.x templates
+* changed Algolia DocSearch to version 4
+* **Pro:**
+* changed DocsPress Pro to use fewer database queries on every page of the site, and on feedback requests with many comments
+* fixed support email links in the Help widget leading to a missing page on sites behind Cloudflare
+
 = 3.0.2 - Dec 19, 2026 =
 
 * changed docs search to rank articles by how well they match: an article no longer needs every word of the question, and matches in headings and titles come first
