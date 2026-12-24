@@ -417,6 +417,8 @@ class DocsPress_Template_Loader {
 						)
 					);
 					if ( $parent_docs ) {
+						update_object_term_cache( wp_list_pluck( $parent_docs, 'ID' ), 'docs' );
+
 						// set all doc IDs to array by terms.
 						foreach ( $parent_docs as $doc ) {
 							$term = get_the_terms( $doc, 'docs_category' );

@@ -42,6 +42,54 @@ class DocsPress_Walker_Docs extends Walker_Page {
 	public static $current_term = '';
 
 	/**
+	 * Published docs that count_descendants() last read.
+	 *
+	 * @var WP_Post[]
+	 */
+	private static $pages = array();
+
+	/**
+	 * Site, post type and cache time that $pages belongs to.
+	 *
+	 * @var string
+	 */
+	private static $pages_key = '';
+
+	/**
+	 * Number of published docs below a doc, as get_pages() with `child_of` counts them.
+	 *
+	 * @param WP_Post $page Doc.
+	 * @return int
+	 */
+	public static function count_descendants( $page ) {
+		// These filters receive the parent and can answer differently for each one.
+		if ( has_filter( 'get_pages' ) || has_filter( 'get_pages_query_args' ) ) {
+			return count(
+				get_pages(
+					array(
+						'child_of'  => $page->ID,
+						'post_type' => $page->post_type,
+					)
+				)
+			);
+		}
+
+		// With `child_of`, get_pages() builds an object for every doc on the site for each parent.
+		$key = implode( ' ', array( get_current_blog_id(), $page->post_type, wp_cache_get_last_changed( 'posts' ) ) );
+		if ( self::$pages_key !== $key ) {
+			self::$pages     = get_pages(
+				array(
+					'hierarchical' => 0,
+					'post_type'    => $page->post_type,
+				)
+			);
+			self::$pages_key = $key;
+		}
+
+		return count( get_page_children( $page->ID, self::$pages ) );
+	}
+
+	/**
 	 * Replace the title to the custom one from meta data.
 	 *
 	 * @param string $title - title.
@@ -71,6 +119,9 @@ class DocsPress_Walker_Docs extends Walker_Page {
 	public function walk( $elements, $max_depth, ...$args ) {
 		self::$show_parents = docspress()->get_option( 'sidebar_show_nav_parents', 'docspress_single', false );
 
+		// get_pages() leaves out the meta that replace_title() reads for every doc.
+		update_postmeta_cache( wp_list_pluck( $elements, 'ID' ) );
+
 		add_filter( 'the_title', array( $this, 'replace_title' ), 10, 2 );
 
 		// Order by terms.
@@ -94,6 +145,8 @@ class DocsPress_Walker_Docs extends Walker_Page {
 				}
 
 				if ( $elements ) {
+					update_object_term_cache( wp_list_pluck( wp_list_filter( $elements, array( 'post_parent' => 0 ) ), 'ID' ), 'docs' );
+
 					// set all doc IDs to array by terms.
 					foreach ( $elements as &$el ) {
 						$term = $el->post_parent ? false : get_the_terms( $el, 'docs_category' );
@@ -164,13 +217,7 @@ class DocsPress_Walker_Docs extends Walker_Page {
 		// Add the number of childrens.
 		$show_number_childrens = isset( $args['pages_with_children'][ $page->ID ] ) && docspress()->get_option( 'sidebar_show_nav_number_of_childs', 'docspress_single', true );
 		if ( $show_number_childrens ) {
-			$childs             = get_pages(
-				array(
-					'child_of'  => $page->ID,
-					'post_type' => $page->post_type,
-				)
-			);
-			$count              = count( $childs );
+			$count              = self::count_descendants( $page );
 			$args['link_after'] = ( isset( $args['link_after'] ) ? $args['link_after'] : '' ) . ' <sup>[' . $count . ']</sup>';
 		}
 

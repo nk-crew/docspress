@@ -321,6 +321,62 @@ class HelpCenterTest extends DocsPress_TestCase {
 		$this->assertTrue( $counts[200] - $counts[20] <= 2, 'queries for 20 and 200 articles: ' . $counts[20] . ' and ' . $counts[200] );
 	}
 
+	private static function legacy_sidebar( $documentation ) {
+		return wp_list_pages(
+			array(
+				'title_li'  => '',
+				'child_of'  => $documentation,
+				'echo'      => false,
+				'post_type' => 'docs',
+				'walker'    => new DocsPress_Walker_Docs(),
+			)
+		);
+	}
+
+	public function test_a_2_x_sidebar_costs_the_same_number_of_queries_for_20_and_100_articles() {
+		global $wpdb;
+		$counts = array();
+		foreach ( array( 20, 100 ) as $n ) {
+			$documentation = self::doc( "HC Legacy $n" );
+			for ( $i = 0; $i < $n; $i += 2 ) {
+				self::doc( "HC Legacy $n nested $i", self::doc( "HC Legacy $n parent $i", $documentation, $i ) );
+			}
+			wp_cache_flush();
+			$before = $wpdb->num_queries;
+			$this->assertSame( $n / 2, substr_count( self::legacy_sidebar( $documentation ), '<sup>[1]</sup>' ) );
+			$counts[ $n ] = $wpdb->num_queries - $before;
+		}
+		$this->assertSame( $counts[20], $counts[100] );
+	}
+
+	public function test_article_counts_of_the_2_x_sidebar_follow_every_change_and_the_get_pages_filter() {
+		$documentation = self::doc( 'HC Counts' );
+		$parent        = self::doc( 'HC Counts parent', $documentation );
+		$nested        = self::doc( 'HC Counts nested', $parent );
+		$deep          = self::doc( 'HC Counts deep', $nested );
+		$draft         = self::doc( 'HC Counts draft', $parent, 0, 'draft' );
+		self::doc( 'HC Counts below draft', $draft );
+
+		$counts = static function () use ( $documentation ) {
+			preg_match_all( '/<sup>\[(\d+)\]<\/sup>/', self::legacy_sidebar( $documentation ), $found );
+			return $found[1];
+		};
+		$this->assertSame( array( '2', '1' ), $counts() );
+
+		wp_update_post( array( 'ID' => $draft, 'post_status' => 'publish' ) );
+		$this->assertSame( array( '4', '1', '1' ), $counts(), 'published' );
+
+		wp_update_post( array( 'ID' => $deep, 'post_status' => 'private' ) );
+		$this->assertSame( array( '3', '1' ), $counts(), 'made private' );
+
+		$hide = static function ( $pages, $args ) use ( $parent ) {
+			return $args['child_of'] === $parent ? array_slice( $pages, 1 ) : $pages;
+		};
+		add_filter( 'get_pages', $hide, 10, 2 );
+		$this->assertSame( array( '2', '1' ), $counts(), 'filtered for one parent' );
+		remove_filter( 'get_pages', $hide, 10 );
+	}
+
 	public function test_a_published_article_under_a_draft_documentation_shows_neither_the_documentation_nor_its_sidebar() {
 		$documentation    = self::doc( 'HC Hidden documentation', 0, 400, 'draft' );
 		$collection = self::doc( 'HC Hidden collection', $documentation, 1 );

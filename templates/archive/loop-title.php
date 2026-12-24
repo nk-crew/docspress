@@ -14,13 +14,7 @@ if ( ! defined( 'ABSPATH' ) ) {
 }
 
 // phpcs:disable
-$articles       = get_pages(
-	array(
-		'child_of'  => get_the_ID(),
-		'post_type' => 'docs',
-	)
-);
-$articles_count = count( $articles );
+$articles_count = DocsPress_Walker_Docs::count_descendants( get_post() );
 // phpcs:enable
 
 ?>

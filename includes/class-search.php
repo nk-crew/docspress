@@ -685,6 +685,9 @@ class DocsPress_Search {
 			$rows    = $wpdb->get_results( $wpdb->prepare( "SELECT ID, post_parent, post_status FROM {$wpdb->posts} WHERE post_type = %s AND post_status IN ( 'publish', 'private' ) AND post_parent IN ($parent_list)", 'docs' ) );
 			$parents = array();
 
+			// current_user_can() reads each private doc.
+			_prime_post_caches( array_map( 'intval', wp_list_pluck( wp_list_filter( $rows, array( 'post_status' => 'private' ) ), 'ID' ) ), false, false );
+
 			foreach ( $rows as $row ) {
 				$id = (int) $row->ID;
 

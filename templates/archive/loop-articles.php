@@ -26,13 +26,14 @@ if ( ! $show || $articles_number < 1 ) {
 }
 
 $docspress_articles_args = array(
-	'post_type'      => 'docs',
-	'posts_per_page' => -1,
-	'post_parent'    => get_the_ID(),
-	'orderby'        => array(
+	'post_type'              => 'docs',
+	'posts_per_page'         => -1,
+	'post_parent'            => get_the_ID(),
+	'orderby'                => array(
 		'menu_order' => 'ASC',
 		'date'       => 'DESC',
 	),
+	'update_post_term_cache' => false,
 );
 if ( DocsPress_Single_Documentation::id() ) {
 	$docspress_articles_args = array_merge( $docspress_articles_args, DocsPress_Search::password_args() );

@@ -741,14 +741,13 @@ class DocsPress_Help_Center {
 
 		$ids = array();
 		foreach ( $items as $item ) {
-			$article = (int) get_post_meta( $item, DocsPress_Collection_Items::ARTICLE_META, true );
-
-			if ( $article && DocsPress_Collection_Items::is_shared( $article ) ) {
-				$ids[] = $article;
-			}
+			$ids[] = (int) get_post_meta( $item, DocsPress_Collection_Items::ARTICLE_META, true );
 		}
+		$ids = array_unique( array_filter( $ids ) );
 
-		return array_values( array_unique( $ids ) );
+		update_meta_cache( 'post', $ids );
+
+		return array_values( array_filter( $ids, array( 'DocsPress_Collection_Items', 'is_shared' ) ) );
 	}
 
 	/**

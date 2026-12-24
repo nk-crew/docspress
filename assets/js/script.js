@@ -6,6 +6,7 @@ const { on, trigger } = window.ivent;
 class DocsPress {
 	constructor() {
 		this.cache = {};
+		this.assets = new Map();
 		this.pendingStylesheets = new WeakMap();
 		this.pendingAjax = false;
 		this.xhrAjaxSearch = false;
@@ -466,19 +467,35 @@ class DocsPress {
 		return this.cache[key];
 	}
 
+	queryDocAssets(page) {
+		return Array.from(
+			page.querySelectorAll('link[rel="stylesheet"][href], style[id]')
+		).filter((asset) => !asset.closest('.docspress-single-ajax'));
+	}
+
+	// Copies leave the parsed page free to be discarded.
+	setDocAssets(html, page) {
+		const assets = this.queryDocAssets(page).map((asset) =>
+			document.importNode(asset, true)
+		);
+		this.assets.set(html, assets);
+		return assets;
+	}
+
 	loadDocStyles(html, href) {
-		const selector = 'link[rel="stylesheet"][href], style[id]';
-		const page = new DOMParser().parseFromString(html, 'text/html');
-		const inPage = (asset) => !asset.closest('.docspress-single-ajax');
-		const existingAssets = Array.from(
-			document.querySelectorAll(selector)
-		).filter(inPage);
+		const assets =
+			this.assets.get(html) ||
+			this.setDocAssets(
+				html,
+				new DOMParser().parseFromString(html, 'text/html')
+			);
+		const existingAssets = this.queryDocAssets(document);
 		const pending = [];
 		const updates = [];
 		let nextAsset = null;
 
-		Array.from(page.querySelectorAll(selector))
-			.filter(inPage)
+		assets
+			.map((asset) => asset.cloneNode(true))
 			.reverse()
 			.forEach((asset) => {
 				const isStylesheet = asset.tagName === 'LINK';
@@ -694,20 +711,35 @@ class DocsPress {
 					return;
 				}
 
-				let $HTML = document.createElement('div');
-				$HTML.innerHTML = responseHtml;
+				const page = new DOMParser().parseFromString(
+					responseHtml,
+					'text/html'
+				);
 				const title =
-					$HTML.querySelector('title').textContent || document.title;
-				const editHref = $HTML
+					page.querySelector('title').textContent || document.title;
+				const editHref = page
 					.querySelector('#wp-admin-bar-edit .ab-item')
 					?.getAttribute('href');
-				const $newDoc = $HTML.querySelector('.docspress-single-ajax');
+				let $newDoc = page.querySelector('.docspress-single-ajax');
+
+				// DOMParser reads <noscript> as markup, which can move its content out into the article.
+				if (
+					page.querySelector(
+						'.docspress-single-ajax noscript, noscript .docspress-single-ajax'
+					)
+				) {
+					const $HTML = document.createElement('div');
+					$HTML.innerHTML = responseHtml;
+					$newDoc = $HTML.querySelector('.docspress-single-ajax');
+				}
 				const newDocContent = $newDoc?.innerHTML;
 
 				if (!newDocContent || $newDoc.querySelector(interactive)) {
 					this.leave(href);
 					return;
 				}
+
+				this.setDocAssets(responseHtml, page);
 
 				// save cache
 				this.setCache(href, {
@@ -720,9 +752,6 @@ class DocsPress {
 				});
 
 				this.renderDoc(href);
-
-				$HTML.remove();
-				$HTML = null;
 			} else {
 				if (xhr.status !== 0) {
 					console.log('error', xhr);

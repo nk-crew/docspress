@@ -298,17 +298,34 @@ export function initializeReader({
 	let nativeNavigation;
 	let leaving = false;
 
-	function loadAssets(html, base) {
-		const selector = 'link[rel="stylesheet"][href], style[id]';
-		const page = new DOMParser().parseFromString(html, 'text/html');
-		const pending = [];
-		const existing = Array.from(document.querySelectorAll(selector));
-		['table-of-contents', 'feedback', 'copy-page'].forEach((name) => {
+	const ASSETS = 'link[rel="stylesheet"][href], style[id]';
+
+	// Copies leave the parsed page free to be discarded.
+	const readAssets = (page) => ({
+		modules: ['table-of-contents', 'feedback', 'copy-page'].map((name) => {
 			const view = page.getElementById(
 				`docspress-${name}-view-script-module-js-module`
 			);
-			if (view?.getAttribute('src') && !view.closest(ROOT)) {
-				const source = new URL(view.getAttribute('src'), base);
+			return {
+				name,
+				src: view?.closest(ROOT) ? null : view?.getAttribute('src'),
+			};
+		}),
+		styles: Array.from(page.querySelectorAll(ASSETS))
+			.filter((asset) => !asset.closest(ROOT))
+			.map((asset) => document.importNode(asset, true)),
+	});
+
+	function loadAssets(entry) {
+		entry.assets ??= readAssets(
+			new DOMParser().parseFromString(entry.html, 'text/html')
+		);
+		const base = entry.url;
+		const pending = [];
+		const existing = Array.from(document.querySelectorAll(ASSETS));
+		entry.assets.modules.forEach(({ name, src }) => {
+			if (src) {
+				const source = new URL(src, base);
 				const expected =
 					moduleBase &&
 					new URL(`gutenberg/blocks/${name}/view.js`, moduleBase);
@@ -330,10 +347,7 @@ export function initializeReader({
 			}
 		});
 
-		page.querySelectorAll(selector).forEach((asset) => {
-			if (asset.closest(ROOT)) {
-				return;
-			}
+		entry.assets.styles.forEach((asset) => {
 			const isLink = asset.tagName === 'LINK';
 			const href = isLink
 				? new URL(asset.getAttribute('href'), base).href
@@ -381,7 +395,7 @@ export function initializeReader({
 		navigation = token;
 		state.navigating = true;
 		try {
-			await loadAssets(entry.html, entry.url);
+			await loadAssets(entry);
 		} catch {
 			if (navigation === token) {
 				if (window.location.href === href) {
@@ -559,6 +573,8 @@ export function initializeReader({
 						document.title,
 					editHref: edit?.getAttribute('href'),
 					editText: edit?.textContent,
+					// The router reads the assets of an article itself.
+					assets: native ? undefined : readAssets(page),
 				};
 				cache.set(key, entry);
 				if (native) {
