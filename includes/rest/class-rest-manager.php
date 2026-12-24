@@ -895,11 +895,15 @@ class DocsPress_REST_Manager {
 			return $this->error( 'docspress_invalid_parent', __( 'This place no longer exists. Reload the page and try again.', 'docspress' ) );
 		}
 
+		if ( $parent && ! current_user_can( 'edit_post', $parent ) ) {
+			return $this->forbidden();
+		}
+
 		$status = in_array( $kind, array( 'documentation', 'collection' ), true ) ? $this->allowed_status( 'publish' ) : 'draft';
 
 		$post_id = wp_insert_post(
 			array(
-				'post_title'  => $title,
+				'post_title'  => wp_slash( $title ),
 				'post_type'   => 'docs',
 				'post_status' => $status,
 				'post_parent' => $parent,
@@ -984,7 +988,7 @@ class DocsPress_REST_Manager {
 
 		$post_id = wp_insert_post(
 			array(
-				'post_title'  => $title,
+				'post_title'  => wp_slash( $title ),
 				'post_type'   => DocsPress_Collection_Items::POST_TYPE,
 				'post_status' => 'publish',
 				'post_parent' => $collection,
@@ -1023,14 +1027,14 @@ class DocsPress_REST_Manager {
 		$update = array( 'ID' => $id );
 
 		if ( 'shared' === get_post_meta( $id, DocsPress_Collection_Items::KIND_META, true ) ) {
-			$update['post_title'] = sanitize_text_field( $request['title'] );
+			$update['post_title'] = wp_slash( sanitize_text_field( $request['title'] ) );
 		} else {
 			$fields = $this->link_fields( $request );
 			if ( is_wp_error( $fields ) ) {
 				return $fields;
 			}
 
-			$update['post_title'] = $fields['title'];
+			$update['post_title'] = wp_slash( $fields['title'] );
 			update_post_meta( $id, DocsPress_Collection_Items::URL_META, $fields['url'] );
 		}
 
@@ -1235,6 +1239,15 @@ class DocsPress_REST_Manager {
 			}
 		}
 
+		$also_in = array();
+		foreach ( $targets as $id ) {
+			foreach ( 'docs' === $this->rows[ $id ]->post_type ? $this->places_of( $id ) : array() as $place ) {
+				if ( ! in_array( $place['item'], $targets, true ) ) {
+					$also_in[ $place['documentation']['id'] ] = $place['documentation']['title'];
+				}
+			}
+		}
+
 		$trashed = array();
 		foreach ( $targets as $id ) {
 			if ( wp_trash_post( $id ) ) {
@@ -1246,6 +1259,8 @@ class DocsPress_REST_Manager {
 			array(
 				'ids'       => $trashed,
 				'permanent' => ! EMPTY_TRASH_DAYS,
+				// Docs that showed a trashed shared article and stay themselves.
+				'also_in'   => array_values( $also_in ),
 			)
 		);
 	}
@@ -1324,10 +1339,19 @@ class DocsPress_REST_Manager {
 		// translators: %s - title of the copied item.
 		$title  = sprintf( __( '%s Copy', 'docspress' ), $source->post_title );
 		$parent = $this->rows[ $id ]->post_parent;
-		$copy   = $this->copy_post( $source, $parent, $title, (string) $request['request_id'] );
+		$copies = array();
+		$copy   = $this->copy_post( $source, $parent, $title, $copies );
 
 		if ( is_wp_error( $copy ) ) {
+			foreach ( array_reverse( $copies ) as $part ) {
+				wp_delete_post( $part, true );
+			}
 			return $copy;
+		}
+
+		// Stored last, so a repeated request never takes half a copy for a whole one.
+		if ( $request['request_id'] ) {
+			add_post_meta( $copy, DocsPress_Collection_Items::REQUEST_META, $request['request_id'] );
 		}
 
 		$this->load();
@@ -1342,13 +1366,13 @@ class DocsPress_REST_Manager {
 	/**
 	 * Copy a post and its children.
 	 *
-	 * @param WP_Post $source     Post to copy.
-	 * @param int     $parent_id  Parent of the copy.
-	 * @param string  $title      Title of the copy.
-	 * @param string  $request_id Request ID stored on the top copy.
+	 * @param WP_Post $source    Post to copy.
+	 * @param int     $parent_id Parent of the copy.
+	 * @param string  $title     Title of the copy.
+	 * @param int[]   $copies    Every post created so far, parents first.
 	 * @return int|WP_Error Copy ID.
 	 */
-	private function copy_post( $source, $parent_id, $title, $request_id = '' ) {
+	private function copy_post( $source, $parent_id, $title, &$copies ) {
 		$copy = wp_insert_post(
 			wp_slash(
 				array(
@@ -1373,6 +1397,8 @@ class DocsPress_REST_Manager {
 			return $copy;
 		}
 
+		$copies[] = $copy;
+
 		$skip = array( 'positive', 'negative', '_edit_lock', '_edit_last', '_wp_old_slug', '_wp_trash_meta_status', '_wp_trash_meta_time', '_wp_desired_post_slug', DocsPress_Collection_Items::REQUEST_META, DocsPress_Single_Documentation::PREVIOUS_PARENT, DocsPress_Single_Documentation::PREVIOUS_SLUG );
 
 		foreach ( get_post_custom( $source->ID ) as $key => $values ) {
@@ -1385,13 +1411,13 @@ class DocsPress_REST_Manager {
 			}
 		}
 
-		if ( $request_id ) {
-			add_post_meta( $copy, DocsPress_Collection_Items::REQUEST_META, $request_id );
+		foreach ( get_object_taxonomies( $source->post_type ) as $taxonomy ) {
+			wp_set_object_terms( $copy, wp_get_object_terms( $source->ID, $taxonomy, array( 'fields' => 'ids' ) ), $taxonomy );
 		}
 
 		foreach ( $this->children_of( $source->ID, false ) as $child ) {
 			$child_post = get_post( $child );
-			$result     = $this->copy_post( $child_post, $copy, $child_post->post_title );
+			$result     = $this->copy_post( $child_post, $copy, $child_post->post_title, $copies );
 
 			if ( is_wp_error( $result ) ) {
 				return $result;
