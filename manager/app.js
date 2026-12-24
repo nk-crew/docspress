@@ -593,11 +593,21 @@ export default function App() {
 						);
 					} else {
 						undoable(
-							sprintf(
-								// translators: %s - item title in quotes, or a number of items.
-								__('%s moved to trash.', 'docspress'),
-								label
-							),
+							result.also_in.length
+								? sprintf(
+										// translators: %1$s - item title in quotes, or a number of items. %2$s - list of docs.
+										__(
+											'%1$s moved to trash, together with shared articles shown in %2$s.',
+											'docspress'
+										),
+										label,
+										result.also_in.map(title).join(', ')
+									)
+								: sprintf(
+										// translators: %s - item title in quotes, or a number of items.
+										__('%s moved to trash.', 'docspress'),
+										label
+									),
 							() => api.restore(result.ids),
 							__('Restored.', 'docspress')
 						);

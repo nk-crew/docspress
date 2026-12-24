@@ -7,7 +7,7 @@ import {
 	TextControl,
 } from '@wordpress/components';
 import { useEffect, useMemo, useRef, useState } from '@wordpress/element';
-import { __, sprintf } from '@wordpress/i18n';
+import { __, _n, sprintf } from '@wordpress/i18n';
 
 import { api, requestId } from './api';
 import { config, errorMessage, title } from './utils';
@@ -692,6 +692,7 @@ export function ExportDialog({ documentation, onClose }) {
 	useEffect(() => {
 		let steps = 0;
 		let download;
+		let skipped = 0;
 		const chunks = [];
 		const source = new window.EventSource(
 			`${config.exportUrl}&doc_id=${documentation.id}&_wpnonce=${encodeURIComponent(
@@ -716,6 +717,8 @@ export function ExportDialog({ documentation, onClose }) {
 						byte.charCodeAt(0)
 					)
 				);
+			} else if (data.action === 'skipped') {
+				skipped = data.message;
 			} else if (data.action === 'complete') {
 				source.close();
 				download = window.URL.createObjectURL(
@@ -727,6 +730,7 @@ export function ExportDialog({ documentation, onClose }) {
 					progress: 100,
 					download,
 					filename: data.message,
+					skipped,
 				});
 			} else if (data.action === 'error') {
 				source.onerror();
@@ -761,6 +765,20 @@ export function ExportDialog({ documentation, onClose }) {
 			onClose={onClose}
 			error={state.error}
 		>
+			{state.skipped ? (
+				<p>
+					{sprintf(
+						// translators: %d - number of articles.
+						_n(
+							'%d article is not in the archive: it, or the collection it is in, is private, pending or scheduled.',
+							'%d articles are not in the archive: they, or the collection they are in, are private, pending or scheduled.',
+							state.skipped,
+							'docspress'
+						),
+						state.skipped
+					)}
+				</p>
+			) : null}
 			{state.download ? (
 				<p>
 					<Button

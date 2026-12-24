@@ -191,6 +191,81 @@ class ManagerTest extends DocsPress_TestCase {
 		$this->assertSame( array( 'Locked', 'Locked Copy' ), self::rows( $documentation, $col, self::ADMIN_ID ), 'copy sits right after the original' );
 	}
 
+	public function test_a_duplicate_keeps_the_categories_and_starts_without_votes() {
+		$documentation = self::doc( 'Sorted Documentation' );
+		$article       = self::doc( 'Sorted Article', self::doc( 'Sorted Col', $documentation ) );
+		$term          = wp_insert_term( 'Sorted Category', 'docs_category' );
+		wp_set_object_terms( $documentation, array( $term['term_id'] ), 'docs_category' );
+		update_post_meta( $article, 'positive', '3' );
+
+		list( , $copy ) = self::rest( 'POST', '/duplicate', array( 'id' => $documentation ), self::ADMIN_ID );
+		$this->assertSame( array( 'Sorted Category' ), wp_get_object_terms( $copy['id'], 'docs_category', array( 'fields' => 'names' ) ), 'category copied' );
+		list( , $copy ) = self::rest( 'POST', '/duplicate', array( 'id' => $article ), self::ADMIN_ID );
+		$this->assertSame( '', get_post_meta( $copy['id'], 'positive', true ), 'votes stay with the original' );
+	}
+
+	public function test_a_duplicate_that_fails_leaves_nothing_and_can_be_repeated() {
+		$documentation = self::doc( 'Half Documentation' );
+		$col           = self::doc( 'Half Col', $documentation );
+		self::doc( 'First', $col, 1 );
+		self::doc( 'Second', $col, 2 );
+		$count   = static fn () => count( get_posts( array( 'post_type' => 'docs', 'post_status' => 'any', 'posts_per_page' => -1 ) ) );
+		$request = array( 'id' => $documentation, 'request_id' => 'half-request-000001' );
+		$refuse  = static fn ( $empty, $post ) => 'Second' === $post['post_title'] ? true : $empty;
+
+		add_filter( 'wp_insert_post_empty_content', $refuse, 10, 2 );
+		list( $status ) = self::rest( 'POST', '/duplicate', $request, self::ADMIN_ID );
+		remove_filter( 'wp_insert_post_empty_content', $refuse, 10 );
+		$this->assertSame( 500, $status, 'the failure is reported' );
+		$this->assertSame( 4, $count(), 'no part of the copy is left' );
+
+		list( , $copy ) = self::rest( 'POST', '/duplicate', $request, self::ADMIN_ID );
+		$this->assertTrue( $copy['created'], 'the same request makes the copy' );
+		$this->assertSame( 8, $count(), 'the copy is whole' );
+		list( , $again ) = self::rest( 'POST', '/duplicate', $request, self::ADMIN_ID );
+		$this->assertSame( array( $copy['id'], false ), array( $again['id'], $again['created'] ), 'a repeat makes no second copy' );
+	}
+
+	public function test_titles_keep_their_backslashes() {
+		$col              = self::doc( 'Slash Col', self::doc( 'Slash Documentation' ) );
+		$title            = 'Path C:\\new\\temp';
+		list( , $doc )    = self::rest( 'POST', '/docs', array( 'kind' => 'article', 'title' => $title, 'parent' => $col ), self::ADMIN_ID );
+		list( , $link )   = self::rest( 'POST', '/items', array( 'kind' => 'link', 'collection' => $col, 'title' => $title, 'url' => '/a' ), self::ADMIN_ID );
+		$this->assertSame( $title, get_post_field( 'post_title', $doc['id'] ), 'article' );
+		$this->assertSame( $title, get_post_field( 'post_title', $link['id'] ), 'link' );
+
+		self::rest( 'POST', "/items/{$link['id']}", array( 'title' => "$title\\2", 'url' => '/a' ), self::ADMIN_ID );
+		$this->assertSame( "$title\\2", get_post_field( 'post_title', $link['id'] ), 'changed link' );
+	}
+
+	public function test_trash_names_the_docs_that_lose_a_shared_article() {
+		$home   = self::doc( 'Home Documentation' );
+		$first  = self::doc( 'Home Col', $home );
+		$uses   = self::doc( 'Uses Documentation' );
+		$second = self::doc( 'Uses Col', $uses );
+		$shared = self::doc( 'Shared Article', $first );
+		self::rest( 'POST', '/share', array( 'id' => $shared ), self::ADMIN_ID );
+		list( , $placed ) = self::rest( 'POST', '/items', array( 'kind' => 'shared', 'collection' => $second, 'article' => $shared ), self::ADMIN_ID );
+
+		list( , $data ) = self::rest( 'POST', '/trash', array( 'ids' => array( $home, $uses ) ), self::ADMIN_ID );
+		$this->assertSame( array(), $data['also_in'], 'both docs go, so no other one loses it' );
+		self::rest( 'POST', '/restore', array( 'ids' => $data['ids'] ), self::ADMIN_ID );
+
+		list( , $data ) = self::rest( 'POST', '/trash', array( 'ids' => array( $placed['id'] ) ), self::ADMIN_ID );
+		$this->assertSame( array(), $data['also_in'], 'the article itself stays' );
+		self::rest( 'POST', '/restore', array( 'ids' => $data['ids'] ), self::ADMIN_ID );
+
+		list( , $data ) = self::rest( 'POST', '/trash', array( 'ids' => array( $home ) ), self::ADMIN_ID );
+		$this->assertSame( array( 'Uses Documentation' ), $data['also_in'], 'the other documentation loses the article' );
+		self::rest( 'POST', '/restore', array( 'ids' => $data['ids'] ), self::ADMIN_ID );
+
+		$keep = static fn ( $trash, $post ) => $post->ID === $shared ? false : $trash;
+		add_filter( 'pre_trash_post', $keep, 10, 2 );
+		list( , $data ) = self::rest( 'POST', '/trash', array( 'ids' => array( $shared ) ), self::ADMIN_ID );
+		remove_filter( 'pre_trash_post', $keep, 10 );
+		$this->assertSame( array( array(), array() ), array( $data['ids'], $data['also_in'] ), 'an article that stays leaves no documentation' );
+	}
+
 	public function test_two_people_moving_different_articles_at_once_both_keep_their_change() {
 		$editor  = self::user( 'editor' );
 		$documentation = self::doc( 'Race Documentation' );
@@ -284,6 +359,47 @@ class ManagerTest extends DocsPress_TestCase {
 		$this->assertSame( 200, $status, 'editor creates' );
 		list( $status )        = self::rest( 'POST', '/trash', array( 'ids' => array( $data['id'] ) ), $editor );
 		$this->assertSame( 200, $status, 'editor trashes' );
+	}
+
+	public function test_a_writer_changes_only_their_own_docs() {
+		add_role( 'docwriter', 'Doc writer', array_fill_keys( array( 'read', 'edit_docs', 'edit_published_docs', 'publish_docs', 'delete_docs', 'delete_published_docs' ), true ) );
+		$writer = self::user( 'docwriter' );
+		$make   = static function ( $name, $author ) {
+			$docs            = array();
+			$docs['doc']     = self::doc( "$name Documentation" );
+			$docs['col']     = self::doc( "$name Col", $docs['doc'] );
+			$docs['article'] = self::doc( "$name Article", $docs['col'] );
+			$docs['item']    = self::item( 'link', $docs['col'], 5, array( 'docspress_url' => '/a' ) );
+			foreach ( $docs as $id ) {
+				wp_update_post( array( 'ID' => $id, 'post_author' => $author ) );
+			}
+			return $docs;
+		};
+		$own    = $make( 'Own', $writer );
+		$other  = $make( 'Other', self::ADMIN_ID );
+
+		try {
+			foreach (
+				array(
+					'collection in a documentation' => array( '/docs', static fn ( $to ) => array( 'kind' => 'collection', 'title' => 'New', 'parent' => $to['doc'] ) ),
+					'article in a collection'       => array( '/docs', static fn ( $to ) => array( 'kind' => 'article', 'title' => 'New', 'parent' => $to['col'] ) ),
+					'link in a collection'          => array( '/items', static fn ( $to ) => array( 'kind' => 'link', 'collection' => $to['col'], 'title' => 'New', 'url' => '/a' ) ),
+					'change of a link'              => array( static fn ( $to ) => "/items/{$to['item']}", static fn () => array( 'title' => 'New', 'url' => '/b' ) ),
+					'move of an article'            => array( '/move', static fn ( $to ) => array( 'id' => $to['article'], 'parent' => $own['col'] ) ),
+					'move into a collection'        => array( '/move', static fn ( $to ) => array( 'id' => $own['article'], 'parent' => $to['col'] ) ),
+					'sharing'                       => array( '/share', static fn ( $to ) => array( 'id' => $to['article'] ) ),
+					'duplicate'                     => array( '/duplicate', static fn ( $to ) => array( 'id' => $to['article'] ) ),
+					'trash'                         => array( '/trash', static fn ( $to ) => array( 'ids' => array( $to['article'] ) ) ),
+				) as $action => list( $route, $params )
+			) {
+				foreach ( array( 403 => $other, 200 => $own ) as $expected => $to ) {
+					list( $status ) = self::rest( 'POST', is_string( $route ) ? $route : $route( $to ), $params( $to ), $writer );
+					$this->assertSame( $expected, $status, "$action, " . ( $to === $own ? 'own' : 'of someone else' ) );
+				}
+			}
+		} finally {
+			remove_role( 'docwriter' );
+		}
 	}
 
 	public function test_listing_a_documentation_takes_the_same_number_of_queries_for_20_and_200_articles() {

@@ -186,7 +186,7 @@ class DocsPress_Abilities {
 	}
 
 	/**
-	 * Find readable articles using WordPress search.
+	 * Find readable articles that hold every word of the query, or else those with the most of them.
 	 *
 	 * @param array $input Search query.
 	 * @return array|WP_Error
@@ -197,7 +197,13 @@ class DocsPress_Abilities {
 			return new WP_Error( 'docspress_empty_query', __( 'Enter a search query.', 'docspress' ), array( 'status' => 400 ) );
 		}
 
-		return self::results( array( 's' => wp_slash( $query ) ), array( self::class, 'can_read' ) );
+		$found = self::results( array( 's' => wp_slash( $query ) ), array( self::class, 'can_read' ) );
+		$words = DocsPress_Search::typed_words( $query );
+
+		// WordPress needs every word of a question in one article. A minus sign leaves a word out, so nothing else fits.
+		return $found['articles'] || ! $words || preg_match( '/(^|[\s",+])-/', $query )
+			? $found
+			: self::results( array( DocsPress_Search::ANY_WORDS => $words ), array( self::class, 'can_read' ) );
 	}
 
 	/**

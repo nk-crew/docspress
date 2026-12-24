@@ -41,6 +41,34 @@ class RoleCapabilitiesTest extends DocsPress_TestCase {
 		$this->assertTrue( $next_request->get_role( 'administrator' )->has_cap( 'edit_others_docs' ) );
 	}
 
+	public function test_an_update_keeps_the_rights_the_owner_took_from_a_role() {
+		$has  = static fn ( $role ) => ( new WP_Roles() )->get_role( $role )->has_cap( 'edit_docs' );
+		$user = self::user( 'administrator' );
+		update_option( 'docspress_v3_updated_caps', 'Plugin: 3.0.3 WP: 7.1 Caps: 2' );
+		foreach ( array( 'administrator', 'editor', 'docspress_manager' ) as $role ) {
+			get_role( $role )->remove_cap( 'edit_docs' );
+		}
+		clean_user_cache( $user );
+		wp_set_current_user( $user );
+
+		try {
+			docspress()->add_role_caps();
+			$this->assertSame( array( true, false, false ), array_map( $has, array( 'administrator', 'editor', 'docspress_manager' ) ), 'an administrator always manages the docs' );
+			$this->assertTrue( current_user_can( 'edit_docs' ), 'the menu is there on the same page load' );
+
+			docspress()->activation_hook();
+			$this->assertSame( array( true, true, true ), array_map( $has, array( 'administrator', 'editor', 'docspress_manager' ) ), 'activation gives every role its rights' );
+
+			get_role( 'editor' )->remove_cap( 'edit_docs' );
+			update_option( 'docspress_v3_updated_caps', 'Plugin: 2.6.0 WP: 7.1' );
+			docspress()->add_role_caps();
+			$this->assertTrue( $has( 'editor' ), 'a new list of rights reaches every role' );
+		} finally {
+			docspress()->activation_hook();
+			wp_set_current_user( 0 );
+		}
+	}
+
 	/**
 	 * Docs, feedback, settings, classic categories, REST term creation, Site Editor.
 	 */
@@ -311,6 +339,7 @@ class RoleCapabilitiesTest extends DocsPress_TestCase {
 			public string $bytes = '';
 			public string $filename = '';
 			public array $directories = array();
+			public int $skipped = 0;
 			private $during;
 
 			public function __construct( $during ) {
@@ -326,6 +355,8 @@ class RoleCapabilitiesTest extends DocsPress_TestCase {
 					}
 				} elseif ( 'archive' === $action ) {
 					$this->bytes .= base64_decode( $message, true );
+				} elseif ( 'skipped' === $action ) {
+					$this->skipped = $message;
 				} elseif ( 'complete' === $action ) {
 					$this->filename = $message;
 				} elseif ( 'error' === $action ) {
@@ -351,12 +382,51 @@ class RoleCapabilitiesTest extends DocsPress_TestCase {
 						$pages[ $name ] = $archive->getFromIndex( $i );
 					}
 				}
-				return array( $pages, $export->filename, $export->directories, $files );
+				return array( $pages, $export->filename, $export->directories, $files, $export->skipped );
 			} finally {
 				$archive->close();
 			}
 		} finally {
 			unlink( $file );
+		}
+	}
+
+	public function test_html_export_counts_the_articles_it_leaves_out() {
+		wp_set_current_user( 1 );
+		$root   = self::doc( 'Counted manual' );
+		$col    = self::doc( 'Counted collection', $root );
+		$posts  = array( self::doc( 'In', $col, 1 ), self::doc( 'Draft', $col, 2, 'draft' ) );
+		$hidden = self::doc( 'Private collection', $root, 9, 'private' );
+		$posts[] = self::doc( 'Published inside', $hidden );
+		$posts[] = self::doc( 'Pending', $col, 3, 'pending' );
+		$posts[] = wp_insert_post( array( 'post_type' => 'docs', 'post_title' => 'Scheduled', 'post_parent' => $col, 'post_status' => 'future', 'post_date' => '2099-01-01 00:00:00' ) );
+		$shared  = self::doc( 'Shared private', 0, 0, 'private' );
+		update_post_meta( $shared, 'docspress_shared', '1' );
+		$posts[] = self::item( 'shared', $col, 5, array( 'docspress_article' => $shared ) );
+		$posts[] = $shared;
+		$posts[] = self::doc( 'Unplaced elsewhere', 0, 0, 'private' );
+		$loose   = self::doc( 'Private article without a collection', $root, 8, 'private' );
+		wp_update_post( array( 'ID' => $loose, 'post_content' => 'Text' ) );
+		$posts[] = $loose;
+		foreach ( array( 'Shared one', 'Shared two' ) as $title ) {
+			$inside = self::doc( $title );
+			update_post_meta( $inside, 'docspress_shared', '1' );
+			array_push( $posts, self::item( 'shared', $hidden, 5, array( 'docspress_article' => $inside ) ), $inside );
+		}
+		array_push( $posts, $hidden, $col, $root );
+
+		try {
+			list( $pages, , , , $skipped ) = self::capture_export( $root );
+			$this->assertCount( 4, $pages, 'the manual, its collection, the published article and the draft' );
+			$this->assertSame( 7, $skipped, 'three articles of the private collection, one outside collections, and the pending, scheduled and private shared ones' );
+
+			list( , , , , $skipped ) = self::capture_export( $posts[0] );
+			$this->assertSame( 0, $skipped, 'nothing to report' );
+		} finally {
+			foreach ( $posts as $post ) {
+				wp_delete_post( $post, true );
+			}
+			wp_set_current_user( 0 );
 		}
 	}
 
