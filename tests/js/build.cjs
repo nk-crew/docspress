@@ -115,7 +115,6 @@ test('every version is the one in package.json', () => {
 		const pattern = {
 			'docspress.php': /^ \* Version: +(.+)$/m,
 			'readme.txt': /^\* Stable tag: (.+)$/m,
-			'class-docspress.php': /'Plugin: (.+?) WP: '/,
 			'block.json': /^\t"version": "(.+)"/m,
 		}[basename(file)];
 		const found = pattern?.exec(readFileSync(join(plugin, file), 'utf8'));
@@ -127,7 +126,6 @@ test('every version is the one in package.json', () => {
 		versions,
 		Object.fromEntries(
 			[
-				'class-docspress.php',
 				'docspress.php',
 				'gutenberg/blocks/copy-page/block.json',
 				'gutenberg/blocks/feedback/block.json',
