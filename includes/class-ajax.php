@@ -71,9 +71,9 @@ class DocsPress_Ajax {
 			foreach ( $cookies_data as $data ) {
 				$id = explode( '|', $data );
 
-				if ( isset( $id[0] ) ) {
+				if ( absint( $id[0] ) ) {
 					// Only the two feedback meta keys may come back from the cookie.
-					$previous[ (string) $id[0] ] = isset( $id[1] ) && in_array( $id[1], array( 'positive', 'negative' ), true ) ? $id[1] : 'unknown';
+					$previous[ (string) absint( $id[0] ) ] = isset( $id[1] ) && in_array( $id[1], array( 'positive', 'negative' ), true ) ? $id[1] : 'unknown';
 				}
 			}
 		}
@@ -115,8 +115,11 @@ class DocsPress_Ajax {
 				update_post_meta( $post_id, $previous[ $post_id ], $count - 1 );
 			}
 
-			$previous[ $post_id ] = $post_id . '|' . $type;
-			$cookie_val           = implode( ',', $previous );
+			// The latest vote goes last. A browser drops a cookie over 4096 bytes, and 150 votes fit with IDs of up to 13 digits.
+			unset( $previous[ $post_id ] );
+			$previous[ $post_id ] = $type;
+			$previous             = array_slice( $previous, -150, null, true );
+			$cookie_val           = implode( ',', array_map( static fn ( $id, $vote ) => "$id|$vote", array_keys( $previous ), $previous ) );
 
 			setcookie( 'docspress_response', $cookie_val, time() + WEEK_IN_SECONDS, COOKIEPATH, COOKIE_DOMAIN );
 		}

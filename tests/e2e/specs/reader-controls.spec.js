@@ -164,4 +164,61 @@ test.describe('Reader controls', () => {
 		await expect(dialog).toBeHidden();
 		await expect(more).toBeFocused();
 	});
+
+	test('a vote is remembered after a vote on another article', async ({
+		page,
+	}) => {
+		const other = ARTICLE.replace(
+			'install-the-widget',
+			'configure-the-widget'
+		);
+		const vote = async (url, name, reply) => {
+			await page.goto(url);
+			const feedback = page.locator('.docspress-feedback');
+			await feedback.getByRole('button', { name, exact: true }).click();
+			await expect(
+				feedback.locator('.docspress-feedback-status')
+			).toHaveText(reply);
+		};
+		const recorded = "Sorry, you've already recorded your feedback!";
+
+		await vote(ARTICLE, 'Yes', 'Thank you for feedback!');
+		await vote(other, 'No', 'Thank you for feedback!');
+		await vote(ARTICLE, 'Yes', recorded);
+		await vote(other, 'No', recorded);
+		await vote(ARTICLE, 'No', 'Thank you for feedback!');
+		await vote(other, 'No', recorded);
+	});
+
+	test('a vote is remembered by a reader with hundreds of votes', async ({
+		page,
+		context,
+		baseURL,
+	}) => {
+		// Exactly the 4096 bytes a browser keeps, name included.
+		const votes = Array.from(
+			{ length: 214 },
+			(_, i) => `${(i < 15 ? 100001 : 10001) + i}|positive`
+		);
+		await context.addCookies([
+			{
+				name: 'docspress_response',
+				value: encodeURIComponent(votes.join(',')),
+				url: baseURL,
+			},
+		]);
+		for (const reply of [
+			'Thank you for feedback!',
+			"Sorry, you've already recorded your feedback!",
+		]) {
+			await page.goto(ARTICLE);
+			const feedback = page.locator('.docspress-feedback');
+			await feedback
+				.getByRole('button', { name: 'Yes', exact: true })
+				.click();
+			await expect(
+				feedback.locator('.docspress-feedback-status')
+			).toHaveText(reply);
+		}
+	});
 });
