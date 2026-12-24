@@ -49,6 +49,34 @@ test.describe('DocsPress 2.x templates', () => {
 		await expect(title(page, 'Install the widget')).toBeVisible();
 	});
 
+	test('take only the article from the page of the next one', async ({
+		page,
+	}) => {
+		const images = [];
+		page.on('request', (request) => {
+			if (request.resourceType() === 'image') {
+				images.push(new URL(request.url()).pathname);
+			}
+		});
+		await page.route('**/configure-the-widget/', async (route) => {
+			const response = await route.fetch();
+			const body = (await response.text())
+				.replace(
+					/(<div class="entry-content">)/,
+					'$1<img src="/inside.png"><p>Before<noscript><div>Without scripts</div></noscript></p>'
+				)
+				.replace('</body>', '<img src="/outside.png"></body>');
+			await route.fulfill({ response, body });
+		});
+
+		await page.goto(ARTICLE);
+		await openArticle(page, 'Configure the widget');
+		await expect(title(page, 'Configure the widget')).toBeVisible();
+		await expect(page.locator('p > noscript')).toHaveCount(1);
+		await expect(page.locator('noscript + div')).toHaveCount(0);
+		await expect.poll(() => images).toContain('/inside.png');
+	});
+
 	test.describe('with interactive blocks', () => {
 		let docs = [];
 
