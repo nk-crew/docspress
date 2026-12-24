@@ -51,7 +51,7 @@
 	},
 	"devDependencies": {
 		"@biomejs/biome": "2.6.11",
-		"@nk-crew/plugin-toolkit": "^0.8.0",
+		"@nk-crew/plugin-toolkit": "^0.8.1",
 		"@playwright/test": "^1.66.1",
 		"@stylistic/stylelint-plugin": "^6.1.0",
 		"@wordpress/dependency-extraction-webpack-plugin": "8.0.1",
