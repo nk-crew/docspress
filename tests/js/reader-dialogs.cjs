@@ -58,7 +58,8 @@ function runReader(document, vars, clock = {}, source = searchSource) {
 		scrollToStart() {},
 		lockPage() {},
 		unlockPage() {},
-		lockPageForDocSearch() {},
+		initDocSearch() {},
+		drawDocSearchButtons() {},
 		URL,
 		fetch: (url, { signal }) =>
 			new Promise((resolve) =>

@@ -292,8 +292,6 @@ class DocsPress {
 	 */
 	public function register_assets() {
 		wp_register_style( 'docsearch', docspress()->plugin_url . 'assets/vendor/docsearch/css/dist/style.css', array(), '4.7.1' );
-		wp_register_script( 'docsearch', docspress()->plugin_url . 'assets/vendor/docsearch/js/dist/umd/index.js', array(), '4.7.1', true );
-		wp_register_script_module( 'docspress/docsearch-provider', docspress()->plugin_url . 'assets/vendor/docsearch/js/dist/esm/index.js', array(), '4.7.1' );
 		wp_register_script( 'anchor-js', docspress()->plugin_url . 'assets/vendor/anchor-js/anchor.min.js', array(), '5.0.0', true );
 		wp_register_script( 'ivent', docspress()->plugin_url . 'assets/vendor/ivent/dist/ivent.min.js', array(), '0.2.0', true );
 
@@ -324,6 +322,8 @@ class DocsPress {
 			'markdownLoading' => __( 'Loading Markdown…', 'docspress' ),
 			'markdownError'   => __( 'Could not load the Markdown version. Try again.', 'docspress' ),
 			'close'           => __( 'Close', 'docspress' ),
+			// The page loads it when a reader opens the search.
+			'docsearch'       => docspress()->plugin_url . 'assets/vendor/docsearch/js/dist/umd/index.js?ver=4.7.1',
 			'search'          => array(
 				'mode'     => 'docsearch' === $search ? 'docsearch' : ( $search ? 'dialog' : '' ),
 				'icon'     => DocsPress_Help_Center_View::icon( 'search', 18 ),
@@ -416,7 +416,6 @@ class DocsPress {
 
 		if ( 'docsearch' === $show_search ) {
 			$css_deps[] = 'docsearch';
-			$js_deps[]  = 'docsearch';
 		}
 
 		if ( docspress()->get_option( 'show_anchor_links', 'docspress_single', true ) ) {

@@ -1,4 +1,4 @@
-import { lockPageForDocSearch } from './page-lock';
+import { drawDocSearchButtons, initDocSearch } from './docsearch';
 import { restoreScroll, scrollToStart } from './page-scroll';
 
 const { on, trigger } = window.ivent;
@@ -46,7 +46,8 @@ class DocsPress {
 
 	init() {
 		this.initSearch();
-		this.initDocSearch();
+		initDocSearch(window.docspress_vars.docsearch);
+		drawDocSearchButtons();
 		this.initAnchors();
 		this.initFeedbacks();
 		this.initAjax();
@@ -136,44 +137,6 @@ class DocsPress {
 		this.xhrAjaxSearch.send();
 	}
 
-	initDocSearch() {
-		if (typeof window.docsearch === 'undefined') {
-			return;
-		}
-
-		const docsearchElements = document.querySelectorAll(
-			'.docspress-docsearch'
-		);
-		if (!docsearchElements.length) {
-			return;
-		}
-		lockPageForDocSearch();
-		const instances = [];
-		docsearchElements.forEach((element) => {
-			const appId = element.getAttribute('data-docsearch-app-id');
-			const apiKey = element.getAttribute('data-docsearch-api-key');
-			const indexName = element.getAttribute('data-docsearch-index-name');
-
-			if (appId && apiKey && indexName) {
-				instances.push(
-					window.docsearch({
-						appId,
-						apiKey,
-						indexName,
-						container: element,
-					})
-				);
-			}
-		});
-		window.addEventListener('popstate', () => {
-			for (const instance of instances) {
-				if (instance.isOpen) {
-					instance.close();
-				}
-			}
-		});
-	}
-
 	initAnchors() {
 		const anchors = window.AnchorJS ? new window.AnchorJS() : false;
 
@@ -244,10 +207,6 @@ class DocsPress {
 		if (!this.$singleAjax) {
 			return;
 		}
-
-		this.$docSearch = this.$singleAjax.querySelector(
-			'.docspress-docsearch'
-		);
 
 		// save current page data
 		this.setCache(window.location.href, {
@@ -579,12 +538,7 @@ class DocsPress {
 		// replace content.
 		this.$singleAjax.innerHTML = cached.doc;
 
-		// DocSearch listens to the keyboard until the page unloads, so one copy moves between articles.
-		if (this.$docSearch) {
-			this.$singleAjax
-				.querySelector('.docspress-docsearch')
-				?.replaceWith(this.$docSearch);
-		}
+		drawDocSearchButtons();
 
 		document.title = cached.title;
 

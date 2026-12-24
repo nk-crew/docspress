@@ -3,7 +3,6 @@ const { readFileSync } = require('node:fs');
 const path = require('node:path');
 
 const { parse } = require('acorn');
-const DependencyExtractionWebpackPlugin = require('@wordpress/dependency-extraction-webpack-plugin');
 const CopyPlugin = require('copy-webpack-plugin');
 const { createMinimizer } = require('@nk-crew/plugin-toolkit/minimizer');
 const RemoveEmptyScriptsPlugin = require('webpack-remove-empty-scripts');
@@ -45,7 +44,7 @@ const vendorFiles = new CopyPlugin({
 		},
 		{
 			context: 'node_modules/@docsearch',
-			from: 'js/dist/{esm,umd}/index.js',
+			from: 'js/dist/umd/index.js',
 			to: 'docsearch',
 		},
 		{
@@ -196,15 +195,6 @@ module.exports = [
 			},
 		},
 		optimization: { ...modules.optimization, minimizer },
-		plugins: [
-			...without(modules.plugins, 'DependencyExtractionWebpackPlugin'),
-			new DependencyExtractionWebpackPlugin({
-				requestToExternalModule: (request) =>
-					request === 'docspress/docsearch-provider'
-						? request
-						: undefined,
-			}),
-		],
 		stats: 'minimal',
 	},
 ];

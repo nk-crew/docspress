@@ -36,3 +36,10 @@
 		}
 	}
 }
+
+// DocSearch loads on the first press, which takes a moment on a slow network.
+.DocSearch-Button[aria-busy="true"] {
+	cursor: progress;
+	opacity: 0.6;
+	transition: opacity 150ms ease-out 200ms;
+}

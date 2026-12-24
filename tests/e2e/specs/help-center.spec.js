@@ -1,5 +1,5 @@
 import { expect, test } from '@wordpress/e2e-test-utils-playwright';
-import { ARTICLE, useDocSearch } from '../utils/docs';
+import { ARTICLE, expectDocSearchOnDemand, useDocSearch } from '../utils/docs';
 
 // Readers have no WordPress account.
 test.use({ storageState: { cookies: [], origins: [] } });
@@ -43,6 +43,9 @@ test.describe('Help center', () => {
 	test.describe('with DocSearch', () => {
 		test.beforeAll(({ requestUtils }) => useDocSearch(requestUtils, true));
 		test.afterAll(({ requestUtils }) => useDocSearch(requestUtils, false));
+
+		test('loads when a reader opens it', ({ page }) =>
+			expectDocSearchOnDemand(page));
 
 		test('opens in place of the phone menu and gives the focus back', async ({
 			page,
