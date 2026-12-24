@@ -5,7 +5,7 @@
 * Requires at least: 6.9
 * Tested up to: 7.2
 * Requires PHP: 8.3
-* Stable tag: 3.0.2
+* Stable tag: 3.0.3
 * License: GPLv2 or later
 * License URI: <http://www.gnu.org/licenses/gpl-2.0.html>
 
@@ -153,6 +153,16 @@ If you need to run JavaScript after AJAX navigation, use **Docs > Settings > Art
 ## Changelog
 
 **[See the full, up-to-date changelog](https://github.com/nk-crew/docspress/blob/master/CHANGELOG.md)**
+
+= 3.0.3 - Dec 24, 2026 =
+
+* changed the 2.x templates to load articles, documentation pages, and the docs home faster on sites with many articles
+* changed search inside a documentation to use fewer database queries
+* changed opening an article without a page load to skip images outside the article on classic themes and in the 2.x templates
+* changed Algolia DocSearch to version 4
+* **Pro:**
+* changed DocsPress Pro to use fewer database queries on every page of the site, and on feedback requests with many comments
+* fixed support email links in the Help widget leading to a missing page on sites behind Cloudflare
 
 = 3.0.2 - Dec 19, 2026 =
 
@@ -408,6 +418,10 @@ Read [what to check before updating from 2.x](https://docspress.org/docs/upgrade
 The full history is in the [CHANGELOG.md](https://github.com/nk-crew/docspress/blob/master/CHANGELOG.md) file.
 
 ## Upgrade Notice
+
+= 3.0.3 =
+
+Updating from 2.x requires WordPress 6.9+ and PHP 8.3+. Back up and test the update on staging, including any legacy PHP template overrides. If you use a page cache or a CDN, clear it after the update, or cached docs load without their styles.
 
 = 3.0.1 =
 
