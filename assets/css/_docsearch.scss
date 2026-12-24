@@ -2,6 +2,12 @@
 	width: 100%;
 }
 
+// DocSearch 4 leaves the other two sides to the input styles of the theme.
+.DocSearch-Input {
+	padding-block-end: 0;
+	padding-inline-end: 0;
+}
+
 // Twenty Twenty-One applies its site-wide input and button styles inside the search window.
 .wp-theme-twentytwentyone .DocSearch-Form {
 	input.DocSearch-Input[type="search"] {

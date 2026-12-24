@@ -46,6 +46,8 @@
 	}
 
 	.DocSearch-Button {
+		// DocSearch 4 resets the button with `all: unset`.
+		box-sizing: border-box;
 		height: 42px;
 		padding: 0 15px;
 	}
