@@ -147,6 +147,18 @@ test.describe('DocsPress 2.x templates', () => {
 		test.beforeAll(({ requestUtils }) => useDocSearch(requestUtils, true));
 		test.afterAll(({ requestUtils }) => useDocSearch(requestUtils, false));
 
+		test('keep the search button inside the sidebar', async ({ page }) => {
+			await page.goto(ARTICLE);
+			const box = (selector) => page.locator(selector).boundingBox();
+			await expect(page.locator('.DocSearch-Button')).toBeVisible();
+			const button = await box('.DocSearch-Button');
+			const sidebar = await box('.docspress-docsearch');
+			expect(button.x + button.width).toBeLessThanOrEqual(
+				sidebar.x + sidebar.width
+			);
+			expect(button.height).toBe(42);
+		});
+
 		test('keep the search of every article working', async ({ page }) => {
 			const dialog = page.locator('.DocSearch-Modal');
 			const closeSearch = async () => {
