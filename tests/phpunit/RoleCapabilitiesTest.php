@@ -606,6 +606,129 @@ class RoleCapabilitiesTest extends DocsPress_TestCase {
 		}
 	}
 
+	public function test_html_export_brings_the_styles_and_scripts_of_a_page() {
+		wp_set_current_user( 1 );
+		$dir   = WP_CONTENT_DIR . '/uploads/export-assets';
+		$url   = content_url( 'uploads/export-assets' );
+		$image = base64_decode( 'UklGRhoAAABXRUJQVlA4TA0AAAAvAAAAEAcQERGIiP4HAA==' );
+		wp_mkdir_p( $dir . '/css/img' );
+		$files = array(
+			'app.js'            => 'window.fixture = 1;',
+			'data.json'         => '{}',
+			'css/page.css'      => "@import url('more.css'); @import url('list.txt'); .a { background: url(./img/a.webp); } .b { background: url('../b.webp'); } .c { background: url(../data.json); } .c2 { background: url('../data.json?a.webp'); } .d { background: url(" . wp_make_link_relative( $url ) . '/d.webp); }',
+			'css/more.css'      => '.e { background: url(img/e.webp); }',
+			'css/list.txt'      => 'note',
+			'css/img/a.webp'    => $image,
+			'css/img/e.webp'    => $image,
+			'b.webp'            => $image,
+			'd.webp'            => $image,
+			'css/relative.css'  => '.f { background: url(./img/f.webp); }',
+			'css/img/f.webp'    => $image,
+		);
+		foreach ( $files as $name => $content ) {
+			file_put_contents( "$dir/$name", $content );
+		}
+		$head = static function () use ( $url ) {
+			echo '<script src="' . esc_url( "$url/app.js?ver=1" ) . '"></script><script src="' . esc_url( "$url/data.json" ) . '"></script>'; // phpcs:ignore
+			echo '<link rel="stylesheet" href="' . esc_url( "$url/css/page.css?ver=1" ) . '"><link rel="stylesheet" href="' . esc_url( "$url/data.json" ) . '">'; // phpcs:ignore
+			echo '<link rel="stylesheet" href="' . esc_url( wp_make_link_relative( "$url/css/relative.css" ) ) . '">'; // phpcs:ignore
+			foreach ( array( 'data.json?a.css', 'data.json?a.js', 'data.json%3Fa.css', 'css/../data.json', 'css/%2e%2e/data.json', 'css/%252e%252e/data.json' ) as $address ) {
+				echo "<script src=\"$url/$address\"></script><link rel=\"stylesheet\" href=\"$url/$address\">"; // phpcs:ignore
+			}
+		};
+		add_action( 'wp_head', $head );
+		$root = self::doc( 'Styled manual' );
+		try {
+			list( $pages, , , $archive ) = self::capture_export( $root );
+			$found = array_values( array_filter( $archive, static fn ( $name ) => str_contains( $name, 'export-assets/' ) ) );
+			sort( $found );
+			$this->assertSame(
+				array(
+					'assets/uploads/export-assets/app.js',
+					'assets/uploads/export-assets/b.webp',
+					'assets/uploads/export-assets/css/img/a.webp',
+					'assets/uploads/export-assets/css/img/e.webp',
+					'assets/uploads/export-assets/css/img/f.webp',
+					'assets/uploads/export-assets/css/more.css',
+					'assets/uploads/export-assets/css/page.css',
+					'assets/uploads/export-assets/css/relative.css',
+					'assets/uploads/export-assets/d.webp',
+				),
+				$found
+			);
+			$this->assertStringContainsString( './assets/uploads/export-assets/app.js', $pages['index.html'] );
+			$this->assertStringContainsString( "$url/data.json", $pages['index.html'] );
+		} finally {
+			remove_action( 'wp_head', $head );
+			( new DocsPress_Export() )->rimraf_dir( $dir );
+			wp_delete_post( $root, true );
+			wp_set_current_user( 0 );
+		}
+	}
+
+	public function test_html_export_finds_the_file_of_an_address() {
+		$export = new DocsPress_Export();
+		$this->assertSame( $export->wp_root_dir . '/wp-content/a/b.css', $export->get_path( content_url( 'a/b.css?ver=1' ) ) );
+		foreach ( array( 'a/../b.css', 'a/%2e%2e/b.css', 'a/..%5cb.css', '../../b.css' ) as $address ) {
+			$this->assertFalse( $export->get_path( content_url( $address ) ), $address );
+		}
+
+		// A site can define WP_CONTENT_DIR as `__DIR__ . '/../wp-content'`.
+		$export->wp_root_dir .= '/wp/..';
+		$this->assertSame( $export->wp_root_dir . '/wp-content/a/b.css', $export->get_path( content_url( 'a/b.css' ) ) );
+		$this->assertFalse( $export->get_path( content_url( 'a/../b.css' ) ) );
+	}
+
+	public function test_html_export_names_the_pages_so_that_their_links_open() {
+		wp_set_current_user( 1 );
+		$root    = self::doc( 'Руководство' );
+		$section = self::doc( 'Начало', $root );
+		$child   = self::doc( 'Установка плагина', $section );
+		$slash   = self::doc( 'Encoded slash', $section, 10 );
+		wp_update_post( array( 'ID' => $slash, 'post_name' => 'one%2ftwo' ) );
+		try {
+			list( $pages, $filename ) = self::capture_export( $root );
+			ksort( $pages );
+			$this->assertSame( 'one%2ftwo', get_post_field( 'post_name', $slash ), 'WordPress keeps an encoded slash in a slug' );
+			$this->assertSame( array( '1.1.установка-плагина.html', '1.2.one-two.html', '1.начало.html', 'index.html' ), array_keys( $pages ) );
+			foreach ( array( '1.1.установка-плагина.html', '1.2.one-two.html' ) as $name ) {
+				$this->assertTrue( str_contains( $pages['index.html'], "\"$name\"" ), "the sidebar opens $name" );
+			}
+			$this->assertSame( 'руководство.zip', $filename );
+		} finally {
+			foreach ( array( $slash, $child, $section, $root ) as $post ) {
+				wp_delete_post( $post, true );
+			}
+			wp_set_current_user( 0 );
+		}
+	}
+
+	public function test_html_export_skips_only_amp_pages() {
+		wp_set_current_user( 1 );
+		$root       = self::doc( 'Attributes manual' );
+		$attributes = 'class="example-theme" data-amp="0"';
+		$add        = static function ( $output ) use ( &$attributes ) {
+			return "$output $attributes";
+		};
+		add_filter( 'language_attributes', $add );
+		try {
+			list( $pages ) = self::capture_export( $root );
+			$this->assertSame( array( 'index.html' ), array_keys( $pages ), 'a class name with these letters is not AMP' );
+			foreach ( array( 'amp', '⚡' ) as $attributes ) {
+				try {
+					self::capture_export( $root );
+					$this->fail( "exported a page with $attributes" );
+				} catch ( RuntimeException $e ) {
+					$this->assertStringContainsString( 'Export failed', $e->getMessage() );
+				}
+			}
+		} finally {
+			remove_filter( 'language_attributes', $add );
+			wp_delete_post( $root, true );
+			wp_set_current_user( 0 );
+		}
+	}
+
 	public function test_html_export_includes_collections_and_articles_in_single_documentation_mode() {
 		global $wpdb;
 

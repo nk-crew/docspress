@@ -24,6 +24,13 @@ class DocsPress_Export {
 	private const STATUSES = array( 'publish', 'draft' );
 
 	/**
+	 * Extensions of the files an archive can hold beside its pages.
+	 *
+	 * @var array
+	 */
+	private const ASSET_EXTENSIONS = array( 'css', 'js', 'gif', 'jpg', 'jpeg', 'png', 'tiff', 'tif', 'bmp', 'svg', 'webp', 'avif', 'ico', 'cur', 'woff2', 'woff', 'ttf', 'otf', 'eot' );
+
+	/**
 	 * Extensions of the theme fonts and script modules that a page names in its style, script and link tags.
 	 *
 	 * @var array
@@ -414,7 +421,7 @@ JS;
 					$this->emit_sse_message( $skipped, 'skipped' );
 				}
 				$slug = get_post_field( 'post_name', $doc_id );
-				$this->emit_sse_message( ( '' === $slug ? (string) $doc_id : $slug ) . '.zip', 'complete' );
+				$this->emit_sse_message( ( '' === $slug ? (string) $doc_id : self::readable_slug( $slug ) ) . '.zip', 'complete' );
 			} finally {
 				remove_filter( 'post_type_link', $page_link, PHP_INT_MAX );
 				$this->rimraf_dir( $directory );
@@ -778,7 +785,9 @@ JS;
 		$content = $this->render_page( $post_id, $collection_id );
 
 		// check if html.
-		if ( ( ( stripos( $content, '<html' ) === false ) && ( stripos( $content, '<!DOCTYPE html' ) === false ) ) || preg_match( '/<html[^>]*(?:amp|⚡)/', $content ) === 1 || stripos( $content, '<xsl:stylesheet' ) !== false ) {
+		$html = new WP_HTML_Tag_Processor( $content );
+		$html = $html->next_tag( array( 'tag_name' => 'html' ) ) ? $html : null;
+		if ( ( ! $html && stripos( $content, '<!DOCTYPE html' ) === false ) || null !== $html?->get_attribute( 'amp' ) || null !== $html?->get_attribute( '⚡' ) || stripos( $content, '<xsl:stylesheet' ) !== false ) {
 			return false;
 		}
 
@@ -789,18 +798,7 @@ JS;
 		if ( preg_match_all( '#<script.*</script>#Usmi', $content, $matches ) ) {
 			foreach ( $matches[0] as $tag ) {
 				if ( preg_match( '#<script[^>]*src=("|\')([^>]*)("|\')#Usmi', $tag, $source ) ) {
-					$url  = $this->normalize_url( $source[2] );
-					$path = $this->get_path( $url );
-
-					// copy file.
-					if ( $path && is_file( $path ) && ! $this->get_url( $url ) ) {
-						$relative_path = $this->get_assets_relative_path( $path );
-						$copy_to       = $export_path . '/' . $relative_path;
-
-						$this->copy_file( $path, $copy_to );
-
-						$this->save_url( $url, '.' . $relative_path );
-					}
+					$this->save_page_file( $source[2], array( 'js' ), $export_path );
 				}
 			}
 		}
@@ -809,21 +807,7 @@ JS;
 		if ( preg_match_all( '#(<link[^>]*stylesheet[^>]*>)#Usmi', $content, $matches ) ) {
 			foreach ( $matches[0] as $tag ) {
 				if ( preg_match( '#<link.*href=("|\')(.*)("|\')#Usmi', $tag, $source ) ) {
-					$url  = $this->normalize_url( $source[2] );
-					$path = $this->get_path( $url );
-
-					// copy file.
-					if ( $path && is_file( $path ) && ! $this->get_url( $url ) ) {
-						$relative_path = $this->get_assets_relative_path( $path );
-						$copy_to       = $export_path . '/' . $relative_path;
-
-						if ( $this->copy_file( $path, $copy_to ) ) {
-							// find imported images, fonts and other files in css content.
-							$this->parse_css( $url, $export_path );
-						}
-
-						$this->save_url( $url, '.' . $relative_path );
-					}
+					$this->save_page_file( $source[2], array( 'css' ), $export_path );
 				}
 			}
 		}
@@ -836,25 +820,7 @@ JS;
 		) as list( $source, $extensions ) ) {
 			preg_match_all( '#\bhttps?://[^\s()<>"\']+(?:\([\w\d]+\)|([^[:punct:]\s]|/))#', $source, $matches );
 			foreach ( $matches[0] as $url ) {
-				$url = $this->normalize_url( $url );
-
-				if ( in_array( pathinfo( $url, PATHINFO_EXTENSION ), $extensions, true ) && ! $this->get_url( $url ) ) {
-					$path = $this->get_path( $url );
-
-					// copy file.
-					if ( ! $path || ! is_file( $path ) ) {
-						continue;
-					}
-
-					$relative_path = $this->get_assets_relative_path( $path );
-					if ( ! str_contains( wp_normalize_path( $relative_path ), '/../' ) ) {
-						$copy_to = $export_path . '/' . $relative_path;
-
-						$this->copy_file( $path, $copy_to );
-
-						$this->save_url( $url, '.' . $relative_path );
-					}
-				}
+				$this->save_page_file( $url, $extensions, $export_path );
 			}
 		}
 
@@ -889,6 +855,53 @@ JS;
 		// save html file.
 		$html_path = $export_path . '/' . $file_name;
 		return wp_mkdir_p( dirname( $html_path ) ) && false !== file_put_contents( $html_path, $content ); // phpcs:ignore WordPress.WP.AlternativeFunctions.file_system_operations_file_put_contents
+	}
+
+	/**
+	 * Bring a file the page names into the archive, and remember its new address.
+	 *
+	 * @param string   $url         Address in the page.
+	 * @param string[] $extensions  Extensions expected at this place of the page.
+	 * @param string   $export_path Export path.
+	 */
+	private function save_page_file( $url, $extensions, $export_path ) {
+		$url  = $this->normalize_url( $url );
+		$path = $this->get_path( $url );
+
+		if ( ! $path || $this->get_url( $url ) || ! is_file( $path ) || ! $this->has_extension( $path, $extensions ) ) {
+			return;
+		}
+
+		$relative_path = $this->get_assets_relative_path( $path );
+		if ( $this->copy_file( $path, $export_path . '/' . $relative_path ) && $this->has_extension( $path, array( 'css' ) ) ) {
+			// find imported images, fonts and other files in css content.
+			$this->parse_css( $url, $export_path );
+		}
+
+		$this->save_url( $url, '.' . $relative_path );
+	}
+
+	/**
+	 * Whether a file has one of the extensions.
+	 *
+	 * @param string   $path       File path.
+	 * @param string[] $extensions Lowercase extensions.
+	 * @return bool
+	 */
+	private function has_extension( $path, $extensions ) {
+		return in_array( strtolower( pathinfo( $path, PATHINFO_EXTENSION ) ), $extensions, true );
+	}
+
+	/**
+	 * Name of a page in the archive, or of the archive itself.
+	 *
+	 * WordPress stores a slug percent-encoded, and a browser decodes a link before it looks for the file.
+	 *
+	 * @param string $slug Slug.
+	 * @return string
+	 */
+	private static function readable_slug( $slug ) {
+		return preg_replace( '/[^\p{L}\p{M}\p{N}_-]+/u', '-', urldecode( $slug ) ) ?? $slug;
 	}
 
 	/**
@@ -957,7 +970,7 @@ JS;
 						$listed[ $article->ID ] = true;
 						$result[]               = array(
 							'id'         => $article->ID,
-							'file_name'  => $prefix . ( $number++ ) . '.' . $article->post_name . '.html',
+							'file_name'  => $prefix . ( $number++ ) . '.' . self::readable_slug( $article->post_name ) . '.html',
 							'permalink'  => get_permalink( $article ),
 							'collection' => $doc->post_parent,
 						);
@@ -972,7 +985,7 @@ JS;
 				$child_prefix = $prefix . ( $number++ ) . '.';
 				$result[]     = array(
 					'id'        => $doc->ID,
-					'file_name' => $child_prefix . $doc->post_name . '.html',
+					'file_name' => $child_prefix . self::readable_slug( $doc->post_name ) . '.html',
 					'permalink' => get_permalink( $doc->ID ),
 				);
 				$child_number = 1;
@@ -992,6 +1005,8 @@ JS;
 	 * @param string $export_path - export path.
 	 */
 	public function parse_css( $css_url, $export_path ) {
+		// Files are found relative to this address, so it needs a host.
+		$css_url  = WP_Http::make_absolute_url( $css_url, trailingslashit( $this->wp_site_url ) );
 		$css_path = $this->get_path( $css_url );
 		$assets   = array();
 
@@ -1007,8 +1022,8 @@ JS;
 		preg_match_all( "/@import[ ]*['\"]{0,}(url\()*['\"]*([^;'\"\)]*)['\"\)]*/ui", $css_content_nocomments, $matches );
 		if ( is_array( $matches ) ) {
 			foreach ( $matches[2] as $import ) {
-				$url      = $this->normalize_url( $import );
-				$path     = $this->get_path( $url, $css_url );
+				$url      = WP_Http::make_absolute_url( $this->normalize_url( $import ), $css_url );
+				$path     = $this->get_path( $url );
 				$assets[] = $path;
 
 				if ( $path && file_exists( $path ) && is_readable( $path ) ) {
@@ -1102,37 +1117,15 @@ LOD;
 	/**
 	 * Get path from URL.
 	 *
-	 * @param string  $url - url.
-	 * @param boolean $base_url - base url.
-	 * @return string
+	 * @param string       $url - url.
+	 * @param string|false $base_url - address of the stylesheet a relative url comes from.
+	 * @return string|false False for an address of another site, or one that keeps a `..`.
 	 */
 	public function get_path( $url, $base_url = false ) {
-		$url = $this->normalize_url( $url );
+		$url = WP_Http::make_absolute_url( $this->normalize_url( $url ), $base_url ? $base_url : trailingslashit( $this->wp_site_url ) );
 
 		// phpcs:ignore
 		$site_host = parse_url( $this->wp_site_url, PHP_URL_HOST );
-
-		// normalize.
-		if ( strpos( $url, '//' ) === 0 ) {
-			if ( is_ssl() ) {
-				$url = 'https:' . $url;
-			} else {
-				$url = 'http:' . $url;
-			}
-		} elseif ( ( strpos( $url, '//' ) === false ) && ( strpos( $url, $site_host ) === false ) ) {
-			if ( $this->wp_site_url === $site_host ) {
-				$url = $this->wp_site_url . $url;
-			} elseif ( $base_url && strpos( $url, 'http' ) !== 0 ) {
-				if ( strpos( $url, './' ) === 0 ) {
-					$url = preg_replace( '^/.\//', '', $url );
-				}
-				$base_url_folder = pathinfo( $base_url, PATHINFO_DIRNAME );
-				$url             = trailingslashit( $base_url_folder ) . $url;
-			} else {
-				$subdir_levels = substr_count( preg_replace( '/https?:\/\//', '', $this->wp_site_url ), '/' );
-				$url           = $this->wp_site_url . str_repeat( '/..', $subdir_levels ) . $url;
-			}
-		}
 
 		// first check; hostname wp site should be hostname of url.
 		// phpcs:ignore
@@ -1152,8 +1145,12 @@ LOD;
 			return false;
 		}
 
-		$path = str_replace( '//', '/', $this->wp_root_dir . $path );
-		return $path;
+		// The root itself can have a `..`, as in `__DIR__ . '/../wp-content'`.
+		if ( str_contains( wp_normalize_path( $path ), '/../' ) ) {
+			return false;
+		}
+
+		return str_replace( '//', '/', $this->wp_root_dir . $path );
 	}
 
 	/**
@@ -1171,14 +1168,14 @@ LOD;
 	}
 
 	/**
-	 * Copy file.
+	 * Copy a style, script, image or font.
 	 *
 	 * @param string $from - from path.
 	 * @param string $to - to path.
 	 * @return boolean
 	 */
 	public function copy_file( $from, $to ) {
-		if ( ! file_exists( $to ) && file_exists( $from ) ) {
+		if ( $this->has_extension( $from, self::ASSET_EXTENSIONS ) && ! file_exists( $to ) && file_exists( $from ) ) {
 			wp_mkdir_p( pathinfo( $to, PATHINFO_DIRNAME ) );
 
 			// phpcs:ignore
