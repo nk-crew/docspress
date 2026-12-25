@@ -242,6 +242,17 @@ class SearchTest extends DocsPress_TestCase {
 		wp_delete_post( $size, true );
 	}
 
+	public function test_phrases_from_the_filter_raise_a_doc() {
+		$order   = static fn () => array_values( array_intersect( array_keys( DocsPress_Search::rank( 'giraffe zebra' ) ), array( self::$sr['blocks'], self::$sr['shared'] ) ) );
+		$phrases = static fn ( $phrases, $post ) => $post->ID === self::$sr['shared'] ? array( 'giraffe' ) : $phrases;
+		$this->assertSame( array( self::$sr['blocks'], self::$sr['shared'] ), $order() );
+
+		add_filter( 'docspress_search_phrases', $phrases, 10, 2 );
+		$raised = $order();
+		remove_filter( 'docspress_search_phrases', $phrases, 10 );
+		$this->assertSame( array( self::$sr['shared'], self::$sr['blocks'] ), $raised );
+	}
+
 	public function test_matches_in_other_docs_cannot_crowd_the_readers_documentation_out_of_the_results() {
 		$many = array();
 		for ( $i = 0; $i < 55; $i++ ) {

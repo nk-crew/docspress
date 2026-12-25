@@ -112,6 +112,15 @@ class FeedbackTest extends DocsPress_TestCase {
 		$this->assertSame( '', get_post_meta( $article, 'negative', true ), 'negative counter untouched' );
 	}
 
+	public function test_a_visitor_cannot_vote_for_a_private_article() {
+		$article = self::feedback_article( 'Private vote' );
+		wp_update_post( array( 'ID' => $article, 'post_status' => 'private' ) );
+		$reply = self::ajax( 'docspress_ajax_feedback', array( 'post_id' => $article, 'type' => 'positive' ) );
+
+		$this->assertFalse( $reply['success'] );
+		$this->assertSame( '', get_post_meta( $article, 'positive', true ) );
+	}
+
 	public function test_a_2_x_suggestion_is_emailed_with_the_article_and_the_text() {
 		self::feedback_client( '198.51.100.7' );
 		$article = self::doc( 'Mail Article', self::doc( 'Mail Collection', self::doc( 'Mail Documentation' ) ) );
