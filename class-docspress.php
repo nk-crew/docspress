@@ -652,7 +652,7 @@ class DocsPress {
 	 *
 	 * @param string $option settings field name.
 	 * @param string $section the section name this field belongs to.
-	 * @param string $default_value default text if it's not found.
+	 * @param mixed  $default_value value if it's not found.
 	 *
 	 * @return mixed
 	 */

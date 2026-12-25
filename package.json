@@ -22,6 +22,7 @@
 		"lint": "pnpm run --no-bail \"/^lint:/\"",
 		"lint:readme": "node tests/readme/changelog.mjs",
 		"lint:php": "composer run-script lint",
+		"lint:phpstan": "vendor/bin/phpstan analyse --memory-limit=2G --no-progress",
 		"lint:css": "stylelint --custom-syntax postcss-scss \"assets/**/*.scss\" \"gutenberg/**/*.scss\"",
 		"lint:js": "biome check",
 		"format:php": "composer run-script format",

@@ -1,0 +1,17 @@
+includes:
+	- phpstan-baseline.neon
+
+parameters:
+	level: 5
+	paths:
+		- class-docspress.php
+		- docspress.php
+		- uninstall.php
+		- includes
+		- gutenberg
+		- templates
+	excludePaths:
+		analyse:
+			- includes/ai/vendor
+	treatPhpDocTypesAsCertain: false
+	tmpDir: vendor/.phpstan-cache
