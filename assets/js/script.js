@@ -3,6 +3,7 @@ import {
 	drawDocSearchButtons,
 	initDocSearch,
 } from './docsearch';
+import { sendFeedback } from './feedback';
 import { restoreScroll, scrollToStart } from './page-scroll';
 
 const { on, trigger } = window.ivent;
@@ -295,42 +296,33 @@ class DocsPress {
 			post_id: $button.getAttribute('data-id'),
 			type: feedbackType,
 			action: 'docspress_ajax_feedback',
-			_wpnonce: window.docspress_vars.nonce,
 		};
 
 		$wrap.appendChild(this.$preloader.cloneNode(true));
 
-		fetch(window.docspress_vars.ajaxurl, {
-			method: 'POST',
-			body: new URLSearchParams(data),
-		})
-			.then((response) => response.json())
-			.catch(() => false)
-			.then((resp) => {
-				const shouldFocusSuggestion = $wrap.contains(
-					document.activeElement
-				);
-				$wrap.innerHTML = `<div>${this.getResponseMessage(resp)}</div>`;
+		sendFeedback(window.docspress_vars.ajaxurl, data).then((resp) => {
+			const shouldFocusSuggestion = $wrap.contains(
+				document.activeElement
+			);
+			$wrap.innerHTML = `<div>${this.getResponseMessage(resp)}</div>`;
 
-				if (resp && resp.success && $suggestionForm) {
-					$suggestionForm.style.display = 'block';
-					$suggestionForm.innerHTML += `<input type="hidden" name="feedback_type" value="${feedbackType}">`;
-					if (shouldFocusSuggestion) {
-						$suggestionForm.querySelector('textarea')?.focus();
-					}
+			if (resp && resp.success && $suggestionForm) {
+				$suggestionForm.style.display = 'block';
+				$suggestionForm.innerHTML += `<input type="hidden" name="feedback_type" value="${feedbackType}">`;
+				if (shouldFocusSuggestion) {
+					$suggestionForm.querySelector('textarea')?.focus();
 				}
+			}
 
-				$wrap.classList.remove('docspress-single-feedback-loading');
+			$wrap.classList.remove('docspress-single-feedback-loading');
 
-				this.pendingAjax = false;
-			});
+			this.pendingAjax = false;
+		});
 	}
 
-	// A stale nonce makes check_ajax_referer() answer -1, which has no message to show.
-	getResponseMessage(resp) {
-		return resp && resp.data
-			? resp.data
-			: window.docspress_vars.error_message;
+	// An error of the server or the network has no message to show.
+	getResponseMessage(resp, message = window.docspress_vars.error_message) {
+		return resp && resp.data ? resp.data : message;
 	}
 
 	onFeedbackSuggestionSend(e) {
@@ -368,48 +360,43 @@ class DocsPress {
 			// Theme overrides of the form template may lack the honeypot field.
 			docspress_website: formData.docspress_website || '',
 			action: 'docspress_ajax_feedback_suggestion',
-			_wpnonce: window.docspress_vars.nonce,
 		};
 
 		wrap.appendChild(this.$preloader.cloneNode(true));
 
 		button.disabled = true;
 
-		fetch(window.docspress_vars.ajaxurl, {
-			method: 'POST',
-			body: new URLSearchParams(data),
-		})
-			.then((response) => response.json())
-			.catch(() => false)
-			.then((resp) => {
-				wrap.classList.remove(
-					'docspress-single-feedback-suggestion-loading'
-				);
-				this.pendingAjax = false;
+		sendFeedback(window.docspress_vars.ajaxurl, data).then((resp) => {
+			wrap.classList.remove(
+				'docspress-single-feedback-suggestion-loading'
+			);
+			this.pendingAjax = false;
 
-				if (resp && resp.success) {
-					wrap.innerHTML = `<div>${this.getResponseMessage(resp)}</div>`;
-					return;
-				}
+			if (resp && resp.success) {
+				wrap.innerHTML = `<div>${this.getResponseMessage(resp)}</div>`;
+				return;
+			}
 
-				// Keep what the reader wrote, so they can fix the field and send again.
-				const preloader = wrap.querySelector('.docspress-preloader');
-				if (preloader) {
-					preloader.remove();
-				}
-				let error = form.querySelector(
-					'.docspress-single-feedback-suggestion-error'
-				);
-				if (!error) {
-					error = document.createElement('p');
-					error.className =
-						'docspress-single-feedback-suggestion-error';
-					error.setAttribute('role', 'alert');
-					button.before(error);
-				}
-				error.textContent = this.getResponseMessage(resp);
-				button.disabled = false;
-			});
+			// Keep what the reader wrote, so they can fix the field and send again.
+			const preloader = wrap.querySelector('.docspress-preloader');
+			if (preloader) {
+				preloader.remove();
+			}
+			let error = form.querySelector(
+				'.docspress-single-feedback-suggestion-error'
+			);
+			if (!error) {
+				error = document.createElement('p');
+				error.className = 'docspress-single-feedback-suggestion-error';
+				error.setAttribute('role', 'alert');
+				button.before(error);
+			}
+			error.textContent = this.getResponseMessage(
+				resp,
+				window.docspress_vars.retry_message
+			);
+			button.disabled = false;
+		});
 	}
 
 	// cache ajax pages

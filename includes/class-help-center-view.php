@@ -770,8 +770,7 @@ class DocsPress_Help_Center_View {
 
 		return '<' . $tag . ' class="' . esc_attr( $view['className'] ) . '"' . $interactive . ' data-id="' . esc_attr( $post->ID )
 			. '" data-endpoint="' . esc_url( admin_url( 'admin-ajax.php' ) )
-			. '" data-nonce="' . esc_attr( wp_create_nonce( 'docspress-ajax' ) )
-			. '" data-error-message="' . esc_attr__( 'Something went wrong, please reload the page.', 'docspress' ) . '">'
+			. '" data-error-message="' . esc_attr__( 'Something went wrong. Please try again.', 'docspress' ) . '">'
 			. '<div class="' . esc_attr( $view['rowClassName'] ) . '">'
 			. '<h2 class="docspress-meta" id="' . esc_attr( $label_id ) . '">' . esc_html__( 'Was this page helpful?', 'docspress' ) . '</h2>'
 			. '<div class="docspress-actions" role="group" aria-labelledby="' . esc_attr( $label_id ) . '">'

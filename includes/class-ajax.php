@@ -19,6 +19,10 @@ class DocsPress_Ajax {
 	public function __construct() {
 		add_action( 'wp_ajax_docspress_export_doc', array( $this, 'export_doc' ) );
 
+		// nonce for feedback.
+		add_action( 'wp_ajax_docspress_ajax_nonce', array( $this, 'send_nonce' ) );
+		add_action( 'wp_ajax_nopriv_docspress_ajax_nonce', array( $this, 'send_nonce' ) );
+
 		// feedback.
 		add_action( 'wp_ajax_docspress_ajax_feedback', array( $this, 'handle_feedback' ) );
 		add_action( 'wp_ajax_nopriv_docspress_ajax_feedback', array( $this, 'handle_feedback' ) );
@@ -53,6 +57,15 @@ class DocsPress_Ajax {
 		$export_class->run( $doc_id );
 
 		exit;
+	}
+
+	/**
+	 * Give the page a nonce before it sends feedback, because a page from a cache can hold an expired one.
+	 *
+	 * @return void
+	 */
+	public function send_nonce() {
+		wp_send_json_success( wp_create_nonce( 'docspress-ajax' ) );
 	}
 
 	/**

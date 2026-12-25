@@ -1,5 +1,5 @@
 import { expect, test } from '@wordpress/e2e-test-utils-playwright';
-import { ARTICLE } from '../utils/docs';
+import { ARTICLE, openCachedArticle, useSuggestions } from '../utils/docs';
 
 test.use({
 	storageState: { cookies: [], origins: [] },
@@ -220,5 +220,42 @@ test.describe('Reader controls', () => {
 				feedback.locator('.docspress-feedback-status')
 			).toHaveText(reply);
 		}
+	});
+
+	test.describe('with suggestions', () => {
+		test.beforeAll(({ requestUtils }) =>
+			useSuggestions(requestUtils, true)
+		);
+		test.afterAll(({ requestUtils }) =>
+			useSuggestions(requestUtils, false)
+		);
+
+		test('a page from an old cache takes a vote and a suggestion', async ({
+			page,
+		}) => {
+			await openCachedArticle(page);
+			const feedback = page.locator('.docspress-feedback');
+			const status = feedback.getByRole('status');
+
+			await feedback.getByRole('button', { name: 'No' }).click();
+			await expect(status).toHaveText('Thank you for feedback!');
+
+			const suggestion = feedback.getByLabel(
+				'What was missing or wrong?'
+			);
+			const send = feedback.getByRole('button', { name: 'Send' });
+
+			await suggestion.fill('Show the block.');
+			await page.route('**/admin-ajax.php', (route) => route.abort());
+			await send.click();
+			await expect(status).toHaveText(
+				'Something went wrong. Please try again.'
+			);
+			await expect(suggestion).toHaveValue('Show the block.');
+
+			await page.unroute('**/admin-ajax.php');
+			await send.click();
+			await expect(status).toHaveText('Thank you for suggestions!');
+		});
 	});
 });
