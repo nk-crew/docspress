@@ -1,5 +1,5 @@
 import { expect, test } from '@wordpress/e2e-test-utils-playwright';
-import { ARTICLE, useDocSearch } from '../utils/docs';
+import { ARTICLE, expectDocSearchOnDemand, useDocSearch } from '../utils/docs';
 import {
 	createInteractiveDocs,
 	deleteDocs,
@@ -147,6 +147,9 @@ test.describe('DocsPress 2.x templates', () => {
 		test.beforeAll(({ requestUtils }) => useDocSearch(requestUtils, true));
 		test.afterAll(({ requestUtils }) => useDocSearch(requestUtils, false));
 
+		test('load DocSearch when a reader opens it', ({ page }) =>
+			expectDocSearchOnDemand(page));
+
 		test('keep the search button inside the sidebar', async ({ page }) => {
 			await page.goto(ARTICLE);
 			const box = (selector) => page.locator(selector).boundingBox();
@@ -164,8 +167,11 @@ test.describe('DocsPress 2.x templates', () => {
 			const closeSearch = async () => {
 				await expect(dialog).toHaveCount(1);
 				await expect(dialog.getByRole('searchbox')).toBeFocused();
-				await page.keyboard.press('Escape');
-				await expect(dialog).toHaveCount(0);
+				// The field has the focus a frame before DocSearch listens to Escape.
+				await expect(async () => {
+					await page.keyboard.press('Escape');
+					await expect(dialog).toHaveCount(0, { timeout: 500 });
+				}).toPass();
 			};
 			const openSearch = async () => {
 				await page.getByRole('button', { name: 'Search' }).click();

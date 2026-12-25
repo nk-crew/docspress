@@ -55,7 +55,6 @@
 		"@nk-crew/plugin-toolkit": "^0.9.0",
 		"@playwright/test": "^1.66.1",
 		"@stylistic/stylelint-plugin": "^6.1.0",
-		"@wordpress/dependency-extraction-webpack-plugin": "8.0.1",
 		"@wordpress/e2e-test-utils-playwright": "^3.5.1",
 		"@wordpress/env": "^12.4.1",
 		"@wordpress/scripts": "^38.0.1",

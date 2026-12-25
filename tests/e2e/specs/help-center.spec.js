@@ -1,5 +1,5 @@
 import { expect, test } from '@wordpress/e2e-test-utils-playwright';
-import { ARTICLE, useDocSearch } from '../utils/docs';
+import { ARTICLE, expectDocSearchOnDemand, useDocSearch } from '../utils/docs';
 
 // Readers have no WordPress account.
 test.use({ storageState: { cookies: [], origins: [] } });
@@ -44,6 +44,9 @@ test.describe('Help center', () => {
 		test.beforeAll(({ requestUtils }) => useDocSearch(requestUtils, true));
 		test.afterAll(({ requestUtils }) => useDocSearch(requestUtils, false));
 
+		test('loads when a reader opens it', ({ page }) =>
+			expectDocSearchOnDemand(page));
+
 		test('opens in place of the phone menu and gives the focus back', async ({
 			page,
 		}) => {
@@ -80,6 +83,56 @@ test.describe('Help center', () => {
 				await expect(search).toBeHidden();
 				await expect(menu).toBeFocused();
 			}
+		});
+
+		test('opens on the next article when a reader presses it there while it loads', async ({
+			page,
+		}) => {
+			const script = Promise.withResolvers();
+			await page.route('**/vendor/docsearch/js/**', async (route) => {
+				await script.promise;
+				await route.continue();
+			});
+			const search = page.getByRole('button', { name: 'Search' });
+			const next = 'Configure the widget';
+
+			await page.goto(ARTICLE);
+			await search.click();
+			await page
+				.locator('.docspress-nav')
+				.getByRole('link', { name: next })
+				.click();
+			await expect(
+				page.getByRole('heading', { name: next, level: 1 })
+			).toBeVisible();
+			await search.click();
+			script.resolve();
+
+			await expect(
+				page.locator('.DocSearch-Modal').getByRole('searchbox')
+			).toBeFocused();
+		});
+
+		test('has one search button after an article opens from the list of docs', async ({
+			page,
+		}) => {
+			await page.goto('/docs/');
+			await page
+				.getByRole('link', { name: 'Install the widget' })
+				.first()
+				.click();
+			await expect(
+				page.getByRole('heading', {
+					name: 'Install the widget',
+					level: 1,
+				})
+			).toBeVisible();
+
+			// The button of the article may join one left from the list.
+			await expect(
+				page.locator('.docspress-docsearch .DocSearch-Button')
+			).toHaveCount(1);
+			await expect(page.locator('.DocSearch-Button')).toHaveCount(1);
 		});
 
 		test('closes when Back brings the previous article', async ({

@@ -1,3 +1,5 @@
+import { expect } from '@wordpress/e2e-test-utils-playwright';
+
 const heading = (text) =>
 	`<!-- wp:heading --><h2 class="wp-block-heading">${text}</h2><!-- /wp:heading -->`;
 const paragraph = (text) =>
@@ -101,4 +103,42 @@ export function useDocSearch(requestUtils, on) {
 			},
 		},
 	});
+}
+
+/**
+ * Open DocSearch in each way it has, on a page that has just loaded.
+ */
+export async function expectDocSearchOnDemand(page) {
+	const loads = [];
+	page.on('request', (request) => {
+		if (request.url().includes('/vendor/docsearch/js/')) {
+			loads.push(request.url());
+		}
+	});
+	await page.route(/algolia/, (route) =>
+		route.fulfill({ json: { results: [] } })
+	);
+
+	for (const open of [
+		() => page.getByRole('button', { name: 'Search' }).click(),
+		() => page.keyboard.press('ControlOrMeta+k'),
+		() => page.keyboard.press('/'),
+	]) {
+		loads.length = 0;
+		await page.goto(ARTICLE, { waitUntil: 'networkidle' });
+		await expect(
+			page.getByRole('button', { name: 'Search' })
+		).toBeVisible();
+		expect(loads).toEqual([]);
+
+		await open();
+		await expect(
+			page.locator('.DocSearch-Modal').getByRole('searchbox')
+		).toBeFocused();
+		await page.keyboard.type('widget');
+		await expect(
+			page.locator('.DocSearch-Modal').getByRole('searchbox')
+		).toHaveValue('widget');
+		expect(loads).toHaveLength(1);
+	}
 }

@@ -1,8 +1,9 @@
 import {
-	lockPage,
-	lockPageForDocSearch,
-	unlockPage,
-} from '../../../assets/js/page-lock.js';
+	closeDocSearch,
+	drawDocSearchButtons,
+	initDocSearch,
+} from '../../../assets/js/docsearch.js';
+import { lockPage, unlockPage } from '../../../assets/js/page-lock.js';
 import {
 	restoreScroll,
 	scrollToStart,
@@ -10,14 +11,7 @@ import {
 // Browser modules resolve the full relative filename.
 import { dismissOnBackdrop } from '../copy-page/view-dialog.js';
 
-export function initializeReader({
-	vars,
-	emit,
-	moduleBase,
-	state,
-	navigate,
-	loadDocSearch,
-}) {
+export function initializeReader({ vars, emit, moduleBase, state, navigate }) {
 	const ROOT = '.docspress-help-center';
 	const navigationTimeout = 10000;
 	const MENU_OPEN =
@@ -212,85 +206,6 @@ export function initializeReader({
 			});
 	}
 
-	const docSearchInstances = new Map();
-	let docSearchOpener = null;
-	let docSearchAddress = '';
-
-	// DocSearch leaves the open menu and the focus to the page.
-	function onDocSearchToggle(open) {
-		if (!open) {
-			// The focus returns after a press next to the window has moved it there, and stays with a chosen result.
-			setTimeout(() => {
-				if (window.location.href === docSearchAddress) {
-					docSearchOpener.focus({ preventScroll: true });
-				}
-			});
-			return;
-		}
-		closeMenu();
-		docSearchAddress = window.location.href;
-		// Safari does not focus a pressed button.
-		docSearchOpener =
-			document.activeElement === document.body
-				? document.querySelector('.DocSearch-Button')
-				: document.activeElement;
-		document
-			.querySelector('.DocSearch-Input')
-			?.focus({ preventScroll: true });
-	}
-
-	function closeDocSearch() {
-		for (const instance of docSearchInstances.values()) {
-			if (instance.isOpen) {
-				instance.close();
-			}
-		}
-	}
-
-	function initDocSearch() {
-		for (const [element, instance] of docSearchInstances) {
-			if (!element.isConnected) {
-				instance.destroy();
-				docSearchInstances.delete(element);
-			}
-		}
-
-		const containers = document.querySelectorAll('.docspress-docsearch');
-		if (!containers.length || !loadDocSearch) {
-			return;
-		}
-
-		lockPageForDocSearch(onDocSearchToggle);
-		loadDocSearch()
-			.then((docsearch) => {
-				containers.forEach((element) => {
-					const {
-						docsearchAppId: appId,
-						docsearchApiKey: apiKey,
-						docsearchIndexName: indexName,
-					} = element.dataset;
-					if (
-						appId &&
-						apiKey &&
-						indexName &&
-						element.isConnected &&
-						!element.childElementCount
-					) {
-						docSearchInstances.set(
-							element,
-							docsearch({
-								appId,
-								apiKey,
-								indexName,
-								container: element,
-							})
-						);
-					}
-				});
-			})
-			.catch(() => undefined);
-	}
-
 	const cache = new Map();
 	let navigation = null;
 	let currentPath = window.location.pathname + window.location.search;
@@ -421,6 +336,7 @@ export function initializeReader({
 			? side.scrollTop
 			: undefined;
 		closeSearch(false);
+		closeDocSearch();
 		closeMarkdown();
 		closeMenu(false);
 		const holder = document.createElement('div');
@@ -460,7 +376,7 @@ export function initializeReader({
 			revealCurrent(nextSide);
 		}
 		initAnchors();
-		initDocSearch();
+		drawDocSearchButtons();
 		emit(document, 'docspress_ajax_loaded', {
 			data: {
 				href,
@@ -1036,7 +952,6 @@ export function initializeReader({
 	// Back and Forward can bring another page in under an open window.
 	window.addEventListener('popstate', () => {
 		closeSearch();
-		closeDocSearch();
 		closeMarkdown();
 		closeMenu();
 	});
@@ -1208,7 +1123,15 @@ export function initializeReader({
 
 	function init() {
 		initAnchors();
-		initDocSearch();
+		initDocSearch(vars.docsearch, closeMenu);
+		// The router takes what it finds for a part of the page, and adds it again on the way back to it.
+		if (
+			!document.querySelector(
+				'[data-wp-router-region="docspress/reader"]'
+			)
+		) {
+			drawDocSearchButtons();
+		}
 		initAjax();
 		revealCurrent(document.querySelector('.docspress-side'));
 	}
@@ -1267,12 +1190,13 @@ export function initializeReader({
 			currentPath = window.location.pathname + window.location.search;
 			closeMenu(false);
 			closeSearch(false);
+			closeDocSearch();
 			syncEditLink();
 			const heading = root.querySelector('.docspress-title, h1');
 			heading?.setAttribute('tabindex', '-1');
 			heading?.focus({ preventScroll: true });
 			initAnchors();
-			initDocSearch();
+			drawDocSearchButtons();
 			const side = root.querySelector('.docspress-side');
 			if (
 				pendingSidebar &&
