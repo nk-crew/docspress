@@ -1,13 +1,7 @@
 import { getElement, store, withSyncEvent } from '@wordpress/interactivity';
 
-function post(section, data) {
-	return fetch(section.dataset.endpoint, {
-		method: 'POST',
-		body: new URLSearchParams(data),
-	})
-		.then((response) => response.json())
-		.catch(() => false);
-}
+// Browser modules resolve the full relative filename.
+import { sendFeedback } from '../../../assets/js/feedback.js';
 
 function responseMessage(section, response) {
 	return response?.data || section.dataset.errorMessage;
@@ -29,11 +23,10 @@ function onVote(button) {
 		b.disabled = true;
 	});
 
-	post(section, {
+	sendFeedback(section.dataset.endpoint, {
 		post_id: section.dataset.id,
 		type,
 		action: 'docspress_ajax_feedback',
-		_wpnonce: section.dataset.nonce,
 	}).then((resp) => {
 		state.pending = false;
 		status.textContent = responseMessage(section, resp);
@@ -83,7 +76,7 @@ function onSuggestion(form) {
 	state.pending = true;
 	button.disabled = true;
 
-	post(section, {
+	sendFeedback(section.dataset.endpoint, {
 		post_id: section.dataset.id,
 		name,
 		email,
@@ -91,7 +84,6 @@ function onSuggestion(form) {
 		feedback_type: form.dataset.type || 'negative',
 		docspress_website: data.get('docspress_website') || '',
 		action: 'docspress_ajax_feedback_suggestion',
-		_wpnonce: section.dataset.nonce,
 	}).then((resp) => {
 		state.pending = false;
 		button.disabled = false;

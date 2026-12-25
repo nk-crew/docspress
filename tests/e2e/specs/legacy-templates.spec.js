@@ -1,5 +1,11 @@
 import { expect, test } from '@wordpress/e2e-test-utils-playwright';
-import { ARTICLE, expectDocSearchOnDemand, useDocSearch } from '../utils/docs';
+import {
+	ARTICLE,
+	expectDocSearchOnDemand,
+	openCachedArticle,
+	useDocSearch,
+	useSuggestions,
+} from '../utils/docs';
 import {
 	createInteractiveDocs,
 	deleteDocs,
@@ -214,5 +220,44 @@ test.describe('DocsPress 2.x templates', () => {
 			.getByRole('link', { name: 'Yes' })
 			.click();
 		await expect(page.getByText('Thank you for feedback!')).toBeVisible();
+	});
+
+	test.describe('with suggestions', () => {
+		test.beforeAll(({ requestUtils }) =>
+			useSuggestions(requestUtils, true)
+		);
+		test.afterAll(({ requestUtils }) =>
+			useSuggestions(requestUtils, false)
+		);
+
+		test('take a vote and a suggestion on a page from an old cache', async ({
+			page,
+		}) => {
+			await openCachedArticle(page);
+			await page
+				.locator('.docspress-single-feedback')
+				.getByRole('link', { name: 'No' })
+				.click();
+			await expect(
+				page.getByText('Thank you for feedback!')
+			).toBeVisible();
+
+			const suggestion = page.getByPlaceholder('Your suggestions');
+			const send = page.getByRole('button', { name: 'Send' });
+
+			await suggestion.fill('Show the old theme.');
+			await page.route('**/admin-ajax.php', (route) => route.abort());
+			await send.click();
+			await expect(page.getByRole('alert')).toHaveText(
+				'Something went wrong. Please try again.'
+			);
+			await expect(suggestion).toHaveValue('Show the old theme.');
+
+			await page.unroute('**/admin-ajax.php');
+			await send.click();
+			await expect(
+				page.getByText('Thank you for suggestions!')
+			).toBeVisible();
+		});
 	});
 });

@@ -142,3 +142,27 @@ export async function expectDocSearchOnDemand(page) {
 		expect(loads).toHaveLength(1);
 	}
 }
+
+export function useSuggestions(requestUtils, on) {
+	return requestUtils.rest({
+		method: 'PATCH',
+		path: '/docspress/v1/manager/settings/articles',
+		data: { values: { show_feedback_suggestion: on } },
+	});
+}
+
+/**
+ * Give an article the nonce it has after days in a page cache.
+ */
+export async function openCachedArticle(page) {
+	await page.route(`**${ARTICLE}`, async (route) => {
+		const response = await route.fetch();
+		const html = await response.text();
+
+		await route.fulfill({
+			response,
+			body: html.replace(/("nonce":|data-nonce=)"\w+"/g, '$1"expired"'),
+		});
+	});
+	await page.goto(ARTICLE);
+}

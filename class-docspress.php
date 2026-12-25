@@ -317,6 +317,7 @@ class DocsPress {
 			'search_nonce'    => is_user_logged_in() ? wp_create_nonce( 'wp_rest' ) : '',
 			'nonce'           => wp_create_nonce( 'docspress-ajax' ),
 			'error_message'   => __( 'Something went wrong, please reload the page.', 'docspress' ),
+			'retry_message'   => __( 'Something went wrong. Please try again.', 'docspress' ),
 			'copied'          => __( 'Copied', 'docspress' ),
 			'markdown'        => __( 'Page as Markdown', 'docspress' ),
 			'markdownLoading' => __( 'Loading Markdown…', 'docspress' ),
