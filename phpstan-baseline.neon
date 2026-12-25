@@ -247,12 +247,6 @@ parameters:
 			path: includes/class-export.php
 
 		-
-			message: '#^Parameter \#1 \$query of method WP_HTML_Tag_Processor\:\:next_tag\(\) expects array\{tag_name\?\: string\|null, match_offset\?\: int\|null, class_name\?\: string\|null, tag_closers\?\: string\|null\}\|null, ''html'' given\.$#'
-			identifier: argument.type
-			count: 1
-			path: includes/class-export.php
-
-		-
 			message: '#^Variable \$emoji_enqueue_callback might not be defined\.$#'
 			identifier: variable.undefined
 			count: 1

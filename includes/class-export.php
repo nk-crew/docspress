@@ -786,7 +786,7 @@ JS;
 
 		// check if html.
 		$html = new WP_HTML_Tag_Processor( $content );
-		$html = $html->next_tag( 'html' ) ? $html : null;
+		$html = $html->next_tag( array( 'tag_name' => 'html' ) ) ? $html : null;
 		if ( ( ! $html && stripos( $content, '<!DOCTYPE html' ) === false ) || null !== $html?->get_attribute( 'amp' ) || null !== $html?->get_attribute( '⚡' ) || stripos( $content, '<xsl:stylesheet' ) !== false ) {
 			return false;
 		}
@@ -1005,6 +1005,8 @@ JS;
 	 * @param string $export_path - export path.
 	 */
 	public function parse_css( $css_url, $export_path ) {
+		// Files are found relative to this address, so it needs a host.
+		$css_url  = WP_Http::make_absolute_url( $css_url, trailingslashit( $this->wp_site_url ) );
 		$css_path = $this->get_path( $css_url );
 		$assets   = array();
 
@@ -1143,8 +1145,12 @@ LOD;
 			return false;
 		}
 
-		$path = str_replace( '//', '/', $this->wp_root_dir . $path );
-		return str_contains( wp_normalize_path( $path ), '/../' ) ? false : $path;
+		// The root itself can have a `..`, as in `__DIR__ . '/../wp-content'`.
+		if ( str_contains( wp_normalize_path( $path ), '/../' ) ) {
+			return false;
+		}
+
+		return str_replace( '//', '/', $this->wp_root_dir . $path );
 	}
 
 	/**

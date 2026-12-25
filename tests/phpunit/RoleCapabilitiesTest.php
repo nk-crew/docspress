@@ -615,13 +615,15 @@ class RoleCapabilitiesTest extends DocsPress_TestCase {
 		$files = array(
 			'app.js'            => 'window.fixture = 1;',
 			'data.json'         => '{}',
-			'css/page.css'      => "@import url('more.css'); @import url('list.txt'); .a { background: url(./img/a.webp); } .b { background: url('../b.webp'); } .c { background: url(../data.json); } .d { background: url(" . wp_make_link_relative( $url ) . '/d.webp); }',
+			'css/page.css'      => "@import url('more.css'); @import url('list.txt'); .a { background: url(./img/a.webp); } .b { background: url('../b.webp'); } .c { background: url(../data.json); } .c2 { background: url('../data.json?a.webp'); } .d { background: url(" . wp_make_link_relative( $url ) . '/d.webp); }',
 			'css/more.css'      => '.e { background: url(img/e.webp); }',
 			'css/list.txt'      => 'note',
 			'css/img/a.webp'    => $image,
 			'css/img/e.webp'    => $image,
 			'b.webp'            => $image,
 			'd.webp'            => $image,
+			'css/relative.css'  => '.f { background: url(./img/f.webp); }',
+			'css/img/f.webp'    => $image,
 		);
 		foreach ( $files as $name => $content ) {
 			file_put_contents( "$dir/$name", $content );
@@ -629,6 +631,10 @@ class RoleCapabilitiesTest extends DocsPress_TestCase {
 		$head = static function () use ( $url ) {
 			echo '<script src="' . esc_url( "$url/app.js?ver=1" ) . '"></script><script src="' . esc_url( "$url/data.json" ) . '"></script>'; // phpcs:ignore
 			echo '<link rel="stylesheet" href="' . esc_url( "$url/css/page.css?ver=1" ) . '"><link rel="stylesheet" href="' . esc_url( "$url/data.json" ) . '">'; // phpcs:ignore
+			echo '<link rel="stylesheet" href="' . esc_url( wp_make_link_relative( "$url/css/relative.css" ) ) . '">'; // phpcs:ignore
+			foreach ( array( 'data.json?a.css', 'data.json?a.js', 'data.json%3Fa.css', 'css/../data.json', 'css/%2e%2e/data.json', 'css/%252e%252e/data.json' ) as $address ) {
+				echo "<script src=\"$url/$address\"></script><link rel=\"stylesheet\" href=\"$url/$address\">"; // phpcs:ignore
+			}
 		};
 		add_action( 'wp_head', $head );
 		$root = self::doc( 'Styled manual' );
@@ -642,8 +648,10 @@ class RoleCapabilitiesTest extends DocsPress_TestCase {
 					'assets/uploads/export-assets/b.webp',
 					'assets/uploads/export-assets/css/img/a.webp',
 					'assets/uploads/export-assets/css/img/e.webp',
+					'assets/uploads/export-assets/css/img/f.webp',
 					'assets/uploads/export-assets/css/more.css',
 					'assets/uploads/export-assets/css/page.css',
+					'assets/uploads/export-assets/css/relative.css',
 					'assets/uploads/export-assets/d.webp',
 				),
 				$found
@@ -656,6 +664,19 @@ class RoleCapabilitiesTest extends DocsPress_TestCase {
 			wp_delete_post( $root, true );
 			wp_set_current_user( 0 );
 		}
+	}
+
+	public function test_html_export_finds_the_file_of_an_address() {
+		$export = new DocsPress_Export();
+		$this->assertSame( $export->wp_root_dir . '/wp-content/a/b.css', $export->get_path( content_url( 'a/b.css?ver=1' ) ) );
+		foreach ( array( 'a/../b.css', 'a/%2e%2e/b.css', 'a/..%5cb.css', '../../b.css' ) as $address ) {
+			$this->assertFalse( $export->get_path( content_url( $address ) ), $address );
+		}
+
+		// A site can define WP_CONTENT_DIR as `__DIR__ . '/../wp-content'`.
+		$export->wp_root_dir .= '/wp/..';
+		$this->assertSame( $export->wp_root_dir . '/wp-content/a/b.css', $export->get_path( content_url( 'a/b.css' ) ) );
+		$this->assertFalse( $export->get_path( content_url( 'a/../b.css' ) ) );
 	}
 
 	public function test_html_export_names_the_pages_so_that_their_links_open() {
