@@ -199,6 +199,7 @@ class RoleCapabilitiesTest extends DocsPress_TestCase {
 			$own_result = self::export_request( $user, $own );
 			$this->assertSame( $own_access, $own_result, 'export an own draft' );
 			$this->assertSame( $other_access, self::export_request( $user, $other ), 'export another author’s draft' );
+			$this->assertSame( $other_access, self::export_request( $user, $published ), 'export another author’s published article' );
 			wp_set_current_user( $user );
 			$includes_published = false;
 			if ( 'started' === $own_result ) {
@@ -211,6 +212,22 @@ class RoleCapabilitiesTest extends DocsPress_TestCase {
 			wp_delete_post( $other, true );
 			wp_delete_post( $own, true );
 			wp_set_current_user( 0 );
+		}
+	}
+
+	public function test_exporting_a_private_doc_of_someone_else_takes_the_right_to_read_it() {
+		$private = self::doc( 'Private export', 0, 0, 'private' );
+		$editor  = self::user( 'editor' );
+		$user    = new WP_User( $editor );
+		$this->assertSame( 'started', self::export_request( $editor, $private ) );
+
+		$user->add_cap( 'read_private_docs', false );
+		try {
+			$this->assertTrue( user_can( $editor, 'edit_post', $private ) );
+			$this->assertSame( 'denied', self::export_request( $editor, $private ) );
+		} finally {
+			$user->remove_cap( 'read_private_docs' );
+			wp_delete_post( $private, true );
 		}
 	}
 
