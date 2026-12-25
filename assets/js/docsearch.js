@@ -50,6 +50,7 @@ function loadScript(src) {
 
 function createDocSearch(src) {
 	let instance;
+	let listening = false;
 	let loading = false;
 	let pressed;
 	let opener;
@@ -91,6 +92,9 @@ function createDocSearch(src) {
 			indexName: docsearchIndexName,
 			// The page keeps its own buttons, because every article brings new ones.
 			container: document.createElement('div'),
+			onReady() {
+				listening = true;
+			},
 		});
 	}
 
@@ -133,9 +137,9 @@ function createDocSearch(src) {
 		}
 	});
 
-	// The shortcuts of DocSearch, which listens to them itself once it is loaded.
+	// The shortcuts of DocSearch, which listens to them itself a few milliseconds after it is loaded.
 	window.addEventListener('keydown', (e) => {
-		const button = !instance && document.querySelector(BUTTON);
+		const button = !listening && document.querySelector(BUTTON);
 		if (!button) {
 			return;
 		}
