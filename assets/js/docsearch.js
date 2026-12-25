@@ -1,11 +1,11 @@
 import { lockPageForDocSearch } from './page-lock.js';
 
-const BUTTON = '.docspress-docsearch .DocSearch-Button';
+const BUTTON = '.docspress-docsearch-button';
 
 const isApple = /Mac|iPhone|iPod|iPad/i.test(window.navigator.platform);
 
 // The button DocSearch draws itself, so its styles fit.
-const buttonHTML = `<button type="button" class="DocSearch DocSearch-Button" aria-label="Search (${isApple ? 'Meta' : 'Control'}+k)" aria-keyshortcuts="${isApple ? 'Meta' : 'Control'}+k">
+const buttonHTML = `<button type="button" class="DocSearch DocSearch-Button docspress-docsearch-button" aria-label="Search (${isApple ? 'Meta' : 'Control'}+k)" aria-keyshortcuts="${isApple ? 'Meta' : 'Control'}+k">
 	<span class="DocSearch-Button-Container">
 		<svg width="20" height="20" class="DocSearch-Search-Icon" viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="8" stroke="currentColor" fill="none" stroke-width="1.4"></circle><path d="m21 21-4.3-4.3" stroke="currentColor" fill="none" stroke-linecap="round" stroke-linejoin="round"></path></svg>
 		<span class="DocSearch-Button-Placeholder">Search</span>
@@ -17,6 +17,12 @@ const buttonHTML = `<button type="button" class="DocSearch DocSearch-Button" ari
  * Put the search button into the DocSearch containers that have none, such as those of a new article.
  */
 export function drawDocSearchButtons() {
+	// The router does not know the button, and leaves it in an element it takes for another part of the page.
+	for (const button of document.querySelectorAll(BUTTON)) {
+		if (!button.closest('.docspress-docsearch')) {
+			button.remove();
+		}
+	}
 	for (const container of document.querySelectorAll('.docspress-docsearch')) {
 		const { docsearchAppId, docsearchApiKey, docsearchIndexName } =
 			container.dataset;
@@ -24,7 +30,7 @@ export function drawDocSearchButtons() {
 			docsearchAppId &&
 			docsearchApiKey &&
 			docsearchIndexName &&
-			!container.querySelector('.DocSearch-Button')
+			!container.querySelector(BUTTON)
 		) {
 			container.innerHTML = buttonHTML;
 		}
@@ -42,7 +48,7 @@ function loadScript(src) {
 	});
 }
 
-function createDocSearch(src, onOpen) {
+function createDocSearch(src) {
 	let instance;
 	let loading = false;
 	let pressed;
@@ -60,7 +66,7 @@ function createDocSearch(src, onOpen) {
 			});
 			return;
 		}
-		onOpen?.();
+		search.onOpen?.();
 		address = window.location.href;
 		// Safari does not focus a pressed button.
 		opener =
@@ -112,11 +118,11 @@ function createDocSearch(src, onOpen) {
 				}
 			}
 			// The reader may have opened another article meanwhile, and pressed the button there.
-			if (window.location.href !== pressed.href) {
+			if (window.location.href !== pressed?.href) {
 				return;
 			}
-			pressed.focus.focus({ preventScroll: true });
 		}
+		pressed.focus.focus({ preventScroll: true });
 		instance.open();
 	}
 
@@ -149,13 +155,16 @@ function createDocSearch(src, onOpen) {
 	// Back and Forward can bring another page in under an open window.
 	window.addEventListener('popstate', closeDocSearch);
 
-	return {
+	const search = {
 		close() {
+			pressed = undefined;
 			if (instance?.isOpen) {
 				instance.close();
 			}
 		},
 	};
+
+	return search;
 }
 
 /**
@@ -166,7 +175,8 @@ function createDocSearch(src, onOpen) {
  */
 export function initDocSearch(src, onOpen) {
 	// Each script bundles its own copy of this module, and a page has one search.
-	window.docspressDocSearch ??= createDocSearch(src, onOpen);
+	window.docspressDocSearch ??= createDocSearch(src);
+	window.docspressDocSearch.onOpen ??= onOpen;
 }
 
 /**

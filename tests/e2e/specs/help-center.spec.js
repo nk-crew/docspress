@@ -113,6 +113,28 @@ test.describe('Help center', () => {
 			).toBeFocused();
 		});
 
+		test('has one search button after an article opens from the list of docs', async ({
+			page,
+		}) => {
+			await page.goto('/docs/');
+			await page
+				.getByRole('link', { name: 'Install the widget' })
+				.first()
+				.click();
+			await expect(
+				page.getByRole('heading', {
+					name: 'Install the widget',
+					level: 1,
+				})
+			).toBeVisible();
+
+			// The button of the article may join one left from the list.
+			await expect(
+				page.locator('.docspress-docsearch .DocSearch-Button')
+			).toHaveCount(1);
+			await expect(page.locator('.DocSearch-Button')).toHaveCount(1);
+		});
+
 		test('closes when Back brings the previous article', async ({
 			page,
 		}) => {
