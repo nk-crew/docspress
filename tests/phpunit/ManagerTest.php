@@ -197,11 +197,12 @@ class ManagerTest extends DocsPress_TestCase {
 		$term          = wp_insert_term( 'Sorted Category', 'docs_category' );
 		wp_set_object_terms( $documentation, array( $term['term_id'] ), 'docs_category' );
 		update_post_meta( $article, 'positive', '3' );
+		update_post_meta( $article, 'negative', '2' );
 
 		list( , $copy ) = self::rest( 'POST', '/duplicate', array( 'id' => $documentation ), self::ADMIN_ID );
 		$this->assertSame( array( 'Sorted Category' ), wp_get_object_terms( $copy['id'], 'docs_category', array( 'fields' => 'names' ) ), 'category copied' );
 		list( , $copy ) = self::rest( 'POST', '/duplicate', array( 'id' => $article ), self::ADMIN_ID );
-		$this->assertSame( '', get_post_meta( $copy['id'], 'positive', true ), 'votes stay with the original' );
+		$this->assertSame( array( '', '' ), array( get_post_meta( $copy['id'], 'positive', true ), get_post_meta( $copy['id'], 'negative', true ) ), 'votes stay with the original' );
 	}
 
 	public function test_a_repeated_request_finds_the_original_and_not_its_duplicate() {
@@ -380,6 +381,22 @@ class ManagerTest extends DocsPress_TestCase {
 		$this->assertSame( 200, $status, 'editor creates' );
 		list( $status )        = self::rest( 'POST', '/trash', array( 'ids' => array( $data['id'] ) ), $editor );
 		$this->assertSame( 200, $status, 'editor trashes' );
+	}
+
+	public function test_a_writer_who_cannot_delete_docs_edits_but_does_not_trash_them() {
+		add_role( 'doceditor', 'Doc editor', array_fill_keys( array( 'read', 'edit_docs', 'edit_published_docs', 'publish_docs' ), true ) );
+		$writer  = self::user( 'doceditor' );
+		$article = self::doc( 'Kept Article' );
+		wp_update_post( array( 'ID' => $article, 'post_author' => $writer ) );
+
+		try {
+			$this->assertTrue( user_can( $writer, 'edit_post', $article ) );
+			list( $status ) = self::rest( 'POST', '/trash', array( 'ids' => array( $article ) ), $writer );
+			$this->assertSame( 403, $status );
+			$this->assertSame( 'publish', get_post_status( $article ) );
+		} finally {
+			remove_role( 'doceditor' );
+		}
 	}
 
 	public function test_a_writer_changes_only_their_own_docs() {

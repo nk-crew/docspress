@@ -215,6 +215,22 @@ class RoleCapabilitiesTest extends DocsPress_TestCase {
 		}
 	}
 
+	public function test_exporting_a_private_doc_of_someone_else_takes_the_right_to_read_it() {
+		$private = self::doc( 'Private export', 0, 0, 'private' );
+		$editor  = self::user( 'editor' );
+		$user    = new WP_User( $editor );
+		$this->assertSame( 'started', self::export_request( $editor, $private ) );
+
+		$user->add_cap( 'read_private_docs', false );
+		try {
+			$this->assertTrue( user_can( $editor, 'edit_post', $private ) );
+			$this->assertSame( 'denied', self::export_request( $editor, $private ) );
+		} finally {
+			$user->remove_cap( 'read_private_docs' );
+			wp_delete_post( $private, true );
+		}
+	}
+
 	private static function role_manager_config( $user ) {
 		wp_set_current_user( $user );
 		try {
