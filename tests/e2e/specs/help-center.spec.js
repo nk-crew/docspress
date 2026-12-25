@@ -113,6 +113,46 @@ test.describe('Help center', () => {
 			).toBeFocused();
 		});
 
+		test('opens with the keys as soon as its script has loaded', async ({
+			page,
+		}) => {
+			const script = Promise.withResolvers();
+			await page.route('**/vendor/docsearch/js/**', async (route) => {
+				await script.promise;
+				await route.continue();
+			});
+			const next = 'Configure the widget';
+
+			await page.goto(ARTICLE);
+			await page.getByRole('button', { name: 'Search' }).click();
+			// Another article drops the press, so the script loads without opening the window.
+			await page
+				.locator('.docspress-nav')
+				.getByRole('link', { name: next })
+				.click();
+			await expect(
+				page.getByRole('heading', { name: next, level: 1 })
+			).toBeVisible();
+			await page.evaluate(() => {
+				document
+					.querySelector('script[src*="/vendor/docsearch/js/"]')
+					.addEventListener('load', () =>
+						document.body.dispatchEvent(
+							new window.KeyboardEvent('keydown', {
+								key: 'k',
+								ctrlKey: true,
+								bubbles: true,
+							})
+						)
+					);
+			});
+			script.resolve();
+
+			await expect(
+				page.locator('.DocSearch-Modal').getByRole('searchbox')
+			).toBeFocused();
+		});
+
 		test('has one search button after an article opens from the list of docs', async ({
 			page,
 		}) => {
