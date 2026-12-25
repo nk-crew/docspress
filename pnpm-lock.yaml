@@ -225,9 +225,6 @@ importers:
       '@stylistic/stylelint-plugin':
         specifier: ^6.1.0
         version: 6.1.0(stylelint@18.2.0)
-      '@wordpress/dependency-extraction-webpack-plugin':
-        specifier: 8.0.1
-        version: 8.0.1(webpack@5.114.1)
       '@wordpress/e2e-test-utils-playwright':
         specifier: ^3.5.1
         version: 3.5.1(@playwright/test@1.66.1)(@types/node@26.6.12)(supports-color@8.1.1)

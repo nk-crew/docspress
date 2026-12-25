@@ -5,6 +5,7 @@ import {
 	withSyncEvent,
 } from '@wordpress/interactivity';
 
+import { drawDocSearchButtons } from '../../../assets/js/docsearch.js';
 // Browser modules resolve the full relative filename.
 import { initializeReader } from './view-reader.js';
 
@@ -61,6 +62,7 @@ const { state } = store(namespace, {
 	},
 	callbacks: {
 		syncNavigation() {
+			drawDocSearchButtons();
 			if (state.routerReady) {
 				const { url } = router.state;
 				window.requestAnimationFrame(() => {
@@ -90,8 +92,6 @@ if (routerReady) {
 
 controller = initializeReader({
 	vars,
-	loadDocSearch: () =>
-		import('docspress/docsearch-provider').then((module) => module.default),
 	navigate: routerReady
 		? async (href, html, deadline, ready) => {
 				const navigation = Symbol(href);
