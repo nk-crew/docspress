@@ -1,4 +1,8 @@
-import { drawDocSearchButtons, initDocSearch } from './docsearch';
+import {
+	closeDocSearch,
+	drawDocSearchButtons,
+	initDocSearch,
+} from './docsearch';
 import { restoreScroll, scrollToStart } from './page-scroll';
 
 const { on, trigger } = window.ivent;
@@ -534,6 +538,8 @@ class DocsPress {
 		updates.forEach(([style, content]) => {
 			style.textContent = content;
 		});
+
+		closeDocSearch();
 
 		// replace content.
 		this.$singleAjax.innerHTML = cached.doc;

@@ -1,4 +1,5 @@
 import {
+	closeDocSearch,
 	drawDocSearchButtons,
 	initDocSearch,
 } from '../../../assets/js/docsearch.js';
@@ -335,6 +336,7 @@ export function initializeReader({ vars, emit, moduleBase, state, navigate }) {
 			? side.scrollTop
 			: undefined;
 		closeSearch(false);
+		closeDocSearch();
 		closeMarkdown();
 		closeMenu(false);
 		const holder = document.createElement('div');
@@ -1188,6 +1190,7 @@ export function initializeReader({ vars, emit, moduleBase, state, navigate }) {
 			currentPath = window.location.pathname + window.location.search;
 			closeMenu(false);
 			closeSearch(false);
+			closeDocSearch();
 			syncEditLink();
 			const heading = root.querySelector('.docspress-title, h1');
 			heading?.setAttribute('tabindex', '-1');

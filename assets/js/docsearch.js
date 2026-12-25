@@ -42,15 +42,10 @@ function loadScript(src) {
 	});
 }
 
-/**
- * Load DocSearch once a reader presses its button or its keys.
- *
- * @param {string}   src      Address of the DocSearch script.
- * @param {Function} [onOpen] Runs when the search window opens.
- */
-export function initDocSearch(src, onOpen) {
+function createDocSearch(src, onOpen) {
 	let instance;
 	let loading = false;
+	let pressed;
 	let opener;
 	let address;
 
@@ -77,36 +72,50 @@ export function initDocSearch(src, onOpen) {
 			?.focus({ preventScroll: true });
 	}
 
+	async function load({
+		docsearchAppId,
+		docsearchApiKey,
+		docsearchIndexName,
+	}) {
+		await loadScript(src);
+		lockPageForDocSearch(onToggle);
+		instance = window.docsearch({
+			appId: docsearchAppId,
+			apiKey: docsearchApiKey,
+			indexName: docsearchIndexName,
+			// The page keeps its own buttons, because every article brings new ones.
+			container: document.createElement('div'),
+		});
+	}
+
 	async function openSearch(button) {
-		if (loading) {
-			return;
-		}
+		const { activeElement, body } = document;
+		pressed = {
+			href: window.location.href,
+			focus: activeElement === body ? button : activeElement,
+		};
 		if (!instance) {
-			const { href } = window.location;
-			const { docsearchAppId, docsearchApiKey, docsearchIndexName } =
-				button.closest('.docspress-docsearch').dataset;
-			loading = true;
 			button.setAttribute('aria-busy', 'true');
+			if (loading) {
+				return;
+			}
+			loading = true;
 			try {
-				await loadScript(src);
-				lockPageForDocSearch(onToggle);
-				instance = window.docsearch({
-					appId: docsearchAppId,
-					apiKey: docsearchApiKey,
-					indexName: docsearchIndexName,
-					// The page keeps its own buttons, because every article brings new ones.
-					container: document.createElement('div'),
-				});
+				await load(button.closest('.docspress-docsearch').dataset);
 			} catch {
 				// The next press tries again.
 				return;
 			} finally {
 				loading = false;
-				button.removeAttribute('aria-busy');
+				for (const busy of document.querySelectorAll(BUTTON)) {
+					busy.removeAttribute('aria-busy');
+				}
 			}
-			if (window.location.href !== href) {
+			// The reader may have opened another article meanwhile, and pressed the button there.
+			if (window.location.href !== pressed.href) {
 				return;
 			}
+			pressed.focus.focus({ preventScroll: true });
 		}
 		instance.open();
 	}
@@ -138,9 +147,31 @@ export function initDocSearch(src, onOpen) {
 	});
 
 	// Back and Forward can bring another page in under an open window.
-	window.addEventListener('popstate', () => {
-		if (instance?.isOpen) {
-			instance.close();
-		}
-	});
+	window.addEventListener('popstate', closeDocSearch);
+
+	return {
+		close() {
+			if (instance?.isOpen) {
+				instance.close();
+			}
+		},
+	};
+}
+
+/**
+ * Load DocSearch once a reader presses its button or its keys.
+ *
+ * @param {string}   src      Address of the DocSearch script.
+ * @param {Function} [onOpen] Runs when the search window opens.
+ */
+export function initDocSearch(src, onOpen) {
+	// Each script bundles its own copy of this module, and a page has one search.
+	window.docspressDocSearch ??= createDocSearch(src, onOpen);
+}
+
+/**
+ * Close the search window, such as before another article takes the place of this one.
+ */
+export function closeDocSearch() {
+	window.docspressDocSearch?.close();
 }

@@ -45,7 +45,7 @@ const vendorFiles = new CopyPlugin({
 		{
 			context: 'node_modules/@docsearch',
 			from: 'js/dist/umd/index.js',
-			to: 'docsearch',
+			to: 'docsearch/js/dist/umd/index.js',
 		},
 		{
 			context: 'node_modules/@docsearch',

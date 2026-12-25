@@ -85,6 +85,34 @@ test.describe('Help center', () => {
 			}
 		});
 
+		test('opens on the next article when a reader presses it there while it loads', async ({
+			page,
+		}) => {
+			const script = Promise.withResolvers();
+			await page.route('**/vendor/docsearch/js/**', async (route) => {
+				await script.promise;
+				await route.continue();
+			});
+			const search = page.getByRole('button', { name: 'Search' });
+			const next = 'Configure the widget';
+
+			await page.goto(ARTICLE);
+			await search.click();
+			await page
+				.locator('.docspress-nav')
+				.getByRole('link', { name: next })
+				.click();
+			await expect(
+				page.getByRole('heading', { name: next, level: 1 })
+			).toBeVisible();
+			await search.click();
+			script.resolve();
+
+			await expect(
+				page.locator('.DocSearch-Modal').getByRole('searchbox')
+			).toBeFocused();
+		});
+
 		test('closes when Back brings the previous article', async ({
 			page,
 		}) => {

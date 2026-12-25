@@ -323,7 +323,7 @@ class DocsPress {
 			'markdownError'   => __( 'Could not load the Markdown version. Try again.', 'docspress' ),
 			'close'           => __( 'Close', 'docspress' ),
 			// The page loads it when a reader opens the search.
-			'docsearch'       => docspress()->plugin_url . 'assets/vendor/docsearch/js/dist/umd/index.js?ver=4.7.1',
+			'docsearch'       => 'docsearch' === $search ? docspress()->plugin_url . 'assets/vendor/docsearch/js/dist/umd/index.js?ver=4.7.1' : '',
 			'search'          => array(
 				'mode'     => 'docsearch' === $search ? 'docsearch' : ( $search ? 'dialog' : '' ),
 				'icon'     => DocsPress_Help_Center_View::icon( 'search', 18 ),
