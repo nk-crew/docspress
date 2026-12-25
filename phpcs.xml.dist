@@ -63,7 +63,7 @@
 	-->
 
 	<!-- Set the minimum supported WP version to the plugin requirement. -->
-	<config name="minimum_supported_wp_version" value="6.9"/>
+	<config name="minimum_wp_version" value="6.9"/>
 
 	<!-- Composer runs the scripts without WordPress. -->
 	<rule ref="WordPress.WP.AlternativeFunctions">
