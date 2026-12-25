@@ -229,12 +229,6 @@ parameters:
 			path: includes/class-export.php
 
 		-
-			message: '#^Method DocsPress_Export\:\:get_path\(\) should return string but returns false\.$#'
-			identifier: return.type
-			count: 2
-			path: includes/class-export.php
-
-		-
 			message: '#^Parameter \#1 \$enable of function ignore_user_abort expects bool\|null, int given\.$#'
 			identifier: argument.type
 			count: 1
@@ -247,26 +241,14 @@ parameters:
 			path: includes/class-export.php
 
 		-
-			message: '#^Parameter \#1 \$path of function pathinfo expects string, true given\.$#'
-			identifier: argument.type
-			count: 1
-			path: includes/class-export.php
-
-		-
 			message: '#^Parameter \#1 \$query of method WP_HTML_Tag_Processor\:\:next_tag\(\) expects array\{tag_name\?\: string\|null, match_offset\?\: int\|null, class_name\?\: string\|null, tag_closers\?\: string\|null\}\|null, ''BODY'' given\.$#'
 			identifier: argument.type
 			count: 1
 			path: includes/class-export.php
 
 		-
-			message: '#^Parameter \#2 \$base_url of method DocsPress_Export\:\:get_path\(\) expects bool, string given\.$#'
+			message: '#^Parameter \#1 \$query of method WP_HTML_Tag_Processor\:\:next_tag\(\) expects array\{tag_name\?\: string\|null, match_offset\?\: int\|null, class_name\?\: string\|null, tag_closers\?\: string\|null\}\|null, ''html'' given\.$#'
 			identifier: argument.type
-			count: 3
-			path: includes/class-export.php
-
-		-
-			message: '#^Regex pattern is invalid\: No ending delimiter ''\^'' found in pattern\: \^/\.\\//$#'
-			identifier: regexp.pattern
 			count: 1
 			path: includes/class-export.php
 
