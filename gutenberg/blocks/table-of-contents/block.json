@@ -18,7 +18,7 @@
 	"editorScript": "docspress-help-center-editor",
 	"style": "docspress-help-center",
 	"viewScriptModule": "file:../../../build/gutenberg/blocks/table-of-contents/view.js",
-	"version": "3.0.4",
+	"version": "3.1.0",
 	"supports": {
 		"interactivity": true,
 		"color": {

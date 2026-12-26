@@ -2,7 +2,7 @@
 /**
  * Plugin Name:  DocsPress
  * Description:  Online Documentation Engine for WordPress
- * Version:      3.0.4
+ * Version:      3.1.0
  * Requires at least: 6.9
  * Requires PHP: 8.3
  * Author:       nK

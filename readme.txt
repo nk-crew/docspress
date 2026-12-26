@@ -5,7 +5,7 @@
 * Requires at least: 6.9
 * Tested up to: 7.2
 * Requires PHP: 8.3
-* Stable tag: 3.0.4
+* Stable tag: 3.1.0
 * License: GPLv2 or later
 * License URI: <http://www.gnu.org/licenses/gpl-2.0.html>
 
@@ -153,6 +153,26 @@ If you need to run JavaScript after AJAX navigation, use **Docs > Settings > Art
 ## Changelog
 
 **[See the full, up-to-date changelog](https://github.com/nk-crew/docspress/blob/master/CHANGELOG.md)**
+
+= 3.1.0 - Dec 26, 2026 =
+
+* added the number of private, pending, and scheduled articles left out of the ZIP to the HTML export dialog
+* changed pages with Algolia DocSearch to load its script only when a reader opens search
+* changed docs search for AI agents to return the closest articles when none has every word of the question
+* changed creating an article or collection to require the right to edit the documentation it goes into
+* changed the message after moving an article to trash to name the other docs that showed it
+* fixed feedback votes and suggestions failing on pages that a cache kept for more than a day
+* fixed readers being able to vote for the same article again after voting for another one
+* fixed updates giving editors and DocsPress Managers back the rights that a site owner took away
+* fixed copies of articles losing their categories
+* fixed a failed copy leaving some of its articles behind
+* fixed backslashes disappearing from titles in the Docs manager
+* fixed links to articles with non-Latin addresses not opening in an exported ZIP; the files of these pages have new names
+* fixed background images of some styles missing from an exported ZIP
+* fixed HTML export stopping on themes that add a class with the letters "amp" to the page
+* fixed HTML export adding files other than styles, scripts, images, and fonts to the ZIP when a page linked to them
+* **Pro:**
+* fixed Planned requests missing from the open list of the feedback board on sites where the New status was added twice
 
 = 3.0.4 - Dec 24, 2026 =
 
