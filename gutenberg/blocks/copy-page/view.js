@@ -1,12 +1,8 @@
-import {
-	getConfig,
-	getElement,
-	store,
-	withSyncEvent,
-} from '@wordpress/interactivity';
+import { getElement, store, withSyncEvent } from '@wordpress/interactivity';
 
 // Browser modules resolve the full relative filename.
 import { lockPage, unlockPage } from '../../../assets/js/page-lock.js';
+import { readerConfig } from '../../../assets/js/reader-config.js';
 import { dismissOnBackdrop } from './view-dialog.js';
 
 function readMarkdown(control, signal) {
@@ -96,7 +92,7 @@ function showMarkdown(control, returnFocus, markdown, copyFailed) {
 		control.dataset.markdownLabel || 'Markdown'
 	);
 	dialog.innerHTML = `<header><strong class="docspress-meta"></strong><span class="docspress-md-result" role="status"></span><button type="button" class="docspress-iconbtn docspress-md-copy" disabled></button><button type="button" class="docspress-iconbtn docspress-md-close">${
-		getConfig('docspress/reader').search.close
+		readerConfig().search.close
 	}</button></header>
     <div class="docspress-md-skeleton" aria-busy="true" aria-hidden="true"><span></span><span></span><span></span><span></span></div>
     <p class="docspress-md-status screen-reader-text" role="status"></p><pre hidden tabindex="0"></pre>`;

@@ -53,7 +53,7 @@ function runReader(document, vars, clock = {}, source = searchSource) {
 		store: (_, definition) => definition,
 		withSyncEvent: (fn) => fn,
 		getElement: () => ({}),
-		getConfig: () => ({ search: { close: '' } }),
+		readerConfig: () => ({ search: { close: '' } }),
 		navigate: null,
 		scrollToStart() {},
 		lockPage() {},
@@ -675,7 +675,7 @@ test('the latest article remains visible when an earlier router commit is delaye
 		},
 		window: { location: { href: routerModule.state.url } },
 		routerModule,
-		getConfig: () => ({ router: true }),
+		readerConfig: () => ({ router: true }),
 		store: (_, definition) => definition,
 		initializeReader(config) {
 			navigate = config.navigate;

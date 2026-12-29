@@ -1,16 +1,12 @@
-import {
-	getConfig,
-	getElement,
-	store,
-	withSyncEvent,
-} from '@wordpress/interactivity';
+import { getElement, store, withSyncEvent } from '@wordpress/interactivity';
 
 import { drawDocSearchButtons } from '../../../assets/js/docsearch.js';
+import { readerConfig } from '../../../assets/js/reader-config.js';
 // Browser modules resolve the full relative filename.
 import { initializeReader } from './view-reader.js';
 
 const namespace = 'docspress/reader';
-const vars = getConfig(namespace) || {};
+const vars = readerConfig() || {};
 let router;
 let controller;
 let pendingNavigation;
