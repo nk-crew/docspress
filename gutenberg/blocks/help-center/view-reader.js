@@ -9,6 +9,7 @@ import {
 	scrollToStart,
 } from '../../../assets/js/page-scroll.js';
 // Browser modules resolve the full relative filename.
+import { isSitePage } from '../../../assets/js/site-page.js';
 import { dismissOnBackdrop } from '../copy-page/view-dialog.js';
 
 export function initializeReader({ vars, emit, moduleBase, state, navigate }) {
@@ -454,7 +455,8 @@ export function initializeReader({ vars, emit, moduleBase, state, navigate }) {
 		const timeout = setTimeout(() => request.abort(), navigationTimeout);
 		fetch(href, { credentials: 'same-origin', signal: request.signal })
 			.then((response) =>
-				response.ok
+				response.ok &&
+				isSitePage(response.headers.get('Content-Type'), response.url)
 					? response
 							.text()
 							.then((html) => ({ html, url: response.url }))

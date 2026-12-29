@@ -89,6 +89,20 @@ test.describe('DocsPress 2.x templates', () => {
 		expect(images).not.toContain('/outside.png');
 	});
 
+	test('leave a link to a text file to the browser', async ({ page }) => {
+		const loads = [];
+		page.on('load', () => loads.push(page.url()));
+		await page.route('**/configure-the-widget/', async (route) => {
+			const response = await route.fetch();
+			await route.fulfill({ response, contentType: 'text/plain' });
+		});
+
+		await page.goto(ARTICLE);
+		await openArticle(page, 'Configure the widget');
+		// The browser can take the page it opens from a prefetch, past the route above.
+		await expect.poll(() => loads.length).toBe(2);
+	});
+
 	test('keep the text for readers without scripts hidden', async ({
 		page,
 	}) => {
