@@ -345,8 +345,12 @@ class DocsPress {
 			),
 		);
 
-		// A theme with its own sidebar template can name another index in its container.
-		if ( 'docsearch' === $search && ! locate_template( docspress()->theme_dir_path . 'single/sidebar.php' ) ) {
+		// A theme with its own template for a page or its sidebar can name another index in its container.
+		$own_templates = array_map(
+			static fn ( $name ) => docspress()->theme_dir_path . $name . '.php',
+			array( 'single', 'single/page', 'single/sidebar', 'archive', 'archive/page', 'search' )
+		);
+		if ( 'docsearch' === $search && ! locate_template( $own_templates ) ) {
 			$vars['docsearch_index'] = array(
 				'appId'     => (string) docspress()->get_option( 'docsearch_app_id', 'docspress_single' ),
 				'apiKey'    => (string) docspress()->get_option( 'docsearch_api_key', 'docspress_single' ),
