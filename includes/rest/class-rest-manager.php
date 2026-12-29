@@ -1330,7 +1330,8 @@ class DocsPress_REST_Manager {
 		}
 
 		foreach ( $this->descendants( $id ) as $child ) {
-			if ( ! current_user_can( 'read_post', $child ) ) {
+			// WordPress shows a password and the text behind it only to those who can edit the post.
+			if ( ! current_user_can( '' === get_post_field( 'post_password', $child, 'raw' ) ? 'read_post' : 'edit_post', $child ) ) {
 				return $this->forbidden();
 			}
 		}
