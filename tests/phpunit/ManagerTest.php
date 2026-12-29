@@ -191,6 +191,36 @@ class ManagerTest extends DocsPress_TestCase {
 		$this->assertSame( array( 'Locked', 'Locked Copy' ), self::rows( $documentation, $col, self::ADMIN_ID ), 'copy sits right after the original' );
 	}
 
+	public function test_copying_a_protected_article_inside_needs_the_right_to_edit_it() {
+		add_role( 'test-own-docs', 'Own docs', array( 'read' => true, 'edit_docs' => true, 'edit_published_docs' => true, 'publish_docs' => true ) );
+		$owner = self::user( 'test-own-docs' );
+		wp_set_current_user( $owner );
+		$documentation = self::doc( 'Own Documentation' );
+		$collection    = self::doc( 'Own Col', $documentation );
+		wp_set_current_user( self::ADMIN_ID );
+		$article = self::doc( 'Open to read', $collection );
+
+		list( $status ) = self::rest( 'POST', '/duplicate', array( 'id' => $collection ), $owner );
+		$this->assertSame( 200, $status, 'an article everyone can read is copied' );
+
+		wp_update_post( array( 'ID' => $article, 'post_password' => 'synthetic-pass' ) );
+		$count = count( get_posts( array( 'post_type' => 'docs', 'post_status' => 'any', 'numberposts' => -1 ) ) );
+		list( $status ) = self::rest( 'POST', '/duplicate', array( 'id' => $collection ), $owner );
+		$this->assertSame( 403, $status, 'a protected article of someone else is not' );
+		$this->assertCount( $count, get_posts( array( 'post_type' => 'docs', 'post_status' => 'any', 'numberposts' => -1 ) ), 'nothing is left behind' );
+
+		wp_update_post( array( 'ID' => $article, 'post_author' => $owner ) );
+		list( $status ) = self::rest( 'POST', '/duplicate', array( 'id' => $collection ), $owner );
+		$this->assertSame( 200, $status, 'an own protected article is copied' );
+
+		wp_update_post( array( 'ID' => $article, 'post_author' => self::ADMIN_ID ) );
+		foreach ( array( 'editor', 'docspress_manager', 'administrator' ) as $role ) {
+			list( $status ) = self::rest( 'POST', '/duplicate', array( 'id' => $collection ), self::user( $role ) );
+			$this->assertSame( 200, $status, "$role copies every article" );
+		}
+		remove_role( 'test-own-docs' );
+	}
+
 	public function test_a_duplicate_keeps_the_categories_and_starts_without_votes() {
 		$documentation = self::doc( 'Sorted Documentation' );
 		$article       = self::doc( 'Sorted Article', self::doc( 'Sorted Col', $documentation ) );
