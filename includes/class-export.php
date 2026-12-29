@@ -549,6 +549,9 @@ JS;
 			}
 		};
 
+		$public_query     = static function ( $query ) {
+			$query->is_admin = false;
+		};
 		$require_password = static fn ( $required, $page ) => $required || ! empty( $page->post_password );
 
 		show_admin_bar( false );
@@ -588,6 +591,8 @@ JS;
 			// Authorize the requested post above, then render the theme as a public reader.
 			$locale_changed = switch_to_locale( get_locale() );
 			wp_set_current_user( 0 );
+			// The export runs in the admin, where a query without a status also returns drafts.
+			add_action( 'pre_get_posts', $public_query, PHP_INT_MIN );
 			DocsPress_Help_Center::forget();
 			if ( $collection_id ) {
 				$placement           = DocsPress_Help_Center::context_for_post( $collection_id );
@@ -622,6 +627,7 @@ JS;
 			return (string) ob_get_contents();
 		} finally {
 			ob_end_clean();
+			remove_action( 'pre_get_posts', $public_query, PHP_INT_MIN );
 			remove_action( 'wp_before_load_template', $reload_part );
 			remove_action( 'wp_enqueue_scripts', $block_assets );
 			remove_filter( 'post_password_required', $require_password, PHP_INT_MAX );

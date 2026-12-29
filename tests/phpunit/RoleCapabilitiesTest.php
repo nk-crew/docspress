@@ -408,6 +408,31 @@ class RoleCapabilitiesTest extends DocsPress_TestCase {
 		}
 	}
 
+	public function test_html_export_lists_the_posts_a_visitor_sees() {
+		wp_set_current_user( 1 );
+		$titles = array();
+		foreach ( array( 'publish', 'draft', 'pending', 'private', 'future' ) as $status ) {
+			$titles[ $status ] = "Listed as $status";
+			wp_insert_post( array( 'post_title' => $titles[ $status ], 'post_status' => $status, 'post_date' => 'future' === $status ? '2099-01-01 00:00:00' : '' ) );
+		}
+		$root = wp_insert_post(
+			array(
+				'post_type'    => 'docs',
+				'post_status'  => 'publish',
+				'post_title'   => 'Listing manual',
+				'post_content' => '<!-- wp:query {"queryId":1,"query":{"perPage":20,"postType":"post","order":"desc","orderBy":"date","inherit":false}} --><div class="wp-block-query"><!-- wp:post-template --><!-- wp:post-title /--><!-- /wp:post-template --></div><!-- /wp:query -->',
+			)
+		);
+		set_current_screen( 'dashboard' );
+		try {
+			list( $pages ) = self::capture_export( $root );
+			$this->assertTrue( ( new WP_Query( array( 'post_type' => 'post' ) ) )->is_admin, 'queries after the export are admin queries again' );
+		} finally {
+			set_current_screen( 'front' );
+		}
+		$this->assertSame( array( $titles['publish'] ), array_values( array_filter( $titles, static fn( $title ) => str_contains( implode( $pages ), $title ) ) ) );
+	}
+
 	public function test_html_export_counts_the_articles_it_leaves_out() {
 		wp_set_current_user( 1 );
 		$root   = self::doc( 'Counted manual' );
