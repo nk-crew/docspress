@@ -308,7 +308,11 @@ class DocsPress {
 
 			if (resp && resp.success && $suggestionForm) {
 				$suggestionForm.style.display = 'block';
-				$suggestionForm.innerHTML += `<input type="hidden" name="feedback_type" value="${feedbackType}">`;
+				const $type = document.createElement('input');
+				$type.type = 'hidden';
+				$type.name = 'feedback_type';
+				$type.value = feedbackType;
+				$suggestionForm.append($type);
 				if (shouldFocusSuggestion) {
 					$suggestionForm.querySelector('textarea')?.focus();
 				}
