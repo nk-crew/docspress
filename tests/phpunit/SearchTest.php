@@ -127,6 +127,24 @@ class SearchTest extends DocsPress_TestCase {
 		update_option( 'docspress_v3_single', $saved );
 	}
 
+	public function test_search_reads_an_article_as_its_page_shows_it() {
+		$text = static fn( $words, $attributes = '' ) => "<!-- wp:paragraph$attributes --><p>$words</p><!-- /wp:paragraph -->";
+		$hide = ' {"metadata":{"blockVisibility":false}}';
+		$id   = self::doc( 'S Visibility', self::$sr['setup'], 9 );
+		wp_update_post(
+			array(
+				'ID'           => $id,
+				'post_content' => $text( 'Visible okapi & more.' ) . $text( 'Hidden quokka.', $hide ) . '<!-- wp:group --><div class="wp-block-group">' . $text( 'Nested okapi.' ) . $text( 'Nested quokka.', $hide ) . '</div><!-- /wp:group -->' . $text( 'Wide okapi.', ' {"metadata":{"blockVisibility":{"viewport":{"mobile":false}}}}' ),
+			)
+		);
+
+		$this->assertSame( array(), self::search( array( 's' => 'quokka', 'format' => 'json' ) )['groups'], 'a hidden block is not found' );
+		$items = self::search( array( 's' => 'okapi', 'format' => 'json' ) )['groups'][0]['items'];
+		$this->assertSame( array( $id ), wp_list_pluck( $items, 'id' ) );
+		$this->assertSame( 'Visible okapi & more. Nested okapi. Wide okapi.', $items[0]['excerpt'] );
+		$this->assertStringContainsString( 'Hidden quokka.', get_post( $id )->post_content, 'the article keeps its blocks' );
+	}
+
 	public function test_search_results_carry_plain_titles_no_collection_for_a_collection_itself_and_a_documentation_links_to_itself() {
 		$quote = self::doc( "S Don't zebra & co", self::$sr['setup'], 9 );
 		$data  = self::search( array( 's' => 'zebra', 'format' => 'json', 'documentation' => self::$sr['alpha'] ) );
