@@ -656,12 +656,43 @@ class DocsPress_Search {
 		$posts = array();
 
 		foreach ( ( new WP_Query( $args ) )->posts as $post ) {
-			$posts[ $post->ID ] = $post;
+			$posts[ $post->ID ] = self::without_hidden_blocks( $post );
 		}
 
 		DocsPress_Help_Center::prime_ancestors( $posts );
 
 		return $posts;
+	}
+
+	/**
+	 * A doc with the text its page shows. WordPress prints nothing for a block that the editor hides everywhere,
+	 * unless the plugin of the block is gone.
+	 *
+	 * @param WP_Post $post Doc.
+	 * @return WP_Post
+	 */
+	private static function without_hidden_blocks( $post ) {
+		if ( ! str_contains( $post->post_content, '"blockVisibility"' ) ) {
+			return $post;
+		}
+
+		$post               = clone $post;
+		$post->post_content = traverse_and_serialize_blocks(
+			parse_blocks( $post->post_content ),
+			static function ( &$block ) {
+				if ( false === ( $block['attrs']['metadata']['blockVisibility'] ?? null ) && WP_Block_Type_Registry::get_instance()->is_registered( $block['blockName'] ) ) {
+					$block = array(
+						'blockName'    => null,
+						'attrs'        => array(),
+						'innerBlocks'  => array(),
+						'innerHTML'    => '',
+						'innerContent' => array(),
+					);
+				}
+			}
+		);
+
+		return $post;
 	}
 
 	/**
