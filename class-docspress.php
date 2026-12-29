@@ -259,6 +259,7 @@ class DocsPress {
 		DocsPress_Markdown::init();
 		DocsPress_External_References::init();
 		DocsPress_Abilities::init();
+		include_once docspress()->plugin_path . 'includes/rest/class-rest-docs.php';
 		include_once docspress()->plugin_path . 'includes/rest/class-rest-manager.php';
 		include_once docspress()->plugin_path . 'includes/rest/class-rest-settings.php';
 		include_once docspress()->plugin_path . 'includes/class-suggestion.php';
@@ -541,24 +542,25 @@ class DocsPress {
 		);
 
 		$args = array(
-			'labels'              => $labels,
-			'hierarchical'        => true,
-			'public'              => true,
-			'publicly_queryable'  => true,
-			'show_ui'             => true,
-			'show_in_menu'        => false,
-			'show_in_nav_menus'   => true,
-			'show_in_admin_bar'   => true,
-			'menu_position'       => 5,
-			'menu_icon'           => 'dashicons-media-document',
-			'can_export'          => true,
-			'has_archive'         => $docs_page ? urldecode( get_page_uri( $docspress_archive_id ) ) : 'docs',
-			'exclude_from_search' => false,
-			'show_in_rest'        => true,
-			'rewrite'             => $rewrite,
-			'map_meta_cap'        => true,
-			'capability_type'     => array( 'doc', 'docs' ),
-			'supports'            => array(
+			'labels'                => $labels,
+			'hierarchical'          => true,
+			'public'                => true,
+			'publicly_queryable'    => true,
+			'show_ui'               => true,
+			'show_in_menu'          => false,
+			'show_in_nav_menus'     => true,
+			'show_in_admin_bar'     => true,
+			'menu_position'         => 5,
+			'menu_icon'             => 'dashicons-media-document',
+			'can_export'            => true,
+			'has_archive'           => $docs_page ? urldecode( get_page_uri( $docspress_archive_id ) ) : 'docs',
+			'exclude_from_search'   => false,
+			'show_in_rest'          => true,
+			'rest_controller_class' => 'DocsPress_REST_Docs',
+			'rewrite'               => $rewrite,
+			'map_meta_cap'          => true,
+			'capability_type'       => array( 'doc', 'docs' ),
+			'supports'              => array(
 				'title',
 				'editor',
 				'thumbnail',

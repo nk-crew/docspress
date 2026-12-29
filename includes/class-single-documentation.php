@@ -48,6 +48,11 @@ class DocsPress_Single_Documentation {
 		add_action( 'template_redirect', array( __CLASS__, 'redirect' ), -1 );
 		add_filter( 'do_redirect_guess_404_permalink', array( __CLASS__, 'allow_redirect_guess' ) );
 		add_filter( 'the_posts', array( __CLASS__, 'feed_posts' ), 10, 2 );
+		// A theme can choose the types and the excluded posts of a list at the default priority.
+		add_action( 'pre_get_posts', array( __CLASS__, 'leave_closed_out_of_lists' ), PHP_INT_MAX );
+		foreach ( array( 'rest_docs_query', 'rest_post_search_query', 'query_loop_block_query_vars', 'wp_sitemaps_posts_query_args' ) as $hook ) {
+			add_filter( $hook, array( __CLASS__, 'without_closed' ) );
+		}
 		add_filter( 'wp_import_posts', array( __CLASS__, 'nest_imported_collections' ) );
 		add_action( 'import_end', array( __CLASS__, 'flatten_imported_collections' ) );
 	}
@@ -262,16 +267,147 @@ class DocsPress_Single_Documentation {
 		}
 
 		foreach ( $ancestors as $id ) {
-			$ancestor = get_post( $id );
-			if ( ! $ancestor || ( 'publish' !== $ancestor->post_status && ( $public_only || 'private' !== $ancestor->post_status || ! current_user_can( 'read_post', $id ) ) ) ) {
-				return false;
-			}
-			if ( '' !== $ancestor->post_password && ( $public_only || post_password_required( $ancestor ) ) ) {
+			if ( self::closes( get_post( $id ), $public_only ) ) {
 				return false;
 			}
 		}
 
 		return true;
+	}
+
+	/**
+	 * Whether a doc hides the articles below it from the current user.
+	 *
+	 * @param WP_Post|null $doc Doc.
+	 * @param bool         $public_only Require a publicly readable doc.
+	 * @return bool
+	 */
+	private static function closes( $doc, $public_only = false ) {
+		if ( ! $doc || ( 'publish' !== $doc->post_status && ( $public_only || 'private' !== $doc->post_status || ! current_user_can( 'read_post', $doc->ID ) ) ) ) {
+			return true;
+		}
+
+		return '' !== $doc->post_password && ( $public_only || post_password_required( $doc ) );
+	}
+
+	/**
+	 * Whether the current user may open an article, or edit it, with regard to the docs above it.
+	 *
+	 * @param WP_Post $post Post.
+	 * @return bool
+	 */
+	public static function is_open( $post ) {
+		return self::readable_ancestors( $post ) || current_user_can( 'edit_post', $post->ID );
+	}
+
+	/**
+	 * Docs that a hidden or protected doc above them closes for the current user.
+	 *
+	 * @return int[]
+	 */
+	private static function closed_ids() {
+		$selected = self::id() ? get_post( self::id() ) : null;
+		if ( ! $selected ) {
+			return array();
+		}
+
+		$can    = get_post_type_object( 'docs' )->cap;
+		$editor = current_user_can( $can->edit_others_posts );
+		if ( $editor && current_user_can( $can->edit_published_posts ) && current_user_can( $can->edit_private_posts ) ) {
+			return array();
+		}
+
+		global $wpdb;
+		// Few docs are hidden or protected, so the walk starts at them and not at every article.
+		$hidden = array_map( 'intval', $wpdb->get_col( "SELECT DISTINCT parent.ID FROM {$wpdb->posts} AS parent INNER JOIN {$wpdb->posts} AS child ON child.post_parent = parent.ID WHERE parent.post_type = 'docs' AND child.post_type = 'docs' AND ( parent.post_status <> 'publish' OR parent.post_password <> '' )" ) ); // phpcs:ignore WordPress.DB.DirectDatabaseQuery
+		_prime_post_caches( $hidden, false );
+		$level = array_filter( $hidden, static fn ( $id ) => self::closes( get_post( $id ) ) && in_array( $selected->ID, self::ancestors( get_post( $id ) ), true ) );
+		$below = self::closes( $selected ) ? self::collections( $selected->ID ) : array();
+		$level = array_merge( $level, $below );
+		while ( $level ) {
+			$level = array_diff( self::doc_ids( array( 'post_parent__in' => $level ) ), $below );
+			$below = array_merge( $below, $level );
+		}
+
+		// Only an article that the user may edit has to be read. A visitor has none, and there can be thousands.
+		$editable = array();
+		if ( $below && $editor ) {
+			$editable = $below;
+		} elseif ( $below && current_user_can( $can->edit_posts ) ) {
+			$editable = self::doc_ids(
+				array(
+					'author'   => get_current_user_id(),
+					'post__in' => $below,
+				)
+			);
+		}
+
+		return array_values( array_diff( $below, array_filter( $editable, static fn ( $id ) => current_user_can( 'edit_post', $id ) ) ) );
+	}
+
+	/**
+	 * IDs of docs in any status.
+	 *
+	 * @param array $args WP_Query arguments.
+	 * @return int[]
+	 */
+	private static function doc_ids( $args ) {
+		return wp_parse_id_list(
+			get_posts(
+				$args + array(
+					'post_type'      => 'docs',
+					'post_status'    => array_keys( get_post_stati() ),
+					'posts_per_page' => -1, // phpcs:ignore WordPress.WP.PostsPerPage.posts_per_page_posts_per_page
+					'fields'         => 'ids',
+				)
+			)
+		);
+	}
+
+	/**
+	 * Leave closed docs out of a query before its limit, so its pages and its total are right.
+	 *
+	 * @param array $args WP_Query arguments.
+	 * @return array
+	 */
+	public static function without_closed( $args ) {
+		$closed = array_intersect( array( 'docs', 'any' ), (array) ( $args['post_type'] ?? '' ) ) ? self::closed_ids() : array();
+		if ( ! $closed ) {
+			return $args;
+		}
+
+		// WordPress ignores the excluded IDs of a query that names the included ones.
+		if ( ! empty( $args['post__in'] ) ) {
+			$left             = array_diff( array_map( 'intval', (array) $args['post__in'] ), $closed );
+			$args['post__in'] = $left ? array_values( $left ) : array( 0 );
+		} else {
+			$args['post__not_in'] = array_merge( (array) ( $args['post__not_in'] ?? array() ), $closed ); // phpcs:ignore WordPressVIPMinimum.Performance.WPQueryParams.PostNotIn_post__not_in
+		}
+
+		return $args;
+	}
+
+	/**
+	 * Leave closed docs out of the search results and archives of the site.
+	 *
+	 * @param WP_Query $query Query.
+	 */
+	public static function leave_closed_out_of_lists( $query ) {
+		if ( ! self::id() || is_admin() || ! $query->is_main_query() || $query->is_singular() ) {
+			return;
+		}
+
+		$type = $query->get( 'post_type' );
+		$args = self::without_closed(
+			array(
+				// Without a type, a search and a taxonomy archive list every public one.
+				'post_type'    => $type ? $type : ( $query->is_search() || $query->is_tax() ? 'any' : 'post' ),
+				'post__in'     => $query->get( 'post__in' ),
+				'post__not_in' => $query->get( 'post__not_in' ),
+			)
+		);
+		$query->set( 'post__in', $args['post__in'] );
+		$query->set( 'post__not_in', $args['post__not_in'] );
 	}
 
 	/**
@@ -281,15 +417,11 @@ class DocsPress_Single_Documentation {
 	 * @return int[]
 	 */
 	public static function collections( $id ) {
-		return get_posts(
+		return self::doc_ids(
 			array(
-				'post_type'      => 'docs',
-				'post_status'    => array_keys( get_post_stati() ),
-				'post_parent'    => 0,
-				'posts_per_page' => -1, // phpcs:ignore WordPress.WP.PostsPerPage.posts_per_page_posts_per_page
-				'fields'         => 'ids',
-				'meta_key'       => self::PREVIOUS_PARENT, // phpcs:ignore WordPress.DB.SlowDBQuery.slow_db_query_meta_key
-				'meta_value'     => (string) $id, // phpcs:ignore WordPress.DB.SlowDBQuery.slow_db_query_meta_value
+				'post_parent' => 0,
+				'meta_key'    => self::PREVIOUS_PARENT, // phpcs:ignore WordPress.DB.SlowDBQuery.slow_db_query_meta_key
+				'meta_value'  => (string) $id, // phpcs:ignore WordPress.DB.SlowDBQuery.slow_db_query_meta_value
 			)
 		);
 	}

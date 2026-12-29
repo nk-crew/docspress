@@ -444,7 +444,7 @@ class DocsPress_Template_Loader {
 				}
 			}
 
-			$wp_query = new WP_Query( $args ); // phpcs:ignore
+			$wp_query = new WP_Query( DocsPress_Single_Documentation::without_closed( $args ) ); // phpcs:ignore
 		}
 
 		return $default_file;
