@@ -61,6 +61,7 @@ function runReader(document, vars, clock = {}, source = searchSource) {
 		closeDocSearch() {},
 		initDocSearch() {},
 		drawDocSearchButtons() {},
+		isSitePage: () => true,
 		URL,
 		fetch: (url, { signal }) =>
 			new Promise((resolve) =>
@@ -607,6 +608,7 @@ test('native navigation commits the latest page, reopens cached pages and stops 
 	runInContext('load("/first")', reader);
 	fetched.shift().resolve({
 		ok: true,
+		headers: new Headers(),
 		url: '/first',
 		text: async () => 'First article',
 	});
@@ -615,6 +617,7 @@ test('native navigation commits the latest page, reopens cached pages and stops 
 	prepared.shift()();
 	fetched.shift().resolve({
 		ok: true,
+		headers: new Headers(),
 		url: '/second',
 		text: async () => 'Second article',
 	});
@@ -631,6 +634,7 @@ test('native navigation commits the latest page, reopens cached pages and stops 
 	browserHandlers.get('pagehide')();
 	fetched.shift().resolve({
 		ok: true,
+		headers: new Headers(),
 		url: '/leaving',
 		text: async () => 'Abandoned article',
 	});

@@ -127,6 +127,22 @@ test.describe('Reader navigation', () => {
 		expect(loads).toHaveLength(1);
 	});
 
+	test('leaves a link to a text file to the browser', async ({ page }) => {
+		const loads = countLoads(page);
+		await page.route('**/short-text/', async (route) => {
+			const response = await route.fetch();
+			await route.fulfill({ response, contentType: 'text/plain' });
+		});
+
+		await page.goto('/docs/blocks/only-text/');
+		await page
+			.locator('.docspress-nav')
+			.getByRole('link', { name: 'Short text', exact: true })
+			.click();
+		// The browser can take the page it opens from a prefetch, past the route above.
+		await expect.poll(() => loads.length).toBe(2);
+	});
+
 	test.describe('with custom JavaScript', () => {
 		test.beforeAll(({ requestUtils }) =>
 			setCustomScript(requestUtils, 'window.articleLoaded = new_page;')

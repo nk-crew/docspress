@@ -5,6 +5,7 @@ import {
 } from './docsearch';
 import { sendFeedback } from './feedback';
 import { restoreScroll, scrollToStart } from './page-scroll';
+import { isSitePage } from './site-page';
 
 const { on, trigger } = window.ivent;
 
@@ -657,8 +658,14 @@ class DocsPress {
 			if (xhr.status === 200) {
 				const responseHtml = xhr.responseText;
 
-				if (!responseHtml) {
-					window.location = href;
+				if (
+					!responseHtml ||
+					!isSitePage(
+						xhr.getResponseHeader('Content-Type'),
+						xhr.responseURL
+					)
+				) {
+					this.leave(href);
 					return;
 				}
 
