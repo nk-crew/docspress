@@ -8,7 +8,7 @@
  */
 export function isSitePage(contentType, url) {
 	return (
-		/^text\/html\b/i.test(contentType) &&
+		/^text\/html\s*(;|$)/i.test(contentType) &&
 		new URL(url).origin === window.location.origin
 	);
 }
