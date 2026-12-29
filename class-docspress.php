@@ -389,6 +389,9 @@ class DocsPress {
 				hash( 'sha256', $script ),
 				true
 			);
+			if ( is_user_logged_in() ) {
+				wp_add_inline_script( 'docspress-ajax-custom', 'window.docspress_vars = window.docspress_vars || ' . wp_json_encode( $this->script_vars() ) . ';', 'before' );
+			}
 		}
 	}
 
@@ -402,8 +405,14 @@ class DocsPress {
 			exit;
 		}
 
+		$vars = $this->script_vars();
+		if ( is_user_logged_in() ) {
+			// The docs page prints the session data.
+			unset( $vars['search_nonce'], $vars['nonce'] );
+		}
+
 		header( 'Content-Type: application/javascript; charset=UTF-8' );
-		echo 'window.docspress_vars = window.docspress_vars || ' . wp_json_encode( $this->script_vars() ) . ';';
+		echo 'window.docspress_vars = window.docspress_vars || ' . wp_json_encode( $vars ) . ';';
 		echo '(function (ivent) { ivent.on(document, "docspress_ajax_loaded", function (event) { const new_page = event?.data;
 ';
 		// phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- This administrator setting contains executable JavaScript.

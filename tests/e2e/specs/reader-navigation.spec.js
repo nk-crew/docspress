@@ -98,6 +98,36 @@ async function expectPageLoadPositions(page) {
 }
 
 test.describe('Reader navigation', () => {
+	test('gives custom code the session of a reader on the docs page only', async ({
+		request,
+		requestUtils,
+	}) => {
+		const script =
+			'/wp-admin/admin-ajax.php?action=docspress_ajax_custom_script';
+		const read = async (session, url) =>
+			(await session.get(new URL(url, requestUtils.baseURL).href)).text();
+		await setCustomScript(requestUtils, 'void new_page;');
+		try {
+			const signedIn = await read(requestUtils.request, script);
+			expect(signedIn).toContain('void new_page;');
+			expect(signedIn).toContain('"ajaxurl"');
+			expect(signedIn).not.toMatch(/"(search_)?nonce":/);
+
+			const page = await read(
+				requestUtils.request,
+				'/docs/blocks/only-text/'
+			);
+			expect(page).toMatch(
+				/window\.docspress_vars \|\| .*"search_nonce":"\w+"/
+			);
+
+			// Every visitor has the same nonce, and a page from a cache needs a fresh one.
+			expect(await read(request, script)).toMatch(/"nonce":"\w+"/);
+		} finally {
+			await setCustomScript(requestUtils, '');
+		}
+	});
+
 	let docs = [];
 
 	test.beforeAll(async ({ requestUtils }) => {
