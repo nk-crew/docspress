@@ -230,6 +230,25 @@ test.describe('DocsPress 2.x templates', () => {
 			useSuggestions(requestUtils, false)
 		);
 
+		test('send the type of a vote with the suggestion as it is', async ({
+			page,
+		}) => {
+			await page.goto(ARTICLE);
+			const vote = page
+				.locator('.docspress-single-feedback')
+				.getByRole('link', { name: 'No' });
+			await vote.evaluate((link) => {
+				link.dataset.type = 'not "quite"';
+			});
+			await vote.click();
+			await expect(
+				page.getByPlaceholder('Your suggestions')
+			).toBeVisible();
+			await expect(page.locator('[name="feedback_type"]')).toHaveValue(
+				'not "quite"'
+			);
+		});
+
 		test('take a vote and a suggestion on a page from an old cache', async ({
 			page,
 		}) => {
