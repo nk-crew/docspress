@@ -48,6 +48,10 @@ class DocsPress_Single_Documentation {
 		add_action( 'template_redirect', array( __CLASS__, 'redirect' ), -1 );
 		add_filter( 'do_redirect_guess_404_permalink', array( __CLASS__, 'allow_redirect_guess' ) );
 		add_filter( 'the_posts', array( __CLASS__, 'feed_posts' ), 10, 2 );
+		add_action( 'pre_get_posts', array( __CLASS__, 'leave_closed_out_of_lists' ) );
+		foreach ( array( 'rest_docs_query', 'rest_post_search_query', 'query_loop_block_query_vars', 'wp_sitemaps_posts_query_args' ) as $hook ) {
+			add_filter( $hook, array( __CLASS__, 'without_closed' ) );
+		}
 		add_filter( 'wp_import_posts', array( __CLASS__, 'nest_imported_collections' ) );
 		add_action( 'import_end', array( __CLASS__, 'flatten_imported_collections' ) );
 	}
@@ -272,6 +276,99 @@ class DocsPress_Single_Documentation {
 		}
 
 		return true;
+	}
+
+	/**
+	 * Whether the current user may open an article, or edit it, with regard to the docs above it.
+	 *
+	 * @param WP_Post $post Post.
+	 * @return bool
+	 */
+	public static function is_open( $post ) {
+		return self::readable_ancestors( $post ) || current_user_can( 'edit_post', $post->ID );
+	}
+
+	/**
+	 * Docs that a hidden or protected doc above them closes for the current user.
+	 *
+	 * @return int[]
+	 */
+	private static function closed_ids() {
+		$selected = self::id() ? get_post( self::id() ) : null;
+		if ( ! $selected ) {
+			return array();
+		}
+
+		global $wpdb;
+		// Few docs are hidden or protected, so the walk starts at them and not at every article.
+		$level = $wpdb->get_col( "SELECT DISTINCT parent.ID FROM {$wpdb->posts} AS parent INNER JOIN {$wpdb->posts} AS child ON child.post_parent = parent.ID WHERE parent.post_type = 'docs' AND child.post_type = 'docs' AND ( parent.post_status <> 'publish' OR parent.post_password <> '' )" ); // phpcs:ignore WordPress.DB.DirectDatabaseQuery
+		$below = 'publish' !== $selected->post_status || '' !== $selected->post_password ? self::collections( $selected->ID ) : array();
+		$level = array_merge( $level, $below );
+		while ( $level ) {
+			$level = array_diff(
+				get_posts(
+					array(
+						'post_type'       => 'docs',
+						'post_status'     => array_keys( get_post_stati() ),
+						'post_parent__in' => $level,
+						'posts_per_page'  => -1, // phpcs:ignore WordPress.WP.PostsPerPage.posts_per_page_posts_per_page
+						'fields'          => 'ids',
+					)
+				),
+				$below
+			);
+			$below = array_merge( $below, $level );
+		}
+
+		_prime_post_caches( $below, false );
+
+		return array_values( array_filter( $below, static fn ( $id ) => ! self::is_open( get_post( $id ) ) ) );
+	}
+
+	/**
+	 * Leave closed docs out of a query before its limit, so its pages and its total are right.
+	 *
+	 * @param array $args WP_Query arguments.
+	 * @return array
+	 */
+	public static function without_closed( $args ) {
+		$closed = array_intersect( array( 'docs', 'any' ), (array) ( $args['post_type'] ?? '' ) ) ? self::closed_ids() : array();
+		if ( ! $closed ) {
+			return $args;
+		}
+
+		// WordPress ignores the excluded IDs of a query that names the included ones.
+		if ( ! empty( $args['post__in'] ) ) {
+			$left             = array_diff( array_map( 'intval', (array) $args['post__in'] ), $closed );
+			$args['post__in'] = $left ? array_values( $left ) : array( 0 );
+		} else {
+			$args['post__not_in'] = array_merge( (array) ( $args['post__not_in'] ?? array() ), $closed ); // phpcs:ignore WordPressVIPMinimum.Performance.WPQueryParams.PostNotIn_post__not_in
+		}
+
+		return $args;
+	}
+
+	/**
+	 * Leave closed docs out of the search results and archives of the site.
+	 *
+	 * @param WP_Query $query Query.
+	 */
+	public static function leave_closed_out_of_lists( $query ) {
+		if ( ! self::id() || is_admin() || ! $query->is_main_query() || $query->is_singular() ) {
+			return;
+		}
+
+		$type = $query->get( 'post_type' );
+		$args = self::without_closed(
+			array(
+				// Without a type, a search and a taxonomy archive list every public one.
+				'post_type'    => $type ? $type : ( $query->is_search() || $query->is_tax() ? 'any' : 'post' ),
+				'post__in'     => $query->get( 'post__in' ),
+				'post__not_in' => $query->get( 'post__not_in' ),
+			)
+		);
+		$query->set( 'post__in', $args['post__in'] );
+		$query->set( 'post__not_in', $args['post__not_in'] );
 	}
 
 	/**

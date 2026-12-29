@@ -346,6 +346,82 @@ class SingleDocumentationTest extends DocsPress_TestCase {
 		}
 	}
 
+	/**
+	 * Fixture articles a user gets from the REST routes, the site search, a docs list, a Query Loop and the sitemap.
+	 */
+	private function listed( $user_id, $articles ) {
+		$names = array_flip( $articles );
+		$pick  = static fn( $ids ) => array_values( array_intersect_key( $names, array_flip( array_map( 'intval', $ids ) ) ) );
+		$seen  = array();
+
+		$open = array();
+		foreach ( $articles as $name => $id ) {
+			list( $status ) = self::dispatch( 'GET', "/wp/v2/docs/$id", array(), $user_id );
+			if ( 200 === $status ) {
+				$open[] = $name;
+			}
+		}
+		$seen['rest item'] = $open;
+		wp_set_current_user( $user_id );
+		foreach ( array( 'rest list' => array( '/wp/v2/docs', array( 'search' => 'Listneedle' ) ), 'rest include' => array( '/wp/v2/docs', array( 'include' => array_values( $articles ) ) ), 'rest search' => array( '/wp/v2/search', array( 'search' => 'Listneedle', 'subtype' => 'docs' ) ) ) as $surface => list( $route, $params ) ) {
+			$request = new WP_REST_Request( 'GET', $route );
+			$request->set_query_params( $params );
+			$response         = rest_do_request( $request );
+			$seen[ $surface ] = $pick( wp_list_pluck( $response->get_data(), 'id' ) );
+			$this->assertSame( count( $response->get_data() ), (int) $response->get_headers()['X-WP-Total'], "$surface counts what it lists" );
+		}
+		foreach ( array( 'site search' => '/?s=Listneedle', 'docs list' => '/?post_type[]=docs' ) as $surface => $path ) {
+			$this->go_to( $path );
+			$seen[ $surface ] = $pick( wp_list_pluck( $GLOBALS['wp_query']->posts, 'ID' ) );
+		}
+		$loop = do_blocks( '<!-- wp:query {"query":{"perPage":50,"postType":"docs","inherit":false}} --><!-- wp:post-template --><!-- wp:post-title /--><!-- /wp:post-template --><!-- /wp:query -->' );
+		$seen['query loop'] = array_values( array_filter( array_keys( $articles ), static fn( $name ) => str_contains( $loop, "Listneedle $name<" ) ) );
+		$map = wp_list_pluck( ( new WP_Sitemaps_Posts() )->get_url_list( 1, 'docs' ), 'loc' );
+		$seen['sitemap'] = array_values( array_filter( array_keys( $articles ), static fn( $name ) => in_array( get_permalink( $articles[ $name ] ), $map, true ) ) );
+		wp_set_current_user( 0 );
+
+		return array_map(
+			static function ( $names ) {
+				sort( $names );
+				return implode( ' ', $names );
+			},
+			$seen
+		);
+	}
+
+	public function test_lists_and_rest_routes_give_the_articles_whose_page_opens() {
+		$this->set_permalink_structure( '/%postname%/' );
+		update_option( 'posts_per_page', 50 );
+		$root     = self::doc( 'List Manual' );
+		$articles = array(
+			'open'  => self::doc( 'Listneedle open', self::doc( 'Open Collection', $root ) ),
+			'other' => self::doc( 'Listneedle other', self::doc( 'Other Collection', self::doc( 'Other Manual' ) ) ),
+		);
+		foreach ( array( 'private', 'draft' ) as $status ) {
+			$articles[ $status ] = self::doc( "Listneedle $status", self::doc( "Collection $status", $root, 0, $status ) );
+		}
+		$protected = self::doc( 'Collection protected', $root );
+		wp_update_post( array( 'ID' => $protected, 'post_password' => 'fixture-only' ) );
+		$articles['protected'] = self::doc( 'Listneedle protected', $protected );
+		$articles['nested']    = self::doc( 'Listneedle nested', $articles['private'] );
+
+		$all     = 'draft nested open other private protected';
+		$surfaces = array( 'rest item', 'rest list', 'rest include', 'rest search', 'site search', 'docs list', 'query loop', 'sitemap' );
+		$this->assertSame( array_fill_keys( $surfaces, $all ), $this->listed( 0, $articles ), 'without the single documentation layout every published article is listed' );
+
+		self::single_setting( $root );
+		$this->assertSame( array_fill_keys( $surfaces, 'open other' ), $this->listed( 0, $articles ), 'a visitor' );
+		$this->assertSame( array_fill_keys( $surfaces, $all ), $this->listed( self::ADMIN_ID, $articles ), 'an administrator' );
+		$this->assertSame( array_fill_keys( $surfaces, $all ), $this->listed( self::user( 'docspress_manager' ), $articles ), 'a documentation manager' );
+
+		add_role( 'test-private-reader', 'Private reader', array( 'read' => true, 'read_private_docs' => true ) );
+		$this->assertSame( array_fill_keys( $surfaces, 'nested open other private' ), $this->listed( self::user( 'test-private-reader' ), $articles ), 'a reader of private docs' );
+		remove_role( 'test-private-reader' );
+
+		wp_update_post( array( 'ID' => $root, 'post_status' => 'private' ) );
+		$this->assertSame( array_fill_keys( $surfaces, 'other' ), $this->listed( 0, $articles ), 'the whole documentation is private' );
+	}
+
 	public function test_the_manager_lists_creates_and_duplicates_flat_collections_under_their_logical_documentation() {
 		$root       = self::doc( 'Manager Flat Manual' );
 		$collection = self::doc( 'Manager Flat Existing', $root );
