@@ -665,7 +665,8 @@ class DocsPress_Search {
 	}
 
 	/**
-	 * A doc with the text its page shows. WordPress prints nothing for a block that the editor hides everywhere.
+	 * A doc with the text its page shows. WordPress prints nothing for a block that the editor hides everywhere,
+	 * unless the plugin of the block is gone.
 	 *
 	 * @param WP_Post $post Doc.
 	 * @return WP_Post
@@ -679,7 +680,7 @@ class DocsPress_Search {
 		$post->post_content = traverse_and_serialize_blocks(
 			parse_blocks( $post->post_content ),
 			static function ( &$block ) {
-				if ( false === ( $block['attrs']['metadata']['blockVisibility'] ?? null ) ) {
+				if ( false === ( $block['attrs']['metadata']['blockVisibility'] ?? null ) && WP_Block_Type_Registry::get_instance()->is_registered( $block['blockName'] ) ) {
 					$block = array(
 						'blockName'    => null,
 						'attrs'        => array(),

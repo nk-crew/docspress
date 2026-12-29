@@ -134,14 +134,14 @@ class SearchTest extends DocsPress_TestCase {
 		wp_update_post(
 			array(
 				'ID'           => $id,
-				'post_content' => $text( 'Visible okapi & more.' ) . $text( 'Hidden quokka.', $hide ) . '<!-- wp:group --><div class="wp-block-group">' . $text( 'Nested okapi.' ) . $text( 'Nested quokka.', $hide ) . '</div><!-- /wp:group -->' . $text( 'Wide okapi.', ' {"metadata":{"blockVisibility":{"viewport":{"mobile":false}}}}' ),
+				'post_content' => $text( 'Visible okapi & more.' ) . $text( 'Hidden quokka.', $hide ) . '<!-- wp:group --><div class="wp-block-group">' . $text( 'Nested okapi.' ) . $text( 'Nested quokka.', $hide ) . '</div><!-- /wp:group -->' . $text( 'Wide okapi.', ' {"metadata":{"blockVisibility":{"viewport":{"mobile":false}}}}' ) . "<!-- wp:example/removed$hide --><p>Left okapi.</p><!-- /wp:example/removed -->",
 			)
 		);
 
 		$this->assertSame( array(), self::search( array( 's' => 'quokka', 'format' => 'json' ) )['groups'], 'a hidden block is not found' );
 		$items = self::search( array( 's' => 'okapi', 'format' => 'json' ) )['groups'][0]['items'];
 		$this->assertSame( array( $id ), wp_list_pluck( $items, 'id' ) );
-		$this->assertSame( 'Visible okapi & more. Nested okapi. Wide okapi.', $items[0]['excerpt'] );
+		$this->assertSame( 'Visible okapi & more. Nested okapi. Wide okapi. Left okapi.', $items[0]['excerpt'] );
 		$this->assertStringContainsString( 'Hidden quokka.', get_post( $id )->post_content, 'the article keeps its blocks' );
 	}
 
