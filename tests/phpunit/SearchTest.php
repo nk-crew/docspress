@@ -123,6 +123,7 @@ class SearchTest extends DocsPress_TestCase {
 		$this->assertTrue( false !== strpos( $html, '<div class="docspress-docsearch" data-docsearch-app-id="APP" data-docsearch-api-key="KEY" data-docsearch-index-name="INDEX"></div>' ), 'DocSearch container rendered' );
 		$this->assertTrue( false === strpos( $html, 'data-docspress-search' ), 'no dialog opener with DocSearch' );
 		$this->assertSame( 'docsearch', docspress()->script_vars()['search']['mode'], 'the dialog stays off with DocSearch' );
+		$this->assertSame( array( 'appId' => 'APP', 'apiKey' => 'KEY', 'indexName' => 'INDEX' ), docspress()->script_vars()['docsearch_index'], 'the scripts get the index of the settings' );
 
 		update_option( 'docspress_v3_single', $saved );
 	}

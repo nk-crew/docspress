@@ -310,8 +310,7 @@ class DocsPress {
 	 */
 	public function script_vars() {
 		$search = docspress()->get_option( 'sidebar_show_search', 'docspress_single', true );
-
-		return array(
+		$vars   = array(
 			'ajaxurl'         => admin_url( 'admin-ajax.php' ),
 			'search_url'      => rest_url( 'docspress/v1/search' ),
 			'search_nonce'    => is_user_logged_in() ? wp_create_nonce( 'wp_rest' ) : '',
@@ -345,6 +344,17 @@ class DocsPress {
 				'esc'      => __( 'to close', 'docspress' ),
 			),
 		);
+
+		// A theme with its own sidebar template can name another index in its container.
+		if ( 'docsearch' === $search && ! locate_template( docspress()->theme_dir_path . 'single/sidebar.php' ) ) {
+			$vars['docsearch_index'] = array(
+				'appId'     => (string) docspress()->get_option( 'docsearch_app_id', 'docspress_single' ),
+				'apiKey'    => (string) docspress()->get_option( 'docsearch_api_key', 'docspress_single' ),
+				'indexName' => (string) docspress()->get_option( 'docsearch_index_name', 'docspress_single' ),
+			);
+		}
+
+		return $vars;
 	}
 
 	/**

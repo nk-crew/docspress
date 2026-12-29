@@ -51,7 +51,7 @@ class DocsPress {
 
 	init() {
 		this.initSearch();
-		initDocSearch(window.docspress_vars.docsearch);
+		initDocSearch(window.docspress_vars);
 		drawDocSearchButtons();
 		this.initAnchors();
 		this.initFeedbacks();

@@ -48,7 +48,18 @@ function loadScript(src) {
 	});
 }
 
-function createDocSearch(src) {
+// The index of a theme template, and of a page cached before the settings came with the script data.
+function containerIndex(button) {
+	const { docsearchAppId, docsearchApiKey, docsearchIndexName } =
+		button.closest('.docspress-docsearch').dataset;
+	return {
+		appId: docsearchAppId,
+		apiKey: docsearchApiKey,
+		indexName: docsearchIndexName,
+	};
+}
+
+function createDocSearch(src, index) {
 	let instance;
 	let listening = false;
 	let loading = false;
@@ -79,17 +90,13 @@ function createDocSearch(src) {
 			?.focus({ preventScroll: true });
 	}
 
-	async function load({
-		docsearchAppId,
-		docsearchApiKey,
-		docsearchIndexName,
-	}) {
+	async function load({ appId, apiKey, indexName }) {
 		await loadScript(src);
 		lockPageForDocSearch(onToggle);
 		instance = window.docsearch({
-			appId: docsearchAppId,
-			apiKey: docsearchApiKey,
-			indexName: docsearchIndexName,
+			appId,
+			apiKey,
+			indexName,
 			// The page keeps its own buttons, because every article brings new ones.
 			container: document.createElement('div'),
 			onReady() {
@@ -111,7 +118,7 @@ function createDocSearch(src) {
 			}
 			loading = true;
 			try {
-				await load(button.closest('.docspress-docsearch').dataset);
+				await load(index ?? containerIndex(button));
 			} catch {
 				// The next press tries again.
 				return;
@@ -174,12 +181,17 @@ function createDocSearch(src) {
 /**
  * Load DocSearch once a reader presses its button or its keys.
  *
- * @param {string}   src      Address of the DocSearch script.
- * @param {Function} [onOpen] Runs when the search window opens.
+ * @param {Object}   vars                   Script data of the page.
+ * @param {string}   vars.docsearch         Address of the DocSearch script.
+ * @param {Object}   [vars.docsearch_index] Index from the settings. Without it the pressed container names one.
+ * @param {Function} [onOpen]               Runs when the search window opens.
  */
-export function initDocSearch(src, onOpen) {
+export function initDocSearch(vars, onOpen) {
 	// Each script bundles its own copy of this module, and a page has one search.
-	window.docspressDocSearch ??= createDocSearch(src);
+	window.docspressDocSearch ??= createDocSearch(
+		vars.docsearch,
+		vars.docsearch_index
+	);
 	window.docspressDocSearch.onOpen ??= onOpen;
 }
 
