@@ -1,5 +1,11 @@
 import { expect, test } from '@wordpress/e2e-test-utils-playwright';
-import { ARTICLE, expectDocSearchOnDemand, useDocSearch } from '../utils/docs';
+import {
+	ARTICLE,
+	createDoc,
+	expectDocSearchOnDemand,
+	useDocSearch,
+} from '../utils/docs';
+import { deleteDocs } from '../utils/interactive-docs';
 
 // Readers have no WordPress account.
 test.use({ storageState: { cookies: [], origins: [] } });
@@ -46,6 +52,32 @@ test.describe('Help center', () => {
 
 		test('loads when a reader opens it', ({ page }) =>
 			expectDocSearchOnDemand(page));
+
+		test('searches the index of the settings from every button', async ({
+			page,
+			requestUtils,
+		}) => {
+			const { id, link } = await createDoc(requestUtils, {
+				title: 'Two buttons',
+				content:
+					'<!-- wp:html --><div class="docspress-docsearch" data-docsearch-app-id="another" data-docsearch-api-key="another" data-docsearch-index-name="another"></div><!-- /wp:html -->',
+			});
+			const asked = [];
+			await page.route(/algolia/, (route) => {
+				asked.push(new URL(route.request().url()).hostname);
+				return route.fulfill({ json: { results: [] } });
+			});
+
+			await page.goto(link);
+			await page.getByRole('button', { name: 'Search' }).last().click();
+			await page
+				.locator('.DocSearch-Modal')
+				.getByRole('searchbox')
+				.fill('widget');
+			await expect.poll(() => asked[0]).toMatch(/^app-dsn\./);
+
+			await deleteDocs(requestUtils, [id]);
+		});
 
 		test('opens in place of the phone menu and gives the focus back', async ({
 			page,

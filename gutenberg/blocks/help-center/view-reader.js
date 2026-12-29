@@ -1125,7 +1125,7 @@ export function initializeReader({ vars, emit, moduleBase, state, navigate }) {
 
 	function init() {
 		initAnchors();
-		initDocSearch(vars.docsearch, closeMenu);
+		initDocSearch(vars, closeMenu);
 		// The router takes what it finds for a part of the page, and adds it again on the way back to it.
 		if (
 			!document.querySelector(

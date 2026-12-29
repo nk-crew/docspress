@@ -311,8 +311,7 @@ class DocsPress {
 	 */
 	public function script_vars() {
 		$search = docspress()->get_option( 'sidebar_show_search', 'docspress_single', true );
-
-		return array(
+		$vars   = array(
 			'ajaxurl'         => admin_url( 'admin-ajax.php' ),
 			'search_url'      => rest_url( 'docspress/v1/search' ),
 			'search_nonce'    => is_user_logged_in() ? wp_create_nonce( 'wp_rest' ) : '',
@@ -346,6 +345,21 @@ class DocsPress {
 				'esc'      => __( 'to close', 'docspress' ),
 			),
 		);
+
+		// A theme with its own template for a page or its sidebar can name another index in its container.
+		$own_templates = array_map(
+			static fn ( $name ) => docspress()->theme_dir_path . $name . '.php',
+			array( 'single', 'single/page', 'single/sidebar', 'archive', 'archive/page', 'search' )
+		);
+		if ( 'docsearch' === $search && ! locate_template( $own_templates ) ) {
+			$vars['docsearch_index'] = array(
+				'appId'     => (string) docspress()->get_option( 'docsearch_app_id', 'docspress_single' ),
+				'apiKey'    => (string) docspress()->get_option( 'docsearch_api_key', 'docspress_single' ),
+				'indexName' => (string) docspress()->get_option( 'docsearch_index_name', 'docspress_single' ),
+			);
+		}
+
+		return $vars;
 	}
 
 	/**
