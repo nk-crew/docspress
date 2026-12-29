@@ -418,7 +418,22 @@ class SingleDocumentationTest extends DocsPress_TestCase {
 		$this->assertSame( array_fill_keys( $surfaces, 'nested open other private' ), $this->listed( self::user( 'test-private-reader' ), $articles ), 'a reader of private docs' );
 		remove_role( 'test-private-reader' );
 
+		add_role( 'test-docs-author', 'Docs author', array( 'read' => true, 'edit_docs' => true, 'edit_published_docs' => true ) );
+		$author = self::user( 'test-docs-author' );
+		wp_update_post( array( 'ID' => $articles['nested'], 'post_author' => $author ) );
+		$this->assertSame( array_fill_keys( $surfaces, 'nested open other' ), $this->listed( $author, $articles ), 'the author of a closed article' );
+		remove_role( 'test-docs-author' );
+
+		$theme = static fn( $query ) => $query->is_main_query() && $query->is_search() && $query->set( 'post__not_in', array( $articles['other'] ) );
+		add_action( 'pre_get_posts', $theme );
+		$this->go_to( '/?s=Listneedle' );
+		remove_action( 'pre_get_posts', $theme );
+		$this->assertSame( array( $articles['open'] ), wp_list_pluck( $GLOBALS['wp_query']->posts, 'ID' ), 'a theme that hides one more article from the search' );
+
 		wp_update_post( array( 'ID' => $root, 'post_status' => 'private' ) );
+		$this->go_to( '/?post_type=docs' );
+		DocsPress_Template_Loader::template_loader( '' );
+		$this->assertSame( array( 'Other Manual' ), wp_list_pluck( $GLOBALS['wp_query']->posts, 'post_title' ), 'the docs home without the private documentation' );
 		$this->assertSame( array_fill_keys( $surfaces, 'other' ), $this->listed( 0, $articles ), 'the whole documentation is private' );
 	}
 
