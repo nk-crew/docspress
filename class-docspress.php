@@ -392,7 +392,7 @@ class DocsPress {
 
 		$vars = $this->script_vars();
 		if ( is_user_logged_in() ) {
-			// Any site can load a script. The docs page itself has the nonces of the user.
+			// The docs page prints the session data.
 			unset( $vars['search_nonce'], $vars['nonce'] );
 		}
 
