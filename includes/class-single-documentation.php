@@ -49,6 +49,7 @@ class DocsPress_Single_Documentation {
 		add_filter( 'do_redirect_guess_404_permalink', array( __CLASS__, 'allow_redirect_guess' ) );
 		add_filter( 'oembed_response_data', array( __CLASS__, 'embed_public' ), 20, 2 );
 		add_filter( 'widget_comments_args', array( __CLASS__, 'comments_without_closed' ) );
+		add_filter( 'rest_comment_query', array( __CLASS__, 'rest_comments_without_closed' ) );
 		add_filter( 'the_posts', array( __CLASS__, 'feed_posts' ), 10, 2 );
 		// A theme can choose the types and the excluded posts of a list at the default priority.
 		add_action( 'pre_get_posts', array( __CLASS__, 'leave_closed_out_of_lists' ), PHP_INT_MAX );
@@ -397,6 +398,21 @@ class DocsPress_Single_Documentation {
 	 */
 	public static function comments_without_closed( $args ) {
 		$args['post__not_in'] = array_merge( wp_parse_id_list( $args['post__not_in'] ?? array() ), self::closed_ids() ); // phpcs:ignore WordPressVIPMinimum.Performance.WPQueryParams.PostNotIn_post__not_in
+
+		return $args;
+	}
+
+	/**
+	 * Leave comments of closed docs out of the core REST comments route, so its total and pages are right.
+	 *
+	 * @param array $args WP_Comment_Query arguments.
+	 * @return array
+	 */
+	public static function rest_comments_without_closed( $args ) {
+		$closed = self::closed_ids();
+		if ( $closed ) {
+			$args['post__not_in'] = array_merge( wp_parse_id_list( $args['post__not_in'] ?? array() ), $closed ); // phpcs:ignore WordPressVIPMinimum.Performance.WPQueryParams.PostNotIn_post__not_in
+		}
 
 		return $args;
 	}
@@ -1282,6 +1298,12 @@ class DocsPress_Single_Documentation {
 	 * @return bool
 	 */
 	private static function leads_to_closed() {
+		$types = array_filter( (array) get_query_var( 'post_type' ) );
+		if ( $types && ! in_array( 'docs', $types, true ) ) {
+			// WordPress guesses only among the named types, so a closed doc cannot be the target.
+			return false;
+		}
+
 		$id     = max( (int) get_query_var( 'p' ), (int) get_query_var( 'page_id' ), (int) get_query_var( 'attachment_id' ) );
 		$name   = (string) get_query_var( 'name' );
 		$closed = $id || '' !== $name ? self::closed_ids() : array();
