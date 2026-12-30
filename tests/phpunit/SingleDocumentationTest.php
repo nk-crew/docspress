@@ -155,6 +155,23 @@ class SingleDocumentationTest extends DocsPress_TestCase {
 		$this->assertSame( '', get_post_meta( $moved, '_docspress_previous_parent', true ), 'the missing parent is no longer recorded' );
 	}
 
+	public function test_the_docs_index_can_stand_in_the_introduction_it_prints() {
+		$root = self::doc( 'Index Manual' );
+		self::doc( 'Index Article', self::doc( 'Index Collection', $root ) );
+		wp_update_post( array( 'ID' => $root, 'post_content' => '<p>Index introduction</p><!-- wp:docspress/documentation-index /-->' ) );
+		self::single_setting( $root );
+
+		$depth = 0;
+		$stop  = static function ( $html, $block ) use ( &$depth ) {
+			return 'docspress/documentation-index' === $block['blockName'] && ++$depth > 5 ? 'too deep' : $html;
+		};
+		add_filter( 'pre_render_block', $stop, 10, 2 );
+		$html = do_blocks( '<!-- wp:docspress/documentation-index /-->' );
+		remove_filter( 'pre_render_block', $stop );
+		$this->assertSame( 1, substr_count( $html, 'Index introduction' ) );
+		$this->assertStringContainsString( 'Index Article', $html );
+	}
+
 	public function test_a_settings_save_does_not_reparent_collections_while_the_manager_is_writing() {
 		$root       = self::doc( 'Busy Manual' );
 		$collection = self::doc( 'Busy Start', $root );

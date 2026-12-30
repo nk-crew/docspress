@@ -1033,7 +1033,8 @@ class DocsPress_Help_Center_View {
 	public static function documentation_index() {
 		$single = DocsPress_Single_Documentation::public_id();
 		if ( $single ) {
-			$content = DocsPress_Help_Center::get_content( get_post( $single ), true );
+			// The introduction can hold this same block.
+			$content = DocsPress_Help_Center::is_rendering( $single ) ? '' : DocsPress_Help_Center::get_content( get_post( $single ), true );
 
 			return ( '' !== trim( $content ) ? '<div class="docspress-content entry-content">' . $content . '</div>' : '' )
 				. self::collections_index( get_post( $single ) );
