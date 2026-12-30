@@ -226,6 +226,12 @@ class SingleDocumentationTest extends DocsPress_TestCase {
 			$this->assertSame( $first, $names( $third )[1], 'WordPress lists a protected doc' );
 			self::single_setting( $root );
 			$this->assertSame( array( $root, $last ), array_slice( $names( $third ), 1 ), 'the single documentation layout leaves it out' );
+
+			// A reader who entered the password may open the neighbour, so it stays in the navigation.
+			$unlock = static fn( $required, $post ) => (int) $post->ID === $first ? false : $required;
+			add_filter( 'post_password_required', $unlock, 10, 2 );
+			$this->assertSame( $first, $names( $third )[1], 'an unlocked protected neighbour is linked again' );
+			remove_filter( 'post_password_required', $unlock, 10 );
 		} finally {
 			unset( $GLOBALS['post'] );
 		}
