@@ -96,6 +96,24 @@ class DocsPress_Feedback {
 	}
 
 	/**
+	 * Whether articles show the vote buttons.
+	 *
+	 * @return bool
+	 */
+	public static function votes_enabled() {
+		return (bool) docspress()->get_option( 'show_feedback_buttons', 'docspress_single', true );
+	}
+
+	/**
+	 * Whether articles show the suggestion form, which opens after a vote.
+	 *
+	 * @return bool
+	 */
+	public static function suggestions_enabled() {
+		return self::votes_enabled() && docspress()->get_option( 'show_feedback_suggestion', 'docspress_single', false );
+	}
+
+	/**
 	 * Save a reader's comment. A repeated submit of the same comment returns the entry it
 	 * created and saves nothing new.
 	 *
