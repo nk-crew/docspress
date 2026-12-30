@@ -92,4 +92,34 @@ class LegacyExportsTest extends DocsPress_TestCase {
 			wp_set_current_user( 0 );
 		}
 	}
+
+	public function test_the_notice_shows_only_on_docspress_screens() {
+		require_once WP_PLUGIN_DIR . '/docspress/includes/admin/class-legacy-exports.php';
+		$base = wp_get_upload_dir()['basedir'] . '/docspress-export';
+		wp_mkdir_p( $base );
+		file_put_contents( $base . '/manual.zip', 'x' );
+		wp_set_current_user( 1 );
+		$page = new DocsPress_Legacy_Exports();
+		$show = static function () use ( $page ) {
+			delete_transient( 'docspress_legacy_exports_present' );
+			ob_start();
+			$page->notice();
+			return ob_get_clean();
+		};
+		try {
+			set_current_screen( 'edit-docs' );
+			$this->assertStringContainsString( 'tools.php?page=docspress-legacy-exports', $show(), 'shows on the docs list' );
+			set_current_screen( 'dashboard' );
+			$this->assertSame( '', $show(), 'silent on an unrelated screen' );
+			$cleanup     = WP_Screen::get( 'tools_page_docspress-legacy-exports' );
+			$GLOBALS['current_screen'] = $cleanup;
+			$this->assertSame( '', $show(), 'silent on the cleanup page itself' );
+		} finally {
+			unlink( $base . '/manual.zip' );
+			rmdir( $base );
+			delete_transient( 'docspress_legacy_exports_present' );
+			set_current_screen( 'front' );
+			wp_set_current_user( 0 );
+		}
+	}
 }
