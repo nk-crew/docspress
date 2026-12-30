@@ -215,7 +215,8 @@ class DocsPress_Search {
 			}
 		}
 
-		return $typed ? array_values( $typed ) : $words;
+		// One word can have many spellings, and each adds conditions to the query.
+		return $typed ? array_slice( array_values( $typed ), 0, 16 ) : $words;
 	}
 
 	/**
