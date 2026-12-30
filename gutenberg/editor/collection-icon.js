@@ -182,15 +182,20 @@ function IconLibrary({ value, onChoose, onClose }) {
 	);
 }
 
+// Names the icon registry accepts, so a stored value cannot reach another REST path.
+const iconName =
+	/^[a-z0-9](?:[a-z0-9_-]*[a-z0-9])?\/[a-z0-9](?:[a-z0-9_-]*[a-z0-9])?$/;
+
 export default function CollectionIcon({ value, onChange }) {
 	const [open, setOpen] = useState(false);
 	const chooseButton = useRef(null);
+	const named = value && iconName.test(value) ? value : null;
 	const icon = useSelect(
 		(select) =>
-			value
-				? select('core').getEntityRecord('root', 'icon', value)
+			named
+				? select('core').getEntityRecord('root', 'icon', named)
 				: null,
-		[value]
+		[named]
 	);
 
 	return (
