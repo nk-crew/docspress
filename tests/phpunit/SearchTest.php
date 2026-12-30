@@ -240,6 +240,10 @@ class SearchTest extends DocsPress_TestCase {
 
 		$this->assertSame( array( 'install', 'pro', 'version' ), DocsPress_Search::words( 'How do I install the Pro version?' ), 'common words are left out' );
 		$this->assertSame( array( 'how', 'to' ), DocsPress_Search::words( 'How to' ), 'unless nothing else is left' );
+		$spellings = array( 'a', 'à', 'á', 'â', 'ã', 'å' );
+		$many      = implode( ' ', array_map( static fn( $first ) => "{$first}x{$first} " . implode( ' ', array_map( static fn( $last ) => "{$first}x{$last}", $spellings ) ), $spellings ) );
+		$this->assertCount( 16, DocsPress_Search::typed_words( $many ), 'one word in many spellings is not many words' );
+		$this->assertSame( array( 'über', 'café' ), DocsPress_Search::typed_words( 'Über the café' ), 'ordinary words keep their accents' );
 		$this->assertTrue( DocsPress_Search::matches( 'comment', 'show comments here' ), 'English forms match' );
 		$this->assertTrue( ! DocsPress_Search::matches( 'pro', 'product page' ), 'a word does not match inside another' );
 		$this->assertTrue( ! DocsPress_Search::matches( 'notes', 'not here' ), 'an ending is not cut down to another word' );
