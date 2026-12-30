@@ -871,12 +871,16 @@ class DocsPress {
 			$temp_crumbs = array();
 
 			while ( $parent_id ) {
-				$page          = get_post( $parent_id );
+				$page      = get_post( $parent_id );
+				$parent_id = $page->post_parent;
+				if ( ! DocsPress_Help_Center::is_readable( $page ) ) {
+					continue;
+				}
+
 				$temp_crumbs[] = array(
 					'label'    => get_the_title( $page->ID ),
 					'url'      => get_permalink( $page->ID ),
 				);
-				$parent_id     = $page->post_parent;
 			}
 
 			$temp_crumbs = array_reverse( $temp_crumbs );
@@ -899,11 +903,10 @@ class DocsPress {
 
 		$next_query = "SELECT ID FROM $wpdb->posts
         WHERE post_parent = $post->post_parent and post_type = 'docs' and post_status = 'publish' and menu_order > $post->menu_order
-        ORDER BY menu_order ASC
-        LIMIT 0, 1";
+        ORDER BY menu_order ASC";
 
 		// phpcs:ignore
-		return (int) $wpdb->get_var( $next_query );
+		return $this->first_readable( $wpdb->get_col( $next_query ) );
 	}
 
 	/**
@@ -916,10 +919,25 @@ class DocsPress {
 
 		$prev_query = "SELECT ID FROM $wpdb->posts
         WHERE post_parent = $post->post_parent and post_type = 'docs' and post_status = 'publish' and menu_order < $post->menu_order
-        ORDER BY menu_order DESC
-        LIMIT 0, 1";
+        ORDER BY menu_order DESC";
 
 		// phpcs:ignore
-		return (int) $wpdb->get_var( $prev_query );
+		return $this->first_readable( $wpdb->get_col( $prev_query ) );
+	}
+
+	/**
+	 * The nearest doc that the reader may open.
+	 *
+	 * @param string[] $ids Doc IDs, nearest first.
+	 * @return int 0 when there is none.
+	 */
+	private function first_readable( $ids ) {
+		foreach ( $ids as $id ) {
+			if ( DocsPress_Help_Center::is_readable( get_post( (int) $id ) ) ) {
+				return (int) $id;
+			}
+		}
+
+		return 0;
 	}
 } // DocsPress

@@ -205,6 +205,32 @@ class SingleDocumentationTest extends DocsPress_TestCase {
 		$this->assertSame( home_url( '/docs/schedule-start-2/' ), get_permalink( $future ), 'the scheduled post has a different URL' );
 	}
 
+	public function test_the_2_x_breadcrumbs_and_neighbours_name_only_docs_the_reader_may_open() {
+		$root  = self::doc( 'Old Manual' );
+		$first = self::doc( 'Old First', $root, 1 );
+		$draft = self::doc( 'Old Draft', $root, 2 );
+		$child = self::doc( 'Old Child', $draft );
+		$third = self::doc( 'Old Third', $root, 3 );
+		$last  = self::doc( 'Old Last', $root, 4 );
+		$names = function ( $id ) {
+			$GLOBALS['post'] = get_post( $id );
+			return array( array_values( preg_grep( '/^Old /', wp_list_pluck( docspress()->get_breadcrumbs_array(), 'label' ) ) ), docspress()->get_previous_adjacent_doc_id(), docspress()->get_next_adjacent_doc_id() );
+		};
+		try {
+			$this->assertSame( array( array( 'Old Manual', 'Old Draft' ), 0, 0 ), $names( $child ) );
+			wp_update_post( array( 'ID' => $draft, 'post_status' => 'draft' ) );
+			$this->assertSame( array( array( 'Old Manual' ), 0, 0 ), $names( $child ), 'a draft parent' );
+			$this->assertSame( array( array( 'Old Manual' ), $first, $last ), $names( $third ) );
+
+			wp_update_post( array( 'ID' => $first, 'post_password' => 'fixture-only' ) );
+			$this->assertSame( $first, $names( $third )[1], 'WordPress lists a protected doc' );
+			self::single_setting( $root );
+			$this->assertSame( array( $root, $last ), array_slice( $names( $third ), 1 ), 'the single documentation layout leaves it out' );
+		} finally {
+			unset( $GLOBALS['post'] );
+		}
+	}
+
 	public function test_article_comment_feeds_keep_their_article_with_the_short_url_and_the_legacy_feed_redirects() {
 		$root    = self::doc( 'Feed Manual' );
 		$article = self::doc( 'Feed Article', self::doc( 'Feed Start', $root ) );
