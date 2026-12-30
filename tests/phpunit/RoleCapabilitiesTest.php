@@ -697,6 +697,10 @@ class RoleCapabilitiesTest extends DocsPress_TestCase {
 		foreach ( array( 'a/../b.css', 'a/%2e%2e/b.css', 'a/..%5cb.css', '../../b.css' ) as $address ) {
 			$this->assertFalse( $export->get_path( content_url( $address ) ), $address );
 		}
+		$root = preg_replace( '/^https?:/', '', $export->wp_root_url );
+		foreach ( array( "$export->wp_root_url/$root-old/b.css", "$export->wp_root_url$root-old/b.css", "$export->wp_root_url-old/b.css" ) as $address ) {
+			$this->assertFalse( $export->get_path( $address ), $address );
+		}
 
 		// A site can define WP_CONTENT_DIR as `__DIR__ . '/../wp-content'`.
 		$export->wp_root_dir .= '/wp/..';
