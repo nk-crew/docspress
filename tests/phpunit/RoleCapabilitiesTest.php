@@ -702,6 +702,13 @@ class RoleCapabilitiesTest extends DocsPress_TestCase {
 			$this->assertFalse( $export->get_path( $address ), $address );
 		}
 
+		// A content URL that keeps a trailing slash still maps its assets to files.
+		$slashed                = clone $export;
+		$slashed->wp_site_url   = 'https://example.test:8443/manual';
+		$slashed->wp_root_url   = 'https://example.test:8443/manual/';
+		$this->assertSame( $slashed->wp_root_dir . '/wp-includes/x.css', $slashed->get_path( 'https://example.test:8443/manual/wp-includes/x.css' ) );
+		$this->assertSame( $slashed->wp_root_dir . '/wp-content/a/b.css', $slashed->get_path( 'https://example.test:8443/manual/wp-content/a/b.css' ) );
+
 		// A site can define WP_CONTENT_DIR as `__DIR__ . '/../wp-content'`.
 		$export->wp_root_dir .= '/wp/..';
 		$this->assertSame( $export->wp_root_dir . '/wp-content/a/b.css', $export->get_path( content_url( 'a/b.css' ) ) );

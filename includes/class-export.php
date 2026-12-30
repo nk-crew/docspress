@@ -1141,7 +1141,7 @@ LOD;
 		}
 
 		// try to remove "wp root url" from url while not minding http<>https.
-		$tmp_ao_root = preg_replace( '/https?:/', '', $this->wp_root_url );
+		$tmp_ao_root = untrailingslashit( preg_replace( '/https?:/', '', $this->wp_root_url ) );
 		$tmp_url     = preg_replace( '/https?:/', '', $url );
 		if ( ! str_starts_with( $tmp_url, $tmp_ao_root . '/' ) ) {
 			return false;
