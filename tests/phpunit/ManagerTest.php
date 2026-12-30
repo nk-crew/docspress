@@ -155,6 +155,37 @@ class ManagerTest extends DocsPress_TestCase {
 		$this->assertSame( array( 'Bee', 'Ant', 'Cat' ), self::rows( $documentation, $col, self::ADMIN_ID ), 'Ant moved down one' );
 	}
 
+	public function test_a_move_keeps_html_a_mover_may_not_write() {
+		$documentation = self::doc( 'Keep Documentation' );
+		$from          = self::doc( 'Keep From', $documentation );
+		$to            = self::doc( 'Keep To', $documentation );
+		$article       = self::doc( 'Keep Article', $from, 0 );
+		$content       = '<iframe src="https://video.example/1"></iframe><p>C:\\\\ok & "more"</p>';
+		wp_set_current_user( self::ADMIN_ID );
+		kses_init();
+		wp_update_post( wp_slash( array( 'ID' => $article, 'post_content' => $content, 'post_title' => 'Keep \\\\ Article' ) ) );
+		wp_set_current_user( 0 );
+		kses_init();
+		$this->assertSame( $content, get_post( $article )->post_content );
+
+		add_role( 'test-mover', 'Mover', array( 'read' => true, 'edit_docs' => true, 'edit_published_docs' => true, 'edit_others_docs' => true ) );
+		$mover = self::user( 'test-mover' );
+		$this->assertFalse( user_can( $mover, 'unfiltered_html' ), 'the mover may not post raw HTML' );
+		wp_set_current_user( $mover );
+		kses_init();
+		try {
+			list( $status ) = self::rest( 'POST', '/move', array( 'id' => $article, 'parent' => $to, 'from' => $from ), $mover );
+			$this->assertSame( 200, $status, 'the mover moves the article' );
+		} finally {
+			wp_set_current_user( 0 );
+			kses_init();
+			remove_role( 'test-mover' );
+		}
+
+		$this->assertSame( $to, wp_get_post_parent_id( $article ), 'the article moved' );
+		$this->assertSame( array( $content, 'Keep \\\\ Article' ), array( get_post( $article )->post_content, get_post( $article )->post_title ), 'its text is unchanged' );
+	}
+
 	public function test_a_shared_article_is_never_shown_twice_in_one_collection() {
 		$p1      = self::doc( 'Twice One' );
 		$c1      = self::doc( 'Twice Home', $p1 );

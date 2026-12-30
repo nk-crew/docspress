@@ -316,6 +316,32 @@ class SingleDocumentationTest extends DocsPress_TestCase {
 		$this->assertSame( array(), $scans, 'rename issues no query loading all docs posts' );
 	}
 
+	public function test_deleting_a_collection_keeps_the_html_of_its_articles() {
+		$root       = self::doc( 'Html Manual' );
+		$collection = self::doc( 'Html Collection', $root );
+		$article    = self::doc( 'Html Article', $collection );
+		$content    = '<iframe src="https://video.example/1"></iframe><p style="display:grid">C:\\docs & "more"</p>';
+		wp_set_current_user( self::user( 'administrator' ) );
+		wp_update_post( wp_slash( array( 'ID' => $article, 'post_content' => $content, 'post_title' => 'Html \\ Article' ) ) );
+		$this->assertSame( $content, get_post( $article )->post_content );
+		self::single_setting( $root );
+
+		add_role( 'test-docs-author', 'Docs author', array( 'read' => true, 'edit_docs' => true, 'edit_published_docs' => true, 'delete_docs' => true, 'delete_published_docs' => true ) );
+		$author = self::user( 'test-docs-author' );
+		wp_update_post( array( 'ID' => $collection, 'post_author' => $author ) );
+		wp_set_current_user( $author );
+		kses_init();
+		try {
+			$this->assertNotFalse( wp_delete_post( $collection, true ) );
+		} finally {
+			remove_role( 'test-docs-author' );
+			wp_set_current_user( 0 );
+			kses_init();
+		}
+
+		$this->assertSame( array( $content, 'Html \\ Article', 0 ), array( get_post( $article )->post_content, get_post( $article )->post_title, get_post( $article )->post_parent ) );
+	}
+
 	public function test_a_comment_page_n_collection_url_does_not_collide_with_the_single_docs_home() {
 		$root       = self::doc( 'Comment Path Manual' );
 		$collection = self::doc( 'comment-page-3', $root );

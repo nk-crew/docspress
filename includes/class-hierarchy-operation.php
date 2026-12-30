@@ -319,15 +319,24 @@ class DocsPress_Hierarchy_Operation {
 				return true;
 			}
 
-			$result = wp_update_post(
-				array(
-					'ID'          => $id,
-					'post_parent' => $change['parent'],
-					'post_name'   => $slug,
-				),
-				true
-			);
-			$saved  = get_post( $id );
+			// WordPress saves the stored text again and filters it for the current user, who may be moving docs of others.
+			$text = wp_slash( wp_array_slice_assoc( get_post( $id, ARRAY_A ), array( 'post_title', 'post_content', 'post_excerpt', 'post_content_filtered' ) ) );
+			$keep = static fn ( $data, $post ) => (int) ( $post['ID'] ?? 0 ) === $id ? array_merge( $data, $text ) : $data;
+
+			add_filter( 'wp_insert_post_data', $keep, PHP_INT_MAX, 2 );
+			try {
+				$result = wp_update_post(
+					array(
+						'ID'          => $id,
+						'post_parent' => $change['parent'],
+						'post_name'   => $slug,
+					),
+					true
+				);
+			} finally {
+				remove_filter( 'wp_insert_post_data', $keep, PHP_INT_MAX );
+			}
+			$saved = get_post( $id );
 			if ( ! $result || is_wp_error( $result ) || ! $saved || (int) $saved->post_parent !== $change['parent'] ) {
 				return false;
 			}
