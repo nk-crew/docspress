@@ -437,6 +437,85 @@ class SingleDocumentationTest extends DocsPress_TestCase {
 		$this->assertSame( array_fill_keys( $surfaces, 'other' ), $this->listed( 0, $articles ), 'the whole documentation is private' );
 	}
 
+	public function test_an_article_of_a_closed_collection_stays_closed_on_every_way_to_its_page() {
+		$this->set_permalink_structure( '/%postname%/' );
+		$root     = self::doc( 'Way Manual' );
+		$articles = array(
+			'open'  => self::doc( 'Wayopen article', self::doc( 'Way Collection', $root ) ),
+			'draft' => self::doc( 'Waydraft article', $draft = self::doc( 'Way Draft', $root, 0, 'draft' ) ),
+		);
+		wp_update_post( array( 'ID' => $draft, 'post_name' => 'way-draft' ) );
+		foreach ( $articles as $id ) {
+			self::factory()->comment->create( array( 'comment_post_ID' => $id ) );
+		}
+		self::single_setting( $root );
+		$ways = function ( $id, $slug ) {
+			$found = array();
+			$page  = static function ( $query ) {
+				DocsPress_Single_Documentation::redirect();
+				return ! $query->is_404();
+			};
+			$path  = wp_make_link_relative( get_permalink( $id ) );
+			$found['page']    = self::single_request( $path, $page );
+			$found['preview'] = self::single_request( "$path?preview=true", $page );
+			$found['post']    = self::single_request(
+				$path,
+				static function ( $query ) use ( $page ) {
+					$_SERVER['REQUEST_METHOD'] = 'POST';
+					return $page( $query );
+				}
+			);
+			foreach ( array( 'guess' => "/docs/$slug?utm=1", 'number' => "/?p=$id" ) as $way => $missing ) {
+				$found[ $way ] = self::single_request(
+					$missing,
+					static function () use ( $missing ) {
+						add_action( 'template_redirect', 'redirect_canonical' );
+						DocsPress_Single_Documentation::redirect();
+						return has_action( 'template_redirect', 'redirect_canonical' ) && redirect_canonical( home_url( $missing ), false );
+					}
+				);
+			}
+			$found['embed']    = (bool) get_oembed_response_data( $id, 600 );
+			$found['comments'] = str_contains( do_blocks( '<!-- wp:latest-comments /-->' ), $slug );
+			return array_keys( array_filter( $found ) );
+		};
+
+		$all = array( 'page', 'preview', 'post', 'guess', 'number', 'embed', 'comments' );
+		$this->assertSame( $all, $ways( $articles['open'], 'wayopen' ), 'a visitor, open article' );
+		$this->assertSame( array(), $ways( $articles['draft'], 'waydraft' ), 'a visitor, closed article' );
+		wp_set_current_user( self::user( 'editor' ) );
+		$this->assertSame( array( 'preview', 'guess', 'number', 'comments' ), $ways( $articles['draft'], 'waydraft' ), 'an editor previews the article of a draft collection' );
+	}
+
+	public function test_closed_comments_leave_the_rest_total_right_and_a_post_guess_still_redirects() {
+		$this->set_permalink_structure( '/%postname%/' );
+		$root = self::doc( 'Count Manual' );
+		$open = self::doc( 'Countopen', self::doc( 'Count Collection', $root ) );
+		$shut = self::doc( 'Countshut', self::doc( 'Count Draft', $root, 0, 'draft' ) );
+		self::factory()->comment->create( array( 'comment_post_ID' => $open ) );
+		self::factory()->comment->create( array( 'comment_post_ID' => $shut ) );
+		self::single_setting( $root );
+
+		$response = rest_do_request( new WP_REST_Request( 'GET', '/wp/v2/comments' ) );
+		$ids      = wp_list_pluck( $response->get_data(), 'post' );
+		$this->assertSame( array( $open ), array_values( array_unique( $ids ) ), 'only the open article comment is returned' );
+		$this->assertSame( 1, (int) $response->get_headers()['X-WP-Total'], 'the total counts only the readable comment' );
+
+		// #254 only decides whether it keeps WordPress's own 404 guess; it must keep it when a closed doc cannot be the target.
+		$keeps_guess = static function ( $path ) {
+			return self::single_request(
+				$path,
+				static function () {
+					add_action( 'template_redirect', 'redirect_canonical' );
+					DocsPress_Single_Documentation::redirect();
+					return has_action( 'template_redirect', 'redirect_canonical' );
+				}
+			);
+		};
+		$this->assertTrue( (bool) $keeps_guess( '/?name=countsh&post_type=post' ), 'a post guess is not blocked by a closed doc of the same slug prefix' );
+		$this->assertFalse( (bool) $keeps_guess( '/?name=countsh' ), 'a bare guess that could reach the closed doc is still blocked' );
+	}
+
 	public function test_the_manager_lists_creates_and_duplicates_flat_collections_under_their_logical_documentation() {
 		$root       = self::doc( 'Manager Flat Manual' );
 		$collection = self::doc( 'Manager Flat Existing', $root );

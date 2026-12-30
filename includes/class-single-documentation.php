@@ -47,6 +47,9 @@ class DocsPress_Single_Documentation {
 		add_action( self::RETRY_COLLECTION, array( __CLASS__, 'retry_collection' ), 10, 3 );
 		add_action( 'template_redirect', array( __CLASS__, 'redirect' ), -1 );
 		add_filter( 'do_redirect_guess_404_permalink', array( __CLASS__, 'allow_redirect_guess' ) );
+		add_filter( 'oembed_response_data', array( __CLASS__, 'embed_public' ), 20, 2 );
+		add_filter( 'widget_comments_args', array( __CLASS__, 'comments_without_closed' ) );
+		add_filter( 'rest_comment_query', array( __CLASS__, 'rest_comments_without_closed' ) );
 		add_filter( 'the_posts', array( __CLASS__, 'feed_posts' ), 10, 2 );
 		// A theme can choose the types and the excluded posts of a list at the default priority.
 		add_action( 'pre_get_posts', array( __CLASS__, 'leave_closed_out_of_lists' ), PHP_INT_MAX );
@@ -385,6 +388,44 @@ class DocsPress_Single_Documentation {
 		}
 
 		return $args;
+	}
+
+	/**
+	 * Leave comments of closed docs out of a list of recent comments.
+	 *
+	 * @param array $args WP_Comment_Query arguments.
+	 * @return array
+	 */
+	public static function comments_without_closed( $args ) {
+		$args['post__not_in'] = array_merge( wp_parse_id_list( $args['post__not_in'] ?? array() ), self::closed_ids() ); // phpcs:ignore WordPressVIPMinimum.Performance.WPQueryParams.PostNotIn_post__not_in
+
+		return $args;
+	}
+
+	/**
+	 * Leave comments of closed docs out of the core REST comments route, so its total and pages are right.
+	 *
+	 * @param array $args WP_Comment_Query arguments.
+	 * @return array
+	 */
+	public static function rest_comments_without_closed( $args ) {
+		$closed = self::closed_ids();
+		if ( $closed ) {
+			$args['post__not_in'] = array_merge( wp_parse_id_list( $args['post__not_in'] ?? array() ), $closed ); // phpcs:ignore WordPressVIPMinimum.Performance.WPQueryParams.PostNotIn_post__not_in
+		}
+
+		return $args;
+	}
+
+	/**
+	 * Give no embed data for an article whose page is closed to visitors.
+	 *
+	 * @param array   $data Embed data.
+	 * @param WP_Post $post Post.
+	 * @return array|false
+	 */
+	public static function embed_public( $data, $post ) {
+		return self::readable_ancestors( $post, true ) ? $data : false;
 	}
 
 	/**
@@ -1252,16 +1293,43 @@ class DocsPress_Single_Documentation {
 	}
 
 	/**
+	 * Whether WordPress would send a missing address to a closed article, by its ID or the start of its slug.
+	 *
+	 * @return bool
+	 */
+	private static function leads_to_closed() {
+		$types = array_filter( (array) get_query_var( 'post_type' ) );
+		if ( $types && ! in_array( 'docs', $types, true ) ) {
+			// WordPress guesses only among the named types, so a closed doc cannot be the target.
+			return false;
+		}
+
+		$id     = max( (int) get_query_var( 'p' ), (int) get_query_var( 'page_id' ), (int) get_query_var( 'attachment_id' ) );
+		$name   = (string) get_query_var( 'name' );
+		$closed = $id || '' !== $name ? self::closed_ids() : array();
+		if ( ! $closed ) {
+			return false;
+		}
+
+		global $wpdb;
+		$like = '' === $name ? '' : $wpdb->esc_like( $name ) . '%';
+
+		// phpcs:ignore WordPress.DB.DirectDatabaseQuery, WordPress.DB.PreparedSQL.NotPrepared -- The IDs are integers.
+		return (bool) $wpdb->get_var( $wpdb->prepare( "SELECT ID FROM {$wpdb->posts} WHERE ID IN (" . implode( ',', $closed ) . ") AND ( ID = %d OR ( post_name <> '' AND post_name LIKE %s ) ) LIMIT 1", $id, $like ) );
+	}
+
+	/**
 	 * Apply reader visibility and redirect exact legacy documentation paths.
 	 */
 	public static function redirect() {
-		$method = sanitize_key( wp_unslash( $_SERVER['REQUEST_METHOD'] ?? '' ) );
-		if ( ! self::id() || ! in_array( $method, array( 'get', 'head' ), true ) || is_preview() ) {
+		if ( ! self::id() ) {
 			return;
 		}
 
 		$post = is_singular( 'docs' ) ? get_queried_object() : null;
-		if ( $post && ( ! self::readable_ancestors( $post ) || ( is_feed() && ! self::visible_in_feed( $post ) ) ) ) {
+		// Any visitor can add the preview parameter to an address.
+		$editing = $post && is_preview() && current_user_can( 'edit_post', $post->ID );
+		if ( $post && ! $editing && ( ! self::readable_ancestors( $post ) || ( is_feed() && ! self::visible_in_feed( $post ) ) ) ) {
 			self::not_found();
 			return;
 		}
@@ -1272,7 +1340,12 @@ class DocsPress_Single_Documentation {
 			$wp_query->comment_count = count( $wp_query->comments );
 		}
 
-		$old = self::old_path();
+		if ( is_404() && self::leads_to_closed() ) {
+			remove_action( 'template_redirect', 'redirect_canonical' );
+		}
+
+		$method = sanitize_key( wp_unslash( $_SERVER['REQUEST_METHOD'] ?? '' ) );
+		$old    = in_array( $method, array( 'get', 'head' ), true ) && ! is_preview() ? self::old_path() : null;
 		if ( null === $old ) {
 			return;
 		}
