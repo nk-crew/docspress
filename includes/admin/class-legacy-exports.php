@@ -15,6 +15,7 @@ if ( ! defined( 'ABSPATH' ) ) {
 final class DocsPress_Legacy_Exports {
 	private const PAGE   = 'docspress-legacy-exports';
 	private const ACTION = 'docspress_delete_legacy_export';
+	private const NOTICE = 'docspress_legacy_exports_present';
 
 	/**
 	 * Add the management page and its POST handler.
@@ -22,6 +23,49 @@ final class DocsPress_Legacy_Exports {
 	public function __construct() {
 		add_action( 'admin_menu', array( $this, 'register_page' ) );
 		add_action( 'admin_post_' . self::ACTION, array( $this, 'delete_export' ) );
+		add_action( 'admin_notices', array( $this, 'notice' ) );
+	}
+
+	/**
+	 * Point administrators to the cleanup page, on DocsPress screens only, while public export files remain.
+	 */
+	public function notice() {
+		$screen = function_exists( 'get_current_screen' ) ? get_current_screen() : null;
+		if ( ! current_user_can( 'manage_options' ) || ! $screen || ! self::is_docspress_screen( $screen ) ) {
+			return;
+		}
+
+		$present = get_transient( self::NOTICE );
+		if ( false === $present ) {
+			$directory = self::directory();
+			$entries   = $directory && is_readable( $directory ) ? scandir( $directory ) : array();
+			$present   = is_array( $entries ) && array_filter( $entries, static fn ( $file ) => str_ends_with( $file, '.zip' ) ) ? 1 : 0;
+			set_transient( self::NOTICE, $present, DAY_IN_SECONDS );
+		}
+		if ( ! $present ) {
+			return;
+		}
+
+		printf(
+			'<div class="notice notice-warning"><p>%s <a href="%s">%s</a></p></div>',
+			esc_html__( 'DocsPress found HTML exports from version 2.x in your uploads folder. Their public links still work.', 'docspress' ),
+			esc_url( admin_url( 'tools.php?page=' . self::PAGE ) ),
+			esc_html__( 'Review legacy exports', 'docspress' )
+		);
+	}
+
+	/**
+	 * Whether the current admin screen belongs to DocsPress, except the cleanup page itself.
+	 *
+	 * @param WP_Screen $screen Current screen.
+	 * @return bool
+	 */
+	private static function is_docspress_screen( $screen ) {
+		if ( 'tools_page_' . self::PAGE === $screen->id ) {
+			return false;
+		}
+
+		return 'docs' === $screen->post_type || 'docs_category' === $screen->taxonomy || str_contains( (string) $screen->id, 'docspress' );
 	}
 
 	/**
@@ -181,6 +225,7 @@ final class DocsPress_Legacy_Exports {
 		$name = isset( $_POST['export'] ) && is_string( $_POST['export'] ) ? wp_unslash( $_POST['export'] ) : '';
 		check_admin_referer( self::ACTION . '_' . $name );
 		$result = self::retire( $name ) ? 'deleted' : 'failed';
+		delete_transient( self::NOTICE );
 		wp_safe_redirect(
 			add_query_arg(
 				array(
