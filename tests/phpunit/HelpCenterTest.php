@@ -547,6 +547,26 @@ class HelpCenterTest extends DocsPress_TestCase {
 		}
 	}
 
+	public function test_square_brackets_in_the_search_words_stay_text_in_a_widget() {
+		add_shortcode( 'hc_probe', static fn() => 'shortcode ran' );
+		$query                   = new WP_Query( array( 'post_type' => 'docs', 's' => '[hc_probe] "HC" & Install' ) );
+		$GLOBALS['wp_query']     = $query;
+		$GLOBALS['wp_the_query'] = $query;
+		DocsPress_Help_Center::forget();
+		$html = do_shortcode( DocsPress_Template_Loader::render_classic_help_center() . do_blocks( '<!-- wp:docspress/search /-->' ) );
+		remove_shortcode( 'hc_probe' );
+
+		$this->assertStringNotContainsString( 'shortcode ran', $html );
+		$fields = new WP_HTML_Tag_Processor( $html );
+		$seen   = array();
+		while ( $fields->next_tag( 'input' ) ) {
+			if ( 's' === $fields->get_attribute( 'name' ) ) {
+				$seen[] = $fields->get_attribute( 'value' );
+			}
+		}
+		$this->assertSame( array_fill( 0, 2, '[hc_probe] "HC" & Install' ), $seen, 'the reader sees the words as typed' );
+	}
+
 	public function test_the_article_template_is_built_from_separate_blocks_inside_core_columns_each_rendering_its_part() {
 		$template = file_get_contents( docspress()->template_path . 'block-templates/single-docs.html' );
 		$this->assertTrue( false === strpos( $template, 'wp:docspress/help-center' ), 'the default template no longer uses the single Help center block' );
