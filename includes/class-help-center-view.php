@@ -329,7 +329,7 @@ class DocsPress_Help_Center_View {
 		return '<div class="docspress-bar">'
 			. '<button type="button" class="docspress-menubtn"' . $controls . ' aria-expanded="false"' . self::reader_action( 'toggleMenu' ) . '>' . self::icon( 'menu', 18 ) . esc_html__( 'Menu', 'docspress' ) . '</button>'
 			. ( $switcher ? '<span class="docspress-bar-sep" aria-hidden="true"></span>' . $switcher : '' )
-			. ( $search ? '<button type="button" class="docspress-iconbtn docspress-bar-search"' . $controls . ' aria-label="' . esc_attr__( 'Search the docs', 'docspress' ) . '"' . ( 'docsearch' === $search ? '' : ' data-docspress-search="' . esc_attr( $documentation_id ) . '" data-query="' . esc_attr( DocsPress_Help_Center::is_docs_search() ? get_search_query( false ) : '' ) . '"' ) . self::reader_action( 'toggleMenu' ) . '>' . self::icon( 'search', 18 ) . '</button>' : '' )
+			. ( $search ? '<button type="button" class="docspress-iconbtn docspress-bar-search"' . $controls . ' aria-label="' . esc_attr__( 'Search the docs', 'docspress' ) . '"' . ( 'docsearch' === $search ? '' : ' data-docspress-search="' . esc_attr( $documentation_id ) . '" data-query="' . esc_attr( DocsPress_Help_Center::is_docs_search() ? self::search_words() : '' ) . '"' ) . self::reader_action( 'toggleMenu' ) . '>' . self::icon( 'search', 18 ) . '</button>' : '' )
 			. '</div>';
 	}
 
@@ -388,6 +388,22 @@ class DocsPress_Help_Center_View {
 	}
 
 	/**
+	 * Words of the open search, to print with esc_html() or esc_attr(). A widget runs shortcodes after
+	 * it renders its blocks, so square brackets are entities, which those functions keep.
+	 *
+	 * @return string
+	 */
+	private static function search_words() {
+		return strtr(
+			get_search_query( false ),
+			array(
+				'[' => '&#091;',
+				']' => '&#093;',
+			)
+		);
+	}
+
+	/**
 	 * Search field: a button that opens the search dialog, with the 2.x form for browsers without
 	 * JavaScript, or the DocSearch container.
 	 *
@@ -417,7 +433,7 @@ class DocsPress_Help_Center_View {
 
 		$all         = ! $documentation;
 		$placeholder = $all ? __( 'Search all docs', 'docspress' ) : __( 'Search', 'docspress' );
-		$query       = DocsPress_Help_Center::is_docs_search() ? get_search_query( false ) : '';
+		$query       = DocsPress_Help_Center::is_docs_search() ? self::search_words() : '';
 		$icon        = self::icon( 'search', 'large' === $size ? 18 : 16 );
 
 		$view = self::block_view( 'search' );
@@ -1150,7 +1166,7 @@ class DocsPress_Help_Center_View {
 	public static function search_results( $context ) {
 		global $wp_query;
 
-		$query = get_search_query( false );
+		$query = self::search_words();
 
 		$documentation_id = $context['documentation'] ? $context['documentation']->ID : 0;
 		$items            = DocsPress_Help_Center::with_documentation_links(
