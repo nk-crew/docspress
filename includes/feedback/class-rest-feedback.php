@@ -168,6 +168,10 @@ class DocsPress_REST_Feedback {
 	 * @return WP_REST_Response|WP_Error
 	 */
 	public function submit( $request ) {
+		if ( ! DocsPress_Feedback::suggestions_enabled() ) {
+			return new WP_Error( 'docspress_feedback_closed', __( 'Sorry, something went wrong on the server side!', 'docspress' ), array( 'status' => 403 ) );
+		}
+
 		$result = DocsPress_Feedback::submit(
 			array(
 				'article' => $request['article'],

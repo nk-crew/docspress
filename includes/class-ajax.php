@@ -76,6 +76,11 @@ class DocsPress_Ajax {
 	public function handle_feedback() {
 		check_ajax_referer( 'docspress-ajax' );
 
+		// A page from a cache can still show the buttons.
+		if ( ! DocsPress_Feedback::votes_enabled() ) {
+			wp_send_json_error( __( 'Sorry, something went wrong on the server side!', 'docspress' ) );
+		}
+
 		$previous = array();
 
 		if ( isset( $_COOKIE['docspress_response'] ) ) {
@@ -146,6 +151,10 @@ class DocsPress_Ajax {
 	 */
 	public function handle_feedback_suggestion() {
 		check_ajax_referer( 'docspress-ajax' );
+
+		if ( ! DocsPress_Feedback::suggestions_enabled() ) {
+			wp_send_json_error( __( 'Sorry, something went wrong on the server side!', 'docspress' ) );
+		}
 
 		// phpcs:disable WordPress.Security.ValidatedSanitizedInput.InputNotSanitized -- DocsPress_Feedback::submit() sanitizes each field.
 		$field = function ( $key ) {

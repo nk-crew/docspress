@@ -8,6 +8,11 @@
 // phpcs:disable
 
 class FeedbackTest extends DocsPress_TestCase {
+	public function set_up() {
+		parent::set_up();
+		update_option( 'docspress_v3_single', array( 'show_feedback_suggestion' => 'on' ) );
+	}
+
 	/**
 	 * Call a 2.x admin-ajax action as a visitor. Returns the decoded JSON reply.
 	 */
@@ -119,6 +124,27 @@ class FeedbackTest extends DocsPress_TestCase {
 
 		$this->assertFalse( $reply['success'] );
 		$this->assertSame( '', get_post_meta( $article, 'positive', true ) );
+	}
+
+	public function test_the_settings_close_votes_and_suggestions() {
+		self::feedback_client( '198.51.100.8' );
+		$article = self::feedback_article( 'Settings Article' );
+		$send    = function () use ( $article ) {
+			return array(
+				self::ajax( 'docspress_ajax_feedback', array( 'post_id' => $article, 'type' => 'positive' ) )['success'],
+				self::ajax( 'docspress_ajax_feedback_suggestion', array( 'post_id' => $article, 'suggestion' => 'From the page.' ) )['success'],
+				self::feedback_rest( 'POST', '', array( 'article' => $article, 'comment' => 'From the API.' ) )[0],
+			);
+		};
+
+		update_option( 'docspress_v3_single', array( 'show_feedback_buttons' => 'off', 'show_feedback_suggestion' => 'on' ) );
+		$this->assertSame( array( false, false, 403 ), $send(), 'the form opens after a vote, so it goes with the buttons' );
+		$this->assertSame( '', get_post_meta( $article, 'positive', true ) );
+		update_option( 'docspress_v3_single', array() );
+		$this->assertSame( array( true, false, 403 ), $send(), 'a new site has votes and no form' );
+		$this->assertSame( array(), self::feedback_ids( $article ) );
+		update_option( 'docspress_v3_single', array( 'show_feedback_suggestion' => 'on' ) );
+		$this->assertSame( array( true, true, 200 ), $send() );
 	}
 
 	public function test_a_2_x_suggestion_is_emailed_with_the_article_and_the_text() {

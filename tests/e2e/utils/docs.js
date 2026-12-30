@@ -80,6 +80,7 @@ export async function createDocs(requestUtils) {
 		path: '/docspress/v1/manager/docs',
 		data: { kind: 'shared', title: 'License terms' },
 	});
+	await useSuggestions(requestUtils, true);
 	await requestUtils.rest({
 		method: 'POST',
 		path: '/docspress/v1/feedback',
@@ -88,6 +89,7 @@ export async function createDocs(requestUtils) {
 			comment: 'Explain how to move the widget.',
 		},
 	});
+	await useSuggestions(requestUtils, false);
 }
 
 export function useDocSearch(requestUtils, on) {
