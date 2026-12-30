@@ -343,7 +343,8 @@ class DocsPress_Help_Center {
 	 * @return bool
 	 */
 	private static function row_is_readable( $row ) {
-		if ( DocsPress_Single_Documentation::id() && '' !== $row->post_password && ! current_user_can( 'edit_post', (int) $row->ID ) ) {
+		// A reader who entered the password may open the doc, so respect that over the raw password field.
+		if ( DocsPress_Single_Documentation::id() && '' !== $row->post_password && post_password_required( get_post( (int) $row->ID ) ) && ! current_user_can( 'edit_post', (int) $row->ID ) ) {
 			return false;
 		}
 
